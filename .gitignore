@@ -1,0 +1,155 @@
+# ==========================================
+# FHub Backend Gitignore Configuration
+# Languages: .NET, Go
+# DevOps: Docker, Kubernetes, GitOps
+# ==========================================
+
+# ------------------------------------------
+# OS and System Files
+# ------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ------------------------------------------
+# IDEs and Code Editors
+# ------------------------------------------
+# JetBrains Rider, GoLand, etc.
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code
+.vscode/
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/settings.json
+
+# Visual Studio (General)
+*.userprefs
+*.usertasks
+[Db]bin/
+[Db]obj/
+Generated_Code/
+_ReSharper*/
+*.[Dd]ata
+*.OpenPublishSettings
+
+# ------------------------------------------
+# Logs and Diagnostics
+# ------------------------------------------
+*.log
+logs/
+temp/
+tmp/
+*.tmp
+*.crash
+
+# ------------------------------------------
+# .NET / C# Specifics
+# ------------------------------------------
+# Build results
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# MSBuild / dotnet tooling
+artifacts/
+publish/
+/out/
+*.nupkg
+.dotnet/
+project.lock.json
+project.fragment.lock.json
+
+# User-specific local settings & Secrets for .NET
+appsettings.Local.json
+appsettings.local.json
+appsettings.*.local.json
+secrets.json
+.vs/
+
+# ------------------------------------------
+# Go (Golang) Specifics
+# ------------------------------------------
+# Binaries and templates
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test and coverage outputs
+*.test
+*.out
+*.prof
+coverage.txt
+
+# Go Workspaces (recommended to ignore for individual service development)
+go.work
+go.work.sum
+
+# Go vendor directory (uncomment if you do NOT want to commit vendor dependencies)
+# vendor/
+
+# ------------------------------------------
+# Docker & Containers
+# ------------------------------------------
+.docker/
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# ------------------------------------------
+# Kubernetes & GitOps Specifics
+# ------------------------------------------
+# Local Kubernetes configuration and Kubeconfig
+kubeconfig
+*kubeconfig*
+.kube/
+*.kube
+
+# Credentials, Secrets, and Certificates (CRITICAL)
+*.pem
+*.key
+*.crt
+*.cert
+*.pfx
+*.p12
+*.gpg
+secrets/
+*.secret
+*.secrets
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Local Helm chart dependency/build files
+charts/*/charts/
+charts/*/tmpcharts/
+*.tgz
+helm-charts/*/charts/
+helm-charts/*/requirements.lock
+
+# Local Kustomize overlays / overrides
+kustomize/overlays/local/
+kustomize/.local/
+kustomize/*local*
+kustomize/base/*.local.yaml
+kustomize/overlays/**/*.local.yaml
+
+# GitOps / ArgoCD / Flux local testing overrides
+*local-values*.yaml
+*local-values*.yml
+*local-override*.yaml
+*local-override*.yml
