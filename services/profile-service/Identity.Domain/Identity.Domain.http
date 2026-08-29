@@ -1,6 +1,0 @@
-@Identity.Domain_HostAddress = http://localhost:5042
-
-GET {{Identity.Domain_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
