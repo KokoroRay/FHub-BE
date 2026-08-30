@@ -1,22 +1,59 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/fhub/interaction-service/internal/adapters/handlers"
+	"github.com/fhub/interaction-service/internal/config"
+	"github.com/fhub/interaction-service/pkg/logger"
 )
 
 func main() {
-	r := gin.Default()
+	logger.InitLogger()
+	logger.Info("Starting interaction-service...")
 
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status":  "healthy",
-			"service": "interaction-service",
-		})
-	})
+	cfg := config.LoadConfig()
 
-	fmt.Println("Starting server on port :8080...")
-	r.Run(":8080")
+	db, err := config.ConnectDatabase(cfg)
+	if err != nil {
+		logger.Fatal(fmt.Sprintf("Failed to connect to database: %v", err))
+	}
+	_ = db
+
+	router := handlers.SetupRouter()
+
+	server := &http.Server{
+		Addr:         ":" + cfg.Port,
+		Handler:      router,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+	}
+
+	go func() {
+		logger.Info(fmt.Sprintf("Server is running on port %s", cfg.Port))
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			logger.Fatal(fmt.Sprintf("ListenAndServe failed: %v", err))
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	logger.Info("Shutting down server...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := server.Shutdown(ctx); err != nil {
+		log.Fatalf("Server forced to shutdown: %v", err)
+	}
+
+	logger.Info("interaction-service stopped gracefully")
 }

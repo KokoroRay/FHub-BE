@@ -1,6 +1,0 @@
-@Profile.Application_HostAddress = http://localhost:5127
-
-GET {{Profile.Application_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

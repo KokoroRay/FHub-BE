@@ -1,6 +1,0 @@
-@Content.Infrastructure_HostAddress = http://localhost:5245
-
-GET {{Content.Infrastructure_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

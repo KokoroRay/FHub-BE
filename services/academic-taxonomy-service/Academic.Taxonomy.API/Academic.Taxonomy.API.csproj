@@ -10,4 +10,9 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Academic.Taxonomy.Application\Academic.Taxonomy.Application.csproj" />
+    <ProjectReference Include="..\Academic.Taxonomy.Infrastructure\Academic.Taxonomy.Infrastructure.csproj" />
+  </ItemGroup>
+
 </Project>
