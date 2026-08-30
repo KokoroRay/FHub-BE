@@ -1,0 +1,6 @@
+@Academic.Taxonomy.Application_HostAddress = http://localhost:5069
+
+GET {{Academic.Taxonomy.Application_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
