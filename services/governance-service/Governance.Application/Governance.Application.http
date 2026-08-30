@@ -1,0 +1,6 @@
+@Governance.Application_HostAddress = http://localhost:5005
+
+GET {{Governance.Application_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

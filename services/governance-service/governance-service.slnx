@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Governance.API/Governance.API.csproj" />
+  <Project Path="Governance.Application/Governance.Application.csproj" />
+  <Project Path="Governance.Domain/Governance.Domain.csproj" />
+  <Project Path="Governance.Infrastructure/Governance.Infrastructure.csproj" />
+</Solution>
