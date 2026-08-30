@@ -1,0 +1,6 @@
+@Content.Domain_HostAddress = http://localhost:5177
+
+GET {{Content.Domain_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
