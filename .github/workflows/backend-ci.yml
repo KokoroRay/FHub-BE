@@ -1,0 +1,85 @@
+name: FHub Backend CI (Build & Test)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  # ============================================================================
+  # 1. CI FOR 5 .NET 10 MICROSERVICES
+  # ============================================================================
+  dotnet-ci:
+    name: Build & Test .NET Services
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        service:
+          - identity-service
+          - profile-service
+          - academic-taxonomy-service
+          - content-service
+          - governance-service
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore Dependencies
+        run: dotnet restore services/${{ matrix.service }}
+
+      - name: Build Service
+        run: dotnet build services/${{ matrix.service }} --no-restore --configuration Release
+
+      - name: Run Unit Tests
+        run: |
+          # Chạy tất cả project test nếu có trong solution
+          dotnet test services/${{ matrix.service }} --no-build --configuration Release --verbosity normal
+
+  # ============================================================================
+  # 2. CI FOR 5 GO MICROSERVICES
+  # ============================================================================
+  golang-ci:
+    name: Build & Test Go Services
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        service:
+          - interaction-service
+          - communication-service
+          - feed-service
+          - marketplace-service
+          - storage-service
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: services/${{ matrix.service }}/go.sum
+
+      - name: Download Go Dependencies
+        run: |
+          cd services/${{ matrix.service }}
+          go mod download
+
+      - name: Run Go Unit Tests & Code Coverage
+        run: |
+          cd services/${{ matrix.service }}
+          go test -v -race -coverprofile=coverage.out ./...
+
+      - name: Build Go Binary
+        run: |
+          cd services/${{ matrix.service }}
+          go build -v -o bin/server ./cmd/api/main.go
