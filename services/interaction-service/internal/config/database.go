@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm/schema"
 )
 
-// ConnectDatabase initializes GORM PostgreSQL connection scoped to the service schema
 func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{
@@ -25,10 +24,16 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	return db, nil
 }
 
-// AutoMigrate automatically creates and updates database tables for domain entities
 func AutoMigrate(db *gorm.DB) error {
 	if db == nil {
 		return nil
 	}
-	return db.AutoMigrate(&domain.Vote{}, &domain.Bookmark{}, &domain.KarmaRule{})
+	return db.AutoMigrate(
+		&domain.Badge{},
+		&domain.UserBadge{},
+		&domain.Vote{},
+		&domain.KarmaTransaction{},
+		&domain.Bookmark{},
+		&domain.Endorsement{},
+	)
 }

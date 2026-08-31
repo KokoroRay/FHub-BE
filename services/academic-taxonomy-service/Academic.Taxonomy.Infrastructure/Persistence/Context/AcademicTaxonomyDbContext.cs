@@ -9,11 +9,51 @@ public class AcademicTaxonomyDbContext : DbContext
     {
     }
 
-    public DbSet<AcademicTaxonomy> AcademicTaxonomies => Set<AcademicTaxonomy>();
+    public DbSet<Campus> Campuses => Set<Campus>();
+    public DbSet<Major> Majors => Set<Major>();
+    public DbSet<Topic> Topics => Set<Topic>();
+    public DbSet<CourseNode> CourseNodes => Set<CourseNode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("academic_service");
+
+        modelBuilder.Entity<Campus>(entity =>
+        {
+            entity.HasKey(e => e.CampusId);
+            entity.Property(e => e.CampusName).HasMaxLength(255).IsRequired();
+        });
+
+        modelBuilder.Entity<Major>(entity =>
+        {
+            entity.HasKey(e => e.MajorId);
+            entity.Property(e => e.MajorName).HasMaxLength(255).IsRequired();
+
+            entity.HasOne(e => e.Campus)
+                  .WithMany()
+                  .HasForeignKey(e => e.CampusId);
+        });
+
+        modelBuilder.Entity<Topic>(entity =>
+        {
+            entity.HasKey(e => e.TopicId);
+            entity.Property(e => e.TopicName).HasMaxLength(255).IsRequired();
+        });
+
+        modelBuilder.Entity<CourseNode>(entity =>
+        {
+            entity.HasKey(e => e.CourseNodeId);
+            entity.Property(e => e.CourseCode).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.CourseName).HasMaxLength(255).IsRequired();
+
+            entity.HasOne(e => e.Topic)
+                  .WithMany()
+                  .HasForeignKey(e => e.TopicId);
+
+            entity.HasOne(e => e.Major)
+                  .WithMany()
+                  .HasForeignKey(e => e.MajorId);
+        });
     }
 }

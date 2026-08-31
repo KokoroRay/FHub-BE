@@ -1,14 +1,14 @@
 package domain
 
-import (
-	"time"
-)
+import "time"
 
 type Listing struct {
-	ID        string    `json:"id" gorm:"primaryKey;type:varchar(64)"`
-	SellerID  string    `json:"seller_id" gorm:"type:varchar(64);index"`
-	Title     string    `json:"title" gorm:"type:varchar(255)"`
-	Price     float64   `json:"price"`
-	Status    string    `json:"status" gorm:"type:varchar(32);default:'active'"`
-	CreatedAt time.Time `json:"created_at"`
+	ListingID   int        `json:"listing_id" gorm:"primaryKey;autoIncrement;column:listing_id"`
+	UserID      int        `json:"user_id" gorm:"not null;column:user_id;index"`
+	Title       string     `json:"title" gorm:"type:varchar(255);not null;column:title"`
+	Description string     `json:"description" gorm:"type:text;column:description"`
+	Price       float64    `json:"price" gorm:"type:decimal(18,2);not null;column:price"`
+	Status      string     `json:"status" gorm:"type:varchar(30);not null;column:status"`
+	CreatedAt   time.Time  `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
+	UpdatedAt   *time.Time `json:"updated_at" gorm:"column:updated_at"`
 }

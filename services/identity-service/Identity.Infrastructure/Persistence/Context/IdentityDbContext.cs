@@ -10,12 +10,107 @@ public class IdentityDbContext : DbContext
     }
 
     public DbSet<User> Users => Set<User>();
-    public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
     public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Policy> Policies => Set<Policy>();
+    public DbSet<RolePolicy> RolePolicies => Set<RolePolicy>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("identity_service");
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.UserId);
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.Email).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.PasswordHash).HasMaxLength(500);
+            entity.Property(e => e.GoogleId).HasMaxLength(255);
+            entity.Property(e => e.FullName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Active");
+            entity.Property(e => e.EmailVerified).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.Role)
+                  .WithMany()
+                  .HasForeignKey(e => e.RoleId);
+        });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.HasKey(e => e.RoleId);
+            entity.HasIndex(e => e.RoleName).IsUnique();
+            entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<Policy>(entity =>
+        {
+            entity.HasKey(e => e.PolicyId);
+            entity.HasIndex(e => e.PolicyName).IsUnique();
+            entity.Property(e => e.PolicyName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<RolePolicy>(entity =>
+        {
+            entity.HasKey(e => e.RolePolicyId);
+            entity.HasIndex(e => new { e.RoleId, e.PolicyId }).IsUnique();
+            entity.Property(e => e.AssignedAt).HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.Role)
+                  .WithMany()
+                  .HasForeignKey(e => e.RoleId);
+
+            entity.HasOne(e => e.Policy)
+                  .WithMany()
+                  .HasForeignKey(e => e.PolicyId);
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(e => e.RefreshTokenId);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.Property(e => e.Token).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
+            entity.Property(e => e.IsRevoked).HasDefaultValue(false);
+
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId);
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.HasKey(e => e.PasswordResetTokenId);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.Property(e => e.Token).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
+            entity.Property(e => e.IsUsed).HasDefaultValue(false);
+
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId);
+        });
+
+        modelBuilder.Entity<ActiveSession>(entity =>
+        {
+            entity.HasKey(e => e.SessionId);
+            entity.HasIndex(e => e.SessionToken).IsUnique();
+            entity.Property(e => e.SessionToken).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.DeviceName).HasMaxLength(255);
+            entity.Property(e => e.DeviceType).HasMaxLength(100);
+            entity.Property(e => e.IpAddress).HasMaxLength(50);
+            entity.Property(e => e.LoginAt).HasDefaultValueSql("NOW()");
+            entity.Property(e => e.IsRevoked).HasDefaultValue(false);
+
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId);
+        });
     }
 }

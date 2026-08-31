@@ -1,12 +1,39 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
-using Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Identity.Application.Interfaces;
+using Identity.Domain.Entities;
+using Identity.Infrastructure.Persistence.Context;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 public class UserRepository : IUserRepository
 {
-    public Task<User?> GetByIdAsync(Guid id) => Task.FromResult<User?>(null);
-    public Task<User?> GetByEmailAsync(string email) => Task.FromResult<User?>(null);
-    public Task AddAsync(User user) => Task.CompletedTask;
+    private readonly IdentityDbContext _context;
+
+    public UserRepository(IdentityDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<User?> GetByIdAsync(int id)
+    {
+        return await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.UserId == id);
+    }
+
+    public async Task<User?> GetByEmailAsync(string email)
+    {
+        return await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Email == email);
+    }
+
+    public async Task<IEnumerable<User>> GetAllAsync()
+    {
+        return await _context.Users.Include(u => u.Role).ToListAsync();
+    }
+
+    public async Task AddAsync(User user)
+    {
+        await _context.Users.AddAsync(user);
+        await _context.SaveChangesAsync();
+    }
 }

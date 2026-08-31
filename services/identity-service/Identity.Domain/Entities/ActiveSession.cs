@@ -4,9 +4,16 @@ namespace Identity.Domain.Entities;
 
 public class ActiveSession
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid UserId { get; set; }
-    public string Token { get; set; } = string.Empty;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime ExpiresAt { get; set; } = DateTime.UtcNow.AddDays(7);
+    public int SessionId { get; set; }
+    public int UserId { get; set; }
+    public string SessionToken { get; set; } = string.Empty;
+    public string? DeviceName { get; set; }
+    public string? DeviceType { get; set; }
+    public string? IpAddress { get; set; }
+    public DateTime LoginAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastActivityAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public bool IsRevoked { get; set; } = false;
+
+    public virtual User? User { get; set; }
 }
