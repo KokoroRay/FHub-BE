@@ -7,6 +7,7 @@ import (
 type Config struct {
 	Port        string
 	DatabaseURL string
+	Schema      string
 	Environment string
 }
 
@@ -18,7 +19,13 @@ func LoadConfig() *Config {
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://postgres:postgres@localhost:5432/fhub_storage?sslmode=disable"
+		// PostgreSQL 18 default connection with user postgres, pass 123456, db postgres, search_path storage_service
+		dbURL = "postgres://postgres:123456@localhost:5432/postgres?sslmode=disable&search_path=storage_service"
+	}
+
+	schema := os.Getenv("DB_SCHEMA")
+	if schema == "" {
+		schema = "storage_service"
 	}
 
 	env := os.Getenv("ENV")
@@ -29,6 +36,7 @@ func LoadConfig() *Config {
 	return &Config{
 		Port:        port,
 		DatabaseURL: dbURL,
+		Schema:      schema,
 		Environment: env,
 	}
 }

@@ -21,9 +21,17 @@ func main() {
 
 	cfg := config.LoadConfig()
 
+	// Initialize database with GORM
 	db, err := config.ConnectDatabase(cfg)
 	if err != nil {
-		logger.Fatal(fmt.Sprintf("Failed to connect to database: %v", err))
+		logger.Warn(fmt.Sprintf("Warning: could not connect to PostgreSQL: %v. Server will continue...", err))
+	} else {
+		// Auto-migrate domain entities into the dedicated schema
+		if err := config.AutoMigrate(db); err != nil {
+			logger.Warn(fmt.Sprintf("AutoMigrate warning for marketplace-service: %v", err))
+		} else {
+			logger.Info("Successfully auto-migrated schema tables for marketplace-service")
+		}
 	}
 	_ = db
 
