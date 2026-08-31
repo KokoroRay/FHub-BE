@@ -8,3 +8,7 @@ type NotificationPreference struct {
 	EnableNotification       bool       `json:"enable_notification" gorm:"not null;default:true;column:enable_notification"`
 	UpdatedAt                *time.Time `json:"updated_at" gorm:"column:updated_at"`
 }
+
+func (NotificationPreference) TableName() string {
+	return "NotificationPreference"
+}

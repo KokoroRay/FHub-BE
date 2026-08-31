@@ -22,8 +22,45 @@ public class IdentityDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("identity_service");
 
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.ToTable("Roles", "identity_service");
+            entity.HasKey(e => e.RoleId);
+            entity.HasIndex(e => e.RoleName).IsUnique();
+            entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<Policy>(entity =>
+        {
+            entity.ToTable("Policies", "identity_service");
+            entity.HasKey(e => e.PolicyId);
+            entity.HasIndex(e => e.PolicyName).IsUnique();
+            entity.Property(e => e.PolicyName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<RolePolicy>(entity =>
+        {
+            entity.ToTable("RolePolicies", "identity_service");
+            entity.HasKey(e => e.RolePolicyId);
+            entity.HasIndex(e => new { e.RoleId, e.PolicyId }).IsUnique();
+            entity.Property(e => e.AssignedAt).HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.Role)
+                  .WithMany()
+                  .HasForeignKey(e => e.RoleId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Policy)
+                  .WithMany()
+                  .HasForeignKey(e => e.PolicyId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<User>(entity =>
         {
+            entity.ToTable("Users", "identity_service");
             entity.HasKey(e => e.UserId);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
@@ -40,39 +77,9 @@ public class IdentityDbContext : DbContext
                   .HasForeignKey(e => e.RoleId);
         });
 
-        modelBuilder.Entity<Role>(entity =>
-        {
-            entity.HasKey(e => e.RoleId);
-            entity.HasIndex(e => e.RoleName).IsUnique();
-            entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
-            entity.Property(e => e.Description).HasMaxLength(500);
-        });
-
-        modelBuilder.Entity<Policy>(entity =>
-        {
-            entity.HasKey(e => e.PolicyId);
-            entity.HasIndex(e => e.PolicyName).IsUnique();
-            entity.Property(e => e.PolicyName).HasMaxLength(150).IsRequired();
-            entity.Property(e => e.Description).HasMaxLength(500);
-        });
-
-        modelBuilder.Entity<RolePolicy>(entity =>
-        {
-            entity.HasKey(e => e.RolePolicyId);
-            entity.HasIndex(e => new { e.RoleId, e.PolicyId }).IsUnique();
-            entity.Property(e => e.AssignedAt).HasDefaultValueSql("NOW()");
-
-            entity.HasOne(e => e.Role)
-                  .WithMany()
-                  .HasForeignKey(e => e.RoleId);
-
-            entity.HasOne(e => e.Policy)
-                  .WithMany()
-                  .HasForeignKey(e => e.PolicyId);
-        });
-
         modelBuilder.Entity<RefreshToken>(entity =>
         {
+            entity.ToTable("RefreshTokens", "identity_service");
             entity.HasKey(e => e.RefreshTokenId);
             entity.HasIndex(e => e.Token).IsUnique();
             entity.Property(e => e.Token).HasMaxLength(500).IsRequired();
@@ -81,11 +88,13 @@ public class IdentityDbContext : DbContext
 
             entity.HasOne(e => e.User)
                   .WithMany()
-                  .HasForeignKey(e => e.UserId);
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PasswordResetToken>(entity =>
         {
+            entity.ToTable("PasswordResetTokens", "identity_service");
             entity.HasKey(e => e.PasswordResetTokenId);
             entity.HasIndex(e => e.Token).IsUnique();
             entity.Property(e => e.Token).HasMaxLength(500).IsRequired();
@@ -94,11 +103,13 @@ public class IdentityDbContext : DbContext
 
             entity.HasOne(e => e.User)
                   .WithMany()
-                  .HasForeignKey(e => e.UserId);
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ActiveSession>(entity =>
         {
+            entity.ToTable("ActiveSessions", "identity_service");
             entity.HasKey(e => e.SessionId);
             entity.HasIndex(e => e.SessionToken).IsUnique();
             entity.Property(e => e.SessionToken).HasMaxLength(500).IsRequired();
@@ -110,7 +121,8 @@ public class IdentityDbContext : DbContext
 
             entity.HasOne(e => e.User)
                   .WithMany()
-                  .HasForeignKey(e => e.UserId);
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

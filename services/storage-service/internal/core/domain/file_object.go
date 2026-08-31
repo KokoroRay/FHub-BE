@@ -11,3 +11,7 @@ type FileObject struct {
 	StoragePath     string    `json:"storage_path" gorm:"type:varchar(500);not null;column:storage_path"`
 	CreatedAt       time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (FileObject) TableName() string {
+	return "FileObjects"
+}

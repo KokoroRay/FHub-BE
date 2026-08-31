@@ -21,39 +21,46 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<Campus>(entity =>
         {
+            entity.ToTable("Campus", "academic_service");
             entity.HasKey(e => e.CampusId);
             entity.Property(e => e.CampusName).HasMaxLength(255).IsRequired();
         });
 
         modelBuilder.Entity<Major>(entity =>
         {
+            entity.ToTable("Major", "academic_service");
             entity.HasKey(e => e.MajorId);
             entity.Property(e => e.MajorName).HasMaxLength(255).IsRequired();
 
             entity.HasOne(e => e.Campus)
                   .WithMany()
-                  .HasForeignKey(e => e.CampusId);
+                  .HasForeignKey(e => e.CampusId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Topic>(entity =>
         {
+            entity.ToTable("Topic", "academic_service");
             entity.HasKey(e => e.TopicId);
             entity.Property(e => e.TopicName).HasMaxLength(255).IsRequired();
         });
 
         modelBuilder.Entity<CourseNode>(entity =>
         {
+            entity.ToTable("CourseNode", "academic_service");
             entity.HasKey(e => e.CourseNodeId);
             entity.Property(e => e.CourseCode).HasMaxLength(50).IsRequired();
             entity.Property(e => e.CourseName).HasMaxLength(255).IsRequired();
 
             entity.HasOne(e => e.Topic)
                   .WithMany()
-                  .HasForeignKey(e => e.TopicId);
+                  .HasForeignKey(e => e.TopicId)
+                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(e => e.Major)
                   .WithMany()
-                  .HasForeignKey(e => e.MajorId);
+                  .HasForeignKey(e => e.MajorId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

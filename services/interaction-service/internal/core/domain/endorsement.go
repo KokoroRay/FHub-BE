@@ -9,3 +9,7 @@ type Endorsement struct {
 	ContentID     int       `json:"content_id" gorm:"not null;column:content_id;index"`
 	CreatedAt     time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (Endorsement) TableName() string {
+	return "Endorsement"
+}

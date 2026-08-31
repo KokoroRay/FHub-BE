@@ -10,3 +10,7 @@ type Vote struct {
 	VoteType    string    `json:"vote_type" gorm:"type:varchar(20);not null;column:vote_type"`
 	CreatedAt   time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (Vote) TableName() string {
+	return "Vote"
+}

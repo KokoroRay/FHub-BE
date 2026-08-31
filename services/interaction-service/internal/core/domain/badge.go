@@ -5,3 +5,7 @@ type Badge struct {
 	BadgeName   string `json:"badge_name" gorm:"type:varchar(255);not null;column:badge_name"`
 	Description string `json:"description" gorm:"type:varchar(500);column:description"`
 }
+
+func (Badge) TableName() string {
+	return "Badge"
+}

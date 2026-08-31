@@ -9,3 +9,7 @@ type Message struct {
 	Content        string    `json:"content" gorm:"type:text;not null;column:content"`
 	CreatedAt      time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (Message) TableName() string {
+	return "Message"
+}

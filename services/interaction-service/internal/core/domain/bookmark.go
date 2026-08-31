@@ -9,3 +9,7 @@ type Bookmark struct {
 	ContentID   int       `json:"content_id" gorm:"not null;column:content_id;index"`
 	CreatedAt   time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (Bookmark) TableName() string {
+	return "Bookmark"
+}

@@ -22,6 +22,7 @@ public class ProfileDbContext : DbContext
 
         modelBuilder.Entity<UserProfile>(entity =>
         {
+            entity.ToTable("UserProfiles", "profile_service");
             entity.HasKey(e => e.UserProfileId);
             entity.HasIndex(e => e.UserId).IsUnique();
             entity.HasIndex(e => e.StudentCode).IsUnique();
@@ -34,6 +35,7 @@ public class ProfileDbContext : DbContext
 
         modelBuilder.Entity<UserPreference>(entity =>
         {
+            entity.ToTable("UserPreferences", "profile_service");
             entity.HasKey(e => e.UserPreferenceId);
             entity.HasIndex(e => e.UserProfileId).IsUnique();
             entity.Property(e => e.Language).HasMaxLength(20).HasDefaultValue("vi");
@@ -45,33 +47,39 @@ public class ProfileDbContext : DbContext
 
             entity.HasOne(e => e.UserProfile)
                   .WithOne(p => p.Preference)
-                  .HasForeignKey<UserPreference>(e => e.UserProfileId);
+                  .HasForeignKey<UserPreference>(e => e.UserProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<MutedTag>(entity =>
         {
+            entity.ToTable("MutedTags", "profile_service");
             entity.HasKey(e => e.MutedTagId);
             entity.HasIndex(e => new { e.UserProfileId, e.TagId }).IsUnique();
             entity.Property(e => e.MutedAt).HasDefaultValueSql("NOW()");
 
             entity.HasOne(e => e.UserProfile)
                   .WithMany()
-                  .HasForeignKey(e => e.UserProfileId);
+                  .HasForeignKey(e => e.UserProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserBlock>(entity =>
         {
+            entity.ToTable("UserBlocks", "profile_service");
             entity.HasKey(e => e.UserBlockId);
             entity.HasIndex(e => new { e.UserProfileId, e.BlockedUserId }).IsUnique();
             entity.Property(e => e.BlockedAt).HasDefaultValueSql("NOW()");
 
             entity.HasOne(e => e.UserProfile)
                   .WithMany()
-                  .HasForeignKey(e => e.UserProfileId);
+                  .HasForeignKey(e => e.UserProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<MentorshipRequest>(entity =>
         {
+            entity.ToTable("MentorshipRequests", "profile_service");
             entity.HasKey(e => e.MentorshipRequestId);
             entity.Property(e => e.Message).HasMaxLength(1000);
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Pending");

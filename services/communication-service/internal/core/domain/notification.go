@@ -10,3 +10,7 @@ type Notification struct {
 	IsRead         bool      `json:"is_read" gorm:"not null;default:false;column:is_read"`
 	CreatedAt      time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (Notification) TableName() string {
+	return "Notification"
+}

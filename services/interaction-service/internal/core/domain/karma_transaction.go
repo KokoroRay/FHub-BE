@@ -9,3 +9,7 @@ type KarmaTransaction struct {
 	Amount             int       `json:"amount" gorm:"not null;column:amount"`
 	CreatedAt          time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (KarmaTransaction) TableName() string {
+	return "KarmaTransaction"
+}

@@ -11,3 +11,7 @@ type FeedItem struct {
 	DisplayOrder int       `json:"display_order" gorm:"not null;column:display_order"`
 	CreatedAt    time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (FeedItem) TableName() string {
+	return "FeedItem"
+}

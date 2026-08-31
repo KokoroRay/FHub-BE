@@ -12,3 +12,7 @@ type Listing struct {
 	CreatedAt   time.Time  `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
 	UpdatedAt   *time.Time `json:"updated_at" gorm:"column:updated_at"`
 }
+
+func (Listing) TableName() string {
+	return "Listings"
+}

@@ -8,3 +8,7 @@ type UserBadge struct {
 	UserID      int       `json:"user_id" gorm:"not null;column:user_id;index"`
 	AwardedAt   time.Time `json:"awarded_at" gorm:"not null;column:awarded_at;default:CURRENT_TIMESTAMP"`
 }
+
+func (UserBadge) TableName() string {
+	return "UserBadge"
+}

@@ -21,6 +21,7 @@ public class GovernanceDbContext : DbContext
 
         modelBuilder.Entity<SupportTicket>(entity =>
         {
+            entity.ToTable("SupportTicket", "governance_service");
             entity.HasKey(e => e.SupportTicketId);
             entity.Property(e => e.Subject).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Description).IsRequired();
@@ -30,17 +31,20 @@ public class GovernanceDbContext : DbContext
 
         modelBuilder.Entity<TicketReply>(entity =>
         {
+            entity.ToTable("TicketReply", "governance_service");
             entity.HasKey(e => e.TicketReplyId);
             entity.Property(e => e.Content).IsRequired();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
 
             entity.HasOne(e => e.SupportTicket)
                   .WithMany()
-                  .HasForeignKey(e => e.SupportTicketId);
+                  .HasForeignKey(e => e.SupportTicketId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Report>(entity =>
         {
+            entity.ToTable("Report", "governance_service");
             entity.HasKey(e => e.ReportId);
             entity.Property(e => e.ContentType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Reason).HasMaxLength(255).IsRequired();
@@ -50,13 +54,15 @@ public class GovernanceDbContext : DbContext
 
         modelBuilder.Entity<ModerationRecord>(entity =>
         {
+            entity.ToTable("ModerationRecord", "governance_service");
             entity.HasKey(e => e.ModerationRecordId);
             entity.Property(e => e.Action).HasMaxLength(50).IsRequired();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
 
             entity.HasOne(e => e.Report)
                   .WithMany()
-                  .HasForeignKey(e => e.ReportId);
+                  .HasForeignKey(e => e.ReportId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
