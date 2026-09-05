@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Identity.Domain.Entities;
 
@@ -17,4 +18,7 @@ public class User
     public DateTime? UpdatedAt { get; set; }
 
     public virtual Role? Role { get; set; }
+    public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
+    public virtual ICollection<UserPolicy> UserPolicies { get; set; } = new List<UserPolicy>();
 }
+

@@ -1,0 +1,706 @@
+{
+  "info": {
+    "_postman_id": "8f2a6d71-5364-4e4a-9ce7-d6b0409a25b3",
+    "name": "FHub - Role & Policy Management (Identity Service)",
+    "description": "Bộ API kiểm thử hoàn chỉnh cho tính năng Role & Policy Management (RBAC kết hợp AWS IAM Style) của actor Admin trong Identity Service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "policyId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "roleId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Policy Management",
+      "item": [
+        {
+          "name": "1.1 Create Policy - ModerateContent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    var json = pm.response.json();",
+                  "    if (json.policyId) {",
+                  "        pm.collectionVariables.set(\"policyId\", json.policyId);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"ModerateContent\",\n  \"description\": \"Cho phép kiểm duyệt bài viết và bình luận diễn đàn\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        },
+        {
+          "name": "1.2 Create Policy - ManageSupportTickets",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"ManageSupportTickets\",\n  \"description\": \"Cho phép xử lý phiếu yêu cầu hỗ trợ\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        },
+        {
+          "name": "1.3 Create Policy - LockUnlockThread",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"LockUnlockThread\",\n  \"description\": \"Cho phép khóa hoặc mở lại bài thảo luận\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        },
+        {
+          "name": "1.4 Create Policy - AddEndorsementBadge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"AddEndorsementBadge\",\n  \"description\": \"Cho phép gắn huy hiệu xác nhận đại diện trường\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        },
+        {
+          "name": "1.5 Create Policy - ManageCampuses (For Inline Policy)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"ManageCampuses\",\n  \"description\": \"Quyền đặc cách quản lý cơ sở\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        },
+        {
+          "name": "1.6 View Policies List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies?pageNumber=1&pageSize=20&keyword=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                },
+                {
+                  "key": "keyword",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.7 View Policy Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies/{{policyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies", "{{policyId}}"]
+            }
+          }
+        },
+        {
+          "name": "1.8 Delete Policy (Temporary/Unused)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies/{{policyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies", "{{policyId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Role Management",
+      "item": [
+        {
+          "name": "2.1 Create Role - Role_Community_Moderator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    var json = pm.response.json();",
+                  "    if (json.roleId) {",
+                  "        pm.collectionVariables.set(\"roleId\", json.roleId);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"Role_Community_Moderator\",\n  \"description\": \"Vai trò điều hành viên cộng đồng sinh viên\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Create Role - Role_IT_Helpdesk (With Initial Policies)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"Role_IT_Helpdesk\",\n  \"description\": \"Bộ phận hỗ trợ kỹ thuật và tài khoản\",\n  \"initialPolicyIds\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Create Role - Role_School_Representative",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"Role_School_Representative\",\n  \"description\": \"Đại diện chính thức từ phía nhà trường / khoa viện\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"]
+            }
+          }
+        },
+        {
+          "name": "2.4 View Roles List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles?pageNumber=1&pageSize=20&keyword=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                },
+                {
+                  "key": "keyword",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.5 View Role Detail (With Policies)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "{{roleId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.6 Update Role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"Role_Community_Moderator_Updated\",\n  \"description\": \"Cập nhật mô tả điều hành viên\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "{{roleId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.7 Delete Role",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "{{roleId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Role-Policy Attachment",
+      "item": [
+        {
+          "name": "3.1 Attach Policy to Role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyId\": {{policyId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/{{roleId}}/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "{{roleId}}", "policies"]
+            }
+          }
+        },
+        {
+          "name": "3.2 View Policies of Role",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/{{roleId}}/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "{{roleId}}", "policies"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Detach Policy from Role",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/{{roleId}}/policies/{{policyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "{{roleId}}", "policies", "{{policyId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. User-Role Attachment",
+      "item": [
+        {
+          "name": "4.1 Attach Role to User (e.g. Elevate to Community Moderator / Staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": {{roleId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "roles"]
+            }
+          }
+        },
+        {
+          "name": "4.2 View Roles of User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "roles"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Detach Role from User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "roles", "{{roleId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. User Inline Policies & Effective Permissions",
+      "item": [
+        {
+          "name": "5.1 Attach Inline Policy to User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyId\": {{policyId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/inline-policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "inline-policies"]
+            }
+          }
+        },
+        {
+          "name": "5.2 View User Inline Policies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/inline-policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "inline-policies"]
+            }
+          }
+        },
+        {
+          "name": "5.3 Detach Inline Policy from User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/inline-policies/{{policyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "inline-policies", "{{policyId}}"]
+            }
+          }
+        },
+        {
+          "name": "5.4 View User Effective Permissions (Roles + Inline Policies)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/permissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "permissions"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Enterprise & Edge Case Tests",
+      "item": [
+        {
+          "name": "6.1 Test Duplicate Policy Name (Expected 409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409 Conflict\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"ModerateContent\",\n  \"description\": \"Duplicate policy test\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        },
+        {
+          "name": "6.2 Test Duplicate Role Name (Expected 409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409 Conflict\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"Role_Community_Moderator\",\n  \"description\": \"Duplicate role test\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"]
+            }
+          }
+        },
+        {
+          "name": "6.3 Test Protected System Role Rename (Expected 400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"SuperAdminCustom\",\n  \"description\": \"Attempt to rename Admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "1"]
+            }
+          }
+        },
+        {
+          "name": "6.4 Test Protected System Role Delete (Expected 400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles", "1"]
+            }
+          }
+        },
+        {
+          "name": "6.5 Test Invalid Body Validation (Expected 400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyName\": \"\",\n  \"description\": \"Invalid empty name\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/policies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "policies"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
