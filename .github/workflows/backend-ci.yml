@@ -2,9 +2,10 @@ name: FHub Backend CI (Build & Test)
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, dev, develop ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, dev, develop ]
+  workflow_dispatch:
 
 jobs:
   # ============================================================================
@@ -38,10 +39,23 @@ jobs:
       - name: Build Service
         run: dotnet build services/${{ matrix.service }} --no-restore --configuration Release
 
-      - name: Run Unit Tests
+      - name: Run Unit Tests & Collect Code Coverage
         run: |
-          # Chạy tất cả project test nếu có trong solution
-          dotnet test services/${{ matrix.service }} --no-build --configuration Release --verbosity normal
+          dotnet test services/${{ matrix.service }} --no-build --configuration Release --verbosity normal --collect:"XPlat Code Coverage" --results-directory ./coverage-results
+
+      - name: Install ReportGenerator Tool
+        run: dotnet tool install -g dotnet-reportgenerator-globaltool
+
+      - name: Generate .NET Coverage HTML Report
+        run: |
+          reportgenerator -reports:"./coverage-results/**/*.xml" -targetdir:"./coverage-report-${{ matrix.service }}" -reporttypes:"Html;MarkdownSummary"
+
+      - name: Upload .NET Coverage Artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-dotnet-${{ matrix.service }}
+          path: ./coverage-report-${{ matrix.service }}
 
   # ============================================================================
   # 2. CI FOR 5 GO MICROSERVICES
@@ -78,6 +92,15 @@ jobs:
         run: |
           cd services/${{ matrix.service }}
           go test -v -race -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out
+          go tool cover -html=coverage.out -o coverage.html
+
+      - name: Upload Go Coverage Artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-go-${{ matrix.service }}
+          path: services/${{ matrix.service }}/coverage.html
 
       - name: Build Go Binary
         run: |
