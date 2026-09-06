@@ -9,15 +9,15 @@ services:
     container_name: fhub-postgres
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: fhub_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-fhub_db}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -46,7 +46,7 @@ services:
       - "5111:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=fhub_identity;Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,7 +60,7 @@ services:
       - "5267:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=fhub_profile;Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_profile;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,7 +74,7 @@ services:
       - "5255:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=fhub_taxonomy;Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_taxonomy;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,7 +88,7 @@ services:
       - "5121:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=fhub_content;Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_content;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -102,7 +102,7 @@ services:
       - "5249:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=fhub_governance;Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_governance;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -119,11 +119,11 @@ services:
       - "8081:8080"
     environment:
       - PORT=8080
-      - DB_HOST=postgres
+      - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=fhub_db
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=interaction_service
     depends_on:
       postgres:
@@ -138,11 +138,11 @@ services:
       - "8082:8080"
     environment:
       - PORT=8080
-      - DB_HOST=postgres
+      - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=fhub_db
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=communication_service
     depends_on:
       postgres:
@@ -157,11 +157,11 @@ services:
       - "8083:8080"
     environment:
       - PORT=8080
-      - DB_HOST=postgres
+      - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=fhub_db
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=feed_service
     depends_on:
       postgres:
@@ -176,11 +176,11 @@ services:
       - "8084:8080"
     environment:
       - PORT=8080
-      - DB_HOST=postgres
+      - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=fhub_db
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=marketplace_service
     depends_on:
       postgres:
@@ -195,11 +195,11 @@ services:
       - "8085:8080"
     environment:
       - PORT=8080
-      - DB_HOST=postgres
+      - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=fhub_db
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=storage_service
     depends_on:
       postgres:
