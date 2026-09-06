@@ -46,7 +46,8 @@ jobs:
       - name: Generate .NET Coverage HTML Report
         run: |
           mkdir -p ./coverage-report-${{ matrix.service }}
-          xml_files=$(find ./coverage-results -name "*.xml" 2>/dev/null)
+          mkdir -p ./coverage-results
+          xml_files=$(find ./coverage-results -name "*.xml" 2>/dev/null || true)
           if [ -n "$xml_files" ]; then
             dotnet tool install -g dotnet-reportgenerator-globaltool || true
             reportgenerator -reports:"./coverage-results/**/*.xml" -targetdir:"./coverage-report-${{ matrix.service }}" -reporttypes:"Html;MarkdownSummary"
