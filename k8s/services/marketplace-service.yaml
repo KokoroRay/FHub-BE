@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marketplace-service
+  namespace: backend
+  labels:
+    app: marketplace-service
+    tier: core-content
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: marketplace-service
+  template:
+    metadata:
+      labels:
+        app: marketplace-service
+        tier: core-content
+    spec:
+      imagePullSecrets:
+        - name: dockerhub-secret
+      containers:
+        - name: marketplace-service
+          image: docker.io/namnguyen123456/fhub-marketplace-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: PORT
+            - name: ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: ENV
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_CORE_CONTENT_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: DB_CORE_CONTENT_PORT
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_CORE_CONTENT_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_CORE_CONTENT_PASSWORD
+            - name: DB_NAME
+              value: "marketplace_db"
+            - name: DB_SCHEMA
+              value: "marketplace_service"
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: marketplace-service
+  namespace: backend
+  labels:
+    app: marketplace-service
+    app.kubernetes.io/part-of: fhub
+spec:
+  type: ClusterIP
+  selector:
+    app: marketplace-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http

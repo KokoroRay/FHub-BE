@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fhub-common-config
+  namespace: backend
+  labels:
+    app.kubernetes.io/part-of: fhub
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  ENV: "production"
+  PORT: "8080"
+  TZ: "Asia/Ho_Chi_Minh"
+  
+  # Redis Configuration
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+
+  # High-Throughput DB Config (LXC 1)
+  DB_HIGH_THROUGHPUT_PORT: "5432"
+  DB_HIGH_THROUGHPUT_SSLMODE: "disable"
+
+  # Core Content DB Config (LXC 2)
+  DB_CORE_CONTENT_PORT: "5432"
+  DB_CORE_CONTENT_SSLMODE: "disable"
+
+  # IAM & Master Data DB Config (LXC 3 / Azure)
+  DB_IAM_MASTER_PORT: "5432"
+  DB_IAM_MASTER_SSLMODE: "prefer"
