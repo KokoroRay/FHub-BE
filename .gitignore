@@ -438,3 +438,13 @@ kustomize/overlays/**/*.local.yaml
 *local-values*.yml
 *local-override*.yaml
 *local-override*.yml
+
+# ------------------------------------------------------------------------------
+# 5. UNIT TEST & CODE COVERAGE REPORTS
+# ------------------------------------------------------------------------------
+coverage-results/
+coverage-report*/
+coverage.html
+coverage.out
+TestResults/
+

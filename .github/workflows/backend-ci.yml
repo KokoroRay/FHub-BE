@@ -50,7 +50,7 @@ jobs:
           xml_files=$(find ./coverage-results -name "*.xml" 2>/dev/null || true)
           if [ -n "$xml_files" ]; then
             dotnet tool install -g dotnet-reportgenerator-globaltool || true
-            reportgenerator -reports:"./coverage-results/**/*.xml" -targetdir:"./coverage-report-${{ matrix.service }}" -reporttypes:"Html;MarkdownSummary"
+            reportgenerator -reports:"./coverage-results/**/*.xml" -targetdir:"./coverage-report-${{ matrix.service }}" -reporttypes:"Html;MarkdownSummary" -filefilters:"-*Migrations*;-*Program.cs;-*.g.cs;-*Dto.cs;-*DTO.cs" -classfilters:"-*Migrations*;-*Program;-*Dto;-*DTO"
           else
             echo "No coverage XML files found for ${{ matrix.service }}. Skipping ReportGenerator."
             echo "# Coverage Report for ${{ matrix.service }}" > ./coverage-report-${{ matrix.service }}/README.md
