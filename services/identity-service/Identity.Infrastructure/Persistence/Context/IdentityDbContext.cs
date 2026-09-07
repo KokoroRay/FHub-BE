@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Identity.Application.Interfaces;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Persistence.Context;
 
-public class IdentityDbContext : DbContext
+public class IdentityDbContext : DbContext, IIdentityDbContext
 {
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options) : base(options)
     {
@@ -13,6 +14,8 @@ public class IdentityDbContext : DbContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<RolePolicy> RolePolicies => Set<RolePolicy>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserPolicy> UserPolicies => Set<UserPolicy>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
@@ -29,6 +32,8 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.RoleName).IsUnique();
             entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsSystemRole).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
         });
 
         modelBuilder.Entity<Policy>(entity =>
@@ -38,6 +43,7 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.PolicyName).IsUnique();
             entity.Property(e => e.PolicyName).HasMaxLength(150).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
         });
 
         modelBuilder.Entity<RolePolicy>(entity =>
@@ -48,12 +54,48 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.AssignedAt).HasDefaultValueSql("NOW()");
 
             entity.HasOne(e => e.Role)
-                  .WithMany()
+                  .WithMany(r => r.RolePolicies)
                   .HasForeignKey(e => e.RoleId)
                   .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(e => e.Policy)
-                  .WithMany()
+                  .WithMany(p => p.RolePolicies)
+                  .HasForeignKey(e => e.PolicyId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserRole>(entity =>
+        {
+            entity.ToTable("UserRoles", "identity_service");
+            entity.HasKey(e => e.UserRoleId);
+            entity.HasIndex(e => new { e.UserId, e.RoleId }).IsUnique();
+            entity.Property(e => e.AssignedAt).HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.UserRoles)
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Role)
+                  .WithMany(r => r.UserRoles)
+                  .HasForeignKey(e => e.RoleId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserPolicy>(entity =>
+        {
+            entity.ToTable("UserPolicies", "identity_service");
+            entity.HasKey(e => e.UserPolicyId);
+            entity.HasIndex(e => new { e.UserId, e.PolicyId }).IsUnique();
+            entity.Property(e => e.AssignedAt).HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.UserPolicies)
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Policy)
+                  .WithMany(p => p.UserPolicies)
                   .HasForeignKey(e => e.PolicyId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
@@ -73,7 +115,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
 
             entity.HasOne(e => e.Role)
-                  .WithMany()
+                  .WithMany(r => r.Users)
                   .HasForeignKey(e => e.RoleId);
         });
 
