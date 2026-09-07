@@ -25,6 +25,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICampusRepository, CampusRepository>();
         services.AddScoped<ICourseNodeRepository, CourseNodeRepository>();
+        services.AddScoped<IMajorRepository, MajorRepository>();
 
         return services;
     }
