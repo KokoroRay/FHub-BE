@@ -3,4 +3,5 @@
   <Project Path="Academic.Taxonomy.Application/Academic.Taxonomy.Application.csproj" />
   <Project Path="Academic.Taxonomy.Domain/Academic.Taxonomy.Domain.csproj" />
   <Project Path="Academic.Taxonomy.Infrastructure/Academic.Taxonomy.Infrastructure.csproj" />
+  <Project Path="Academic.Taxonomy.UnitTests/Academic.Taxonomy.UnitTests.csproj" />
 </Solution>

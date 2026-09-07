@@ -21,14 +21,14 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<Campus>(entity =>
         {
-            entity.ToTable("Campus", "academic_service");
+            entity.ToTable("campus", "academic_service");
             entity.HasKey(e => e.CampusId);
             entity.Property(e => e.CampusName).HasMaxLength(255).IsRequired();
         });
 
         modelBuilder.Entity<Major>(entity =>
         {
-            entity.ToTable("Major", "academic_service");
+            entity.ToTable("major", "academic_service");
             entity.HasKey(e => e.MajorId);
             entity.Property(e => e.MajorName).HasMaxLength(255).IsRequired();
 
@@ -40,14 +40,14 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<Topic>(entity =>
         {
-            entity.ToTable("Topic", "academic_service");
+            entity.ToTable("topic", "academic_service");
             entity.HasKey(e => e.TopicId);
             entity.Property(e => e.TopicName).HasMaxLength(255).IsRequired();
         });
 
         modelBuilder.Entity<CourseNode>(entity =>
         {
-            entity.ToTable("CourseNode", "academic_service");
+            entity.ToTable("coursenode", "academic_service");
             entity.HasKey(e => e.CourseNodeId);
             entity.Property(e => e.CourseCode).HasMaxLength(50).IsRequired();
             entity.Property(e => e.CourseName).HasMaxLength(255).IsRequired();
