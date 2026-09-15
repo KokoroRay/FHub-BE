@@ -7,7 +7,11 @@ public class CreateMajorDto
     [Required]
     public int CampusId { get; set; }
 
+    public string? MajorCode { get; set; }
+
     [Required]
     [MaxLength(255)]
     public string MajorName { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
 }

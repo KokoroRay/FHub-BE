@@ -18,12 +18,18 @@ public class CourseNodeRepository : ICourseNodeRepository
 
     public async Task<CourseNode?> GetByIdAsync(int id)
     {
-        return await _context.CourseNodes.Include(c => c.Topic).Include(c => c.Major).FirstOrDefaultAsync(c => c.CourseNodeId == id);
+        return await _context.CourseNodes
+            .Include(c => c.CourseTopics).ThenInclude(ct => ct.Topic)
+            .Include(c => c.MajorCourses).ThenInclude(mc => mc.Major)
+            .FirstOrDefaultAsync(c => c.CourseNodeId == id);
     }
 
     public async Task<IEnumerable<CourseNode>> GetAllAsync()
     {
-        return await _context.CourseNodes.Include(c => c.Topic).Include(c => c.Major).ToListAsync();
+        return await _context.CourseNodes
+            .Include(c => c.CourseTopics).ThenInclude(ct => ct.Topic)
+            .Include(c => c.MajorCourses).ThenInclude(mc => mc.Major)
+            .ToListAsync();
     }
 
     public async Task AddAsync(CourseNode node)

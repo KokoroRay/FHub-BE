@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Academic.Taxonomy.Application.DTOs;
@@ -24,12 +25,16 @@ public class GetMajorByIdQueryHandler : IRequestHandler<GetMajorByIdQuery, Major
             throw new MajorNotFoundException(request.MajorId);
         }
 
+        var firstCampus = major.CampusMajors.FirstOrDefault()?.Campus;
         return new MajorDto
         {
             MajorId = major.MajorId,
-            CampusId = major.CampusId,
+            MajorCode = major.MajorCode,
             MajorName = major.MajorName,
-            CampusName = major.Campus?.CampusName
+            Description = major.Description,
+            IsActive = major.IsActive,
+            CampusId = firstCampus?.CampusId ?? major.CampusMajors.FirstOrDefault()?.CampusId ?? 0,
+            CampusName = firstCampus?.CampusName
         };
     }
 }
