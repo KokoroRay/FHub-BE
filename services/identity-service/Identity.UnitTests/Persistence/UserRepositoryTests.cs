@@ -23,19 +23,22 @@ public class UserRepositoryTests
         var user = new User
         {
             Email = "repo.user@fpt.edu.vn",
-            FullName = "Repo User",
-            RoleId = role.RoleId
+            FullName = "Repo User"
         };
+        await repo.AddAsync(user);
+
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = role.RoleId });
+        await context.SaveChangesAsync();
 
         // Act
-        await repo.AddAsync(user);
         var fetched = await repo.GetByIdAsync(user.UserId);
 
         // Assert
         fetched.Should().NotBeNull();
         fetched!.Email.Should().Be("repo.user@fpt.edu.vn");
-        fetched.Role.Should().NotBeNull();
-        fetched.Role!.RoleName.Should().Be("Staff");
+        fetched.UserRoles.Should().NotBeEmpty();
+        fetched.UserRoles.First().Role.Should().NotBeNull();
+        fetched.UserRoles.First().Role!.RoleName.Should().Be("Staff");
     }
 
     [Fact]
@@ -51,10 +54,12 @@ public class UserRepositoryTests
         var user = new User
         {
             Email = "target@fpt.edu.vn",
-            FullName = "Target User",
-            RoleId = role.RoleId
+            FullName = "Target User"
         };
         await repo.AddAsync(user);
+
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = role.RoleId });
+        await context.SaveChangesAsync();
 
         // Act
         var result = await repo.GetByEmailAsync("target@fpt.edu.vn");
@@ -76,8 +81,8 @@ public class UserRepositoryTests
         await context.Roles.AddAsync(role);
         await context.SaveChangesAsync();
 
-        var u1 = new User { Email = "u1@fpt.edu.vn", FullName = "User 1", RoleId = role.RoleId };
-        var u2 = new User { Email = "u2@fpt.edu.vn", FullName = "User 2", RoleId = role.RoleId };
+        var u1 = new User { Email = "u1@fpt.edu.vn", FullName = "User 1" };
+        var u2 = new User { Email = "u2@fpt.edu.vn", FullName = "User 2" };
         await repo.AddAsync(u1);
         await repo.AddAsync(u2);
 

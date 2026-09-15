@@ -27,12 +27,13 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
     {
         var req = command.Request;
         var tokenString = req.Token.Trim();
+        var tokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(tokenString));
 
         // 1. Locate and validate reset token
         var resetToken = await _context.PasswordResetTokens
-            .FirstOrDefaultAsync(t => t.Token == tokenString, cancellationToken);
+            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
 
-        if (resetToken == null || resetToken.IsUsed || resetToken.ExpiresAt < DateTime.UtcNow)
+        if (resetToken == null || resetToken.UsedAt != null || resetToken.ExpiresAt < DateTime.UtcNow)
         {
             throw new BadRequestException("Invalid or expired password reset token.");
         }
@@ -46,30 +47,34 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
             throw new NotFoundException("User", resetToken.UserId);
         }
 
-        // 3. Update password hash
+        // 3. Update password hash and increment TokenVersion
         user.PasswordHash = _passwordHasher.HashPassword(req.NewPassword);
+        user.TokenVersion++;
+        user.FailedLoginCount = 0;
+        user.LockoutUntil = null;
         user.UpdatedAt = DateTime.UtcNow;
 
         // 4. Mark reset token as used
-        resetToken.IsUsed = true;
+        resetToken.UsedAt = DateTime.UtcNow;
 
         // 5. Enterprise Security: Revoke all active sessions and refresh tokens on password change
         var activeSessions = await _context.ActiveSessions
-            .Where(s => s.UserId == user.UserId && !s.IsRevoked)
+            .Where(s => s.UserId == user.UserId && s.RevokedAt == null)
             .ToListAsync(cancellationToken);
 
         foreach (var session in activeSessions)
         {
-            session.IsRevoked = true;
+            session.RevokedAt = DateTime.UtcNow;
+            session.RevokedReason = "Password changed";
         }
 
         var refreshTokens = await _context.RefreshTokens
-            .Where(rt => rt.UserId == user.UserId && !rt.IsRevoked)
+            .Where(rt => rt.UserId == user.UserId && rt.RevokedAt == null)
             .ToListAsync(cancellationToken);
 
         foreach (var rt in refreshTokens)
         {
-            rt.IsRevoked = true;
+            rt.RevokedAt = DateTime.UtcNow;
         }
 
         await _context.SaveChangesAsync(cancellationToken);

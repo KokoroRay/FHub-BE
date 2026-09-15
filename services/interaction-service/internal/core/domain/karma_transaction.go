@@ -3,13 +3,14 @@ package domain
 import "time"
 
 type KarmaTransaction struct {
-	KarmaTransactionID int       `json:"karma_transaction_id" gorm:"primaryKey;autoIncrement;column:karma_transaction_id"`
-	VoteID             int       `json:"vote_id" gorm:"not null;column:vote_id;index"`
-	UserID             int       `json:"user_id" gorm:"not null;column:user_id;index"`
-	Amount             int       `json:"amount" gorm:"not null;column:amount"`
-	CreatedAt          time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
+	KarmaTransactionID int       `json:"karma_transaction_id" gorm:"primaryKey;autoIncrement;column:karmatransactionid"`
+	VoteID             *int      `json:"vote_id" gorm:"column:voteid;index"`
+	ReceiverUserID     int       `json:"receiver_user_id" gorm:"not null;column:receiveruserid"`
+	Points             int       `json:"points" gorm:"not null;column:points"`
+	Reason             string    `json:"reason" gorm:"type:varchar(50);not null;column:reason"`
+	CreatedAt          time.Time `json:"created_at" gorm:"not null;column:createdat;default:CURRENT_TIMESTAMP"`
 }
 
 func (KarmaTransaction) TableName() string {
-	return "KarmaTransaction"
+	return "interaction_karmatransaction"
 }

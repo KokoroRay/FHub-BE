@@ -9,6 +9,6 @@ public class RolePolicy
     public int RoleId { get; set; }
     public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
 
-    public virtual Role? Role { get; set; }
     public virtual Policy? Policy { get; set; }
+    public virtual Role? Role { get; set; }
 }

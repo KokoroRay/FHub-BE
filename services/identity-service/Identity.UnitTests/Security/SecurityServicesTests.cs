@@ -180,6 +180,8 @@ public class SecurityServicesTests
 
         // User without roles in DB -> default role Student, default device info
         var userNoRole = new User { UserId = 500, Email = "norole@fpt.edu.vn", FullName = "No Role", Status = "Active" };
+        context.Users.Add(userNoRole);
+        await context.SaveChangesAsync();
         var resultNoRole = await service.IssueTokensAndRecordSessionAsync(userNoRole, null, null, null, portal: null);
         resultNoRole.User.Role.Should().Be("Student");
 
@@ -187,11 +189,22 @@ public class SecurityServicesTests
         var adminRoles = new[] { "Admin", "SuperAdmin", "Staff", "Officer", "Moderator", "Manager", "SystemAdmin", "SchoolRep" };
         var portalVariations = new[] { "admin", "staff", "admin.fhub.edu.vn", "staff.fhub.edu.vn", "app-admin-portal", "app-staff-portal" };
 
-        foreach (var roleName in adminRoles)
+        int testUserId = 601;
+        for (int i = 0; i < adminRoles.Length; i++)
         {
+            var roleName = adminRoles[i];
             var role = new Role { RoleName = roleName };
-            var u = new User { UserId = 600 + roleName.GetHashCode() % 100, Email = $"{roleName.ToLower()}@fpt.edu.vn", Role = role, Status = "Active" };
-            var portal = portalVariations[Math.Abs(roleName.GetHashCode()) % portalVariations.Length];
+            context.Roles.Add(role);
+            await context.SaveChangesAsync();
+
+            var u = new User { UserId = testUserId++, Email = $"{roleName.ToLower()}_{i}@fpt.edu.vn", Status = "Active" };
+            context.Users.Add(u);
+            await context.SaveChangesAsync();
+
+            context.UserRoles.Add(new UserRole { UserId = u.UserId, RoleId = role.RoleId });
+            await context.SaveChangesAsync();
+
+            var portal = portalVariations[i % portalVariations.Length];
 
             var authRes = await service.IssueTokensAndRecordSessionAsync(u, "Device", "Type", "1.1.1.1", portal: portal);
             authRes.User.Role.Should().Be(roleName);
@@ -199,7 +212,16 @@ public class SecurityServicesTests
 
         // Test student attempting each admin portal variation -> ForbiddenException
         var studentRole = new Role { RoleName = "Student" };
-        var student = new User { UserId = 999, Email = "student999@fpt.edu.vn", Role = studentRole, Status = "Active" };
+        context.Roles.Add(studentRole);
+        await context.SaveChangesAsync();
+
+        var student = new User { UserId = 999, Email = "student999@fpt.edu.vn", Status = "Active" };
+        context.Users.Add(student);
+        await context.SaveChangesAsync();
+
+        context.UserRoles.Add(new UserRole { UserId = student.UserId, RoleId = studentRole.RoleId });
+        await context.SaveChangesAsync();
+
         foreach (var portal in portalVariations)
         {
             await Assert.ThrowsAsync<ForbiddenException>(() =>

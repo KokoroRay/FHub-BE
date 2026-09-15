@@ -42,10 +42,22 @@ public class LoginWithCredentialsCommandHandler : IRequestHandler<LoginWithCrede
             throw new InvalidCredentialException("Invalid email or password.");
         }
 
+        // Account Lockout check
+        if (user.LockoutUntil.HasValue && user.LockoutUntil.Value > DateTime.UtcNow)
+        {
+            throw new ForbiddenException("Account is temporarily locked due to multiple failed login attempts. Please try again later.");
+        }
+
         // 2. Verify password with BCrypt
         var isValidPassword = _passwordHasher.VerifyPassword(req.Password, user.PasswordHash);
         if (!isValidPassword)
         {
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount >= 5)
+            {
+                user.LockoutUntil = DateTime.UtcNow.AddMinutes(15);
+            }
+            await _context.SaveChangesAsync(cancellationToken);
             throw new InvalidCredentialException("Invalid email or password.");
         }
 

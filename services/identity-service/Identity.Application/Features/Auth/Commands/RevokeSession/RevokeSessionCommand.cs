@@ -35,7 +35,8 @@ public class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionCommand,
             throw new ForbiddenException("You do not have permission to revoke this session.");
         }
 
-        session.IsRevoked = true;
+        session.RevokedAt = DateTime.UtcNow;
+        session.RevokedReason = command.IsAdmin ? "Revoked by Administrator" : "Revoked by user";
         await _context.SaveChangesAsync(cancellationToken);
 
         return new RevokeSessionResponseDto

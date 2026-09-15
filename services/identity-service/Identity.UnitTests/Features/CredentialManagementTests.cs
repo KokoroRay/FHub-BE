@@ -93,7 +93,7 @@ public class CredentialManagementTests
         var session = await context.ActiveSessions.FirstOrDefaultAsync(s => s.UserId == createdUser.UserId);
         session.Should().NotBeNull();
         session!.DeviceName.Should().Be("Chrome Windows");
-        session.IsRevoked.Should().BeFalse();
+        session.RevokedAt.Should().BeNull();
     }
 
     [Fact]
@@ -107,13 +107,12 @@ public class CredentialManagementTests
             UserId = 10,
             Email = "staff@fpt.edu.vn",
             FullName = "Staff Member",
-            RoleId = 2,
-            Role = role,
             Status = "Active",
             GoogleId = null
         };
         await context.Roles.AddAsync(role);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = role.RoleId });
         await context.SaveChangesAsync();
 
         _googleAuthMock.Setup(g => g.ValidateIdTokenAsync("google-staff-token"))
@@ -151,7 +150,6 @@ public class CredentialManagementTests
             UserId = 12,
             Email = "banned@fpt.edu.vn",
             FullName = "Banned User",
-            RoleId = 1,
             Status = "Suspended",
             GoogleId = "google-banned-id"
         };
@@ -191,12 +189,11 @@ public class CredentialManagementTests
             Email = "student1@fpt.edu.vn",
             FullName = "Student One",
             PasswordHash = "hashed-secret-password",
-            RoleId = 1,
-            Role = role,
             Status = "Active"
         };
         await context.Roles.AddAsync(role);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = role.RoleId });
         await context.SaveChangesAsync();
 
         _passwordHasherMock.Setup(p => p.VerifyPassword("PlainTextPassword123!", "hashed-secret-password"))
@@ -229,7 +226,7 @@ public class CredentialManagementTests
 
         var refreshRecord = await context.RefreshTokens.FirstOrDefaultAsync(r => r.UserId == 1);
         refreshRecord.Should().NotBeNull();
-        refreshRecord!.Token.Should().Be("test-refresh-token-12345");
+        refreshRecord!.TokenHash.Should().NotBeNull();
     }
 
     [Fact]
@@ -242,7 +239,6 @@ public class CredentialManagementTests
             UserId = 1,
             Email = "student@fpt.edu.vn",
             PasswordHash = "hashed-secret-password",
-            RoleId = 1,
             Status = "Active"
         };
         await context.Users.AddAsync(user);
@@ -288,7 +284,6 @@ public class CredentialManagementTests
             UserId = 5,
             Email = "suspended@fpt.edu.vn",
             PasswordHash = "valid-hash",
-            RoleId = 1,
             Status = "Suspended"
         };
         await context.Users.AddAsync(user);
@@ -321,7 +316,6 @@ public class CredentialManagementTests
             UserId = 7,
             Email = "forgotuser@fpt.edu.vn",
             FullName = "Forgot User",
-            RoleId = 1,
             Status = "Active"
         };
         await context.Users.AddAsync(user);
@@ -338,8 +332,8 @@ public class CredentialManagementTests
 
         var tokenRecord = await context.PasswordResetTokens.FirstOrDefaultAsync(t => t.UserId == 7);
         tokenRecord.Should().NotBeNull();
-        tokenRecord!.Token.Should().Be("test-reset-token-67890");
-        tokenRecord.IsUsed.Should().BeFalse();
+        tokenRecord!.TokenHash.Should().NotBeNull();
+        tokenRecord.UsedAt.Should().BeNull();
         tokenRecord.ExpiresAt.Should().BeAfter(DateTime.UtcNow);
     }
 
@@ -369,21 +363,21 @@ public class CredentialManagementTests
             UserId = 20,
             Email = "resetuser@fpt.edu.vn",
             PasswordHash = "old-password-hash",
-            RoleId = 1,
             Status = "Active"
         };
+        var plainToken = "valid-reset-token-abc";
         var tokenRecord = new PasswordResetToken
         {
             PasswordResetTokenId = 1,
             UserId = 20,
-            Token = "valid-reset-token-abc",
+            TokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(plainToken)),
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddMinutes(15),
-            IsUsed = false
+            UsedAt = null
         };
-        var session1 = new ActiveSession { SessionId = 1, UserId = 20, SessionToken = "s1", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false };
-        var session2 = new ActiveSession { SessionId = 2, UserId = 20, SessionToken = "s2", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false };
-        var refreshToken = new RefreshToken { RefreshTokenId = 1, UserId = 20, Token = "rt1", ExpiresAt = DateTime.UtcNow.AddDays(7), IsRevoked = false };
+        var session1 = new ActiveSession { SessionId = 1, UserId = 20, ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null };
+        var session2 = new ActiveSession { SessionId = 2, UserId = 20, ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null };
+        var refreshToken = new RefreshToken { RefreshTokenId = 1, UserId = 20, TokenHash = new byte[] { 1, 2, 3 }, ExpiresAt = DateTime.UtcNow.AddDays(7), RevokedAt = null };
 
         await context.Users.AddAsync(user);
         await context.PasswordResetTokens.AddAsync(tokenRecord);
@@ -398,7 +392,7 @@ public class CredentialManagementTests
 
         var request = new ResetPasswordRequest
         {
-            Token = "valid-reset-token-abc",
+            Token = plainToken,
             NewPassword = "NewSecretPassword123!",
             ConfirmPassword = "NewSecretPassword123!"
         };
@@ -413,14 +407,14 @@ public class CredentialManagementTests
         updatedUser!.PasswordHash.Should().Be("new-hashed-password");
 
         var updatedToken = await context.PasswordResetTokens.FindAsync(1);
-        updatedToken!.IsUsed.Should().BeTrue();
+        updatedToken!.UsedAt.Should().NotBeNull();
 
         // Enterprise Security Assertions: All sessions & refresh tokens revoked
         var sessions = await context.ActiveSessions.Where(s => s.UserId == 20).ToListAsync();
-        sessions.Should().AllSatisfy(s => s.IsRevoked.Should().BeTrue());
+        sessions.Should().AllSatisfy(s => s.RevokedAt.Should().NotBeNull());
 
         var refreshTokens = await context.RefreshTokens.Where(rt => rt.UserId == 20).ToListAsync();
-        refreshTokens.Should().AllSatisfy(rt => rt.IsRevoked.Should().BeTrue());
+        refreshTokens.Should().AllSatisfy(rt => rt.RevokedAt.Should().NotBeNull());
     }
 
     [Fact]
@@ -428,13 +422,14 @@ public class CredentialManagementTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
+        var plainToken = "expired-token";
         var tokenRecord = new PasswordResetToken
         {
             UserId = 1,
-            Token = "expired-token",
+            TokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(plainToken)),
             CreatedAt = DateTime.UtcNow.AddHours(-2),
             ExpiresAt = DateTime.UtcNow.AddHours(-1),
-            IsUsed = false
+            UsedAt = null
         };
         await context.PasswordResetTokens.AddAsync(tokenRecord);
         await context.SaveChangesAsync();
@@ -443,7 +438,7 @@ public class CredentialManagementTests
 
         var request = new ResetPasswordRequest
         {
-            Token = "expired-token",
+            Token = plainToken,
             NewPassword = "Password123!",
             ConfirmPassword = "Password123!"
         };
@@ -458,13 +453,14 @@ public class CredentialManagementTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
+        var plainToken = "used-token";
         var tokenRecord = new PasswordResetToken
         {
             UserId = 1,
-            Token = "used-token",
+            TokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(plainToken)),
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddMinutes(15),
-            IsUsed = true
+            UsedAt = DateTime.UtcNow.AddMinutes(-5)
         };
         await context.PasswordResetTokens.AddAsync(tokenRecord);
         await context.SaveChangesAsync();
@@ -473,7 +469,7 @@ public class CredentialManagementTests
 
         var request = new ResetPasswordRequest
         {
-            Token = "used-token",
+            Token = plainToken,
             NewPassword = "Password123!",
             ConfirmPassword = "Password123!"
         };
@@ -496,17 +492,16 @@ public class CredentialManagementTests
         {
             SessionId = 5,
             UserId = 10,
-            SessionToken = "sess-token-5",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
-            IsRevoked = false
+            RevokedAt = null
         };
         var refreshToken = new RefreshToken
         {
             RefreshTokenId = 1,
             UserId = 10,
-            Token = "rf-1",
+            TokenHash = new byte[] { 1, 2, 3 },
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsRevoked = false
+            RevokedAt = null
         };
         await context.ActiveSessions.AddAsync(session);
         await context.RefreshTokens.AddAsync(refreshToken);
@@ -520,10 +515,10 @@ public class CredentialManagementTests
         // Assert
         result.Should().BeTrue();
         var updatedSession = await context.ActiveSessions.FindAsync(5);
-        updatedSession!.IsRevoked.Should().BeTrue();
+        updatedSession!.RevokedAt.Should().NotBeNull();
 
         var updatedRt = await context.RefreshTokens.FindAsync(1);
-        updatedRt!.IsRevoked.Should().BeTrue();
+        updatedRt!.RevokedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -531,11 +526,11 @@ public class CredentialManagementTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var active1 = new ActiveSession { SessionId = 1, UserId = 1, DeviceName = "iPhone 15", ExpiresAt = DateTime.UtcNow.AddDays(2), IsRevoked = false, LoginAt = DateTime.UtcNow.AddHours(-1) };
-        var active2 = new ActiveSession { SessionId = 2, UserId = 1, DeviceName = "Windows PC", ExpiresAt = DateTime.UtcNow.AddDays(3), IsRevoked = false, LoginAt = DateTime.UtcNow };
-        var revoked = new ActiveSession { SessionId = 3, UserId = 1, DeviceName = "Old Android", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = true, LoginAt = DateTime.UtcNow.AddDays(-1) };
-        var expired = new ActiveSession { SessionId = 4, UserId = 1, DeviceName = "Old iPad", ExpiresAt = DateTime.UtcNow.AddHours(-1), IsRevoked = false, LoginAt = DateTime.UtcNow.AddDays(-5) };
-        var otherUser = new ActiveSession { SessionId = 5, UserId = 2, DeviceName = "Other User Device", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false, LoginAt = DateTime.UtcNow };
+        var active1 = new ActiveSession { SessionId = 1, UserId = 1, DeviceName = "iPhone 15", ExpiresAt = DateTime.UtcNow.AddDays(2), RevokedAt = null, LoginAt = DateTime.UtcNow.AddHours(-1) };
+        var active2 = new ActiveSession { SessionId = 2, UserId = 1, DeviceName = "Windows PC", ExpiresAt = DateTime.UtcNow.AddDays(3), RevokedAt = null, LoginAt = DateTime.UtcNow };
+        var revoked = new ActiveSession { SessionId = 3, UserId = 1, DeviceName = "Old Android", ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = DateTime.UtcNow.AddHours(-2), LoginAt = DateTime.UtcNow.AddDays(-1) };
+        var expired = new ActiveSession { SessionId = 4, UserId = 1, DeviceName = "Old iPad", ExpiresAt = DateTime.UtcNow.AddHours(-1), RevokedAt = null, LoginAt = DateTime.UtcNow.AddDays(-5) };
+        var otherUser = new ActiveSession { SessionId = 5, UserId = 2, DeviceName = "Other User Device", ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null, LoginAt = DateTime.UtcNow };
 
         await context.ActiveSessions.AddRangeAsync(active1, active2, revoked, expired, otherUser);
         await context.SaveChangesAsync();
@@ -565,9 +560,8 @@ public class CredentialManagementTests
         {
             SessionId = 15,
             UserId = 8,
-            SessionToken = "sess-8",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
-            IsRevoked = false
+            RevokedAt = null
         };
         await context.ActiveSessions.AddAsync(session);
         await context.SaveChangesAsync();
@@ -580,7 +574,7 @@ public class CredentialManagementTests
         // Assert
         result.Success.Should().BeTrue();
         var updatedSession = await context.ActiveSessions.FindAsync(15);
-        updatedSession!.IsRevoked.Should().BeTrue();
+        updatedSession!.RevokedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -592,9 +586,8 @@ public class CredentialManagementTests
         {
             SessionId = 25,
             UserId = 99,
-            SessionToken = "sess-99",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
-            IsRevoked = false
+            RevokedAt = null
         };
         await context.ActiveSessions.AddAsync(session);
         await context.SaveChangesAsync();
@@ -615,9 +608,8 @@ public class CredentialManagementTests
         {
             SessionId = 30,
             UserId = 99,
-            SessionToken = "sess-99",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
-            IsRevoked = false
+            RevokedAt = null
         };
         await context.ActiveSessions.AddAsync(session);
         await context.SaveChangesAsync();
@@ -630,7 +622,7 @@ public class CredentialManagementTests
         // Assert
         result.Success.Should().BeTrue();
         var updatedSession = await context.ActiveSessions.FindAsync(30);
-        updatedSession!.IsRevoked.Should().BeTrue();
+        updatedSession!.RevokedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -660,12 +652,11 @@ public class CredentialManagementTests
             UserId = 101,
             Email = "student@fpt.edu.vn",
             PasswordHash = "hash123",
-            RoleId = 1,
-            Role = studentRole,
             Status = "Active"
         };
         await context.Roles.AddAsync(studentRole);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = studentRole.RoleId });
         await context.SaveChangesAsync();
 
         _passwordHasherMock.Setup(p => p.VerifyPassword("Pass123!", "hash123")).Returns(true);
@@ -698,12 +689,11 @@ public class CredentialManagementTests
             UserId = 102,
             Email = "staff@fpt.edu.vn",
             PasswordHash = "hash123",
-            RoleId = 2,
-            Role = staffRole,
             Status = "Active"
         };
         await context.Roles.AddAsync(staffRole);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = staffRole.RoleId });
         await context.SaveChangesAsync();
 
         _passwordHasherMock.Setup(p => p.VerifyPassword("Pass123!", "hash123")).Returns(true);
@@ -738,12 +728,11 @@ public class CredentialManagementTests
             UserId = 103,
             Email = "admin@fpt.edu.vn",
             PasswordHash = "hash123",
-            RoleId = 3,
-            Role = adminRole,
             Status = "Active"
         };
         await context.Roles.AddAsync(adminRole);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = adminRole.RoleId });
         await context.SaveChangesAsync();
 
         _passwordHasherMock.Setup(p => p.VerifyPassword("Pass123!", "hash123")).Returns(true);
@@ -777,12 +766,11 @@ public class CredentialManagementTests
             UserId = 104,
             Email = "student@fpt.edu.vn",
             PasswordHash = "hash123",
-            RoleId = 1,
-            Role = studentRole,
             Status = "Active"
         };
         await context.Roles.AddAsync(studentRole);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = studentRole.RoleId });
         await context.SaveChangesAsync();
 
         _passwordHasherMock.Setup(p => p.VerifyPassword("Pass123!", "hash123")).Returns(true);
@@ -816,12 +804,11 @@ public class CredentialManagementTests
             UserId = 105,
             Email = "student.g@fpt.edu.vn",
             GoogleId = "google-student-id",
-            RoleId = 1,
-            Role = studentRole,
             Status = "Active"
         };
         await context.Roles.AddAsync(studentRole);
         await context.Users.AddAsync(user);
+        await context.UserRoles.AddAsync(new UserRole { UserId = user.UserId, RoleId = studentRole.RoleId });
         await context.SaveChangesAsync();
 
         _googleAuthMock.Setup(g => g.ValidateIdTokenAsync("token-student"))
@@ -860,18 +847,17 @@ public class CredentialManagementTests
             UserId = 200,
             Email = "lecturer.leader@fpt.edu.vn",
             PasswordHash = "hash123",
-            RoleId = 10,
-            Role = lecturerRole,
             Status = "Active"
         };
-        var userRole = new UserRole { UserId = 200, RoleId = 11, Role = clubLeaderRole };
-        var userPolicy = new UserPolicy { UserId = 200, PolicyId = 3, Policy = policy3 };
+        var userRole1 = new UserRole { UserId = 200, RoleId = 10, Role = lecturerRole };
+        var userRole2 = new UserRole { UserId = 200, RoleId = 11, Role = clubLeaderRole };
+        var userPolicy = new UserPolicy { UserId = 200, PolicyId = 3, Policy = policy3, IsGranted = true };
 
         await context.Roles.AddRangeAsync(lecturerRole, clubLeaderRole);
         await context.Policies.AddRangeAsync(policy1, policy2, policy3);
         await context.RolePolicies.AddRangeAsync(rolePolicy1, rolePolicy2);
         await context.Users.AddAsync(user);
-        await context.UserRoles.AddAsync(userRole);
+        await context.UserRoles.AddRangeAsync(userRole1, userRole2);
         await context.UserPolicies.AddAsync(userPolicy);
         await context.SaveChangesAsync();
 
@@ -903,8 +889,8 @@ public class CredentialManagementTests
         // Arrange
         using var context = TestDbContextFactory.Create();
         var user = new User { UserId = 300, Email = "active.token.user@fpt.edu.vn", FullName = "Active Token User", Status = "Active" };
-        var oldToken1 = new PasswordResetToken { PasswordResetTokenId = 10, UserId = 300, Token = "old-tok-1", CreatedAt = DateTime.UtcNow.AddMinutes(-5), ExpiresAt = DateTime.UtcNow.AddMinutes(10), IsUsed = false };
-        var oldToken2 = new PasswordResetToken { PasswordResetTokenId = 11, UserId = 300, Token = "old-tok-2", CreatedAt = DateTime.UtcNow.AddMinutes(-2), ExpiresAt = DateTime.UtcNow.AddMinutes(13), IsUsed = false };
+        var oldToken1 = new PasswordResetToken { PasswordResetTokenId = 10, UserId = 300, TokenHash = new byte[] { 1 }, CreatedAt = DateTime.UtcNow.AddMinutes(-5), ExpiresAt = DateTime.UtcNow.AddMinutes(10), UsedAt = null };
+        var oldToken2 = new PasswordResetToken { PasswordResetTokenId = 11, UserId = 300, TokenHash = new byte[] { 2 }, CreatedAt = DateTime.UtcNow.AddMinutes(-2), ExpiresAt = DateTime.UtcNow.AddMinutes(13), UsedAt = null };
         await context.Users.AddAsync(user);
         await context.PasswordResetTokens.AddRangeAsync(oldToken1, oldToken2);
         await context.SaveChangesAsync();
@@ -920,54 +906,54 @@ public class CredentialManagementTests
 
         var updatedOld1 = await context.PasswordResetTokens.FindAsync(10);
         var updatedOld2 = await context.PasswordResetTokens.FindAsync(11);
-        updatedOld1!.IsUsed.Should().BeTrue();
-        updatedOld2!.IsUsed.Should().BeTrue();
+        updatedOld1!.UsedAt.Should().NotBeNull();
+        updatedOld2!.UsedAt.Should().NotBeNull();
     }
 
     [Fact]
-    public async Task LogoutSession_WithSessionToken_ShouldRevokeMatchingSession()
+    public async Task LogoutSession_WithSessionId_ShouldRevokeMatchingSessionOnly()
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var session = new ActiveSession { SessionId = 50, UserId = 400, SessionToken = "token-matching-session", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false };
-        var otherSession = new ActiveSession { SessionId = 51, UserId = 400, SessionToken = "other-token", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false };
+        var session = new ActiveSession { SessionId = 50, UserId = 400, ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null };
+        var otherSession = new ActiveSession { SessionId = 51, UserId = 400, ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null };
         await context.ActiveSessions.AddRangeAsync(session, otherSession);
         await context.SaveChangesAsync();
 
         var handler = new LogoutSessionCommandHandler(context);
 
         // Act
-        var result = await handler.Handle(new LogoutSessionCommand(UserId: 400, SessionId: null, SessionToken: "token-matching-session"), CancellationToken.None);
+        var result = await handler.Handle(new LogoutSessionCommand(UserId: 400, SessionId: 50), CancellationToken.None);
 
         // Assert
         result.Should().BeTrue();
         var s1 = await context.ActiveSessions.FindAsync(50);
         var s2 = await context.ActiveSessions.FindAsync(51);
-        s1!.IsRevoked.Should().BeTrue();
-        s2!.IsRevoked.Should().BeFalse();
+        s1!.RevokedAt.Should().NotBeNull();
+        s2!.RevokedAt.Should().BeNull();
     }
 
     [Fact]
-    public async Task LogoutSession_WithoutSessionIdOrToken_ShouldRevokeAllUserSessions()
+    public async Task LogoutSession_WithoutSessionId_ShouldRevokeAllUserSessions()
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var session1 = new ActiveSession { SessionId = 60, UserId = 450, SessionToken = "s60", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false };
-        var session2 = new ActiveSession { SessionId = 61, UserId = 450, SessionToken = "s61", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false };
+        var session1 = new ActiveSession { SessionId = 60, UserId = 450, ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null };
+        var session2 = new ActiveSession { SessionId = 61, UserId = 450, ExpiresAt = DateTime.UtcNow.AddDays(1), RevokedAt = null };
         await context.ActiveSessions.AddRangeAsync(session1, session2);
         await context.SaveChangesAsync();
 
         var handler = new LogoutSessionCommandHandler(context);
 
         // Act
-        var result = await handler.Handle(new LogoutSessionCommand(UserId: 450, SessionId: null, SessionToken: null), CancellationToken.None);
+        var result = await handler.Handle(new LogoutSessionCommand(UserId: 450, SessionId: null), CancellationToken.None);
 
         // Assert
         result.Should().BeTrue();
         var s1 = await context.ActiveSessions.FindAsync(60);
         var s2 = await context.ActiveSessions.FindAsync(61);
-        s1!.IsRevoked.Should().BeTrue();
-        s2!.IsRevoked.Should().BeTrue();
+        s1!.RevokedAt.Should().NotBeNull();
+        s2!.RevokedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -975,14 +961,15 @@ public class CredentialManagementTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
+        var plainToken = "orphaned-token";
         var tokenRecord = new PasswordResetToken
         {
             PasswordResetTokenId = 99,
             UserId = 9999, // User does not exist in Users table
-            Token = "orphaned-token",
+            TokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(plainToken)),
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddMinutes(15),
-            IsUsed = false
+            UsedAt = null
         };
         await context.PasswordResetTokens.AddAsync(tokenRecord);
         await context.SaveChangesAsync();
@@ -991,7 +978,7 @@ public class CredentialManagementTests
 
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(() =>
-            handler.Handle(new ResetPasswordCommand(new ResetPasswordRequest { Token = "orphaned-token", NewPassword = "NewPassword123!", ConfirmPassword = "NewPassword123!" }), CancellationToken.None));
+            handler.Handle(new ResetPasswordCommand(new ResetPasswordRequest { Token = plainToken, NewPassword = "NewPassword123!", ConfirmPassword = "NewPassword123!" }), CancellationToken.None));
     }
 
     [Fact]

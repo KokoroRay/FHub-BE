@@ -10,4 +10,5 @@ public class MutedTag
     public DateTime MutedAt { get; set; } = DateTime.UtcNow;
 
     public virtual UserProfile? UserProfile { get; set; }
+    public virtual ProfileTag? Tag { get; set; }
 }

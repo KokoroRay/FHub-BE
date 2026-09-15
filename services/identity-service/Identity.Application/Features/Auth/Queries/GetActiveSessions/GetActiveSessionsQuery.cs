@@ -26,7 +26,7 @@ public class GetActiveSessionsQueryHandler : IRequestHandler<GetActiveSessionsQu
         var now = DateTime.UtcNow;
 
         var sessions = await _context.ActiveSessions
-            .Where(s => s.UserId == query.UserId && !s.IsRevoked && s.ExpiresAt > now)
+            .Where(s => s.UserId == query.UserId && s.RevokedAt == null && s.ExpiresAt > now)
             .OrderByDescending(s => s.LoginAt)
             .Select(s => new ActiveSessionDto
             {
@@ -38,7 +38,7 @@ public class GetActiveSessionsQueryHandler : IRequestHandler<GetActiveSessionsQu
                 LoginAt = s.LoginAt,
                 LastActivityAt = s.LastActivityAt,
                 ExpiresAt = s.ExpiresAt,
-                IsRevoked = s.IsRevoked,
+                IsRevoked = s.RevokedAt != null,
                 IsCurrentSession = query.CurrentSessionId.HasValue && s.SessionId == query.CurrentSessionId.Value
             })
             .ToListAsync(cancellationToken);

@@ -3,13 +3,15 @@ package domain
 import "time"
 
 type Bookmark struct {
-	BookmarkID  int       `json:"bookmark_id" gorm:"primaryKey;autoIncrement;column:bookmark_id"`
-	UserID      int       `json:"user_id" gorm:"not null;column:user_id;index"`
-	ContentType string    `json:"content_type" gorm:"type:varchar(50);not null;column:content_type"`
-	ContentID   int       `json:"content_id" gorm:"not null;column:content_id;index"`
-	CreatedAt   time.Time `json:"created_at" gorm:"not null;column:created_at;default:CURRENT_TIMESTAMP"`
+	BookmarkID   int        `json:"bookmark_id" gorm:"primaryKey;autoIncrement;column:bookmarkid"`
+	TargetItemID int        `json:"target_item_id" gorm:"not null;column:targetitemid;index"`
+	UserID       int        `json:"user_id" gorm:"not null;column:userid;index"`
+	Note         string     `json:"note" gorm:"type:varchar(255);column:note"`
+	CreatedAt    time.Time  `json:"created_at" gorm:"not null;column:createdat;default:CURRENT_TIMESTAMP"`
+	UpdatedAt    *time.Time `json:"updated_at" gorm:"column:updatedat"`
+	RemovedAt    *time.Time `json:"removed_at" gorm:"column:removedat"`
 }
 
 func (Bookmark) TableName() string {
-	return "Bookmark"
+	return "interaction_bookmark"
 }

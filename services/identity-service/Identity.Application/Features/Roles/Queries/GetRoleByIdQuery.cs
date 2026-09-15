@@ -27,7 +27,6 @@ public class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, RoleDet
             .Include(r => r.RolePolicies)
                 .ThenInclude(rp => rp.Policy)
             .Include(r => r.UserRoles)
-            .Include(r => r.Users)
             .FirstOrDefaultAsync(r => r.RoleId == query.RoleId, cancellationToken);
 
         if (role == null)
@@ -35,19 +34,13 @@ public class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, RoleDet
             throw new NotFoundException("Role", query.RoleId);
         }
 
-        var totalUsers = role.UserRoles.Select(ur => ur.UserId)
-            .Union(role.Users.Select(u => u.UserId))
-            .Distinct()
-            .Count();
+        var totalUsers = role.UserRoles.Select(ur => ur.UserId).Distinct().Count();
 
         return new RoleDetailDto
         {
             RoleId = role.RoleId,
             RoleName = role.RoleName,
             Description = role.Description,
-            IsSystemRole = role.IsSystemRole,
-            CreatedAt = role.CreatedAt,
-            UpdatedAt = role.UpdatedAt,
             PoliciesCount = role.RolePolicies.Count,
             UsersCount = totalUsers,
             Policies = role.RolePolicies
@@ -57,8 +50,8 @@ public class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, RoleDet
                     PolicyId = rp.Policy!.PolicyId,
                     PolicyName = rp.Policy.PolicyName,
                     Description = rp.Policy.Description,
-                    CreatedAt = rp.Policy.CreatedAt,
-                    UpdatedAt = rp.Policy.UpdatedAt
+                    AttachedRolesCount = rp.Policy.RolePolicies.Count,
+                    AttachedUsersCount = rp.Policy.UserPolicies.Count
                 })
                 .ToList()
         };

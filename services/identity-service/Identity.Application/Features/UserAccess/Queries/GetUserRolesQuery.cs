@@ -27,7 +27,6 @@ public class GetUserRolesQueryHandler : IRequestHandler<GetUserRolesQuery, List<
             .AsNoTracking()
             .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
-            .Include(u => u.Role)
             .FirstOrDefaultAsync(u => u.UserId == query.UserId, cancellationToken);
 
         if (user == null)
@@ -37,21 +36,6 @@ public class GetUserRolesQueryHandler : IRequestHandler<GetUserRolesQuery, List<
 
         var rolesMap = new Dictionary<int, RoleDto>();
 
-        // Add primary role if exists
-        if (user.Role != null)
-        {
-            rolesMap[user.Role.RoleId] = new RoleDto
-            {
-                RoleId = user.Role.RoleId,
-                RoleName = user.Role.RoleName,
-                Description = user.Role.Description,
-                IsSystemRole = user.Role.IsSystemRole,
-                CreatedAt = user.Role.CreatedAt,
-                UpdatedAt = user.Role.UpdatedAt
-            };
-        }
-
-        // Add userRoles
         foreach (var ur in user.UserRoles)
         {
             if (ur.Role != null && !rolesMap.ContainsKey(ur.Role.RoleId))
@@ -60,10 +44,7 @@ public class GetUserRolesQueryHandler : IRequestHandler<GetUserRolesQuery, List<
                 {
                     RoleId = ur.Role.RoleId,
                     RoleName = ur.Role.RoleName,
-                    Description = ur.Role.Description,
-                    IsSystemRole = ur.Role.IsSystemRole,
-                    CreatedAt = ur.Role.CreatedAt,
-                    UpdatedAt = ur.Role.UpdatedAt
+                    Description = ur.Role.Description
                 };
             }
         }

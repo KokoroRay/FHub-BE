@@ -32,16 +32,11 @@ public class AuthTokenService : IAuthTokenService
     {
         // 1. Fetch User with Roles & Policies
         var userWithDetails = await _context.Users
-            .Include(u => u.Role)
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .Include(u => u.UserPolicies).ThenInclude(up => up.Policy)
             .FirstOrDefaultAsync(u => u.UserId == user.UserId, cancellationToken) ?? user;
 
         var rolesList = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (userWithDetails.Role != null && !string.IsNullOrWhiteSpace(userWithDetails.Role.RoleName))
-        {
-            rolesList.Add(userWithDetails.Role.RoleName);
-        }
         foreach (var ur in userWithDetails.UserRoles)
         {
             if (ur.Role != null && !string.IsNullOrWhiteSpace(ur.Role.RoleName))
@@ -57,7 +52,6 @@ public class AuthTokenService : IAuthTokenService
         }
 
         // 2. Portal & Sub-domain Segregation Check:
-        // If logging in via Admin / Staff sub-domain (e.g. admin.fhub.edu.vn, staff.fhub.edu.vn, or portal == "admin"/"staff")
         if (IsAdminOrStaffPortal(portal))
         {
             var hasAdminOrStaffRole = rolesList.Any(IsAdminOrStaffRole);
@@ -69,9 +63,7 @@ public class AuthTokenService : IAuthTokenService
 
         // 3. Aggregate all effective permissions
         var permissionsList = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var roleIds = new List<int>();
-        if (userWithDetails.RoleId > 0) roleIds.Add(userWithDetails.RoleId);
-        roleIds.AddRange(userWithDetails.UserRoles.Select(ur => ur.RoleId));
+        var roleIds = userWithDetails.UserRoles.Select(ur => ur.RoleId).ToList();
 
         if (roleIds.Count > 0)
         {
@@ -91,49 +83,51 @@ public class AuthTokenService : IAuthTokenService
 
         foreach (var up in userWithDetails.UserPolicies)
         {
-            if (up.Policy != null && !string.IsNullOrWhiteSpace(up.Policy.PolicyName))
+            if (up.Policy != null && up.IsGranted && !string.IsNullOrWhiteSpace(up.Policy.PolicyName))
             {
                 permissionsList.Add(up.Policy.PolicyName);
             }
         }
 
         // 4. Create ActiveSession
-        var sessionToken = Guid.NewGuid().ToString("N");
         var activeSession = new ActiveSession
         {
             UserId = user.UserId,
-            SessionToken = sessionToken,
             DeviceName = string.IsNullOrWhiteSpace(deviceName) ? "Unknown Device" : deviceName,
             DeviceType = string.IsNullOrWhiteSpace(deviceType) ? "Web Browser" : deviceType,
+            UserAgent = string.IsNullOrWhiteSpace(deviceName) ? "Unknown User Agent" : deviceName,
             IpAddress = string.IsNullOrWhiteSpace(ipAddress) ? "127.0.0.1" : ipAddress,
             LoginAt = DateTime.UtcNow,
             LastActivityAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(_jwtTokenGenerator.GetRefreshTokenExpirationDays()),
-            IsRevoked = false
+            RevokedAt = null,
+            RevokedReason = null
         };
 
         await _context.ActiveSessions.AddAsync(activeSession, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
 
-        // 5. Create RefreshToken
+        // 5. Create RefreshToken (SHA-256 binary hash stored in DB)
         var refreshTokenString = _jwtTokenGenerator.GenerateRefreshToken();
+        var tokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(refreshTokenString));
         var refreshToken = new RefreshToken
         {
             UserId = user.UserId,
-            Token = refreshTokenString,
+            TokenHash = tokenHash,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(_jwtTokenGenerator.GetRefreshTokenExpirationDays()),
-            IsRevoked = false
+            RevokedAt = null
         };
         await _context.RefreshTokens.AddAsync(refreshToken, cancellationToken);
 
-        // 6. Update User LastLoginAt
+        // 6. Update User LastLoginAt & Reset FailedLoginCount
         user.LastLoginAt = DateTime.UtcNow;
+        user.FailedLoginCount = 0;
         await _context.SaveChangesAsync(cancellationToken);
 
         // 7. Generate Access Token
         var accessToken = _jwtTokenGenerator.GenerateAccessToken(user, activeSession.SessionId.ToString(), rolesList, permissionsList);
-        var primaryRole = userWithDetails.Role?.RoleName ?? rolesList.First();
+        var primaryRole = rolesList.First();
 
         return new AuthResponseDto
         {

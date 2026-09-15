@@ -33,6 +33,7 @@ public class VerificationFeatureTests
                 UserId = 101,
                 FullName = "Nguyen Van Binh",
                 PersonalEmail = "binh.alumni@gmail.com",
+                StudentCode = "SE180101",
                 TargetRole = "Role_Alumni",
                 EvidenceUrl = "https://storage.fhub.vn/diploma101.jpg",
                 Status = "Pending"
@@ -42,6 +43,7 @@ public class VerificationFeatureTests
                 UserId = 102,
                 FullName = "Tran Thi Cam",
                 PersonalEmail = "cam.rep@fpt.edu.vn",
+                StudentCode = "SE180102",
                 TargetRole = "Role_School_Representative",
                 EvidenceUrl = "https://storage.fhub.vn/badge102.jpg",
                 Status = "Approved"
@@ -62,6 +64,46 @@ public class VerificationFeatureTests
         result.Items[0].FullName.Should().Be("Nguyen Van Binh");
         result.Items[0].TargetRole.Should().Be("Role_Alumni");
         result.Items[0].Status.Should().Be("Pending");
+    }
+
+    [Theory]
+    [InlineData("SE180101", "Role_Alumni", 1)]
+    [InlineData("binh.alumni", null, 1)]
+    [InlineData("NonExistent", null, 0)]
+    public async Task GetVerificationRequests_WithFiltersAndKeywords_ShouldReturnCorrectCount(string keyword, string? targetRole, int expectedCount)
+    {
+        // Arrange
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+
+        context.AccountVerificationRequests.Add(new AccountVerificationRequest
+        {
+            UserId = 101,
+            FullName = "Nguyen Van Binh",
+            PersonalEmail = "binh.alumni@gmail.com",
+            StudentCode = "SE180101",
+            TargetRole = "Role_Alumni",
+            EvidenceUrl = "https://storage.fhub.vn/diploma101.jpg",
+            Status = "Pending"
+        });
+        await context.SaveChangesAsync();
+
+        var handler = new GetVerificationRequestsQueryHandler(context);
+        var query = new VerificationFilterQuery
+        {
+            Keyword = keyword,
+            TargetRole = targetRole,
+            PageNumber = -1,
+            PageSize = -10
+        };
+
+        // Act
+        var result = await handler.Handle(new GetVerificationRequestsQuery(query), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.TotalCount.Should().Be(expectedCount);
+        result.PageNumber.Should().Be(1);
+        result.PageSize.Should().Be(20);
     }
 
     [Fact]
@@ -92,6 +134,20 @@ public class VerificationFeatureTests
         result.UserId.Should().Be(105);
         result.FullName.Should().Be("Le Van Dat");
         result.EvidenceUrl.Should().Be("https://storage.fhub.vn/diploma105.jpg");
+    }
+
+    [Fact]
+    public async Task GetVerificationRequestById_WhenNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        var handler = new GetVerificationRequestByIdQueryHandler(context);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(new GetVerificationRequestByIdQuery(9999), CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 
     [Fact]
@@ -167,6 +223,21 @@ public class VerificationFeatureTests
         result.ReviewerNotes.Should().Be("Image is blurred and unreadable");
 
         _identityClientMock.Verify(c => c.AssignRoleAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ProcessVerification_WhenNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        var handler = new ProcessVerificationRequestCommandHandler(context, _identityClientMock.Object, _kafkaProducerMock.Object);
+        var request = new ProcessVerificationRequest { Action = "Approve" };
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(new ProcessVerificationRequestCommand(9999, 2, request), CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 
     [Fact]

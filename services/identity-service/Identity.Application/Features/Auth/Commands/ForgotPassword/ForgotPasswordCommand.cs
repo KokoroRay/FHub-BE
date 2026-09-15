@@ -42,23 +42,24 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
 
         // Invalidate any existing unused reset tokens for this user
         var activeTokens = await _context.PasswordResetTokens
-            .Where(t => t.UserId == user.UserId && !t.IsUsed && t.ExpiresAt > DateTime.UtcNow)
+            .Where(t => t.UserId == user.UserId && t.UsedAt == null && t.ExpiresAt > DateTime.UtcNow)
             .ToListAsync(cancellationToken);
 
         foreach (var activeToken in activeTokens)
         {
-            activeToken.IsUsed = true;
+            activeToken.UsedAt = DateTime.UtcNow;
         }
 
-        // Generate a new secure reset token valid for 15 minutes
+        // Generate a new secure reset token valid for 15 minutes (SHA-256 hash stored in DB)
         var tokenString = _jwtTokenGenerator.GenerateResetToken();
+        var tokenHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(tokenString));
         var resetToken = new PasswordResetToken
         {
             UserId = user.UserId,
-            Token = tokenString,
+            TokenHash = tokenHash,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddMinutes(15),
-            IsUsed = false
+            UsedAt = null
         };
 
         await _context.PasswordResetTokens.AddAsync(resetToken, cancellationToken);

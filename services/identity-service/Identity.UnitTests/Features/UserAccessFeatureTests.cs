@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 using Identity.Application.DTOs;
 using Identity.Application.Features.UserAccess.Commands;
@@ -140,16 +142,16 @@ public class UserAccessFeatureTests
         var user = new User
         {
             Email = "poweruser@fpt.edu.vn",
-            FullName = "Power User",
-            RoleId = roleMod.RoleId // primary role
+            FullName = "Power User"
         };
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        // Attach second role
+        // Attach roles
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = roleMod.RoleId });
         context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = roleRep.RoleId });
         // Attach inline policy
-        context.UserPolicies.Add(new UserPolicy { UserId = user.UserId, PolicyId = inlinePolicy.PolicyId });
+        context.UserPolicies.Add(new UserPolicy { UserId = user.UserId, PolicyId = inlinePolicy.PolicyId, IsGranted = true });
         await context.SaveChangesAsync();
 
         var handler = new GetUserEffectivePermissionsQueryHandler(context);
@@ -363,12 +365,12 @@ public class UserAccessFeatureTests
 
         var user = new User
         {
-            Email = "user.roles@fpt.edu.vn",
-            RoleId = role1.RoleId
+            Email = "user.roles@fpt.edu.vn"
         };
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = role1.RoleId });
         context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = role2.RoleId });
         await context.SaveChangesAsync();
 
@@ -434,7 +436,7 @@ public class UserAccessFeatureTests
     }
 
     [Fact]
-    public async Task DetachRoleFromUser_WhenDetachingPrimaryRole_ShouldReassignRemainingRole()
+    public async Task DetachRoleFromUser_WhenMultipleRoles_ShouldRemoveSpecifiedRoleOnly()
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
@@ -445,23 +447,24 @@ public class UserAccessFeatureTests
 
         var user = new User
         {
-            Email = "user.multi@fpt.edu.vn",
-            RoleId = 1
+            Email = "user.multi@fpt.edu.vn"
         };
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = 1 });
         context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = 2 });
         await context.SaveChangesAsync();
 
         var handler = new DetachRoleFromUserCommandHandler(context);
 
-        // Act: Detach Role 1 (primary role)
+        // Act: Detach Role 1
         var result = await handler.Handle(new DetachRoleFromUserCommand(user.UserId, 1), CancellationToken.None);
 
         // Assert
         result.Should().BeTrue();
-        var updatedUser = await context.Users.FindAsync(user.UserId);
-        updatedUser!.RoleId.Should().Be(2); // Reassigned to remaining role 2
+        var remainingRoles = await context.UserRoles.Where(ur => ur.UserId == user.UserId).ToListAsync();
+        remainingRoles.Should().HaveCount(1);
+        remainingRoles.First().RoleId.Should().Be(2);
     }
 }

@@ -103,6 +103,49 @@ public class SystemAlertsFeatureTests
     }
 
     [Fact]
+    public async Task GetSystemAlerts_ShouldReturnPagedAlerts()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        context.SystemAlerts.AddRange(
+            new SystemAlert { Title = "Alert 1", Message = "Msg 1", Severity = "Info", IsActive = true, CreatedAt = DateTime.UtcNow.AddMinutes(-10) },
+            new SystemAlert { Title = "Alert 2", Message = "Msg 2", Severity = "Warning", IsActive = true, CreatedAt = DateTime.UtcNow.AddMinutes(-5) }
+        );
+        await context.SaveChangesAsync();
+
+        var handler = new GetSystemAlertsQueryHandler(context);
+
+        // Act
+        var result = await handler.Handle(new GetSystemAlertsQuery(1, 10), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.TotalCount.Should().Be(2);
+        result.Items.Should().HaveCount(2);
+        result.Items[0].Title.Should().Be("Alert 2"); // Descending order
+    }
+
+    [Fact]
+    public async Task GetSystemAlerts_WithInvalidPagination_ShouldDefaultGracefully()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        context.SystemAlerts.Add(new SystemAlert { Title = "Alert Default", Message = "Msg", Severity = "Info", IsActive = true });
+        await context.SaveChangesAsync();
+
+        var handler = new GetSystemAlertsQueryHandler(context);
+
+        // Act
+        var result = await handler.Handle(new GetSystemAlertsQuery(-1, -5), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.PageNumber.Should().Be(1);
+        result.PageSize.Should().Be(20);
+        result.Items.Should().HaveCount(1);
+    }
+
+    [Fact]
     public async Task DeactivateSystemAlert_WhenExists_ShouldSetIsActiveToFalse()
     {
         // Arrange

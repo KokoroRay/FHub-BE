@@ -32,26 +32,12 @@ public class DetachRoleFromUserCommandHandler : IRequestHandler<DetachRoleFromUs
 
         var userRole = user.UserRoles.FirstOrDefault(ur => ur.RoleId == command.RoleId);
 
-        if (userRole == null && user.RoleId != command.RoleId)
+        if (userRole == null)
         {
             throw new NotFoundException($"Role with ID {command.RoleId} is not assigned to User with ID {command.UserId}.");
         }
 
-        if (userRole != null)
-        {
-            _context.UserRoles.Remove(userRole);
-        }
-
-        // If detaching the primary role on user, adjust primary RoleId if other roles exist
-        if (user.RoleId == command.RoleId)
-        {
-            var remainingRole = user.UserRoles.FirstOrDefault(ur => ur.RoleId != command.RoleId);
-            if (remainingRole != null)
-            {
-                user.RoleId = remainingRole.RoleId;
-            }
-        }
-
+        _context.UserRoles.Remove(userRole);
         await _context.SaveChangesAsync(cancellationToken);
 
         return true;

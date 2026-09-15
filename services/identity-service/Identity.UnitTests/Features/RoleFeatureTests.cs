@@ -129,7 +129,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Admin", IsSystemRole = true };
+        var role = new Role { RoleName = "Admin" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 
@@ -149,7 +149,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Admin", IsSystemRole = true };
+        var role = new Role { RoleName = "Admin" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 
@@ -168,7 +168,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Role_School_Rep", IsSystemRole = false };
+        var role = new Role { RoleName = "Role_School_Rep" };
         var user = new User { Email = "rep@fe.edu.vn", FullName = "School Rep" };
         context.Roles.Add(role);
         context.Users.Add(user);
@@ -192,7 +192,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Role_Unused", IsSystemRole = false };
+        var role = new Role { RoleName = "Role_Unused" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 
@@ -289,10 +289,13 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Role_Direct_Users", IsSystemRole = false };
-        var directUser = new User { Email = "direct@fpt.edu.vn", RoleId = role.RoleId };
-        role.Users.Add(directUser);
+        var role = new Role { RoleName = "Role_Direct_Users" };
+        var directUser = new User { Email = "direct@fpt.edu.vn" };
         context.Roles.Add(role);
+        context.Users.Add(directUser);
+        await context.SaveChangesAsync();
+
+        context.UserRoles.Add(new UserRole { UserId = directUser.UserId, RoleId = role.RoleId });
         await context.SaveChangesAsync();
 
         var handler = new DeleteRoleCommandHandler(context);
@@ -319,7 +322,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Admin", Description = "Old admin desc", IsSystemRole = true };
+        var role = new Role { RoleName = "Admin", Description = "Old admin desc" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 

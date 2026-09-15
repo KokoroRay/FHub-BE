@@ -21,36 +21,32 @@ public class LogoutSessionCommandHandler : IRequestHandler<LogoutSessionCommand,
 
     public async Task<bool> Handle(LogoutSessionCommand command, CancellationToken cancellationToken)
     {
-        var query = _context.ActiveSessions.Where(s => s.UserId == command.UserId && !s.IsRevoked);
+        var query = _context.ActiveSessions.Where(s => s.UserId == command.UserId && s.RevokedAt == null);
 
         if (command.SessionId.HasValue && command.SessionId.Value > 0)
         {
             query = query.Where(s => s.SessionId == command.SessionId.Value);
-        }
-        else if (!string.IsNullOrWhiteSpace(command.SessionToken))
-        {
-            query = query.Where(s => s.SessionToken == command.SessionToken);
         }
 
         var sessionsToRevoke = await query.ToListAsync(cancellationToken);
 
         foreach (var session in sessionsToRevoke)
         {
-            session.IsRevoked = true;
+            session.RevokedAt = DateTime.UtcNow;
+            session.RevokedReason = "User logged out";
         }
 
-        // Also revoke all refresh tokens created before or equal to this logout if specific session wasn't found or as part of clean logout
         if (command.SessionId.HasValue)
         {
             var refreshTokens = await _context.RefreshTokens
-                .Where(rt => rt.UserId == command.UserId && !rt.IsRevoked)
+                .Where(rt => rt.UserId == command.UserId && rt.RevokedAt == null)
                 .OrderByDescending(rt => rt.CreatedAt)
                 .Take(1)
                 .ToListAsync(cancellationToken);
 
             foreach (var rt in refreshTokens)
             {
-                rt.IsRevoked = true;
+                rt.RevokedAt = DateTime.UtcNow;
             }
         }
 

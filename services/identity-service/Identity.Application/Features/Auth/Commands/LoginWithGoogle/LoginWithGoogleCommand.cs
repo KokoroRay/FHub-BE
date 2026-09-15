@@ -52,13 +52,22 @@ public class LoginWithGoogleCommandHandler : IRequestHandler<LoginWithGoogleComm
             user = new User
             {
                 Email = normalizedEmail,
+                NormalizedEmail = normalizedEmail.ToUpperInvariant(),
                 FullName = string.IsNullOrWhiteSpace(googleUser.FullName) ? googleUser.Email.Split('@')[0] : googleUser.FullName,
                 GoogleId = googleUser.GoogleId,
                 EmailVerified = true,
                 Status = "Active",
-                RoleId = defaultRoleId,
                 CreatedAt = DateTime.UtcNow
             };
+
+            if (studentRole != null)
+            {
+                user.UserRoles.Add(new UserRole
+                {
+                    RoleId = studentRole.RoleId,
+                    AssignedAt = DateTime.UtcNow
+                });
+            }
 
             await _context.Users.AddAsync(user, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);

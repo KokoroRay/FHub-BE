@@ -99,18 +99,19 @@ public class UserAccountsFeatureTests
         {
             ReportId = 1,
             ReporterId = 3,
-            ReportedUserId = userId,
-            ContentType = "Comment",
-            ContentId = 999,
-            Reason = "Harassment",
+            TargetType = "User",
+            TargetId = userId,
+            ReasonCategory = "Harassment",
             Status = "Resolved"
         });
 
         context.ModerationRecords.Add(new ModerationRecord
         {
-            ReportId = 1,
+            ModerationRecordId = 1,
+            TargetType = "User",
+            TargetId = userId,
             ModeratorId = 2,
-            Action = "MuteUser",
+            ActionTaken = "MuteUser",
             Reason = "Harassment verified"
         });
 

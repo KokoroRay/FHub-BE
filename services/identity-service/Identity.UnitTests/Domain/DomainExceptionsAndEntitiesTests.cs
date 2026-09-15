@@ -69,7 +69,6 @@ public class DomainExceptionsAndEntitiesTests
             GoogleId = "gid",
             Status = "Active",
             EmailVerified = true,
-            RoleId = 1,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             LastLoginAt = DateTime.UtcNow
@@ -79,14 +78,13 @@ public class DomainExceptionsAndEntitiesTests
         {
             SessionId = 1,
             UserId = 1,
-            SessionToken = "token",
             DeviceName = "Chrome",
             DeviceType = "Web",
             IpAddress = "127.0.0.1",
             LoginAt = DateTime.UtcNow,
             LastActivityAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsRevoked = false,
+            RevokedAt = null,
             User = user
         };
 
@@ -94,10 +92,10 @@ public class DomainExceptionsAndEntitiesTests
         {
             RefreshTokenId = 1,
             UserId = 1,
-            Token = "token",
+            TokenHash = new byte[] { 1, 2, 3 },
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsRevoked = false,
+            RevokedAt = null,
             User = user
         };
 
@@ -105,10 +103,10 @@ public class DomainExceptionsAndEntitiesTests
         {
             PasswordResetTokenId = 1,
             UserId = 1,
-            Token = "token",
+            TokenHash = new byte[] { 4, 5, 6 },
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddMinutes(15),
-            IsUsed = false,
+            UsedAt = null,
             User = user
         };
 
@@ -116,23 +114,18 @@ public class DomainExceptionsAndEntitiesTests
         {
             RoleId = 1,
             RoleName = "Admin",
-            Description = "Admin role",
-            IsSystemRole = true,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            Description = "Admin role"
         };
 
         var policy = new Policy
         {
             PolicyId = 1,
             PolicyName = "ManageUsers",
-            Description = "Manage users",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            Description = "Manage users"
         };
 
         var userRole = new UserRole { UserId = 1, RoleId = 1, User = user, Role = role };
-        var userPolicy = new UserPolicy { UserId = 1, PolicyId = 1, User = user, Policy = policy };
+        var userPolicy = new UserPolicy { UserId = 1, PolicyId = 1, IsGranted = true, User = user, Policy = policy };
         var rolePolicy = new RolePolicy { RoleId = 1, PolicyId = 1, Role = role, Policy = policy };
 
         user.UserId.Should().Be(1);
