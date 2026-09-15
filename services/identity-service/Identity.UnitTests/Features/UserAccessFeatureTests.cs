@@ -168,4 +168,300 @@ public class UserAccessFeatureTests
         result.EffectivePolicies.Should().Contain(p => p.PolicyName == "AddEndorsementBadge" && p.SourceType == "Role");
         result.EffectivePolicies.Should().Contain(p => p.PolicyName == "ManageCampuses" && p.SourceType == "Inline");
     }
+
+    [Fact]
+    public async Task AttachRoleToUser_UserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new AttachRoleToUserCommandHandler(context);
+        var request = new AttachRoleToUserRequest { RoleId = 1 };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new AttachRoleToUserCommand(9999, request), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttachRoleToUser_RoleNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var user = new User { Email = "user@fpt.edu.vn" };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var handler = new AttachRoleToUserCommandHandler(context);
+        var request = new AttachRoleToUserRequest { RoleId = 9999 };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new AttachRoleToUserCommand(user.UserId, request), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttachRoleToUser_AlreadyAttached_ShouldReturnExistingIdempotently()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var user = new User { Email = "user@fpt.edu.vn" };
+        var role = new Role { RoleName = "Role_Existing" };
+        context.Users.Add(user);
+        context.Roles.Add(role);
+        await context.SaveChangesAsync();
+
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = role.RoleId });
+        await context.SaveChangesAsync();
+
+        var handler = new AttachRoleToUserCommandHandler(context);
+        var request = new AttachRoleToUserRequest { RoleId = role.RoleId };
+
+        // Act
+        var result = await handler.Handle(new AttachRoleToUserCommand(user.UserId, request), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.UserId.Should().Be(user.UserId);
+        result.RoleId.Should().Be(role.RoleId);
+        result.RoleName.Should().Be("Role_Existing");
+    }
+
+    [Fact]
+    public async Task DetachRoleFromUser_UserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new DetachRoleFromUserCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new DetachRoleFromUserCommand(9999, 1), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DetachRoleFromUser_NotAttached_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var user = new User { Email = "user@fpt.edu.vn" };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var handler = new DetachRoleFromUserCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new DetachRoleFromUserCommand(user.UserId, 9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttachInlinePolicyToUser_UserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new AttachInlinePolicyToUserCommandHandler(context);
+        var request = new AttachInlinePolicyToUserRequest { PolicyId = 1 };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new AttachInlinePolicyToUserCommand(9999, request), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttachInlinePolicyToUser_PolicyNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var user = new User { Email = "user@fpt.edu.vn" };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var handler = new AttachInlinePolicyToUserCommandHandler(context);
+        var request = new AttachInlinePolicyToUserRequest { PolicyId = 9999 };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new AttachInlinePolicyToUserCommand(user.UserId, request), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttachInlinePolicyToUser_AlreadyAttached_ShouldReturnExistingIdempotently()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var user = new User { Email = "user@fpt.edu.vn" };
+        var policy = new Policy { PolicyName = "Policy_Existing" };
+        context.Users.Add(user);
+        context.Policies.Add(policy);
+        await context.SaveChangesAsync();
+
+        context.UserPolicies.Add(new UserPolicy { UserId = user.UserId, PolicyId = policy.PolicyId });
+        await context.SaveChangesAsync();
+
+        var handler = new AttachInlinePolicyToUserCommandHandler(context);
+        var request = new AttachInlinePolicyToUserRequest { PolicyId = policy.PolicyId };
+
+        // Act
+        var result = await handler.Handle(new AttachInlinePolicyToUserCommand(user.UserId, request), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.UserId.Should().Be(user.UserId);
+        result.PolicyId.Should().Be(policy.PolicyId);
+        result.PolicyName.Should().Be("Policy_Existing");
+    }
+
+    [Fact]
+    public async Task DetachInlinePolicyFromUser_UserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new DetachInlinePolicyFromUserCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new DetachInlinePolicyFromUserCommand(9999, 1), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DetachInlinePolicyFromUser_NotAttached_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var user = new User { Email = "user@fpt.edu.vn" };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var handler = new DetachInlinePolicyFromUserCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new DetachInlinePolicyFromUserCommand(user.UserId, 9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetUserEffectivePermissions_UserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new GetUserEffectivePermissionsQueryHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new GetUserEffectivePermissionsQuery(9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetUserRoles_WhenUserExists_ShouldReturnAssignedRoles()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var role1 = new Role { RoleName = "PrimaryRole" };
+        var role2 = new Role { RoleName = "SecondaryRole" };
+        context.Roles.AddRange(role1, role2);
+        await context.SaveChangesAsync();
+
+        var user = new User
+        {
+            Email = "user.roles@fpt.edu.vn",
+            RoleId = role1.RoleId
+        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = role2.RoleId });
+        await context.SaveChangesAsync();
+
+        var handler = new GetUserRolesQueryHandler(context);
+
+        // Act
+        var result = await handler.Handle(new GetUserRolesQuery(user.UserId), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Should().HaveCount(2);
+        result.Select(r => r.RoleName).Should().Contain(new[] { "PrimaryRole", "SecondaryRole" });
+    }
+
+    [Fact]
+    public async Task GetUserRoles_WhenUserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new GetUserRolesQueryHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new GetUserRolesQuery(9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetUserInlinePolicies_WhenUserExists_ShouldReturnInlinePolicies()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var policy = new Policy { PolicyName = "SpecialInlinePolicy" };
+        context.Policies.Add(policy);
+        await context.SaveChangesAsync();
+
+        var user = new User { Email = "user.inline@fpt.edu.vn" };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        context.UserPolicies.Add(new UserPolicy { UserId = user.UserId, PolicyId = policy.PolicyId });
+        await context.SaveChangesAsync();
+
+        var handler = new GetUserInlinePoliciesQueryHandler(context);
+
+        // Act
+        var result = await handler.Handle(new GetUserInlinePoliciesQuery(user.UserId), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Should().ContainSingle(p => p.PolicyName == "SpecialInlinePolicy");
+    }
+
+    [Fact]
+    public async Task GetUserInlinePolicies_WhenUserNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new GetUserInlinePoliciesQueryHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new GetUserInlinePoliciesQuery(9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DetachRoleFromUser_WhenDetachingPrimaryRole_ShouldReassignRemainingRole()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var role1 = new Role { RoleId = 1, RoleName = "Role1" };
+        var role2 = new Role { RoleId = 2, RoleName = "Role2" };
+        context.Roles.AddRange(role1, role2);
+        await context.SaveChangesAsync();
+
+        var user = new User
+        {
+            Email = "user.multi@fpt.edu.vn",
+            RoleId = 1
+        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        context.UserRoles.Add(new UserRole { UserId = user.UserId, RoleId = 2 });
+        await context.SaveChangesAsync();
+
+        var handler = new DetachRoleFromUserCommandHandler(context);
+
+        // Act: Detach Role 1 (primary role)
+        var result = await handler.Handle(new DetachRoleFromUserCommand(user.UserId, 1), CancellationToken.None);
+
+        // Assert
+        result.Should().BeTrue();
+        var updatedUser = await context.Users.FindAsync(user.UserId);
+        updatedUser!.RoleId.Should().Be(2); // Reassigned to remaining role 2
+    }
 }

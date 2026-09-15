@@ -131,4 +131,44 @@ public class RolePolicyFeatureTests
         result.Should().Contain(p => p.PolicyName == "ViewTickets");
         result.Should().Contain(p => p.PolicyName == "CloseTickets");
     }
+
+    [Fact]
+    public async Task AttachPolicyToRole_RoleNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new AttachPolicyToRoleCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new AttachPolicyToRoleCommand(9999, new AttachPolicyToRoleRequest { PolicyId = 1 }), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AttachPolicyToRole_PolicyNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var role = new Role { RoleName = "RoleTest" };
+        context.Roles.Add(role);
+        await context.SaveChangesAsync();
+
+        var handler = new AttachPolicyToRoleCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new AttachPolicyToRoleCommand(role.RoleId, new AttachPolicyToRoleRequest { PolicyId = 9999 }), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetRolePolicies_RoleNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new GetRolePoliciesQueryHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new GetRolePoliciesQuery(9999), CancellationToken.None));
+    }
 }
