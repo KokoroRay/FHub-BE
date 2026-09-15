@@ -20,6 +20,12 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to PostgreSQL: %w", err)
 	}
 
+	if cfg.Schema != "" {
+		if err := db.Exec(fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s;", cfg.Schema)).Error; err != nil {
+			log.Printf("Warning: failed to create schema %s: %v", cfg.Schema, err)
+		}
+	}
+
 	log.Printf("Successfully connected to PostgreSQL for schema: %s", cfg.Schema)
 	return db, nil
 }

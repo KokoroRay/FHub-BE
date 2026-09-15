@@ -10,7 +10,7 @@ services:
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
       POSTGRES_DB: ${POSTGRES_DB:-fhub_db}
     ports:
       - "${DB_PORT:-5432}:5432"
@@ -21,6 +21,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
 
   redis:
     image: redis:7-alpine
@@ -33,9 +38,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
 
   # ============================================================================
-  # .NET 10 MICROSERVICES (5 SERVICES)
+  # .NET 10 MICROSERVICES (5 SERVICES) - CHISELED DISTROLESS RUNTIME
   # ============================================================================
   identity-service:
     container_name: fhub-identity-service
@@ -46,10 +56,15 @@ services:
       - "5111:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 384M
 
   profile-service:
     container_name: fhub-profile-service
@@ -60,10 +75,15 @@ services:
       - "5267:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_profile;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_profile;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 384M
 
   academic-taxonomy-service:
     container_name: fhub-academic-taxonomy-service
@@ -74,10 +94,15 @@ services:
       - "5255:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_taxonomy;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_taxonomy;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 384M
 
   content-service:
     container_name: fhub-content-service
@@ -88,10 +113,15 @@ services:
       - "5121:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_content;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_content;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 384M
 
   governance-service:
     container_name: fhub-governance-service
@@ -102,13 +132,18 @@ services:
       - "5249:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_governance;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_governance;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 384M
 
   # ============================================================================
-  # GO MICROSERVICES (5 SERVICES)
+  # GO MICROSERVICES (5 SERVICES) - SCRATCH 0-BYTE ENTERPRISE RUNTIME
   # ============================================================================
   interaction-service:
     container_name: fhub-interaction-service
@@ -122,12 +157,17 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=interaction_service
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
 
   communication-service:
     container_name: fhub-communication-service
@@ -141,12 +181,17 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=communication_service
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
 
   feed-service:
     container_name: fhub-feed-service
@@ -160,12 +205,17 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=feed_service
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
 
   marketplace-service:
     container_name: fhub-marketplace-service
@@ -179,12 +229,17 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=marketplace_service
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
 
   storage-service:
     container_name: fhub-storage-service
@@ -198,12 +253,18 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=storage_service
     depends_on:
       postgres:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
 
 volumes:
   postgres_data:
+
