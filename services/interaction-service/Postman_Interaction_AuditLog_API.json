@@ -1,0 +1,180 @@
+{
+  "info": {
+    "name": "Interaction Service - System Log Management",
+    "_postman_id": "interaction-audit-logs-v1",
+    "description": "Postman Collection for testing System Log Management API (Role: Admin)\nBase URL: http://localhost:8081\n\nAll requests require the header: X-User-Role: Admin",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. View System Audit Logs (Paginated + Filter)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs?page=1&pageSize=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs"],
+          "query": [
+            { "key": "page",         "value": "1",          "description": "Page number (default: 1)" },
+            { "key": "pageSize",     "value": "10",         "description": "Items per page (default: 10)" },
+            { "key": "startDate",    "value": "",           "description": "Filter from date (ISO 8601: 2026-01-01T00:00:00Z)", "disabled": true },
+            { "key": "endDate",      "value": "",           "description": "Filter to date (ISO 8601: 2026-12-31T23:59:59Z)", "disabled": true },
+            { "key": "actionType",   "value": "",           "description": "Filter by action e.g. CREATE, UPDATE, DELETE", "disabled": true },
+            { "key": "actorId",      "value": "",           "description": "Filter by user ID who performed the action", "disabled": true },
+            { "key": "resourceName", "value": "",           "description": "Filter by resource e.g. Campus, User", "disabled": true },
+            { "key": "status",       "value": "",           "description": "Filter by status e.g. Success, Failed", "disabled": true }
+          ]
+        },
+        "description": "Retrieves a paginated and filterable list of system audit logs.\nRole Required: Admin\n\nExpected: 200 OK with JSON body:\n{\n  \"logs\": [...],\n  \"total\": 100,\n  \"page\": 1,\n  \"pageSize\": 10,\n  \"totalPages\": 10\n}"
+      }
+    },
+    {
+      "name": "2. View System Audit Logs - Filtered by Action & Date",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs?page=1&pageSize=5&actionType=DELETE&status=Success&startDate=2026-01-01T00:00:00Z&endDate=2026-12-31T23:59:59Z",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs"],
+          "query": [
+            { "key": "page",       "value": "1" },
+            { "key": "pageSize",   "value": "5" },
+            { "key": "actionType", "value": "DELETE" },
+            { "key": "status",     "value": "Success" },
+            { "key": "startDate",  "value": "2026-01-01T00:00:00Z" },
+            { "key": "endDate",    "value": "2026-12-31T23:59:59Z" }
+          ]
+        },
+        "description": "Retrieves audit logs filtered by DELETE actions with Success status in 2026."
+      }
+    },
+    {
+      "name": "3. View System Log Detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs/1",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs", "1"]
+        },
+        "description": "Retrieves the full detail of a single audit log by its ID.\nRole Required: Admin\n\nExpected:\n- 200 OK: Log found, returns JSON body\n- 400 Bad Request: ID is not a valid integer\n- 404 Not Found: No log found for the given ID\n- 403 Forbidden: Missing or incorrect X-User-Role header"
+      }
+    },
+    {
+      "name": "4. View System Log Detail - Not Found (404)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs/99999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs", "99999"]
+        },
+        "description": "Expected: 404 Not Found"
+      }
+    },
+    {
+      "name": "5. View System Log Detail - Invalid ID (400)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs/abc",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs", "abc"]
+        },
+        "description": "Expected: 400 Bad Request - ID is not a valid integer"
+      }
+    },
+    {
+      "name": "6. Export System Logs (CSV Download)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs/export?startDate=2026-01-01T00:00:00Z&endDate=2026-12-31T23:59:59Z",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs", "export"],
+          "query": [
+            { "key": "startDate",    "value": "2026-01-01T00:00:00Z" },
+            { "key": "endDate",      "value": "2026-12-31T23:59:59Z" },
+            { "key": "actionType",   "value": "",    "disabled": true },
+            { "key": "actorId",      "value": "",    "disabled": true },
+            { "key": "resourceName", "value": "",    "disabled": true },
+            { "key": "status",       "value": "",    "disabled": true }
+          ]
+        },
+        "description": "Exports audit logs matching the filter as a CSV file download.\nRole Required: Admin\n\nExpected: 200 OK with Content-Type: text/csv\nThe browser or Postman will show the file download as: audit_logs.csv"
+      }
+    },
+    {
+      "name": "7. Export Global Data Report (CSV Download)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports/global/export?startDate=2026-01-01T00:00:00Z&endDate=2026-12-31T23:59:59Z",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "reports", "global", "export"],
+          "query": [
+            { "key": "startDate", "value": "2026-01-01T00:00:00Z" },
+            { "key": "endDate",   "value": "2026-12-31T23:59:59Z" }
+          ]
+        },
+        "description": "Generates and exports an aggregated global report of system activity within the specified date range.\nRole Required: Admin\n\nExpected: 200 OK with Content-Type: text/csv\nFile download: global_report.csv"
+      }
+    },
+    {
+      "name": "8. Access Without Admin Role (403)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "User" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/audit-logs",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "audit-logs"]
+        },
+        "description": "Expected: 403 Forbidden - Caller does not have Admin role"
+      }
+    },
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Check that the interaction-service is running. Expected: 200 OK"
+      }
+    }
+  ]
+}

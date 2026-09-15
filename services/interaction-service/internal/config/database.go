@@ -35,5 +35,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&domain.KarmaTransaction{},
 		&domain.Bookmark{},
 		&domain.Endorsement{},
+		&domain.AuditLog{},
 	)
 }
