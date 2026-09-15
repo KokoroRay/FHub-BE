@@ -418,6 +418,11 @@ secrets/
 .env.*
 !.env.example
 !.env.template
+!.env.production.example
+k8s/02-secrets.yaml
+k8s/*.local.yaml
+!k8s/02-secrets.template.yaml
+!k8s/secrets.example.env
 
 # Local Helm chart dependency/build files
 charts/*/charts/
