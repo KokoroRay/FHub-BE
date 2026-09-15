@@ -18,12 +18,12 @@ public class QuestionRepository : IQuestionRepository
 
     public async Task<Question?> GetByIdAsync(int id)
     {
-        return await _context.Questions.Include(q => q.CourseNode).FirstOrDefaultAsync(q => q.QuestionId == id);
+        return await _context.Questions.Include(q => q.CourseContent).FirstOrDefaultAsync(q => q.QuestionId == id);
     }
 
     public async Task<IEnumerable<Question>> GetAllAsync()
     {
-        return await _context.Questions.Include(q => q.CourseNode).ToListAsync();
+        return await _context.Questions.Include(q => q.CourseContent).ToListAsync();
     }
 
     public async Task AddAsync(Question question)

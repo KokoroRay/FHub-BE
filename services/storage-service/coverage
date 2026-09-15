@@ -14,14 +14,14 @@ github.com/fhub/storage-service/internal/config/database.go:23.2,24.16 2 1
 github.com/fhub/storage-service/internal/config/database.go:27.37,28.15 1 1
 github.com/fhub/storage-service/internal/config/database.go:28.15,30.3 1 0
 github.com/fhub/storage-service/internal/config/database.go:31.2,33.3 1 1
-github.com/fhub/storage-service/internal/adapters/handlers/router.go:8.33,11.77 2 0
-github.com/fhub/storage-service/internal/adapters/handlers/router.go:11.77,18.3 3 0
-github.com/fhub/storage-service/internal/adapters/handlers/router.go:20.2,20.12 1 0
 github.com/fhub/storage-service/pkg/logger/zap_logger.go:8.19,10.2 1 0
 github.com/fhub/storage-service/pkg/logger/zap_logger.go:12.23,14.2 1 0
 github.com/fhub/storage-service/pkg/logger/zap_logger.go:16.23,18.2 1 0
 github.com/fhub/storage-service/pkg/logger/zap_logger.go:20.24,22.2 1 0
 github.com/fhub/storage-service/pkg/logger/zap_logger.go:24.24,26.2 1 0
+github.com/fhub/storage-service/internal/adapters/handlers/router.go:8.33,11.77 2 0
+github.com/fhub/storage-service/internal/adapters/handlers/router.go:11.77,18.3 3 0
+github.com/fhub/storage-service/internal/adapters/handlers/router.go:20.2,20.12 1 0
 github.com/fhub/storage-service/cmd/api/main.go:18.13,26.16 5 0
 github.com/fhub/storage-service/cmd/api/main.go:26.16,28.3 1 0
 github.com/fhub/storage-service/cmd/api/main.go:28.8,30.48 1 0

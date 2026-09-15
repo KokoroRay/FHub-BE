@@ -25,9 +25,6 @@ public class GetUserEffectivePermissionsQueryHandler : IRequestHandler<GetUserEf
     {
         var user = await _context.Users
             .AsNoTracking()
-            .Include(u => u.Role)
-                .ThenInclude(r => r!.RolePolicies)
-                    .ThenInclude(rp => rp.Policy)
             .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
                     .ThenInclude(r => r!.RolePolicies)
@@ -44,34 +41,7 @@ public class GetUserEffectivePermissionsQueryHandler : IRequestHandler<GetUserEf
         var rolesMap = new Dictionary<int, RoleDto>();
         var effectivePoliciesMap = new Dictionary<int, EffectivePolicyDto>();
 
-        // 1. Process primary role
-        if (user.Role != null)
-        {
-            rolesMap[user.Role.RoleId] = new RoleDto
-            {
-                RoleId = user.Role.RoleId,
-                RoleName = user.Role.RoleName,
-                Description = user.Role.Description,
-                IsSystemRole = user.Role.IsSystemRole,
-                CreatedAt = user.Role.CreatedAt,
-                UpdatedAt = user.Role.UpdatedAt,
-                PoliciesCount = user.Role.RolePolicies.Count
-            };
-
-            foreach (var rp in user.Role.RolePolicies.Where(rp => rp.Policy != null))
-            {
-                effectivePoliciesMap[rp.PolicyId] = new EffectivePolicyDto
-                {
-                    PolicyId = rp.Policy!.PolicyId,
-                    PolicyName = rp.Policy.PolicyName,
-                    Description = rp.Policy.Description,
-                    SourceType = "Role",
-                    SourceRoleName = user.Role.RoleName
-                };
-            }
-        }
-
-        // 2. Process multi-roles from UserRoles
+        // 1. Process multi-roles from UserRoles
         foreach (var ur in user.UserRoles.Where(ur => ur.Role != null))
         {
             var role = ur.Role!;
@@ -82,9 +52,6 @@ public class GetUserEffectivePermissionsQueryHandler : IRequestHandler<GetUserEf
                     RoleId = role.RoleId,
                     RoleName = role.RoleName,
                     Description = role.Description,
-                    IsSystemRole = role.IsSystemRole,
-                    CreatedAt = role.CreatedAt,
-                    UpdatedAt = role.UpdatedAt,
                     PoliciesCount = role.RolePolicies.Count
                 };
             }
@@ -105,9 +72,9 @@ public class GetUserEffectivePermissionsQueryHandler : IRequestHandler<GetUserEf
             }
         }
 
-        // 3. Process Inline Policies
+        // 2. Process Inline Policies
         var inlinePoliciesDto = new List<PolicyDto>();
-        foreach (var up in user.UserPolicies.Where(up => up.Policy != null))
+        foreach (var up in user.UserPolicies.Where(up => up.Policy != null && up.IsGranted))
         {
             var policy = up.Policy!;
             inlinePoliciesDto.Add(new PolicyDto
@@ -115,8 +82,8 @@ public class GetUserEffectivePermissionsQueryHandler : IRequestHandler<GetUserEf
                 PolicyId = policy.PolicyId,
                 PolicyName = policy.PolicyName,
                 Description = policy.Description,
-                CreatedAt = policy.CreatedAt,
-                UpdatedAt = policy.UpdatedAt
+                AttachedRolesCount = policy.RolePolicies.Count,
+                AttachedUsersCount = policy.UserPolicies.Count
             });
 
             // Inline policy can override or complement

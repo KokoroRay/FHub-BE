@@ -74,6 +74,12 @@ public class ExceptionHandlingMiddleware
                 _logger.LogWarning(credEx, "Invalid credentials.");
                 break;
 
+            case ForbiddenException forbEx:
+                statusCode = (int)HttpStatusCode.Forbidden;
+                title = "Forbidden";
+                _logger.LogWarning(forbEx, "Access forbidden: {Message}", forbEx.Message);
+                break;
+
             default:
                 statusCode = (int)HttpStatusCode.InternalServerError;
                 title = "Internal Server Error";

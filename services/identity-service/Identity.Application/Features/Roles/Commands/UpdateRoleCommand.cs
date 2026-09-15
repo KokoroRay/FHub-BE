@@ -26,7 +26,6 @@ public class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, RoleD
         var role = await _context.Roles
             .Include(r => r.RolePolicies)
             .Include(r => r.UserRoles)
-            .Include(r => r.Users)
             .FirstOrDefaultAsync(r => r.RoleId == command.RoleId, cancellationToken);
 
         if (role == null)
@@ -36,8 +35,8 @@ public class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, RoleD
 
         var newName = command.Request.RoleName.Trim();
 
-        // System role protection
-        if (role.IsSystemRole && !string.Equals(role.RoleName, newName, StringComparison.OrdinalIgnoreCase))
+        var systemRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Staff", "Student", "Role_Admin", "Role_Staff", "Role_Student" };
+        if (systemRoles.Contains(role.RoleName) && !role.RoleName.Equals(newName, StringComparison.OrdinalIgnoreCase))
         {
             throw new BadRequestException($"System role '{role.RoleName}' cannot be renamed.");
         }
@@ -53,20 +52,16 @@ public class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, RoleD
 
         role.RoleName = newName;
         role.Description = command.Request.Description?.Trim();
-        role.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        var totalUsers = role.UserRoles.Select(ur => ur.UserId).Union(role.Users.Select(u => u.UserId)).Distinct().Count();
+        var totalUsers = role.UserRoles.Select(ur => ur.UserId).Distinct().Count();
 
         return new RoleDto
         {
             RoleId = role.RoleId,
             RoleName = role.RoleName,
             Description = role.Description,
-            IsSystemRole = role.IsSystemRole,
-            CreatedAt = role.CreatedAt,
-            UpdatedAt = role.UpdatedAt,
             PoliciesCount = role.RolePolicies.Count,
             UsersCount = totalUsers
         };

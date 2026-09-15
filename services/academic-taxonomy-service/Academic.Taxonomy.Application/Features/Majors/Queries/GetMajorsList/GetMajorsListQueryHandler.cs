@@ -21,12 +21,18 @@ public class GetMajorsListQueryHandler : IRequestHandler<GetMajorsListQuery, IEn
     {
         var majors = await _majorRepository.GetAllAsync(request.SearchTerm, cancellationToken);
         
-        return majors.Select(m => new MajorDto
-        {
-            MajorId = m.MajorId,
-            CampusId = m.CampusId,
-            MajorName = m.MajorName,
-            CampusName = m.Campus?.CampusName
+        return majors.Select(m => {
+            var firstCampus = m.CampusMajors.FirstOrDefault()?.Campus;
+            return new MajorDto
+            {
+                MajorId = m.MajorId,
+                MajorCode = m.MajorCode,
+                MajorName = m.MajorName,
+                Description = m.Description,
+                IsActive = m.IsActive,
+                CampusId = firstCampus?.CampusId ?? m.CampusMajors.FirstOrDefault()?.CampusId ?? 0,
+                CampusName = firstCampus?.CampusName
+            };
         });
     }
 }

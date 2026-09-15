@@ -21,20 +21,22 @@ public class MajorRepository : IMajorRepository
     public async Task<Major?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         return await _context.Majors
-            .Include(m => m.Campus)
+            .Include(m => m.CampusMajors)
+            .ThenInclude(cm => cm.Campus)
             .FirstOrDefaultAsync(m => m.MajorId == id, cancellationToken);
     }
 
     public async Task<IEnumerable<Major>> GetAllAsync(string? searchTerm = null, CancellationToken cancellationToken = default)
     {
         IQueryable<Major> query = _context.Majors
-            .Include(m => m.Campus)
+            .Include(m => m.CampusMajors)
+            .ThenInclude(cm => cm.Campus)
             .AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var term = searchTerm.Trim().ToLower();
-            query = query.Where(m => m.MajorName.ToLower().Contains(term));
+            query = query.Where(m => m.MajorName.ToLower().Contains(term) || m.MajorCode.ToLower().Contains(term));
         }
 
         return await query.OrderBy(m => m.MajorId).ToListAsync(cancellationToken);
@@ -48,11 +50,13 @@ public class MajorRepository : IMajorRepository
     public async Task<bool> IsNameUniqueAsync(string majorName, int campusId, int? excludeMajorId = null, CancellationToken cancellationToken = default)
     {
         var normalizedName = majorName.Trim().ToLower();
-        var query = _context.Majors.Where(m => m.CampusId == campusId && m.MajorName.ToLower() == normalizedName);
+        var query = _context.CampusMajors
+            .Include(cm => cm.Major)
+            .Where(cm => cm.CampusId == campusId && cm.Major!.MajorName.ToLower() == normalizedName);
 
         if (excludeMajorId.HasValue)
         {
-            query = query.Where(m => m.MajorId != excludeMajorId.Value);
+            query = query.Where(cm => cm.MajorId != excludeMajorId.Value);
         }
 
         return !await query.AnyAsync(cancellationToken);
@@ -60,7 +64,7 @@ public class MajorRepository : IMajorRepository
 
     public async Task<bool> IsInUseAsync(int majorId, CancellationToken cancellationToken = default)
     {
-        return await _context.CourseNodes.AnyAsync(c => c.MajorId == majorId, cancellationToken);
+        return await _context.MajorCourses.AnyAsync(c => c.MajorId == majorId, cancellationToken);
     }
 
     public async Task AddAsync(Major major, CancellationToken cancellationToken = default)

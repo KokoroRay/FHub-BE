@@ -91,33 +91,33 @@ public class GetUserAccountDetailQueryHandler : IRequestHandler<GetUserAccountDe
 
         // 4. Query reports against this user
         var reports = await _context.Reports
-            .Where(r => r.ReportedUserId == request.UserId)
+            .Where(r => r.TargetType == "User" && r.TargetId == request.UserId)
             .OrderByDescending(r => r.CreatedAt)
             .Take(20)
             .Select(r => new ReportSummaryDto
             {
                 ReportId = r.ReportId,
                 ReporterId = r.ReporterId,
-                ContentType = r.ContentType,
-                ContentId = r.ContentId,
-                Reason = r.Reason,
+                ContentType = r.TargetType,
+                ContentId = r.TargetId,
+                Reason = r.ReasonCategory,
                 Status = r.Status,
                 CreatedAt = r.CreatedAt
             }).ToListAsync(cancellationToken);
 
-        var reportsCount = await _context.Reports.CountAsync(r => r.ReportedUserId == request.UserId, cancellationToken);
+        var reportsCount = await _context.Reports.CountAsync(r => r.TargetType == "User" && r.TargetId == request.UserId, cancellationToken);
 
         // 5. Query moderation records
-        var reportIds = reports.Select(r => r.ReportId).ToList();
+        var reportIds = reports.Select(r => (int?)r.ReportId).ToList();
         var moderationRecords = await _context.ModerationRecords
-            .Where(m => reportIds.Contains(m.ReportId))
+            .Where(m => (m.TargetType == "User" && m.TargetId == request.UserId) || m.Reports.Any(r => reportIds.Contains(r.ReportId)))
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new ModerationRecordDto
             {
                 ModerationRecordId = m.ModerationRecordId,
-                ReportId = m.ReportId,
+                ReportId = m.Reports.Select(r => r.ReportId).FirstOrDefault(),
                 ModeratorId = m.ModeratorId,
-                Action = m.Action,
+                Action = m.ActionTaken,
                 Reason = m.Reason,
                 CreatedAt = m.CreatedAt
             }).ToListAsync(cancellationToken);

@@ -69,6 +69,6 @@ public class CampusRepository : ICampusRepository
 
     public async Task<bool> IsInUseAsync(int campusId, CancellationToken cancellationToken = default)
     {
-        return await _context.Majors.AnyAsync(m => m.CampusId == campusId, cancellationToken);
+        return await _context.CampusMajors.AnyAsync(cm => cm.CampusId == campusId, cancellationToken);
     }
 }

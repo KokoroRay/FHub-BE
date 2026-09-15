@@ -39,9 +39,7 @@ public class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, RoleD
         var role = new Role
         {
             RoleName = trimmedName,
-            Description = req.Description?.Trim(),
-            IsSystemRole = false,
-            CreatedAt = DateTime.UtcNow
+            Description = req.Description?.Trim()
         };
 
         var attachedPolicies = new List<Policy>();
@@ -80,9 +78,6 @@ public class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, RoleD
             RoleId = role.RoleId,
             RoleName = role.RoleName,
             Description = role.Description,
-            IsSystemRole = role.IsSystemRole,
-            CreatedAt = role.CreatedAt,
-            UpdatedAt = role.UpdatedAt,
             PoliciesCount = role.RolePolicies.Count,
             UsersCount = 0,
             Policies = attachedPolicies.Select(p => new PolicyDto
@@ -90,8 +85,8 @@ public class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, RoleD
                 PolicyId = p.PolicyId,
                 PolicyName = p.PolicyName,
                 Description = p.Description,
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt
+                AttachedRolesCount = p.RolePolicies.Count,
+                AttachedUsersCount = p.UserPolicies.Count
             }).ToList()
         };
     }

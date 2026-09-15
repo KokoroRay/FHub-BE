@@ -14,7 +14,6 @@ public class UserTests
         var user = new User
         {
             UserId = 1,
-            RoleId = 2,
             Email = "student@fpt.edu.vn",
             FullName = "Nguyen Van A",
             EmailVerified = true,
@@ -23,7 +22,6 @@ public class UserTests
 
         // Assert
         user.UserId.Should().Be(1);
-        user.RoleId.Should().Be(2);
         user.Email.Should().Be("student@fpt.edu.vn");
         user.FullName.Should().Be("Nguyen Van A");
         user.EmailVerified.Should().BeTrue();

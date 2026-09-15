@@ -60,12 +60,6 @@ public class AttachRoleToUserCommandHandler : IRequestHandler<AttachRoleToUserCo
             AssignedAt = DateTime.UtcNow
         };
 
-        // If user's primary RoleId is empty/default or not set, sync primary RoleId
-        if (user.RoleId == 0)
-        {
-            user.RoleId = role.RoleId;
-        }
-
         await _context.UserRoles.AddAsync(userRole, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
 

@@ -4,5 +4,7 @@ namespace Identity.Domain.Exceptions;
 
 public class InvalidCredentialException : Exception
 {
-    public InvalidCredentialException() : base("Invalid credentials provided.") {}
+    public InvalidCredentialException(string message = "Invalid email or password.") : base(message)
+    {
+    }
 }

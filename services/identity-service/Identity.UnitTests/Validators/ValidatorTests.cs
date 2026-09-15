@@ -78,4 +78,19 @@ public class ValidatorTests
 
         result.IsValid.Should().Be(expectedIsValid);
     }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("ro", false)]
+    [InlineData("Valid_Role-Name", true)]
+    [InlineData("Role with space", false)]
+    public void UpdateRoleValidator_ValidationRules(string name, bool expectedIsValid)
+    {
+        var validator = new UpdateRoleValidator();
+        var request = new UpdateRoleRequest { RoleName = name, Description = "Updated description" };
+
+        var result = validator.Validate(request);
+
+        result.IsValid.Should().Be(expectedIsValid);
+    }
 }

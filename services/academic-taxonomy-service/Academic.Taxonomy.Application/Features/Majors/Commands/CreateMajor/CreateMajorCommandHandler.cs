@@ -33,19 +33,36 @@ public class CreateMajorCommandHandler : IRequestHandler<CreateMajorCommand, Maj
             throw new MajorAlreadyExistsException(request.Dto.MajorName, request.Dto.CampusId);
         }
 
+        var code = !string.IsNullOrWhiteSpace(request.Dto.MajorCode)
+            ? request.Dto.MajorCode.Trim()
+            : request.Dto.MajorName.Trim().ToUpper().Replace(" ", "_");
+
+        if (code.Length > 20) code = code.Substring(0, 20);
+
         var major = new Major
         {
-            CampusId = request.Dto.CampusId,
-            MajorName = request.Dto.MajorName
+            MajorCode = code,
+            MajorName = request.Dto.MajorName.Trim(),
+            Description = request.Dto.Description
         };
+
+        major.CampusMajors.Add(new CampusMajor
+        {
+            CampusId = request.Dto.CampusId,
+            Major = major,
+            IsActive = true
+        });
 
         await _majorRepository.AddAsync(major, cancellationToken);
 
         return new MajorDto
         {
             MajorId = major.MajorId,
-            CampusId = major.CampusId,
+            MajorCode = major.MajorCode,
             MajorName = major.MajorName,
+            Description = major.Description,
+            IsActive = major.IsActive,
+            CampusId = request.Dto.CampusId,
             CampusName = campus.CampusName
         };
     }

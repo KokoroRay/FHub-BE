@@ -37,8 +37,6 @@ public class GetRolePoliciesQueryHandler : IRequestHandler<GetRolePoliciesQuery,
                 PolicyId = rp.Policy!.PolicyId,
                 PolicyName = rp.Policy.PolicyName,
                 Description = rp.Policy.Description,
-                CreatedAt = rp.Policy.CreatedAt,
-                UpdatedAt = rp.Policy.UpdatedAt,
                 AttachedRolesCount = rp.Policy.RolePolicies.Count,
                 AttachedUsersCount = rp.Policy.UserPolicies.Count
             })
