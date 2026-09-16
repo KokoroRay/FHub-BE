@@ -1,6 +1,17 @@
 package domain
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+var (
+	ErrBadgeNotFound   = errors.New("badge not found")
+	ErrBadgeCodeExists = errors.New("badge code already exists")
+	ErrBadgeNameExists = errors.New("badge name already exists")
+	ErrBadgeInUse      = errors.New("badge is currently assigned to users and cannot be deleted")
+	ErrInvalidInput    = errors.New("invalid request payload")
+)
 
 type Badge struct {
 	BadgeID        int       `json:"badge_id" gorm:"primaryKey;autoIncrement;column:badgeid"`
@@ -16,3 +27,22 @@ type Badge struct {
 func (Badge) TableName() string {
 	return "interaction_badge"
 }
+
+type CreateBadgeRequest struct {
+	BadgeCode      string `json:"badge_code"`
+	BadgeName      string `json:"badge_name"`
+	Description    string `json:"description"`
+	IconURL        string `json:"icon_url"`
+	PointThreshold int    `json:"point_threshold"`
+	IsActive       *bool  `json:"is_active"`
+}
+
+type UpdateBadgeRequest struct {
+	BadgeCode      string `json:"badge_code"`
+	BadgeName      string `json:"badge_name"`
+	Description    string `json:"description"`
+	IconURL        string `json:"icon_url"`
+	PointThreshold int    `json:"point_threshold"`
+	IsActive       *bool  `json:"is_active"`
+}
+
