@@ -21,10 +21,11 @@ public class ContentDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("content_service");
 
         modelBuilder.Entity<CourseContent>(entity =>
         {
-            entity.ToTable("content_coursecontent");
+            entity.ToTable("Content_CourseContent");
             entity.HasKey(e => e.CourseContentId);
             entity.HasIndex(e => e.CourseNodeId).IsUnique();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -32,7 +33,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<Question>(entity =>
         {
-            entity.ToTable("content_question");
+            entity.ToTable("Content_Question");
             entity.HasKey(e => e.QuestionId);
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Content).IsRequired();
@@ -46,7 +47,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<Comment>(entity =>
         {
-            entity.ToTable("content_comment");
+            entity.ToTable("Content_Comment");
             entity.HasKey(e => e.CommentId);
             entity.Property(e => e.Content).IsRequired();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -66,7 +67,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<Answer>(entity =>
         {
-            entity.ToTable("content_answer");
+            entity.ToTable("Content_Answer");
             entity.HasKey(e => e.AnswerId);
             entity.Property(e => e.Content).IsRequired();
             entity.Property(e => e.IsAccepted).HasDefaultValue(false);
@@ -80,7 +81,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<CourseEvaluation>(entity =>
         {
-            entity.ToTable("content_courseevaluation");
+            entity.ToTable("Content_CourseEvaluation");
             entity.HasKey(e => e.CourseEvaluationId);
             entity.HasIndex(e => new { e.CourseContentId, e.EvaluatorId }).IsUnique();
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -93,7 +94,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<Workflow>(entity =>
         {
-            entity.ToTable("content_workflow");
+            entity.ToTable("Content_Workflow");
             entity.HasKey(e => e.WorkflowId);
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Content).IsRequired();
@@ -107,7 +108,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<StudyMaterial>(entity =>
         {
-            entity.ToTable("content_studymaterial");
+            entity.ToTable("Content_StudyMaterial");
             entity.HasKey(e => e.StudyMaterialId);
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.MaterialType).HasMaxLength(30).IsRequired();
@@ -122,7 +123,7 @@ public class ContentDbContext : DbContext
 
         modelBuilder.Entity<Article>(entity =>
         {
-            entity.ToTable("content_article");
+            entity.ToTable("Content_Article");
             entity.HasKey(e => e.ArticleId);
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Content).IsRequired();
