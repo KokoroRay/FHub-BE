@@ -1,0 +1,148 @@
+{
+	"info": {
+		"_postman_id": "8f3b2a1c-99d4-4e2b-b6c8-interaction-badge-v1",
+		"name": "FHub Interaction Service - Badge Management API",
+		"description": "Postman Collection for testing Badge Management APIs in Interaction Service (Admin actor)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Create Badge Rule",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_code\": \"GOLD_STAR\",\n  \"badge_name\": \"Gold Star Contributor\",\n  \"description\": \"Awarded to users with outstanding community contributions\",\n  \"icon_url\": \"https://cdn.fhub.com/badges/gold-star.png\",\n  \"point_threshold\": 500,\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/admin/badges",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					]
+				},
+				"description": "Create a new Badge rule (Admin only). Returns 201 Created."
+			},
+			"response": []
+		},
+		{
+			"name": "2. View Badges List",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/admin/badges?search=Gold&is_active=true",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					],
+					"query": [
+						{
+							"key": "search",
+							"value": "Gold"
+						},
+						{
+							"key": "is_active",
+							"value": "true"
+						}
+					]
+				},
+				"description": "Get all badge rules with optional search keyword and active filter."
+			},
+			"response": []
+		},
+		{
+			"name": "3. View Badge By ID",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/admin/badges/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				},
+				"description": "Get detailed badge rule by ID. Returns 200 OK or 404 Not Found."
+			},
+			"response": []
+		},
+		{
+			"name": "4. Update Badge Rule",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_code\": \"GOLD_STAR_V2\",\n  \"badge_name\": \"Super Gold Star Contributor\",\n  \"description\": \"Updated description for gold star contributors\",\n  \"icon_url\": \"https://cdn.fhub.com/badges/gold-star-v2.png\",\n  \"point_threshold\": 600,\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/admin/badges/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				},
+				"description": "Update an existing badge rule. Returns 200 OK or 409 Conflict."
+			},
+			"response": []
+		},
+		{
+			"name": "5. Delete Badge Rule",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/admin/badges/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				},
+				"description": "Delete a badge rule by ID. Returns 204 No Content, 404 Not Found, or 409 Conflict if assigned to users."
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8084",
+			"type": "string"
+		}
+	]
+}
