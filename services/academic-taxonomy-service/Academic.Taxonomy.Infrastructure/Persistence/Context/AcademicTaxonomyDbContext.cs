@@ -20,11 +20,12 @@ public class AcademicTaxonomyDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("academic_service");
 
         // Ánh xạ Campus → bảng Academic_Campus (schema public, theo DB script mới)
         modelBuilder.Entity<Campus>(entity =>
         {
-            entity.ToTable("academic_campus");
+            entity.ToTable("Academic_Campus");
             entity.HasKey(e => e.CampusId);
             entity.HasIndex(e => e.CampusCode).IsUnique();
             entity.Property(e => e.CampusCode).HasMaxLength(20).IsRequired();
@@ -36,7 +37,7 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<Major>(entity =>
         {
-            entity.ToTable("academic_major");
+            entity.ToTable("Academic_Major");
             entity.HasKey(e => e.MajorId);
             entity.HasIndex(e => e.MajorCode).IsUnique();
             entity.Property(e => e.MajorCode).HasMaxLength(20).IsRequired();
@@ -48,7 +49,7 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<CampusMajor>(entity =>
         {
-            entity.ToTable("academic_campusmajors");
+            entity.ToTable("Academic_CampusMajors");
             entity.HasKey(e => e.CampusMajorId);
             entity.HasIndex(e => new { e.CampusId, e.MajorId }).IsUnique();
             entity.Property(e => e.IsActive).HasDefaultValue(true);
@@ -67,7 +68,7 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<CourseNode>(entity =>
         {
-            entity.ToTable("academic_coursenode");
+            entity.ToTable("Academic_CourseNode");
             entity.HasKey(e => e.CourseNodeId);
             entity.HasIndex(e => e.CourseCode).IsUnique();
             entity.Property(e => e.CourseCode).HasMaxLength(20).IsRequired();
@@ -80,7 +81,7 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<MajorCourse>(entity =>
         {
-            entity.ToTable("academic_majorcourses");
+            entity.ToTable("Academic_MajorCourses");
             entity.HasKey(e => e.MajorCourseId);
             entity.HasIndex(e => new { e.MajorId, e.CourseNodeId }).IsUnique();
             entity.Property(e => e.IsCompulsory).HasDefaultValue(true);
@@ -101,7 +102,7 @@ public class AcademicTaxonomyDbContext : DbContext
         // Ánh xạ Topic → bảng Academic_Topic
         modelBuilder.Entity<Topic>(entity =>
         {
-            entity.ToTable("academic_topic");
+            entity.ToTable("Academic_Topic");
             entity.HasKey(e => e.TopicId);
             entity.HasIndex(e => e.TopicCode).IsUnique();
             entity.HasIndex(e => e.TopicName).IsUnique();
@@ -114,7 +115,7 @@ public class AcademicTaxonomyDbContext : DbContext
 
         modelBuilder.Entity<CourseTopic>(entity =>
         {
-            entity.ToTable("academic_coursetopics");
+            entity.ToTable("Academic_CourseTopics");
             entity.HasKey(e => e.CourseTopicId);
             entity.HasIndex(e => new { e.CourseNodeId, e.TopicId }).IsUnique();
             entity.Property(e => e.IsCore).HasDefaultValue(true);

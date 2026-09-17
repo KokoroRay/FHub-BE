@@ -10,8 +10,8 @@ services:
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
-      POSTGRES_DB: ${POSTGRES_DB:-fhub_db}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
@@ -56,7 +56,7 @@ services:
       - "5111:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,7 +75,7 @@ services:
       - "5267:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_profile;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_profile;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,7 +94,7 @@ services:
       - "5255:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_taxonomy;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_taxonomy;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,7 +113,7 @@ services:
       - "5121:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_content;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_content;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -132,7 +132,7 @@ services:
       - "5249:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_governance;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_governance;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -157,7 +157,7 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=interaction_service
     depends_on:
@@ -181,7 +181,7 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=communication_service
     depends_on:
@@ -205,7 +205,7 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=feed_service
     depends_on:
@@ -229,7 +229,7 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=marketplace_service
     depends_on:
@@ -253,7 +253,7 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=storage_service
     depends_on:
