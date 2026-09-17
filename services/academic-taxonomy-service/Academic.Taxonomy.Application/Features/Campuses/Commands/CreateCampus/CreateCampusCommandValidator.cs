@@ -3,26 +3,37 @@ using FluentValidation;
 namespace Academic.Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
 
 /// <summary>
-/// Validates CreateCampusCommand input before reaching the handler.
-/// Rules aligned with Academic_Campus DB schema constraints.
+/// Validates CreateCampusCommand input trước khi đến Handler.
+/// Áp dụng các ràng buộc đúng với DB schema và yêu cầu vận hành thực tế.
 /// </summary>
 public class CreateCampusCommandValidator : AbstractValidator<CreateCampusCommand>
 {
     public CreateCampusCommandValidator()
     {
-        // CampusCode: Bắt buộc, tối đa 20 ký tự (theo DB: VARCHAR(20) NOT NULL UNIQUE)
+        // CampusCode:
+        //   - Bắt buộc (NOT NULL UNIQUE trong DB)
+        //   - Tối đa 20 ký tự (VARCHAR(20))
+        //   - Chỉ chấp nhận chữ hoa A-Z, số 0-9 để đảm bảo nhất quán trong hệ thống
+        //     (Handler sẽ tự ToUpper() nhưng cần validate format trước khi trim)
         RuleFor(x => x.CampusCode)
             .NotEmpty().WithMessage("Campus code is required.")
-            .MaximumLength(20).WithMessage("Campus code must not exceed 20 characters.");
+            .MaximumLength(20).WithMessage("Campus code must not exceed 20 characters.")
+            .Matches(@"^[A-Za-z0-9]+$").WithMessage("Campus code must contain only letters and digits (no spaces or special characters).");
 
-        // CampusName: Bắt buộc, tối đa 150 ký tự (theo DB: VARCHAR(150) NOT NULL)
+        // CampusName:
+        //   - Bắt buộc (NOT NULL trong DB)
+        //   - Tối đa 150 ký tự (VARCHAR(150))
+        //   - Không chấp nhận chuỗi chỉ toàn khoảng trắng
         RuleFor(x => x.CampusName)
             .NotEmpty().WithMessage("Campus name is required.")
-            .MaximumLength(150).WithMessage("Campus name must not exceed 150 characters.");
+            .MaximumLength(150).WithMessage("Campus name must not exceed 150 characters.")
+            .Must(name => !string.IsNullOrWhiteSpace(name)).WithMessage("Campus name must not be whitespace only.");
 
-        // Address: Không bắt buộc nhưng tối đa 300 ký tự nếu có (theo DB: VARCHAR(300) NULL)
+        // Address:
+        //   - Không bắt buộc (NULL trong DB)
+        //   - Tối đa 300 ký tự (VARCHAR(300)) nếu được cung cấp
         RuleFor(x => x.Address)
             .MaximumLength(300).WithMessage("Address must not exceed 300 characters.")
-            .When(x => x.Address != null);
+            .When(x => !string.IsNullOrEmpty(x.Address));
     }
 }
