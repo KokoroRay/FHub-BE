@@ -3,8 +3,13 @@ using System.Collections.Generic;
 
 namespace Academic.Taxonomy.Domain.Entities;
 
+/// <summary>
+/// Đại diện cho một Cơ sở (Campus) trong hệ thống học thuật.
+/// Ánh xạ tới bảng Academic_Campus trong PostgreSQL.
+/// </summary>
 public class Campus
 {
+    /// <summary>Khóa chính, tự động tăng.</summary>
     public int CampusId { get; set; }
     public string CampusCode { get; set; } = string.Empty;
     public string CampusName { get; set; } = string.Empty;

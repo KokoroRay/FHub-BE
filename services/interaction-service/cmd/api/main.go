@@ -15,7 +15,6 @@ import (
 	"github.com/fhub/interaction-service/internal/config"
 	"github.com/fhub/interaction-service/internal/core/services"
 	"github.com/fhub/interaction-service/pkg/logger"
-
 )
 
 func main() {
@@ -44,7 +43,6 @@ func main() {
 	}
 
 	router := handlers.SetupRouter(badgeHandler)
-
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,

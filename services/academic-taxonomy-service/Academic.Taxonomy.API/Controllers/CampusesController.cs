@@ -35,7 +35,7 @@ public class CampusesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CampusDto>> Create([FromBody] CreateCampusDto dto, CancellationToken cancellationToken)
     {
-        var command = new CreateCampusCommand(dto.CampusName);
+        var command = new CreateCampusCommand(dto.CampusCode, dto.CampusName, dto.Address);
         var result = await _mediator.Send(command, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = result.CampusId }, result);
     }
@@ -75,7 +75,7 @@ public class CampusesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CampusDto>> Update(int id, [FromBody] UpdateCampusDto dto, CancellationToken cancellationToken)
     {
-        var command = new UpdateCampusCommand(id, dto.CampusName);
+        var command = new UpdateCampusCommand(id, dto.CampusCode, dto.CampusName, dto.Address, dto.IsActive);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(result);
     }

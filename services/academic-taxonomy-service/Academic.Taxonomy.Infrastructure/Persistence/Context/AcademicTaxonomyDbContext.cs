@@ -22,6 +22,7 @@ public class AcademicTaxonomyDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("academic_service");
 
+        // Ánh xạ Campus → bảng Academic_Campus (schema public, theo DB script mới)
         modelBuilder.Entity<Campus>(entity =>
         {
             entity.ToTable("Academic_Campus");
@@ -98,6 +99,7 @@ public class AcademicTaxonomyDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        // Ánh xạ Topic → bảng Academic_Topic
         modelBuilder.Entity<Topic>(entity =>
         {
             entity.ToTable("Academic_Topic");

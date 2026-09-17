@@ -77,7 +77,10 @@ public class GlobalExceptionMiddleware
                 {
                     status = (int)statusCode,
                     title = "Conflict",
-                    detail = conflictEx.Message
+                    detail = conflictEx.Message,
+                    // Trả về field và value bị trùng để client hiển thị lỗi chính xác cho người dùng
+                    field = conflictEx.FieldName,
+                    value = conflictEx.Value
                 };
                 break;
 

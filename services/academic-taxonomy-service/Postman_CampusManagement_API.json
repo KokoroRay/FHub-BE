@@ -1,0 +1,560 @@
+{
+  "info": {
+    "_postman_id": "campus-management-collection-v2",
+    "name": "Academic Taxonomy — Campus Management (Admin)",
+    "description": "Tất cả API cho chức năng Campus Management của Admin.\nBase URL: http://localhost:5000\nRequires Header: Authorization: Bearer <JWT_TOKEN_ADMIN>",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "adminToken", "value": "YOUR_ADMIN_JWT_TOKEN_HERE", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Campus Management",
+      "item": [
+
+        {
+          "name": "1. Create Campus — Happy Path",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTHCM\",\n  \"campusName\": \"FPT Ho Chi Minh\",\n  \"address\": \"Lô E2a-7, Đường D1, Khu Công nghệ cao, TP.HCM\"\n}"
+            }
+          },
+          "_postman_previewlanguage": "json",
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Body has campusId', () => { const b = pm.response.json(); pm.expect(b.campusId).to.be.a('number').and.above(0); });",
+                  "pm.test('CampusCode is uppercase', () => pm.expect(pm.response.json().campusCode).to.equal('FPTHCM'));",
+                  "pm.test('IsActive is true', () => pm.expect(pm.response.json().isActive).to.be.true);",
+                  "pm.test('CreatedAt is set', () => pm.expect(pm.response.json().createdAt).to.be.a('string'));",
+                  "pm.collectionVariables.set('campusId', pm.response.json().campusId);"
+                ]
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "2. Create Campus — With Lowercase Code (Auto Uppercase)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"fpthn\",\n  \"campusName\": \"FPT Ha Noi\",\n  \"address\": \"Khu Công nghệ cao Hòa Lạc, Hà Nội\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('CampusCode auto uppercased to FPTHN', () => pm.expect(pm.response.json().campusCode).to.equal('FPTHN'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "3. Create Campus — No Address (Null OK)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTDN\",\n  \"campusName\": \"FPT Da Nang\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Address is null when not provided', () => pm.expect(pm.response.json().address).to.be.null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "4. Create Campus — 400 Missing CampusCode",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"\",\n  \"campusName\": \"FPT Can Tho\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Has validation errors', () => { const b = pm.response.json(); pm.expect(b.errors).to.have.property('CampusCode'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "5. Create Campus — 400 Invalid CampusCode Format (Special Chars)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPT-HCM\",\n  \"campusName\": \"FPT HCM Invalid\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('CampusCode format error', () => { const b = pm.response.json(); pm.expect(b.errors.CampusCode[0]).to.include('letters and digits'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "6. Create Campus — 409 Duplicate CampusCode",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTHCM\",\n  \"campusName\": \"FPT HCM Duplicate\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Field is code', () => pm.expect(pm.response.json().field).to.equal('code'));",
+                  "pm.test('Value is FPTHCM', () => pm.expect(pm.response.json().value).to.equal('FPTHCM'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "7. Create Campus — 409 Duplicate CampusName",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTHCM99\",\n  \"campusName\": \"FPT Ho Chi Minh\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Field is name', () => pm.expect(pm.response.json().field).to.equal('name'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "8. View Campuses List — All",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Response is an array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.test('Each campus has required fields', () => { const list = pm.response.json(); if (list.length > 0) { pm.expect(list[0]).to.have.all.keys('campusId', 'campusCode', 'campusName', 'isActive', 'createdAt'); } });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "9. View Campuses List — Search by Name",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses?searchTerm=HCM",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses"],
+              "query": [{ "key": "searchTerm", "value": "HCM" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Only campuses matching HCM returned', () => { const list = pm.response.json(); list.forEach(c => pm.expect(c.campusCode + c.campusName).to.include('HCM', { ignoreCase: true })); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "10. View Campus Detail — Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses", "{{campusId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('CampusId matches', () => pm.expect(pm.response.json().campusId).to.equal(parseInt(pm.collectionVariables.get('campusId'))));",
+                  "pm.test('Has all fields', () => { const b = pm.response.json(); pm.expect(b).to.have.all.keys('campusId', 'campusCode', 'campusName', 'address', 'isActive', 'createdAt', 'updatedAt'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "11. View Campus Detail — 404 Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses/999999", "host": ["{{baseUrl}}"], "path": ["api", "campuses", "999999"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Has detail message', () => pm.expect(pm.response.json().detail).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "12. Update Campus — Happy Path",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses", "{{campusId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTHCM\",\n  \"campusName\": \"FPT TP Ho Chi Minh (Updated)\",\n  \"address\": \"Lô E2a-7, D1, Khu Công nghệ cao, TP.HCM — Đã cập nhật\",\n  \"isActive\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('CampusName updated', () => pm.expect(pm.response.json().campusName).to.include('Updated'));",
+                  "pm.test('UpdatedAt is set', () => pm.expect(pm.response.json().updatedAt).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "13. Update Campus — Deactivate (IsActive false)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses", "{{campusId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTHCM\",\n  \"campusName\": \"FPT TP Ho Chi Minh\",\n  \"address\": null,\n  \"isActive\": false\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('IsActive is false (deactivated)', () => pm.expect(pm.response.json().isActive).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "14. Update Campus — 404 Not Found",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses/999999", "host": ["{{baseUrl}}"], "path": ["api", "campuses", "999999"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"NOTEXIST\",\n  \"campusName\": \"Not Exist Campus\",\n  \"isActive\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "15. Update Campus — 409 Code Conflict With Other Campus",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses", "{{campusId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campusCode\": \"FPTHN\",\n  \"campusName\": \"FPT TP Ho Chi Minh\",\n  \"isActive\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Field is code', () => pm.expect(pm.response.json().field).to.equal('code'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "16. Delete Campus — Happy Path",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses", "{{campusId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));",
+                  "pm.test('Empty body on delete', () => pm.expect(pm.response.text()).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "17. Delete Campus — 404 Not Found",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses/999999", "host": ["{{baseUrl}}"], "path": ["api", "campuses", "999999"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "18. Delete Campus — 409 Campus In Use (Has Majors)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+              "host": ["{{baseUrl}}"], "path": ["api", "campuses", "{{campusId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409 Conflict (in use)', () => pm.response.to.have.status(409));",
+                  "pm.test('Has detail message about in use', () => pm.expect(pm.response.json().detail).to.include('referenced'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "19. Access Without Auth Token — 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 Unauthorized (no token)', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+
+        {
+          "name": "20. Access With Non-Admin Role — 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer YOUR_STUDENT_OR_STAFF_TOKEN" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/campuses", "host": ["{{baseUrl}}"], "path": ["api", "campuses"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 403 Forbidden (non-admin role)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
@@ -9,6 +10,10 @@ using MediatR;
 
 namespace Academic.Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
 
+/// <summary>
+/// Handler xử lý logic nghiệp vụ tạo mới Campus.
+/// Thực thi theo thứ tự: Validate format (FluentValidation) → Check trùng Code → Check trùng Name → Persist → Return DTO.
+/// </summary>
 public class CreateCampusCommandHandler : IRequestHandler<CreateCampusCommand, CampusDto>
 {
     private readonly ICampusRepository _campusRepository;
@@ -21,28 +26,52 @@ public class CreateCampusCommandHandler : IRequestHandler<CreateCampusCommand, C
     }
 
     /// <summary>
-    /// Xử lý logic tạo mới một Campus (Cơ sở)
+    /// Xử lý logic tạo mới Campus.
+    /// Thực hiện:
+    ///   1. Normalize dữ liệu đầu vào (Trim + ToUpper cho code)
+    ///   2. Kiểm tra trùng CampusCode (unique constraint DB)
+    ///   3. Kiểm tra trùng CampusName (unique constraint logic)
+    ///   4. Tạo Entity và persist xuống DB
+    ///   5. Map Entity → DTO và trả về
     /// </summary>
     public async Task<CampusDto> Handle(CreateCampusCommand request, CancellationToken cancellationToken)
     {
-        // 1. Kiểm tra xem Campus với tên này đã tồn tại trong Database chưa
-        var existingCampus = await _campusRepository.GetByNameAsync(request.CampusName.Trim(), cancellationToken);
-        if (existingCampus != null)
+        // Normalize: trim whitespace, CampusCode luôn uppercase để nhất quán
+        var normalizedCode = request.CampusCode.Trim().ToUpperInvariant();
+        var normalizedName = request.CampusName.Trim();
+
+        // 1. Kiểm tra CampusCode đã tồn tại chưa
+        //    → Lỗi 409 Conflict với message phân biệt rõ "code" bị trùng
+        var existingByCode = await _campusRepository.GetByCodeAsync(normalizedCode, cancellationToken);
+        if (existingByCode != null)
         {
-            // Nếu đã tồn tại, ném ra ngoại lệ (GlobalExceptionMiddleware sẽ bắt và trả về lỗi 409 Conflict)
-            throw new CampusAlreadyExistsException(request.CampusName.Trim());
+            throw new CampusAlreadyExistsException("code", normalizedCode);
         }
 
-        // 2. Tạo đối tượng Campus mới từ dữ liệu người dùng gửi lên
+        // 2. Kiểm tra CampusName đã tồn tại chưa
+        //    → Lỗi 409 Conflict với message phân biệt rõ "name" bị trùng
+        var existingByName = await _campusRepository.GetByNameAsync(normalizedName, cancellationToken);
+        if (existingByName != null)
+        {
+            throw new CampusAlreadyExistsException("name", normalizedName);
+        }
+
+        // 3. Tạo entity mới với các giá trị hợp lệ đã được normalize
+        //    - IsActive = true: campus mới luôn ở trạng thái hoạt động
+        //    - CreatedAt: lấy UTC time tại thời điểm tạo (không phụ thuộc vào DB default)
         var campus = new Campus
         {
-            CampusName = request.CampusName.Trim()
+            CampusCode = normalizedCode,
+            CampusName = normalizedName,
+            Address    = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
+            IsActive   = true,
+            CreatedAt  = DateTime.UtcNow
         };
 
-        // 3. Lưu vào Database
+        // 4. Persist vào Database
         await _campusRepository.AddAsync(campus, cancellationToken);
-        
-        // 4. Chuyển đổi (Map) đối tượng Campus thành DTO để trả về cho người dùng (ẩn đi các trường không cần thiết nếu có)
+
+        // 5. Map Entity → DTO trả về cho client (không expose internal entity)
         return _mapper.Map<CampusDto>(campus);
     }
 }

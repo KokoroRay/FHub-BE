@@ -23,4 +23,3 @@ func SetupRouter(badgeHandler *BadgeHandler) http.Handler {
 
 	return mux
 }
-
