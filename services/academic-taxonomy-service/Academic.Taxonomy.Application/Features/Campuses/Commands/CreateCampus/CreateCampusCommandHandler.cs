@@ -21,28 +21,44 @@ public class CreateCampusCommandHandler : IRequestHandler<CreateCampusCommand, C
     }
 
     /// <summary>
-    /// Xử lý logic tạo mới một Campus (Cơ sở)
+    /// Xử lý logic tạo mới một Campus (Cơ sở).
+    /// Kiểm tra trùng lặp CampusCode và CampusName trước khi lưu vào DB.
     /// </summary>
     public async Task<CampusDto> Handle(CreateCampusCommand request, CancellationToken cancellationToken)
     {
-        // 1. Kiểm tra xem Campus với tên này đã tồn tại trong Database chưa
-        var existingCampus = await _campusRepository.GetByNameAsync(request.CampusName.Trim(), cancellationToken);
-        if (existingCampus != null)
+        var trimmedCode = request.CampusCode.Trim().ToUpper();
+        var trimmedName = request.CampusName.Trim();
+
+        // 1. Kiểm tra CampusCode đã tồn tại chưa (unique constraint)
+        var existingByCode = await _campusRepository.GetByCodeAsync(trimmedCode, cancellationToken);
+        if (existingByCode != null)
         {
-            // Nếu đã tồn tại, ném ra ngoại lệ (GlobalExceptionMiddleware sẽ bắt và trả về lỗi 409 Conflict)
-            throw new CampusAlreadyExistsException(request.CampusName.Trim());
+            // CampusCode trùng → ném lỗi 409 Conflict
+            throw new CampusAlreadyExistsException(trimmedCode);
         }
 
-        // 2. Tạo đối tượng Campus mới từ dữ liệu người dùng gửi lên
+        // 2. Kiểm tra CampusName đã tồn tại chưa (unique constraint)
+        var existingByName = await _campusRepository.GetByNameAsync(trimmedName, cancellationToken);
+        if (existingByName != null)
+        {
+            // CampusName trùng → ném lỗi 409 Conflict
+            throw new CampusAlreadyExistsException(trimmedName);
+        }
+
+        // 3. Tạo entity mới, CreatedAt được đặt bằng DateTime.UtcNow
         var campus = new Campus
         {
-            CampusName = request.CampusName.Trim()
+            CampusCode = trimmedCode,
+            CampusName = trimmedName,
+            Address = request.Address?.Trim(),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
 
-        // 3. Lưu vào Database
+        // 4. Lưu vào Database
         await _campusRepository.AddAsync(campus, cancellationToken);
-        
-        // 4. Chuyển đổi (Map) đối tượng Campus thành DTO để trả về cho người dùng (ẩn đi các trường không cần thiết nếu có)
+
+        // 5. Chuyển đổi Entity → DTO để trả về cho client
         return _mapper.Map<CampusDto>(campus);
     }
 }

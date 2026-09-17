@@ -27,7 +27,7 @@ public class GetCampusesListQueryHandlerTests
 
         _mapperMock
             .Setup(m => m.Map<IEnumerable<CampusDto>>(It.IsAny<IEnumerable<Campus>>()))
-            .Returns((IEnumerable<Campus> source) => source.Select(c => new CampusDto { CampusId = c.CampusId, CampusName = c.CampusName }));
+            .Returns((IEnumerable<Campus> source) => source.Select(c => new CampusDto { CampusId = c.CampusId, CampusCode = c.CampusCode, CampusName = c.CampusName }));
     }
 
     [Fact]
@@ -36,8 +36,8 @@ public class GetCampusesListQueryHandlerTests
         // Arrange
         var mockCampuses = new List<Campus>
         {
-            new Campus { CampusId = 1, CampusName = "FPT HCM" },
-            new Campus { CampusId = 2, CampusName = "FPT Ha Noi" }
+            new Campus { CampusId = 1, CampusCode = "FPTHCM", CampusName = "FPT HCM" },
+            new Campus { CampusId = 2, CampusCode = "FPTHN", CampusName = "FPT Ha Noi" }
         };
 
         _campusRepoMock
@@ -61,7 +61,7 @@ public class GetCampusesListQueryHandlerTests
         // Arrange
         var mockCampuses = new List<Campus>
         {
-            new Campus { CampusId = 1, CampusName = "FPT HCM" }
+            new Campus { CampusId = 1, CampusCode = "FPTHCM", CampusName = "FPT HCM" }
         };
 
         _campusRepoMock

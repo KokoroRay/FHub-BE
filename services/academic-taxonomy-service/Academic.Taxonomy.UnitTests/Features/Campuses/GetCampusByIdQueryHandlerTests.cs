@@ -26,14 +26,14 @@ public class GetCampusByIdQueryHandlerTests
 
         _mapperMock
             .Setup(m => m.Map<CampusDto>(It.IsAny<Campus>()))
-            .Returns((Campus c) => new CampusDto { CampusId = c.CampusId, CampusName = c.CampusName });
+            .Returns((Campus c) => new CampusDto { CampusId = c.CampusId, CampusCode = c.CampusCode, CampusName = c.CampusName, IsActive = c.IsActive });
     }
 
     [Fact]
     public async Task Handle_ShouldReturnCampusDto_WhenCampusExists()
     {
         // Arrange
-        var campus = new Campus { CampusId = 1, CampusName = "FPT Da Nang" };
+        var campus = new Campus { CampusId = 1, CampusCode = "FPTDN", CampusName = "FPT Da Nang", IsActive = true };
         _campusRepoMock
             .Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(campus);

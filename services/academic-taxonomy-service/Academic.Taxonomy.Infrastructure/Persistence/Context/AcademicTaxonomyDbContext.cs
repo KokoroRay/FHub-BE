@@ -17,50 +17,67 @@ public class AcademicTaxonomyDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.HasDefaultSchema("academic_service");
 
+        // Ánh xạ Campus → bảng Academic_Campus (schema public, theo DB script mới)
         modelBuilder.Entity<Campus>(entity =>
         {
-            entity.ToTable("campus", "academic_service");
+            entity.ToTable("Academic_Campus");
             entity.HasKey(e => e.CampusId);
-            entity.Property(e => e.CampusName).HasMaxLength(255).IsRequired();
+
+            entity.Property(e => e.CampusCode)
+                  .HasMaxLength(20)
+                  .IsRequired();
+
+            entity.HasIndex(e => e.CampusCode)
+                  .IsUnique()
+                  .HasDatabaseName("UQ_Academic_Campus_CampusCode");
+
+            entity.Property(e => e.CampusName)
+                  .HasMaxLength(150)
+                  .IsRequired();
+
+            entity.Property(e => e.Address)
+                  .HasMaxLength(300);
+
+            entity.Property(e => e.IsActive)
+                  .HasDefaultValue(true);
+
+            entity.Property(e => e.CreatedAt)
+                  .HasColumnType("timestamptz")
+                  .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Property(e => e.UpdatedAt)
+                  .HasColumnType("timestamptz");
         });
 
+        // Ánh xạ Major → bảng Academic_Major
         modelBuilder.Entity<Major>(entity =>
         {
-            entity.ToTable("major", "academic_service");
+            entity.ToTable("Academic_Major");
             entity.HasKey(e => e.MajorId);
-            entity.Property(e => e.MajorName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.MajorName).HasMaxLength(150).IsRequired();
 
             entity.HasOne(e => e.Campus)
                   .WithMany()
                   .HasForeignKey(e => e.CampusId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Ánh xạ Topic → bảng Academic_Topic
         modelBuilder.Entity<Topic>(entity =>
         {
-            entity.ToTable("topic", "academic_service");
+            entity.ToTable("Academic_Topic");
             entity.HasKey(e => e.TopicId);
-            entity.Property(e => e.TopicName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.TopicName).HasMaxLength(150).IsRequired();
         });
 
+        // Ánh xạ CourseNode → bảng Academic_CourseNode
         modelBuilder.Entity<CourseNode>(entity =>
         {
-            entity.ToTable("coursenode", "academic_service");
+            entity.ToTable("Academic_CourseNode");
             entity.HasKey(e => e.CourseNodeId);
-            entity.Property(e => e.CourseCode).HasMaxLength(50).IsRequired();
-            entity.Property(e => e.CourseName).HasMaxLength(255).IsRequired();
-
-            entity.HasOne(e => e.Topic)
-                  .WithMany()
-                  .HasForeignKey(e => e.TopicId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Major)
-                  .WithMany()
-                  .HasForeignKey(e => e.MajorId)
-                  .OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.CourseCode).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.CourseName).HasMaxLength(200).IsRequired();
         });
     }
 }

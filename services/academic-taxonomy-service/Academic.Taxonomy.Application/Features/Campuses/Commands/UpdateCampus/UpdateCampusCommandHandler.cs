@@ -20,35 +20,49 @@ public class UpdateCampusCommandHandler : IRequestHandler<UpdateCampusCommand, C
     }
 
     /// <summary>
-    /// Xử lý logic cập nhật thông tin một Campus đã có
+    /// Xử lý logic cập nhật thông tin một Campus đã có.
+    /// Kiểm tra tồn tại, kiểm tra trùng CampusCode và CampusName với campus khác trước khi lưu.
     /// </summary>
     public async Task<CampusDto> Handle(UpdateCampusCommand request, CancellationToken cancellationToken)
     {
-        // 1. Kiểm tra xem Campus với ID này có tồn tại trong DB không
+        // 1. Kiểm tra Campus với ID này có tồn tại trong DB không
         var campus = await _campusRepository.GetByIdAsync(request.CampusId, cancellationToken);
         if (campus == null)
         {
-            // Nếu không tìm thấy, ném ra ngoại lệ (trả về lỗi 404 Not Found)
+            // Campus không tồn tại → ném lỗi 404 Not Found
             throw new CampusNotFoundException(request.CampusId);
         }
 
+        var trimmedCode = request.CampusCode.Trim().ToUpper();
         var trimmedName = request.CampusName.Trim();
-        
-        // 2. Kiểm tra xem tên mới muốn đổi có bị trùng với một Campus KHÁC đang có trong DB không
-        var duplicate = await _campusRepository.GetByNameAsync(trimmedName, cancellationToken);
-        if (duplicate != null && duplicate.CampusId != request.CampusId)
+
+        // 2. Kiểm tra CampusCode mới có trùng với một Campus KHÁC không
+        var duplicateByCode = await _campusRepository.GetByCodeAsync(trimmedCode, cancellationToken);
+        if (duplicateByCode != null && duplicateByCode.CampusId != request.CampusId)
         {
-            // Nếu trùng tên với Campus khác, báo lỗi (409 Conflict)
+            // CampusCode đã được dùng bởi campus khác → 409 Conflict
+            throw new CampusAlreadyExistsException(trimmedCode);
+        }
+
+        // 3. Kiểm tra CampusName mới có trùng với một Campus KHÁC không
+        var duplicateByName = await _campusRepository.GetByNameAsync(trimmedName, cancellationToken);
+        if (duplicateByName != null && duplicateByName.CampusId != request.CampusId)
+        {
+            // CampusName đã được dùng bởi campus khác → 409 Conflict
             throw new CampusAlreadyExistsException(trimmedName);
         }
 
-        // 3. Cập nhật tên mới vào thực thể (Entity)
+        // 4. Cập nhật các trường dữ liệu của entity
+        campus.CampusCode = trimmedCode;
         campus.CampusName = trimmedName;
-        
-        // 4. Lưu thay đổi xuống Database
+        campus.Address = request.Address?.Trim();
+        campus.IsActive = request.IsActive;
+        campus.UpdatedAt = DateTime.UtcNow;
+
+        // 5. Lưu thay đổi xuống Database
         await _campusRepository.UpdateAsync(campus, cancellationToken);
 
-        // 5. Chuyển đổi và trả về DTO
+        // 6. Chuyển đổi Entity → DTO và trả về
         return _mapper.Map<CampusDto>(campus);
     }
 }
