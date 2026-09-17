@@ -21,10 +21,11 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("governance_service");
 
         modelBuilder.Entity<SupportTicket>(entity =>
         {
-            entity.ToTable("governance_supportticket");
+            entity.ToTable("Governance_SupportTicket");
             entity.HasKey(e => e.SupportTicketId);
             entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Description).IsRequired();
@@ -36,7 +37,7 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
 
         modelBuilder.Entity<TicketReply>(entity =>
         {
-            entity.ToTable("governance_ticketreply");
+            entity.ToTable("Governance_TicketReply");
             entity.HasKey(e => e.TicketReplyId);
             entity.Property(e => e.IsStaffReply).HasDefaultValue(false);
             entity.Property(e => e.Message).IsRequired();
@@ -50,7 +51,7 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
 
         modelBuilder.Entity<ModerationRecord>(entity =>
         {
-            entity.ToTable("governance_moderationrecord");
+            entity.ToTable("Governance_ModerationRecord");
             entity.HasKey(e => e.ModerationRecordId);
             entity.Property(e => e.TargetType).HasMaxLength(30).IsRequired();
             entity.Property(e => e.ActionTaken).HasMaxLength(50).IsRequired();
@@ -67,7 +68,7 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
 
         modelBuilder.Entity<Report>(entity =>
         {
-            entity.ToTable("governance_report");
+            entity.ToTable("Governance_Report");
             entity.HasKey(e => e.ReportId);
             entity.Property(e => e.TargetType).HasMaxLength(30).IsRequired();
             entity.Property(e => e.ReasonCategory).HasMaxLength(50).IsRequired();
@@ -85,7 +86,7 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
 
         modelBuilder.Entity<UserSanction>(entity =>
         {
-            entity.ToTable("governance_usersanction");
+            entity.ToTable("Governance_UserSanction");
             entity.HasKey(e => e.UserSanctionId);
             entity.Property(e => e.SanctionType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Reason).HasMaxLength(500).IsRequired();
@@ -101,7 +102,7 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
 
         modelBuilder.Entity<AccountVerificationRequest>(entity =>
         {
-            entity.ToTable("governance_accountverificationrequest");
+            entity.ToTable("Governance_AccountVerificationRequest");
             entity.HasKey(e => e.VerificationRequestId);
             entity.Property(e => e.TargetRole).HasMaxLength(50).IsRequired();
             entity.Property(e => e.FullName).HasMaxLength(200).IsRequired();
@@ -116,7 +117,7 @@ public class GovernanceDbContext : DbContext, IGovernanceDbContext
 
         modelBuilder.Entity<SystemAlert>(entity =>
         {
-            entity.ToTable("governance_systemalert");
+            entity.ToTable("Governance_SystemAlert");
             entity.HasKey(e => e.SystemAlertId);
             entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Message).IsRequired();

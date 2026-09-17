@@ -18,10 +18,11 @@ public class ProfileDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("profile_service");
 
         modelBuilder.Entity<UserProfile>(entity =>
         {
-            entity.ToTable("profile_userprofiles");
+            entity.ToTable("UserProfiles");
             entity.HasKey(e => e.UserProfileId);
             entity.HasIndex(e => e.UserId).IsUnique();
             entity.Property(e => e.DisplayName).HasMaxLength(255).IsRequired();
@@ -47,7 +48,7 @@ public class ProfileDbContext : DbContext
 
         modelBuilder.Entity<UserBlock>(entity =>
         {
-            entity.ToTable("profile_userblocks");
+            entity.ToTable("UserBlocks");
             entity.HasKey(e => e.UserBlockId);
             entity.HasIndex(e => new { e.BlockerProfileId, e.BlockedProfileId }).IsUnique();
             entity.Property(e => e.BlockedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -65,7 +66,7 @@ public class ProfileDbContext : DbContext
 
         modelBuilder.Entity<MentorshipRequest>(entity =>
         {
-            entity.ToTable("profile_mentorshiprequests");
+            entity.ToTable("MentorshipRequests");
             entity.HasKey(e => e.MentorshipRequestId);
             entity.Property(e => e.Message).HasMaxLength(1000);
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Pending");
@@ -84,7 +85,7 @@ public class ProfileDbContext : DbContext
 
         modelBuilder.Entity<ProfileTag>(entity =>
         {
-            entity.ToTable("profile_tags");
+            entity.ToTable("Tags");
             entity.HasKey(e => e.TagId);
             entity.HasIndex(e => e.TagName).IsUnique();
             entity.Property(e => e.TagName).HasMaxLength(100).IsRequired();
@@ -94,7 +95,7 @@ public class ProfileDbContext : DbContext
 
         modelBuilder.Entity<MutedTag>(entity =>
         {
-            entity.ToTable("profile_mutedtags");
+            entity.ToTable("MutedTags");
             entity.HasKey(e => e.MutedTagId);
             entity.HasIndex(e => new { e.UserProfileId, e.TagId }).IsUnique();
             entity.Property(e => e.MutedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");

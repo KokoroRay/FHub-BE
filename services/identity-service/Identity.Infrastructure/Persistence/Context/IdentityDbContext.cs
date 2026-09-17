@@ -23,10 +23,11 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("identity_service");
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.ToTable("identity_users");
+            entity.ToTable("Users");
             entity.HasKey(e => e.UserId);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.NormalizedEmail).IsUnique();
@@ -44,7 +45,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<PasswordResetToken>(entity =>
         {
-            entity.ToTable("identity_passwordresettokens");
+            entity.ToTable("PasswordResetTokens");
             entity.HasKey(e => e.PasswordResetTokenId);
             entity.HasIndex(e => e.TokenHash).IsUnique();
             entity.Property(e => e.TokenHash).HasColumnType("bytea").IsRequired();
@@ -58,7 +59,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<RefreshToken>(entity =>
         {
-            entity.ToTable("identity_refreshtokens");
+            entity.ToTable("RefreshTokens");
             entity.HasKey(e => e.RefreshTokenId);
             entity.HasIndex(e => e.TokenHash).IsUnique();
             entity.Property(e => e.TokenHash).HasColumnType("bytea").IsRequired();
@@ -72,7 +73,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<ActiveSession>(entity =>
         {
-            entity.ToTable("identity_activesessions");
+            entity.ToTable("ActiveSessions");
             entity.HasKey(e => e.SessionId);
             entity.Property(e => e.DeviceName).HasMaxLength(255);
             entity.Property(e => e.DeviceType).HasMaxLength(100);
@@ -89,7 +90,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<Policy>(entity =>
         {
-            entity.ToTable("identity_policies");
+            entity.ToTable("Policies");
             entity.HasKey(e => e.PolicyId);
             entity.HasIndex(e => e.PolicyName).IsUnique();
             entity.Property(e => e.PolicyName).HasMaxLength(150).IsRequired();
@@ -98,7 +99,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<Role>(entity =>
         {
-            entity.ToTable("identity_roles");
+            entity.ToTable("Roles");
             entity.HasKey(e => e.RoleId);
             entity.HasIndex(e => e.RoleName).IsUnique();
             entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
@@ -107,7 +108,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<UserPolicy>(entity =>
         {
-            entity.ToTable("identity_userpolicies");
+            entity.ToTable("UserPolicies");
             entity.HasKey(e => e.UserPolicyId);
             entity.HasIndex(e => new { e.UserId, e.PolicyId }).IsUnique();
             entity.Property(e => e.IsGranted).HasDefaultValue(true);
@@ -126,7 +127,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<RolePolicy>(entity =>
         {
-            entity.ToTable("identity_rolepolicies");
+            entity.ToTable("RolePolicies");
             entity.HasKey(e => e.RolePolicyId);
             entity.HasIndex(e => new { e.RoleId, e.PolicyId }).IsUnique();
             entity.Property(e => e.AssignedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -144,7 +145,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         modelBuilder.Entity<UserRole>(entity =>
         {
-            entity.ToTable("identity_userroles");
+            entity.ToTable("UserRoles");
             entity.HasKey(e => e.UserRoleId);
             entity.HasIndex(e => new { e.UserId, e.RoleId }).IsUnique();
             entity.Property(e => e.AssignedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
