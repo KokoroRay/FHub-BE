@@ -37,8 +37,6 @@ public class GetUserInlinePoliciesQueryHandler : IRequestHandler<GetUserInlinePo
                 PolicyId = up.Policy!.PolicyId,
                 PolicyName = up.Policy.PolicyName,
                 Description = up.Policy.Description,
-                CreatedAt = up.Policy.CreatedAt,
-                UpdatedAt = up.Policy.UpdatedAt,
                 AttachedRolesCount = up.Policy.RolePolicies.Count,
                 AttachedUsersCount = up.Policy.UserPolicies.Count
             })

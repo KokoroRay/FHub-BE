@@ -129,7 +129,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Admin", IsSystemRole = true };
+        var role = new Role { RoleName = "Admin" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 
@@ -149,7 +149,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Admin", IsSystemRole = true };
+        var role = new Role { RoleName = "Admin" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 
@@ -168,7 +168,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Role_School_Rep", IsSystemRole = false };
+        var role = new Role { RoleName = "Role_School_Rep" };
         var user = new User { Email = "rep@fe.edu.vn", FullName = "School Rep" };
         context.Roles.Add(role);
         context.Users.Add(user);
@@ -192,7 +192,7 @@ public class RoleFeatureTests
     {
         // Arrange
         using var context = TestDbContextFactory.Create();
-        var role = new Role { RoleName = "Role_Unused", IsSystemRole = false };
+        var role = new Role { RoleName = "Role_Unused" };
         context.Roles.Add(role);
         await context.SaveChangesAsync();
 
@@ -204,5 +204,176 @@ public class RoleFeatureTests
         // Assert
         result.Should().BeTrue();
         context.Roles.Find(role.RoleId).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetRoles_WithKeywordAndPagination_ShouldReturnFilteredPagedResult()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var r1 = new Role { RoleName = "Role_Admin_Lead", Description = "Lead Admin" };
+        var r2 = new Role { RoleName = "Role_Student_Lead", Description = "Lead Student" };
+        var r3 = new Role { RoleName = "Role_Teacher", Description = "Regular Teacher" };
+        context.Roles.AddRange(r1, r2, r3);
+        await context.SaveChangesAsync();
+
+        var handler = new GetRolesQueryHandler(context);
+        var filter = new RoleFilterQuery { Keyword = "lead", PageNumber = 1, PageSize = 10 };
+
+        // Act
+        var result = await handler.Handle(new GetRolesQuery(filter), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.TotalCount.Should().Be(2);
+        result.Items.Should().HaveCount(2);
+        result.Items.Should().Contain(r => r.RoleName == "Role_Admin_Lead");
+        result.Items.Should().Contain(r => r.RoleName == "Role_Student_Lead");
+    }
+
+    [Fact]
+    public async Task GetRoleById_WhenExists_ShouldReturnDetailWithPoliciesAndUsers()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var policy = new Policy { PolicyName = "ManageUsers" };
+        context.Policies.Add(policy);
+        await context.SaveChangesAsync();
+
+        var role = new Role { RoleName = "Role_Manager", Description = "Manager Role" };
+        context.Roles.Add(role);
+        await context.SaveChangesAsync();
+
+        context.RolePolicies.Add(new RolePolicy { RoleId = role.RoleId, PolicyId = policy.PolicyId });
+        await context.SaveChangesAsync();
+
+        var handler = new GetRoleByIdQueryHandler(context);
+
+        // Act
+        var result = await handler.Handle(new GetRoleByIdQuery(role.RoleId), CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.RoleId.Should().Be(role.RoleId);
+        result.RoleName.Should().Be("Role_Manager");
+        result.PoliciesCount.Should().Be(1);
+        result.Policies.Should().ContainSingle(p => p.PolicyName == "ManageUsers");
+    }
+
+    [Fact]
+    public async Task GetRoleById_WhenNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new GetRoleByIdQueryHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new GetRoleByIdQuery(9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DeleteRole_WhenNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new DeleteRoleCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new DeleteRoleCommand(9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DeleteRole_WhenDirectUsersAssigned_ShouldThrowConflictException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var role = new Role { RoleName = "Role_Direct_Users" };
+        var directUser = new User { Email = "direct@fpt.edu.vn" };
+        context.Roles.Add(role);
+        context.Users.Add(directUser);
+        await context.SaveChangesAsync();
+
+        context.UserRoles.Add(new UserRole { UserId = directUser.UserId, RoleId = role.RoleId });
+        await context.SaveChangesAsync();
+
+        var handler = new DeleteRoleCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            handler.Handle(new DeleteRoleCommand(role.RoleId), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateRole_WhenNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new UpdateRoleCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new UpdateRoleCommand(9999, new UpdateRoleRequest { RoleName = "Role_Any" }), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateRole_SystemRoleKeepNameUpdateDescription_ShouldSucceed()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var role = new Role { RoleName = "Admin", Description = "Old admin desc" };
+        context.Roles.Add(role);
+        await context.SaveChangesAsync();
+
+        var handler = new UpdateRoleCommandHandler(context);
+
+        // Act
+        var result = await handler.Handle(new UpdateRoleCommand(role.RoleId, new UpdateRoleRequest { RoleName = "Admin", Description = "Updated admin desc" }), CancellationToken.None);
+
+        // Assert
+        result.Description.Should().Be("Updated admin desc");
+    }
+
+    [Fact]
+    public async Task UpdateRole_DuplicateNameOnOtherRole_ShouldThrowConflictException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var role1 = new Role { RoleName = "Role_First" };
+        var role2 = new Role { RoleName = "Role_Second" };
+        context.Roles.AddRange(role1, role2);
+        await context.SaveChangesAsync();
+
+        var handler = new UpdateRoleCommandHandler(context);
+
+        // Act & Assert: try to rename role2 to "Role_First"
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            handler.Handle(new UpdateRoleCommand(role2.RoleId, new UpdateRoleRequest { RoleName = "role_first" }), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetRoles_DescriptionFilterAndPaginationBounds_ShouldWorkCorrectly()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        context.Roles.AddRange(
+            new Role { RoleName = "RoleAlpha", Description = "Unique supervisor description" },
+            new Role { RoleName = "RoleBeta", Description = "Another role" }
+        );
+        await context.SaveChangesAsync();
+
+        var handler = new GetRolesQueryHandler(context);
+
+        // 1. Match description
+        var descResult = await handler.Handle(new GetRolesQuery(new RoleFilterQuery { Keyword = "supervisor", PageNumber = 0, PageSize = 0 }), CancellationToken.None);
+        descResult.Items.Should().ContainSingle(r => r.RoleName == "RoleAlpha");
+        descResult.PageNumber.Should().Be(1);
+        descResult.PageSize.Should().Be(20);
+
+        // 2. PageSize > 100 clamped
+        var largeResult = await handler.Handle(new GetRolesQuery(new RoleFilterQuery { PageNumber = 1, PageSize = 500 }), CancellationToken.None);
+        largeResult.PageSize.Should().Be(100);
+        largeResult.TotalCount.Should().Be(2);
     }
 }

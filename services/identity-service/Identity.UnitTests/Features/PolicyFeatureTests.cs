@@ -181,4 +181,41 @@ public class PolicyFeatureTests
         await act.Should().ThrowAsync<ConflictException>()
             .WithMessage("*currently attached to*1 user*");
     }
+
+    [Fact]
+    public async Task DeletePolicy_WhenNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        var handler = new DeletePolicyCommandHandler(context);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new DeletePolicyCommand(9999), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetPolicies_DescriptionFilterAndPaginationBounds_ShouldWorkCorrectly()
+    {
+        // Arrange
+        using var context = TestDbContextFactory.Create();
+        context.Policies.AddRange(
+            new Policy { PolicyName = "PolA", Description = "Special description keyword" },
+            new Policy { PolicyName = "PolB", Description = "Another unrelated text" }
+        );
+        await context.SaveChangesAsync();
+
+        var handler = new GetPoliciesQueryHandler(context);
+
+        // 1. Match on Description
+        var descResult = await handler.Handle(new GetPoliciesQuery(new PolicyFilterQuery { Keyword = "Special description", PageNumber = 0, PageSize = 0 }), CancellationToken.None);
+        descResult.Items.Should().ContainSingle(p => p.PolicyName == "PolA");
+        descResult.PageNumber.Should().Be(1);
+        descResult.PageSize.Should().Be(20);
+
+        // 2. PageSize > 100 clamped to 100
+        var largePageResult = await handler.Handle(new GetPoliciesQuery(new PolicyFilterQuery { PageNumber = 1, PageSize = 500 }), CancellationToken.None);
+        largePageResult.PageSize.Should().Be(100);
+        largePageResult.TotalCount.Should().Be(2);
+    }
 }

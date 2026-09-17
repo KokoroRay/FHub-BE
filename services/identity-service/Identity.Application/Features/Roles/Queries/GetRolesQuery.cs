@@ -45,11 +45,8 @@ public class GetRolesQueryHandler : IRequestHandler<GetRolesQuery, PagedResult<R
                 RoleId = r.RoleId,
                 RoleName = r.RoleName,
                 Description = r.Description,
-                IsSystemRole = r.IsSystemRole,
-                CreatedAt = r.CreatedAt,
-                UpdatedAt = r.UpdatedAt,
                 PoliciesCount = r.RolePolicies.Count,
-                UsersCount = r.UserRoles.Count + r.Users.Count(u => !r.UserRoles.Any(ur => ur.UserId == u.UserId))
+                UsersCount = r.UserRoles.Count
             })
             .ToListAsync(cancellationToken);
 

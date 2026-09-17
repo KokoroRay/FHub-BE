@@ -6,10 +6,10 @@ public class RefreshToken
 {
     public int RefreshTokenId { get; set; }
     public int UserId { get; set; }
-    public string Token { get; set; } = string.Empty;
+    public byte[] TokenHash { get; set; } = Array.Empty<byte>();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime ExpiresAt { get; set; }
-    public bool IsRevoked { get; set; } = false;
+    public DateTime? RevokedAt { get; set; }
 
     public virtual User? User { get; set; }
 }

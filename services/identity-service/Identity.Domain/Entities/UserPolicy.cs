@@ -7,6 +7,7 @@ public class UserPolicy
     public int UserPolicyId { get; set; }
     public int UserId { get; set; }
     public int PolicyId { get; set; }
+    public bool IsGranted { get; set; } = true;
     public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
 
     public virtual User? User { get; set; }

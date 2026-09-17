@@ -23,7 +23,6 @@ public class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, bool>
     {
         var role = await _context.Roles
             .Include(r => r.UserRoles)
-            .Include(r => r.Users)
             .Include(r => r.RolePolicies)
             .FirstOrDefaultAsync(r => r.RoleId == command.RoleId, cancellationToken);
 
@@ -32,15 +31,13 @@ public class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, bool>
             throw new NotFoundException("Role", command.RoleId);
         }
 
-        if (role.IsSystemRole)
+        var systemRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Staff", "Student", "Role_Admin", "Role_Staff", "Role_Student" };
+        if (systemRoles.Contains(role.RoleName))
         {
             throw new BadRequestException($"Core system role '{role.RoleName}' cannot be deleted.");
         }
 
-        var assignedUserCount = role.UserRoles.Select(ur => ur.UserId)
-            .Union(role.Users.Select(u => u.UserId))
-            .Distinct()
-            .Count();
+        var assignedUserCount = role.UserRoles.Select(ur => ur.UserId).Distinct().Count();
 
         if (assignedUserCount > 0)
         {

@@ -18,17 +18,17 @@ public class UserProfileRepository : IUserProfileRepository
 
     public async Task<UserProfile?> GetByIdAsync(int id)
     {
-        return await _context.UserProfiles.Include(p => p.Preference).FirstOrDefaultAsync(p => p.UserProfileId == id);
+        return await _context.UserProfiles.FirstOrDefaultAsync(p => p.UserProfileId == id);
     }
 
     public async Task<UserProfile?> GetByUserIdAsync(int userId)
     {
-        return await _context.UserProfiles.Include(p => p.Preference).FirstOrDefaultAsync(p => p.UserId == userId);
+        return await _context.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
     }
 
     public async Task<IEnumerable<UserProfile>> GetAllAsync()
     {
-        return await _context.UserProfiles.Include(p => p.Preference).ToListAsync();
+        return await _context.UserProfiles.ToListAsync();
     }
 
     public async Task AddAsync(UserProfile userProfile)

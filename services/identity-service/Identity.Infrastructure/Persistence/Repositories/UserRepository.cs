@@ -18,17 +18,17 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByIdAsync(int id)
     {
-        return await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.UserId == id);
+        return await _context.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role).FirstOrDefaultAsync(u => u.UserId == id);
     }
 
     public async Task<User?> GetByEmailAsync(string email)
     {
-        return await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Email == email);
+        return await _context.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role).FirstOrDefaultAsync(u => u.Email == email);
     }
 
     public async Task<IEnumerable<User>> GetAllAsync()
     {
-        return await _context.Users.Include(u => u.Role).ToListAsync();
+        return await _context.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role).ToListAsync();
     }
 
     public async Task AddAsync(User user)

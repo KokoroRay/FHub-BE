@@ -37,8 +37,7 @@ public class CreatePolicyCommandHandler : IRequestHandler<CreatePolicyCommand, P
         var policy = new Policy
         {
             PolicyName = trimmedName,
-            Description = req.Description?.Trim(),
-            CreatedAt = DateTime.UtcNow
+            Description = req.Description?.Trim()
         };
 
         await _context.Policies.AddAsync(policy, cancellationToken);
@@ -49,8 +48,6 @@ public class CreatePolicyCommandHandler : IRequestHandler<CreatePolicyCommand, P
             PolicyId = policy.PolicyId,
             PolicyName = policy.PolicyName,
             Description = policy.Description,
-            CreatedAt = policy.CreatedAt,
-            UpdatedAt = policy.UpdatedAt,
             AttachedRolesCount = 0,
             AttachedUsersCount = 0
         };

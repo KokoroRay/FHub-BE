@@ -30,8 +30,6 @@ public class GetPolicyByIdQueryHandler : IRequestHandler<GetPolicyByIdQuery, Pol
                 PolicyId = p.PolicyId,
                 PolicyName = p.PolicyName,
                 Description = p.Description,
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt,
                 AttachedRolesCount = p.RolePolicies.Count,
                 AttachedUsersCount = p.UserPolicies.Count
             })

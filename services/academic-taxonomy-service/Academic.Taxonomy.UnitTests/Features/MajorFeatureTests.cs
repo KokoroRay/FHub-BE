@@ -72,7 +72,13 @@ public class MajorFeatureTests
         var handler = new UpdateMajorCommandHandler(_majorRepoMock.Object, _campusRepoMock.Object);
         var request = new UpdateMajorCommand(10, new UpdateMajorDto { CampusId = 1, MajorName = "AI" });
 
-        var existingMajor = new Major { MajorId = 10, CampusId = 1, MajorName = "Old Name" };
+        var existingMajor = new Major
+        {
+            MajorId = 10,
+            MajorCode = "OLD",
+            MajorName = "Old Name",
+            CampusMajors = new List<CampusMajor> { new CampusMajor { CampusId = 1, MajorId = 10 } }
+        };
 
         _majorRepoMock.Setup(r => r.GetByIdAsync(10, It.IsAny<CancellationToken>()))
             .ReturnsAsync(existingMajor);
@@ -110,8 +116,24 @@ public class MajorFeatureTests
 
         var majors = new List<Major>
         {
-            new Major { MajorId = 1, MajorName = "SE", Campus = new Campus { CampusName = "FPT HCM" } },
-            new Major { MajorId = 2, MajorName = "AI", Campus = new Campus { CampusName = "FPT HN" } }
+            new Major
+            {
+                MajorId = 1,
+                MajorName = "SE",
+                CampusMajors = new List<CampusMajor>
+                {
+                    new CampusMajor { CampusId = 1, Campus = new Campus { CampusId = 1, CampusName = "FPT HCM" } }
+                }
+            },
+            new Major
+            {
+                MajorId = 2,
+                MajorName = "AI",
+                CampusMajors = new List<CampusMajor>
+                {
+                    new CampusMajor { CampusId = 2, Campus = new Campus { CampusId = 2, CampusName = "FPT HN" } }
+                }
+            }
         };
 
         _majorRepoMock.Setup(r => r.GetAllAsync(null, It.IsAny<CancellationToken>()))
