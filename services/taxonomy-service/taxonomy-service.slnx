@@ -3,4 +3,5 @@
   <Project Path="Taxonomy.Application/Taxonomy.Application.csproj" />
   <Project Path="Taxonomy.Domain/Taxonomy.Domain.csproj" />
   <Project Path="Taxonomy.Infrastructure/Taxonomy.Infrastructure.csproj" />
+  <Project Path="Taxonomy.Tests/Taxonomy.Tests.csproj" />
 </Solution>
