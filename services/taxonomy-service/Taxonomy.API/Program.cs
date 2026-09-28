@@ -1,48 +1,80 @@
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using Taxonomy.API.Configurations;
+using Taxonomy.API.Middlewares;
 using Taxonomy.Infrastructure.Persistence.Context;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// ── Controllers & OpenAPI ────────────────────────────────────────────────────
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
-// Register Clean Architecture layers
+// ── Authentication (JWT Bearer) ──────────────────────────────────────────────
+// The API Gateway validates tokens; this service trusts the forwarded claims.
+// Configure JwtBearerOptions to validate audience & issuer if running standalone.
+var jwtSection = builder.Configuration.GetSection("Jwt");
+var jwtKey = jwtSection["Key"] ?? "PLACEHOLDER_KEY_REPLACE_IN_PRODUCTION";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateIssuer = !string.IsNullOrEmpty(jwtSection["Issuer"]),
+            ValidIssuer = jwtSection["Issuer"],
+            ValidateAudience = !string.IsNullOrEmpty(jwtSection["Audience"]),
+            ValidAudience = jwtSection["Audience"],
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// ── Clean Architecture Layers ────────────────────────────────────────────────
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// Auto-create database tables on startup
+// ── Database initialisation ──────────────────────────────────────────────────
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     try
     {
         var context = services.GetRequiredService<TaxonomyDbContext>();
-        // EnsureCreated creates the schema and all tables automatically
         context.Database.EnsureCreated();
     }
     catch (Exception ex)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogWarning(ex, "Could not automatically initialize PostgreSQL tables. Ensure PostgreSQL is running on port 5432.");
+        logger.LogWarning(ex,
+            "Could not automatically initialise PostgreSQL tables. " +
+            "Ensure PostgreSQL is running and the connection string is correct.");
     }
 }
 
-// Configure the HTTP request pipeline.
+// ── Middleware Pipeline ───────────────────────────────────────────────────────
 if (app.Environment.IsDevelopment())
-{
     app.MapOpenApi();
-}
 
+app.UseMiddleware<ExceptionHandlingMiddleware>(); // Global exception handler — first in pipeline
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
+
+// Make Program class accessible for WebApplicationFactory in integration tests
+public partial class Program { }
