@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-func SetupRouter(badgeHandler *BadgeHandler) http.Handler {
+func SetupRouter() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -16,10 +16,6 @@ func SetupRouter(badgeHandler *BadgeHandler) http.Handler {
 			"service": "interaction-service",
 		})
 	})
-
-	if badgeHandler != nil {
-		badgeHandler.RegisterRoutes(mux)
-	}
 
 	return mux
 }

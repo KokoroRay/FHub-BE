@@ -9,130 +9,260 @@ public class ContentDbContext : DbContext
     {
     }
 
-    public DbSet<CourseContent> CourseContents => Set<CourseContent>();
-    public DbSet<Question> Questions => Set<Question>();
-    public DbSet<Comment> Comments => Set<Comment>();
-    public DbSet<Answer> Answers => Set<Answer>();
-    public DbSet<CourseEvaluation> CourseEvaluations => Set<CourseEvaluation>();
-    public DbSet<Workflow> Workflows => Set<Workflow>();
     public DbSet<StudyMaterial> StudyMaterials => Set<StudyMaterial>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<Series> Series => Set<Series>();
+    public DbSet<SeriesItem> SeriesItems => Set<SeriesItem>();
+    public DbSet<Question> Questions => Set<Question>();
+    public DbSet<Workflow> Workflows => Set<Workflow>();
+    public DbSet<WorkflowStep> WorkflowSteps => Set<WorkflowStep>();
+    public DbSet<ContentTag> ContentTags => Set<ContentTag>();
+    public DbSet<CourseReview> CourseReviews => Set<CourseReview>();
+    public DbSet<Answer> Answers => Set<Answer>();
+    public DbSet<Comment> Comments => Set<Comment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.HasDefaultSchema("content_service");
-
-        modelBuilder.Entity<CourseContent>(entity =>
-        {
-            entity.ToTable("Content_CourseContent");
-            entity.HasKey(e => e.CourseContentId);
-            entity.HasIndex(e => e.CourseNodeId).IsUnique();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        });
-
-        modelBuilder.Entity<Question>(entity =>
-        {
-            entity.ToTable("Content_Question");
-            entity.HasKey(e => e.QuestionId);
-            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
-            entity.Property(e => e.Content).IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.CourseContent)
-                  .WithMany(c => c.Questions)
-                  .HasForeignKey(e => e.CourseContentId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<Comment>(entity =>
-        {
-            entity.ToTable("Content_Comment");
-            entity.HasKey(e => e.CommentId);
-            entity.Property(e => e.Content).IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.Question)
-                  .WithMany(q => q.Comments)
-                  .HasForeignKey(e => e.QuestionId)
-                  .OnDelete(DeleteBehavior.Cascade)
-                  .IsRequired(false);
-
-            entity.HasOne(e => e.Answer)
-                  .WithMany(a => a.Comments)
-                  .HasForeignKey(e => e.AnswerId)
-                  .OnDelete(DeleteBehavior.Cascade)
-                  .IsRequired(false);
-        });
-
-        modelBuilder.Entity<Answer>(entity =>
-        {
-            entity.ToTable("Content_Answer");
-            entity.HasKey(e => e.AnswerId);
-            entity.Property(e => e.Content).IsRequired();
-            entity.Property(e => e.IsAccepted).HasDefaultValue(false);
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.Question)
-                  .WithMany(q => q.Answers)
-                  .HasForeignKey(e => e.QuestionId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<CourseEvaluation>(entity =>
-        {
-            entity.ToTable("Content_CourseEvaluation");
-            entity.HasKey(e => e.CourseEvaluationId);
-            entity.HasIndex(e => new { e.CourseContentId, e.EvaluatorId }).IsUnique();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.CourseContent)
-                  .WithMany(c => c.CourseEvaluations)
-                  .HasForeignKey(e => e.CourseContentId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<Workflow>(entity =>
-        {
-            entity.ToTable("Content_Workflow");
-            entity.HasKey(e => e.WorkflowId);
-            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
-            entity.Property(e => e.Content).IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.CourseContent)
-                  .WithMany(c => c.Workflows)
-                  .HasForeignKey(e => e.CourseContentId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
+        modelBuilder.HasDefaultSchema("Content");
 
         modelBuilder.Entity<StudyMaterial>(entity =>
         {
-            entity.ToTable("Content_StudyMaterial");
+            entity.ToTable("StudyMaterials");
             entity.HasKey(e => e.StudyMaterialId);
-            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
-            entity.Property(e => e.MaterialType).HasMaxLength(30).IsRequired();
-            entity.Property(e => e.FileUrl).HasMaxLength(500).IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-            entity.HasOne(e => e.CourseContent)
-                  .WithMany(c => c.StudyMaterials)
-                  .HasForeignKey(e => e.CourseContentId)
-                  .OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.MaterialType).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.FileName).HasMaxLength(255);
+            entity.Property(e => e.StorageObjectKey).HasMaxLength(1000);
+            entity.Property(e => e.ExternalUrl).HasMaxLength(1000);
+            entity.Property(e => e.MimeType).HasMaxLength(100);
+            entity.Property(e => e.IsPinned).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("PUBLISHED").IsRequired();
+            entity.Property(e => e.DownloadCount).HasDefaultValue(0);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
         });
 
         modelBuilder.Entity<Article>(entity =>
         {
-            entity.ToTable("Content_Article");
+            entity.ToTable("Articles");
             entity.HasKey(e => e.ArticleId);
-            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
-            entity.Property(e => e.Content).IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-            entity.HasOne(e => e.CourseContent)
-                  .WithMany(c => c.Articles)
-                  .HasForeignKey(e => e.CourseContentId)
-                  .OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Summary).HasMaxLength(1000);
+            entity.Property(e => e.Content).IsRequired();
+            entity.Property(e => e.CoverImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.AreCommentsLocked).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("DRAFT").IsRequired();
+            entity.Property(e => e.PublishedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+        });
+
+        modelBuilder.Entity<Series>(entity =>
+        {
+            entity.ToTable("Series");
+            entity.HasKey(e => e.SeriesId);
+
+            entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.CoverImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("DRAFT").IsRequired();
+            entity.Property(e => e.PublishedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+        });
+
+        modelBuilder.Entity<SeriesItem>(entity =>
+        {
+            entity.ToTable("SeriesItems");
+            entity.HasKey(e => e.SeriesItemId);
+            entity.HasIndex(e => new { e.SeriesId, e.Position }, "uq_seriesitems_seriesid_position").IsUnique();
+
+            entity.Property(e => e.AddedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(e => e.Series)
+                  .WithMany(s => s.SeriesItems)
+                  .HasForeignKey(e => e.SeriesId)
+                  .HasConstraintName("fk_seriesitems_series");
+
+            entity.HasOne(e => e.Article)
+                  .WithMany(a => a.SeriesItems)
+                  .HasForeignKey(e => e.ArticleId)
+                  .HasConstraintName("fk_seriesitems_articles");
+
+            entity.HasOne(e => e.Workflow)
+                  .WithMany(w => w.SeriesItems)
+                  .HasForeignKey(e => e.WorkflowId)
+                  .HasConstraintName("fk_seriesitems_workflows");
+        });
+
+        modelBuilder.Entity<Question>(entity =>
+        {
+            entity.ToTable("Questions");
+            entity.HasKey(e => e.QuestionId);
+
+            entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Body).IsRequired();
+            entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
+            entity.Property(e => e.IsPinned).HasDefaultValue(false);
+            entity.Property(e => e.AreCommentsLocked).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("OPEN").IsRequired();
+            entity.Property(e => e.ViewCount).HasDefaultValue(0);
+            entity.Property(e => e.ResolvedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.HasOne(q => q.BestAnswer)
+                  .WithMany()
+                  .HasForeignKey(q => q.BestAnswerId)
+                  .HasConstraintName("fk_questions_bestanswer");
+        });
+
+        modelBuilder.Entity<Workflow>(entity =>
+        {
+            entity.ToTable("Workflows");
+            entity.HasKey(e => e.WorkflowId);
+
+            entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Summary).HasMaxLength(1000);
+            entity.Property(e => e.IsPinned).HasDefaultValue(false);
+            entity.Property(e => e.AreCommentsLocked).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("DRAFT").IsRequired();
+            entity.Property(e => e.PublishedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+        });
+
+        modelBuilder.Entity<WorkflowStep>(entity =>
+        {
+            entity.ToTable("WorkflowSteps");
+            entity.HasKey(e => e.WorkflowStepId);
+            entity.HasIndex(e => new { e.WorkflowId, e.StepNumber }, "uq_workflowsteps_workflowid_stepnumber").IsUnique();
+
+            entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Content).IsRequired();
+            entity.Property(e => e.MediaUrl).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(e => e.Workflow)
+                  .WithMany(w => w.WorkflowSteps)
+                  .HasForeignKey(e => e.WorkflowId)
+                  .HasConstraintName("fk_workflowsteps_workflows");
+        });
+
+        modelBuilder.Entity<ContentTag>(entity =>
+        {
+            entity.ToTable("ContentTags");
+            entity.HasKey(e => e.ContentTagId);
+
+            entity.Property(e => e.AssignedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(e => e.StudyMaterial)
+                  .WithMany(sm => sm.ContentTags)
+                  .HasForeignKey(e => e.StudyMaterialId)
+                  .HasConstraintName("fk_contenttags_studymaterials");
+
+            entity.HasOne(e => e.CourseReview)
+                  .WithMany(cr => cr.ContentTags)
+                  .HasForeignKey(e => e.CourseReviewId)
+                  .HasConstraintName("fk_contenttags_coursereviews");
+
+            entity.HasOne(e => e.Article)
+                  .WithMany(a => a.ContentTags)
+                  .HasForeignKey(e => e.ArticleId)
+                  .HasConstraintName("fk_contenttags_articles");
+
+            entity.HasOne(e => e.Workflow)
+                  .WithMany(w => w.ContentTags)
+                  .HasForeignKey(e => e.WorkflowId)
+                  .HasConstraintName("fk_contenttags_workflows");
+
+            entity.HasOne(e => e.Question)
+                  .WithMany(q => q.ContentTags)
+                  .HasForeignKey(e => e.QuestionId)
+                  .HasConstraintName("fk_contenttags_questions");
+        });
+
+        modelBuilder.Entity<CourseReview>(entity =>
+        {
+            entity.ToTable("CourseReviews");
+            entity.HasKey(e => e.CourseReviewId);
+            entity.HasIndex(e => new { e.AuthorUserId, e.CourseNodeId, e.SemesterCode, e.AcademicYear }, "uq_coursereviews_author_userid_coursenodeid_sem_acad").IsUnique();
+
+            entity.Property(e => e.SemesterCode).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.WorkloadHoursPerWeek).HasColumnType("decimal(4,1)");
+            entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
+            entity.Property(e => e.IsPinned).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("PUBLISHED").IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+        });
+
+        modelBuilder.Entity<Answer>(entity =>
+        {
+            entity.ToTable("Answers");
+            entity.HasKey(e => e.AnswerId);
+
+            entity.Property(e => e.Body).IsRequired();
+            entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
+            entity.Property(e => e.IsModeratorVerified).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("PUBLISHED").IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.HasOne(a => a.Question)
+                  .WithMany(q => q.Answers)
+                  .HasForeignKey(a => a.QuestionId)
+                  .HasConstraintName("fk_answers_questions");
+        });
+
+        modelBuilder.Entity<Comment>(entity =>
+        {
+            entity.ToTable("Comments");
+            entity.HasKey(e => e.CommentId);
+
+            entity.Property(e => e.Body).HasMaxLength(2000).IsRequired();
+            entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
+            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("PUBLISHED").IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.HasOne(e => e.Workflow)
+                  .WithMany(w => w.Comments)
+                  .HasForeignKey(e => e.WorkflowId)
+                  .HasConstraintName("fk_comments_workflows");
+
+            entity.HasOne(e => e.Article)
+                  .WithMany(a => a.Comments)
+                  .HasForeignKey(e => e.ArticleId)
+                  .HasConstraintName("fk_comments_articles");
+
+            entity.HasOne(e => e.Answer)
+                  .WithMany(a => a.Comments)
+                  .HasForeignKey(e => e.AnswerId)
+                  .HasConstraintName("fk_comments_answers");
+
+            entity.HasOne(e => e.Question)
+                  .WithMany(q => q.Comments)
+                  .HasForeignKey(e => e.QuestionId)
+                  .HasConstraintName("fk_comments_questions");
+
+            entity.HasOne(e => e.ParentComment)
+                  .WithMany(c => c.Replies)
+                  .HasForeignKey(e => e.ParentCommentId)
+                  .HasConstraintName("fk_comments_parent");
         });
     }
 }

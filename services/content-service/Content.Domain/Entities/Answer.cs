@@ -1,18 +1,18 @@
-using System;
-using System.Collections.Generic;
-
 namespace Content.Domain.Entities;
 
 public class Answer
 {
-    public int AnswerId { get; set; }
-    public int QuestionId { get; set; }
-    public int AuthorId { get; set; }
-    public string Content { get; set; } = string.Empty;
-    public bool IsAccepted { get; set; } = false;
+    public long AnswerId { get; set; }
+    public long QuestionId { get; set; }
+    public long AuthorUserId { get; set; }
+    public string Body { get; set; } = string.Empty;
+    public bool IsAnonymous { get; set; } = false;
+    public bool IsModeratorVerified { get; set; } = false;
+    public string Status { get; set; } = "PUBLISHED";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? DeletedAt { get; set; }
 
-    public virtual Question? Question { get; set; }
+    public virtual Question Question { get; set; } = null!;
     public virtual ICollection<Comment> Comments { get; set; } = new List<Comment>();
 }

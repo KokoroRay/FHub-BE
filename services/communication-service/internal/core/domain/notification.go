@@ -3,17 +3,19 @@ package domain
 import "time"
 
 type Notification struct {
-	NotificationID           int       `json:"notification_id" gorm:"primaryKey;autoIncrement;column:notificationid"`
-	MessageID                *int      `json:"message_id" gorm:"column:messageid;index"`
-	NotificationPreferenceID int       `json:"notification_preference_id" gorm:"not null;column:notificationpreferenceid;index"`
-	UserID                   int       `json:"user_id" gorm:"not null;column:userid;index"`
-	Title                    string    `json:"title" gorm:"type:varchar(255);not null;column:title"`
-	Body                     string    `json:"body" gorm:"type:varchar(500);not null;column:body"`
-	Type                     string    `json:"type" gorm:"type:varchar(50);not null;column:type"`
-	IsRead                   bool      `json:"is_read" gorm:"not null;default:false;column:isread"`
-	CreatedAt                time.Time `json:"created_at" gorm:"not null;column:createdat;default:CURRENT_TIMESTAMP"`
-}
-
-func (Notification) TableName() string {
-	return "communication_notification"
+	NotificationId         int64                 `json:"notification_id" gorm:"primaryKey;autoIncrement;column:NotificationId"`
+	NotificationCampaignId *int64                `json:"notification_campaign_id,omitempty" gorm:"column:NotificationCampaignId"`
+	RecipientAccountId     int64                 `json:"recipient_account_id" gorm:"not null;column:RecipientAccountId"`
+	NotificationType       string                `json:"notification_type" gorm:"type:varchar(50);not null;column:NotificationType"`
+	Title                  string                `json:"title" gorm:"type:varchar(300);not null;column:Title"`
+	Body                   string                `json:"body" gorm:"type:text;not null;column:Body"`
+	TargetType             *string               `json:"target_type,omitempty" gorm:"type:varchar(50);column:TargetType"`
+	TargetId               *int64                `json:"target_id,omitempty" gorm:"column:TargetId"`
+	IsMandatory            bool                  `json:"is_mandatory" gorm:"not null;default:false;column:IsMandatory"`
+	IsRead                 bool                  `json:"is_read" gorm:"not null;default:false;column:IsRead"`
+	ReadAt                 *time.Time            `json:"read_at,omitempty" gorm:"type:timestamp;column:ReadAt"`
+	CreatedAt              time.Time             `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
+	ExpiresAt              *time.Time            `json:"expires_at,omitempty" gorm:"type:timestamp;column:ExpiresAt"`
+	NotificationCampaign   *NotificationCampaign `json:"notification_campaign,omitempty" gorm:"foreignKey:NotificationCampaignId;references:NotificationCampaignId"`
+	RecipientAccount       *CommunicationAccount `json:"recipient_account,omitempty" gorm:"foreignKey:RecipientAccountId;references:CommunicationAccountId"`
 }

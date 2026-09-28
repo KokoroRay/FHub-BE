@@ -14,6 +14,7 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{
 			TablePrefix: fmt.Sprintf("%s.", cfg.Schema),
+			NoLowerCase: true,
 		},
 	})
 	if err != nil {
@@ -21,7 +22,7 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	}
 
 	if cfg.Schema != "" {
-		if err := db.Exec(fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s;", cfg.Schema)).Error; err != nil {
+		if err := db.Exec(fmt.Sprintf(`CREATE SCHEMA IF NOT EXISTS "%s";`, cfg.Schema)).Error; err != nil {
 			log.Printf("Warning: failed to create schema %s: %v", cfg.Schema, err)
 		}
 	}
@@ -35,9 +36,13 @@ func AutoMigrate(db *gorm.DB) error {
 		return nil
 	}
 	return db.AutoMigrate(
-		&domain.Conversation{},
-		&domain.Message{},
+		&domain.CommunicationAccount{},
+		&domain.UserBlock{},
+		&domain.NotificationCampaign{},
 		&domain.Notification{},
-		&domain.NotificationPreference{},
+		&domain.NotificationDelivery{},
+		&domain.Conversation{},
+		&domain.ConversationParticipant{},
+		&domain.Message{},
 	)
 }

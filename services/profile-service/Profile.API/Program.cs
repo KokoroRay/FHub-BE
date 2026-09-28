@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Profile.API.Configurations;
 using Profile.Infrastructure.Persistence.Context;
 
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.

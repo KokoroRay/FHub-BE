@@ -61,7 +61,7 @@ spec:
             - name: DB_NAME
               value: "communication_db"
             - name: DB_SCHEMA
-              value: "communication_service"
+              value: "Communication"
           resources:
             requests:
               cpu: 20m

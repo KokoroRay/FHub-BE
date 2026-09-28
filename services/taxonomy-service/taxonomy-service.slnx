@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Taxonomy.API/Taxonomy.API.csproj" />
+  <Project Path="Taxonomy.Application/Taxonomy.Application.csproj" />
+  <Project Path="Taxonomy.Domain/Taxonomy.Domain.csproj" />
+  <Project Path="Taxonomy.Infrastructure/Taxonomy.Infrastructure.csproj" />
+</Solution>

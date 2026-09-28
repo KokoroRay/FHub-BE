@@ -1,18 +1,24 @@
-using System;
-
 namespace Content.Domain.Entities;
 
 public class StudyMaterial
 {
-    public int StudyMaterialId { get; set; }
-    public int CourseContentId { get; set; }
-    public int AuthorId { get; set; }
+    public long StudyMaterialId { get; set; }
+    public long UploaderUserId { get; set; }
+    public long CourseNodeId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string MaterialType { get; set; } = string.Empty;
-    public string FileUrl { get; set; } = string.Empty;
+    public string? FileName { get; set; }
+    public string? StorageObjectKey { get; set; }
+    public string? ExternalUrl { get; set; }
+    public string? MimeType { get; set; }
+    public long? FileSizeBytes { get; set; }
+    public bool IsPinned { get; set; } = false;
+    public string Status { get; set; } = "PUBLISHED";
+    public int DownloadCount { get; set; } = 0;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? DeletedAt { get; set; }
 
-    public virtual CourseContent? CourseContent { get; set; }
+    public virtual ICollection<ContentTag> ContentTags { get; set; } = new List<ContentTag>();
 }

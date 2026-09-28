@@ -20,7 +20,7 @@ func LoadConfig() *Config {
 
 	schema := os.Getenv("DB_SCHEMA")
 	if schema == "" {
-		schema = "interaction_service"
+		schema = "Interaction"
 	}
 
 	dbURL := os.Getenv("DATABASE_URL")

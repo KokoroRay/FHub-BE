@@ -1,16 +1,22 @@
-using System;
-
 namespace Content.Domain.Entities;
 
 public class Workflow
 {
-    public int WorkflowId { get; set; }
-    public int CourseContentId { get; set; }
-    public int AuthorId { get; set; }
+    public long WorkflowId { get; set; }
+    public long AuthorUserId { get; set; }
+    public long? CourseNodeId { get; set; }
     public string Title { get; set; } = string.Empty;
-    public string Content { get; set; } = string.Empty;
+    public string? Summary { get; set; }
+    public bool IsPinned { get; set; } = false;
+    public bool AreCommentsLocked { get; set; } = false;
+    public string Status { get; set; } = "DRAFT";
+    public DateTime? PublishedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? DeletedAt { get; set; }
 
-    public virtual CourseContent? CourseContent { get; set; }
+    public virtual ICollection<WorkflowStep> WorkflowSteps { get; set; } = new List<WorkflowStep>();
+    public virtual ICollection<SeriesItem> SeriesItems { get; set; } = new List<SeriesItem>();
+    public virtual ICollection<ContentTag> ContentTags { get; set; } = new List<ContentTag>();
+    public virtual ICollection<Comment> Comments { get; set; } = new List<Comment>();
 }

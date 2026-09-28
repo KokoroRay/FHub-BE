@@ -10,10 +10,10 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
-        
+
         services.AddDbContext<ProfileDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
-                npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "profile_service")));
+                npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Profile")));
 
         return services;
     }

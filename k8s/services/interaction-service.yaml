@@ -61,7 +61,7 @@ spec:
             - name: DB_NAME
               value: "interaction_db"
             - name: DB_SCHEMA
-              value: "interaction_service"
+              value: "Interaction"
           resources:
             requests:
               cpu: 20m

@@ -1,48 +1,16 @@
 package domain
 
-import (
-	"errors"
-	"time"
-)
-
-var (
-	ErrBadgeNotFound   = errors.New("badge not found")
-	ErrBadgeCodeExists = errors.New("badge code already exists")
-	ErrBadgeNameExists = errors.New("badge name already exists")
-	ErrBadgeInUse      = errors.New("badge is currently assigned to users and cannot be deleted")
-	ErrInvalidInput    = errors.New("invalid request payload")
-)
+import "time"
 
 type Badge struct {
-	BadgeID        int       `json:"badge_id" gorm:"primaryKey;autoIncrement;column:badgeid"`
-	BadgeCode      string    `json:"badge_code" gorm:"type:varchar(50);not null;unique;column:badgecode"`
-	BadgeName      string    `json:"badge_name" gorm:"type:varchar(100);not null;unique;column:badgename"`
-	Description    string    `json:"description" gorm:"type:varchar(500);column:description"`
-	IconURL        string    `json:"icon_url" gorm:"type:varchar(500);column:iconurl"`
-	PointThreshold int       `json:"point_threshold" gorm:"not null;default:0;column:pointthreshold"`
-	IsActive       bool      `json:"is_active" gorm:"not null;default:true;column:isactive"`
-	CreatedAt      time.Time `json:"created_at" gorm:"not null;column:createdat;default:CURRENT_TIMESTAMP"`
+	BadgeId       int64     `json:"badge_id" gorm:"primaryKey;autoIncrement;column:BadgeId"`
+	BadgeCode     string    `json:"badge_code" gorm:"type:varchar(50);not null;uniqueIndex:uq_badges_badgecode;column:BadgeCode"`
+	BadgeName     string    `json:"badge_name" gorm:"type:varchar(150);not null;column:BadgeName"`
+	Description   *string   `json:"description,omitempty" gorm:"type:varchar(500);column:Description"`
+	IconUrl       *string   `json:"icon_url,omitempty" gorm:"type:varchar(1000);column:IconUrl"`
+	CriteriaType  string    `json:"criteria_type" gorm:"type:varchar(50);not null;column:CriteriaType"`
+	CriteriaValue int       `json:"criteria_value" gorm:"not null;column:CriteriaValue"`
+	IsActive      bool      `json:"is_active" gorm:"not null;default:true;column:IsActive"`
+	CreatedAt     time.Time `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
+	UpdatedAt     time.Time `json:"updated_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:UpdatedAt"`
 }
-
-func (Badge) TableName() string {
-	return "interaction_badge"
-}
-
-type CreateBadgeRequest struct {
-	BadgeCode      string `json:"badge_code"`
-	BadgeName      string `json:"badge_name"`
-	Description    string `json:"description"`
-	IconURL        string `json:"icon_url"`
-	PointThreshold int    `json:"point_threshold"`
-	IsActive       *bool  `json:"is_active"`
-}
-
-type UpdateBadgeRequest struct {
-	BadgeCode      string `json:"badge_code"`
-	BadgeName      string `json:"badge_name"`
-	Description    string `json:"description"`
-	IconURL        string `json:"icon_url"`
-	PointThreshold int    `json:"point_threshold"`
-	IsActive       *bool  `json:"is_active"`
-}
-

@@ -3,16 +3,16 @@ package domain
 import "time"
 
 type Message struct {
-	MessageID      int        `json:"message_id" gorm:"primaryKey;autoIncrement;column:messageid"`
-	ConversationID int        `json:"conversation_id" gorm:"not null;column:conversationid;index"`
-	SenderID       int        `json:"sender_id" gorm:"not null;column:senderid"`
-	Content        string     `json:"content" gorm:"type:text;not null;column:content"`
-	MessageType    string     `json:"message_type" gorm:"type:varchar(20);not null;default:'TEXT';column:messagetype"`
-	CreatedAt      time.Time  `json:"created_at" gorm:"not null;column:createdat;default:CURRENT_TIMESTAMP"`
-	UpdatedAt      *time.Time `json:"updated_at" gorm:"column:updatedat"`
-	RemovedAt      *time.Time `json:"removed_at" gorm:"column:removedat"`
-}
-
-func (Message) TableName() string {
-	return "communication_message"
+	MessageId       int64                 `json:"message_id" gorm:"primaryKey;autoIncrement;column:MessageId"`
+	ConversationId  int64                 `json:"conversation_id" gorm:"not null;column:ConversationId"`
+	SenderAccountId int64                 `json:"sender_account_id" gorm:"not null;column:SenderAccountId"`
+	MessageType     string                `json:"message_type" gorm:"type:varchar(30);not null;default:'TEXT';column:MessageType"`
+	Body            *string               `json:"body,omitempty" gorm:"type:text;column:Body"`
+	AttachmentUrl   *string               `json:"attachment_url,omitempty" gorm:"type:varchar(1000);column:AttachmentUrl"`
+	Status          string                `json:"status" gorm:"type:varchar(30);not null;default:'SENT';column:Status"`
+	SentAt          time.Time             `json:"sent_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:SentAt"`
+	EditedAt        *time.Time            `json:"edited_at,omitempty" gorm:"type:timestamp;column:EditedAt"`
+	DeletedAt       *time.Time            `json:"deleted_at,omitempty" gorm:"type:timestamp;column:DeletedAt"`
+	Conversation    *Conversation         `json:"conversation,omitempty" gorm:"foreignKey:ConversationId;references:ConversationId"`
+	SenderAccount   *CommunicationAccount `json:"sender_account,omitempty" gorm:"foreignKey:SenderAccountId;references:CommunicationAccountId"`
 }

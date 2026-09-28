@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Governance.API.Configurations;
 using Governance.Infrastructure.Persistence.Context;
 
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -33,8 +35,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline.
-app.UseMiddleware<Governance.API.Middlewares.ExceptionHandlingMiddleware>();
-
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

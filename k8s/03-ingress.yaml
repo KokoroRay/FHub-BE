@@ -21,37 +21,16 @@ spec:
       http:
         paths:
           # ====================================================================
-          # .NET Services
+          # .NET Services (5 Services)
           # ====================================================================
-          - path: /api/auth
+          - path: /api/identity
             pathType: Prefix
             backend:
               service:
                 name: identity-service
                 port:
                   number: 8080
-          - path: /api/Auth
-            pathType: Prefix
-            backend:
-              service:
-                name: identity-service
-                port:
-                  number: 8080
-          - path: /api/staff
-            pathType: Prefix
-            backend:
-              service:
-                name: identity-service
-                port:
-                  number: 8080
-          - path: /api/Staff
-            pathType: Prefix
-            backend:
-              service:
-                name: identity-service
-                port:
-                  number: 8080
-          - path: /api/admin
+          - path: /api/Identity
             pathType: Prefix
             backend:
               service:
@@ -72,18 +51,18 @@ spec:
                 name: profile-service
                 port:
                   number: 8080
-          - path: /api/academic-taxonomy
+          - path: /api/taxonomy
             pathType: Prefix
             backend:
               service:
-                name: academic-taxonomy-service
+                name: taxonomy-service
                 port:
                   number: 8080
-          - path: /api/AcademicTaxonomy
+          - path: /api/Taxonomy
             pathType: Prefix
             backend:
               service:
-                name: academic-taxonomy-service
+                name: taxonomy-service
                 port:
                   number: 8080
           - path: /api/content
@@ -116,7 +95,7 @@ spec:
                   number: 8080
 
           # ====================================================================
-          # Go Services
+          # Go Services (2 Services)
           # ====================================================================
           - path: /api/interaction
             pathType: Prefix
@@ -130,26 +109,5 @@ spec:
             backend:
               service:
                 name: communication-service
-                port:
-                  number: 8080
-          - path: /api/feed
-            pathType: Prefix
-            backend:
-              service:
-                name: feed-service
-                port:
-                  number: 8080
-          - path: /api/marketplace
-            pathType: Prefix
-            backend:
-              service:
-                name: marketplace-service
-                port:
-                  number: 8080
-          - path: /api/storage
-            pathType: Prefix
-            backend:
-              service:
-                name: storage-service
                 port:
                   number: 8080

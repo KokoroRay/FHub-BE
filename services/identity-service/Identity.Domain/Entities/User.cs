@@ -5,24 +5,33 @@ namespace Identity.Domain.Entities;
 
 public class User
 {
-    public int UserId { get; set; }
+    public long UserId { get; set; }
     public string Email { get; set; } = string.Empty;
     public string NormalizedEmail { get; set; } = string.Empty;
-    public string? PasswordHash { get; set; }
-    public string? GoogleId { get; set; }
-    public string FullName { get; set; } = string.Empty;
-    public bool EmailVerified { get; set; } = false;
-    public string Status { get; set; } = "Active";
+    public string PasswordHash { get; set; } = string.Empty;
+    public string? StudentCode { get; set; }
+    public DateTime? EmailVerifiedAt { get; set; }
+    public string VerificationStatus { get; set; } = "UNVERIFIED";
+    public string? VerificationMethod { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public bool TwoFactorEnabled { get; set; } = false;
+    public string? TwoFactorMethod { get; set; }
+    public string? TwoFactorSecretEncrypted { get; set; }
     public int FailedLoginCount { get; set; } = 0;
-    public DateTime? LockoutUntil { get; set; }
-    public int TokenVersion { get; set; } = 1;
+    public DateTime? LockedUntil { get; set; }
+    public string AccountStatus { get; set; } = "PENDING";
+    public int TokenVersion { get; set; } = 0;
+    public DateTime? PasswordChangedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? DeletedAt { get; set; }
 
+    public virtual ICollection<ExternalLogin> ExternalLogins { get; set; } = new List<ExternalLogin>();
     public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
-    public virtual ICollection<UserPolicy> UserPolicies { get; set; } = new List<UserPolicy>();
-    public virtual ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
-    public virtual ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = new List<PasswordResetToken>();
-    public virtual ICollection<ActiveSession> ActiveSessions { get; set; } = new List<ActiveSession>();
+    public virtual ICollection<UserDevice> UserDevices { get; set; } = new List<UserDevice>();
+    public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
+    public virtual ICollection<AuthToken> AuthTokens { get; set; } = new List<AuthToken>();
+    public virtual ICollection<LoginAttempt> LoginAttempts { get; set; } = new List<LoginAttempt>();
+    public virtual ICollection<AccountStatusHistory> AccountStatusHistories { get; set; } = new List<AccountStatusHistory>();
 }
