@@ -1,0 +1,56 @@
+using MediatR;
+using Taxonomy.Application.DTOs;
+using Taxonomy.Domain.Entities;
+using Taxonomy.Domain.Exceptions;
+using Taxonomy.Domain.Interfaces;
+
+namespace Taxonomy.Application.Features.Campuses.Commands.UpdateCampus;
+
+public class UpdateCampusCommandHandler : IRequestHandler<UpdateCampusCommand, CampusDto>
+{
+    private readonly ICampusRepository _campusRepository;
+
+    public UpdateCampusCommandHandler(ICampusRepository campusRepository)
+    {
+        _campusRepository = campusRepository;
+    }
+
+    public async Task<CampusDto> Handle(UpdateCampusCommand request, CancellationToken cancellationToken)
+    {
+        var campus = await _campusRepository.GetByIdAsync(request.CampusId, cancellationToken);
+        if (campus == null)
+        {
+            throw new NotFoundException(nameof(Campus), request.CampusId);
+        }
+
+        var codeExists = await _campusRepository.ExistsCodeAsync(request.CampusCode, request.CampusId, cancellationToken);
+        if (codeExists)
+        {
+            throw new ConflictException($"Campus code '{request.CampusCode}' is already in use by another campus.");
+        }
+
+        campus.CampusCode = request.CampusCode.Trim().ToUpperInvariant();
+        campus.CampusName = request.CampusName.Trim();
+        campus.Address = request.Address?.Trim();
+        campus.City = request.City.Trim();
+        campus.Description = request.Description?.Trim();
+        campus.IsActive = request.IsActive;
+        campus.UpdatedAt = DateTime.UtcNow;
+
+        _campusRepository.Update(campus);
+        await _campusRepository.SaveChangesAsync(cancellationToken);
+
+        return new CampusDto
+        {
+            CampusId = campus.CampusId,
+            CampusCode = campus.CampusCode,
+            CampusName = campus.CampusName,
+            Address = campus.Address,
+            City = campus.City,
+            Description = campus.Description,
+            IsActive = campus.IsActive,
+            CreatedAt = campus.CreatedAt,
+            UpdatedAt = campus.UpdatedAt
+        };
+    }
+}
