@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Taxonomy.API.Configurations;
+using Taxonomy.API.Middlewares;
+using Taxonomy.Application;
+using Taxonomy.Infrastructure;
 using Taxonomy.Infrastructure.Persistence.Context;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -16,6 +19,9 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
+
+// Global Exception Handler
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Auto-create database tables on startup
 using (var scope = app.Services.CreateScope())

@@ -1,0 +1,39 @@
+using MediatR;
+using Taxonomy.Application.DTOs;
+using Taxonomy.Domain.Entities;
+using Taxonomy.Domain.Exceptions;
+using Taxonomy.Domain.Interfaces;
+
+namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusById;
+
+public class GetCampusByIdQueryHandler : IRequestHandler<GetCampusByIdQuery, CampusDto>
+{
+    private readonly ICampusRepository _campusRepository;
+
+    public GetCampusByIdQueryHandler(ICampusRepository campusRepository)
+    {
+        _campusRepository = campusRepository;
+    }
+
+    public async Task<CampusDto> Handle(GetCampusByIdQuery request, CancellationToken cancellationToken)
+    {
+        var campus = await _campusRepository.GetByIdAsync(request.CampusId, cancellationToken);
+        if (campus == null)
+        {
+            throw new NotFoundException(nameof(Campus), request.CampusId);
+        }
+
+        return new CampusDto
+        {
+            CampusId = campus.CampusId,
+            CampusCode = campus.CampusCode,
+            CampusName = campus.CampusName,
+            Address = campus.Address,
+            City = campus.City,
+            Description = campus.Description,
+            IsActive = campus.IsActive,
+            CreatedAt = campus.CreatedAt,
+            UpdatedAt = campus.UpdatedAt
+        };
+    }
+}
