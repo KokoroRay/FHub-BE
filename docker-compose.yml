@@ -10,14 +10,15 @@ services:
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      POSTGRES_DB: ${POSTGRES_DB:-fhub_db}
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-fhub_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -56,7 +57,7 @@ services:
       - "5111:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_identity;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Identity
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,7 +76,7 @@ services:
       - "5267:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_profile;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Profile
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,16 +86,16 @@ services:
           cpus: '0.5'
           memory: 384M
 
-  academic-taxonomy-service:
-    container_name: fhub-academic-taxonomy-service
+  taxonomy-service:
+    container_name: fhub-taxonomy-service
     build:
-      context: ./services/academic-taxonomy-service
+      context: ./services/taxonomy-service
       dockerfile: Dockerfile
     ports:
       - "5255:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_taxonomy;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Taxonomy
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,7 +114,7 @@ services:
       - "5121:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_content;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Content
     depends_on:
       postgres:
         condition: service_healthy
@@ -132,7 +133,7 @@ services:
       - "5249:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=fhub_governance;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=5432;Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Governance
     depends_on:
       postgres:
         condition: service_healthy
@@ -143,7 +144,7 @@ services:
           memory: 384M
 
   # ============================================================================
-  # GO MICROSERVICES (5 SERVICES) - SCRATCH 0-BYTE ENTERPRISE RUNTIME
+  # GO MICROSERVICES (2 SERVICES) - SCRATCH 0-BYTE ENTERPRISE RUNTIME
   # ============================================================================
   interaction-service:
     container_name: fhub-interaction-service
@@ -157,9 +158,9 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
-      - DB_SCHEMA=interaction_service
+      - DB_SCHEMA=Interaction
     depends_on:
       postgres:
         condition: service_healthy
@@ -181,81 +182,9 @@ services:
       - DB_HOST=${DB_HOST:-postgres}
       - DB_PORT=5432
       - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
-      - DB_SCHEMA=communication_service
-    depends_on:
-      postgres:
-        condition: service_healthy
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-
-  feed-service:
-    container_name: fhub-feed-service
-    build:
-      context: ./services/feed-service
-      dockerfile: Dockerfile
-    ports:
-      - "8083:8080"
-    environment:
-      - PORT=8080
-      - DB_HOST=${DB_HOST:-postgres}
-      - DB_PORT=5432
-      - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
-      - DB_NAME=${POSTGRES_DB:-fhub_db}
-      - DB_SCHEMA=feed_service
-    depends_on:
-      postgres:
-        condition: service_healthy
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-
-  marketplace-service:
-    container_name: fhub-marketplace-service
-    build:
-      context: ./services/marketplace-service
-      dockerfile: Dockerfile
-    ports:
-      - "8084:8080"
-    environment:
-      - PORT=8080
-      - DB_HOST=${DB_HOST:-postgres}
-      - DB_PORT=5432
-      - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
-      - DB_NAME=${POSTGRES_DB:-fhub_db}
-      - DB_SCHEMA=marketplace_service
-    depends_on:
-      postgres:
-        condition: service_healthy
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-
-  storage-service:
-    container_name: fhub-storage-service
-    build:
-      context: ./services/storage-service
-      dockerfile: Dockerfile
-    ports:
-      - "8085:8080"
-    environment:
-      - PORT=8080
-      - DB_HOST=${DB_HOST:-postgres}
-      - DB_PORT=5432
-      - DB_USER=${POSTGRES_USER:-postgres}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
-      - DB_NAME=${POSTGRES_DB:-fhub_db}
-      - DB_SCHEMA=storage_service
+      - DB_SCHEMA=Communication
     depends_on:
       postgres:
         condition: service_healthy
@@ -267,4 +196,3 @@ services:
 
 volumes:
   postgres_data:
-

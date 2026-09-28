@@ -5,7 +5,7 @@ SERVICE_NAME="$1"
 DOTNET_SERVICES=(
     "identity-service"
     "profile-service"
-    "academic-taxonomy-service"
+    "taxonomy-service"
     "content-service"
     "governance-service"
 )
@@ -13,9 +13,6 @@ DOTNET_SERVICES=(
 GO_SERVICES=(
     "interaction-service"
     "communication-service"
-    "feed-service"
-    "marketplace-service"
-    "storage-service"
 )
 
 ALL_SERVICES=("${DOTNET_SERVICES[@]}" "${GO_SERVICES[@]}")

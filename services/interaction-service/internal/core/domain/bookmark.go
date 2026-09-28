@@ -3,15 +3,12 @@ package domain
 import "time"
 
 type Bookmark struct {
-	BookmarkID   int        `json:"bookmark_id" gorm:"primaryKey;autoIncrement;column:bookmarkid"`
-	TargetItemID int        `json:"target_item_id" gorm:"not null;column:targetitemid;index"`
-	UserID       int        `json:"user_id" gorm:"not null;column:userid;index"`
-	Note         string     `json:"note" gorm:"type:varchar(255);column:note"`
-	CreatedAt    time.Time  `json:"created_at" gorm:"not null;column:createdat;default:CURRENT_TIMESTAMP"`
-	UpdatedAt    *time.Time `json:"updated_at" gorm:"column:updatedat"`
-	RemovedAt    *time.Time `json:"removed_at" gorm:"column:removedat"`
-}
-
-func (Bookmark) TableName() string {
-	return "interaction_bookmark"
+	BookmarkId          int64              `json:"bookmark_id" gorm:"primaryKey;autoIncrement;column:BookmarkId"`
+	EngagementTargetId  int64              `json:"engagement_target_id" gorm:"not null;uniqueIndex:uq_bookmarks_engagementaccountid_engagementtargetid,priority:2;column:EngagementTargetId"`
+	EngagementAccountId int64              `json:"engagement_account_id" gorm:"not null;uniqueIndex:uq_bookmarks_engagementaccountid_engagementtargetid,priority:1;column:EngagementAccountId"`
+	Note                *string            `json:"note,omitempty" gorm:"type:varchar(500);column:Note"`
+	CreatedAt           time.Time          `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
+	RemovedAt           *time.Time         `json:"removed_at,omitempty" gorm:"type:timestamp;column:RemovedAt"`
+	EngagementTarget    *EngagementTarget  `json:"engagement_target,omitempty" gorm:"foreignKey:EngagementTargetId;references:EngagementTargetId"`
+	EngagementAccount   *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId"`
 }

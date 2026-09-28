@@ -20,7 +20,7 @@ jobs:
         service:
           - identity-service
           - profile-service
-          - academic-taxonomy-service
+          - taxonomy-service
           - content-service
           - governance-service
 
@@ -65,7 +65,7 @@ jobs:
           path: ./coverage-report-${{ matrix.service }}
 
   # ============================================================================
-  # 2. CI FOR 5 GO MICROSERVICES
+  # 2. CI FOR 2 GO MICROSERVICES
   # ============================================================================
   golang-ci:
     name: Go (${{ matrix.service }})
@@ -76,9 +76,6 @@ jobs:
         service:
           - interaction-service
           - communication-service
-          - feed-service
-          - marketplace-service
-          - storage-service
 
     steps:
       - name: Checkout Code
@@ -143,4 +140,4 @@ jobs:
             echo "Error: One or more Go microservices failed tests or build!"
             exit 1
           fi
-          echo "Success: All 5 Go microservices built and passed unit tests!"
+          echo "Success: All 2 Go microservices built and passed unit tests!"

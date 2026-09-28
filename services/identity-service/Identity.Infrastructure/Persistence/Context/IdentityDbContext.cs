@@ -1,164 +1,259 @@
 using Microsoft.EntityFrameworkCore;
-using Identity.Application.Interfaces;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Persistence.Context;
 
-public class IdentityDbContext : DbContext, IIdentityDbContext
+public class IdentityDbContext : DbContext
 {
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options) : base(options)
     {
     }
 
     public DbSet<User> Users => Set<User>();
-    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
-    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-    public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
-    public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<Role> Roles => Set<Role>();
-    public DbSet<UserPolicy> UserPolicies => Set<UserPolicy>();
-    public DbSet<RolePolicy> RolePolicies => Set<RolePolicy>();
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserDevice> UserDevices => Set<UserDevice>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
+    public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
+    public DbSet<AccountStatusHistory> AccountStatusHistory => Set<AccountStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.HasDefaultSchema("identity_service");
+        modelBuilder.HasDefaultSchema("Identity");
 
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("Users");
             entity.HasKey(e => e.UserId);
-            entity.HasIndex(e => e.Email).IsUnique();
-            entity.HasIndex(e => e.NormalizedEmail).IsUnique();
+            entity.Property(e => e.UserId).ValueGeneratedOnAdd();
+
             entity.Property(e => e.Email).HasMaxLength(255).IsRequired();
             entity.Property(e => e.NormalizedEmail).HasMaxLength(320).IsRequired();
-            entity.Property(e => e.PasswordHash).HasMaxLength(500);
-            entity.Property(e => e.GoogleId).HasMaxLength(255);
-            entity.Property(e => e.FullName).HasMaxLength(255).IsRequired();
-            entity.Property(e => e.EmailVerified).HasDefaultValue(false);
-            entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Active");
-            entity.Property(e => e.FailedLoginCount).HasDefaultValue(0);
-            entity.Property(e => e.TokenVersion).HasDefaultValue(1);
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        });
+            entity.Property(e => e.PasswordHash).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.StudentCode).HasMaxLength(20);
+            entity.Property(e => e.EmailVerifiedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.VerificationStatus).HasMaxLength(30).IsRequired().HasDefaultValue("UNVERIFIED");
+            entity.Property(e => e.VerificationMethod).HasMaxLength(30);
+            entity.Property(e => e.VerifiedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.TwoFactorEnabled).IsRequired().HasDefaultValue(false);
+            entity.Property(e => e.TwoFactorMethod).HasMaxLength(30);
+            entity.Property(e => e.TwoFactorSecretEncrypted).HasMaxLength(500);
+            entity.Property(e => e.FailedLoginCount).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.LockedUntil).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.AccountStatus).HasMaxLength(30).IsRequired().HasDefaultValue("PENDING");
+            entity.Property(e => e.TokenVersion).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.PasswordChangedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
 
-        modelBuilder.Entity<PasswordResetToken>(entity =>
-        {
-            entity.ToTable("PasswordResetTokens");
-            entity.HasKey(e => e.PasswordResetTokenId);
-            entity.HasIndex(e => e.TokenHash).IsUnique();
-            entity.Property(e => e.TokenHash).HasColumnType("bytea").IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.User)
-                  .WithMany(u => u.PasswordResetTokens)
-                  .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<RefreshToken>(entity =>
-        {
-            entity.ToTable("RefreshTokens");
-            entity.HasKey(e => e.RefreshTokenId);
-            entity.HasIndex(e => e.TokenHash).IsUnique();
-            entity.Property(e => e.TokenHash).HasColumnType("bytea").IsRequired();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.User)
-                  .WithMany(u => u.RefreshTokens)
-                  .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<ActiveSession>(entity =>
-        {
-            entity.ToTable("ActiveSessions");
-            entity.HasKey(e => e.SessionId);
-            entity.Property(e => e.DeviceName).HasMaxLength(255);
-            entity.Property(e => e.DeviceType).HasMaxLength(100);
-            entity.Property(e => e.UserAgent).HasMaxLength(1000);
-            entity.Property(e => e.IpAddress).HasMaxLength(50);
-            entity.Property(e => e.RevokedReason).HasMaxLength(255);
-            entity.Property(e => e.LoginAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.User)
-                  .WithMany(u => u.ActiveSessions)
-                  .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<Policy>(entity =>
-        {
-            entity.ToTable("Policies");
-            entity.HasKey(e => e.PolicyId);
-            entity.HasIndex(e => e.PolicyName).IsUnique();
-            entity.Property(e => e.PolicyName).HasMaxLength(150).IsRequired();
-            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.HasIndex(e => e.NormalizedEmail)
+                  .IsUnique()
+                  .HasDatabaseName("uq_users_normalizedemail");
         });
 
         modelBuilder.Entity<Role>(entity =>
         {
             entity.ToTable("Roles");
             entity.HasKey(e => e.RoleId);
-            entity.HasIndex(e => e.RoleName).IsUnique();
+            entity.Property(e => e.RoleId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.RoleCode).HasMaxLength(50).IsRequired();
             entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsSystemRole).IsRequired().HasDefaultValue(true);
+            entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => e.RoleCode)
+                  .IsUnique()
+                  .HasDatabaseName("uq_roles_rolecode");
         });
 
-        modelBuilder.Entity<UserPolicy>(entity =>
+        modelBuilder.Entity<ExternalLogin>(entity =>
         {
-            entity.ToTable("UserPolicies");
-            entity.HasKey(e => e.UserPolicyId);
-            entity.HasIndex(e => new { e.UserId, e.PolicyId }).IsUnique();
-            entity.Property(e => e.IsGranted).HasDefaultValue(true);
-            entity.Property(e => e.AssignedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.ToTable("ExternalLogins");
+            entity.HasKey(e => e.ExternalLoginId);
+            entity.Property(e => e.ExternalLoginId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.Provider).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.ProviderUserId).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.ProviderEmail).HasMaxLength(255);
+            entity.Property(e => e.LinkedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone");
+
+            entity.HasIndex(e => new { e.Provider, e.ProviderUserId })
+                  .IsUnique()
+                  .HasDatabaseName("uq_extlogins_provider_userid");
+
+            entity.HasIndex(e => new { e.UserId, e.Provider })
+                  .IsUnique()
+                  .HasDatabaseName("uq_extlogins_userid_provider");
 
             entity.HasOne(e => e.User)
-                  .WithMany(u => u.UserPolicies)
+                  .WithMany(u => u.ExternalLogins)
                   .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Policy)
-                  .WithMany(p => p.UserPolicies)
-                  .HasForeignKey(e => e.PolicyId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<RolePolicy>(entity =>
-        {
-            entity.ToTable("RolePolicies");
-            entity.HasKey(e => e.RolePolicyId);
-            entity.HasIndex(e => new { e.RoleId, e.PolicyId }).IsUnique();
-            entity.Property(e => e.AssignedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-            entity.HasOne(e => e.Role)
-                  .WithMany(r => r.RolePolicies)
-                  .HasForeignKey(e => e.RoleId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Policy)
-                  .WithMany(p => p.RolePolicies)
-                  .HasForeignKey(e => e.PolicyId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .HasConstraintName("fk_extlogins_users");
         });
 
         modelBuilder.Entity<UserRole>(entity =>
         {
             entity.ToTable("UserRoles");
             entity.HasKey(e => e.UserRoleId);
-            entity.HasIndex(e => new { e.UserId, e.RoleId }).IsUnique();
-            entity.Property(e => e.AssignedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UserRoleId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.RoleId).IsRequired();
+            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.AssignedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone");
+
+            entity.HasIndex(e => new { e.UserId, e.RoleId })
+                  .IsUnique()
+                  .HasDatabaseName("uq_userroles_userid_roleid");
 
             entity.HasOne(e => e.User)
                   .WithMany(u => u.UserRoles)
                   .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .HasConstraintName("fk_userroles_users");
 
             entity.HasOne(e => e.Role)
                   .WithMany(r => r.UserRoles)
                   .HasForeignKey(e => e.RoleId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .HasConstraintName("fk_userroles_roles");
+        });
+
+        modelBuilder.Entity<UserDevice>(entity =>
+        {
+            entity.ToTable("UserDevices");
+            entity.HasKey(e => e.DeviceId);
+            entity.Property(e => e.DeviceId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.DeviceFingerprint).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.DeviceName).HasMaxLength(150);
+            entity.Property(e => e.DeviceType).HasMaxLength(50);
+            entity.Property(e => e.OperatingSystem).HasMaxLength(100);
+            entity.Property(e => e.Browser).HasMaxLength(100);
+            entity.Property(e => e.IsTrusted).IsRequired().HasDefaultValue(false);
+            entity.Property(e => e.FirstSeenAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.LastSeenAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone");
+
+            entity.HasIndex(e => new { e.UserId, e.DeviceFingerprint })
+                  .IsUnique()
+                  .HasDatabaseName("uq_userdevices_userid_fingerprint");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.UserDevices)
+                  .HasForeignKey(e => e.UserId)
+                  .HasConstraintName("fk_userdevices_users");
+        });
+
+        modelBuilder.Entity<UserSession>(entity =>
+        {
+            entity.ToTable("UserSessions");
+            entity.HasKey(e => e.SessionId);
+            entity.Property(e => e.SessionId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.DeviceId).IsRequired();
+            entity.Property(e => e.RefreshTokenHash).HasMaxLength(512).IsRequired();
+            entity.Property(e => e.RefreshTokenExpiresAt).HasColumnType("timestamp without time zone").IsRequired();
+            entity.Property(e => e.IpAddress).HasMaxLength(45);
+            entity.Property(e => e.UserAgent).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.LastActiveAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.RevokeReason).HasMaxLength(255);
+
+            entity.HasIndex(e => e.RefreshTokenHash)
+                  .IsUnique()
+                  .HasDatabaseName("uq_usersessions_refreshtokenhash");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.UserSessions)
+                  .HasForeignKey(e => e.UserId)
+                  .HasConstraintName("fk_usersessions_users");
+
+            entity.HasOne(e => e.Device)
+                  .WithMany(d => d.UserSessions)
+                  .HasForeignKey(e => e.DeviceId)
+                  .HasConstraintName("fk_usersessions_devices");
+        });
+
+        modelBuilder.Entity<AuthToken>(entity =>
+        {
+            entity.ToTable("AuthTokens");
+            entity.HasKey(e => e.AuthTokenId);
+            entity.Property(e => e.AuthTokenId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.TokenType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.TokenHash).HasMaxLength(512).IsRequired();
+            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone").IsRequired();
+            entity.Property(e => e.UsedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.AttemptCount).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.RequestedIpAddress).HasMaxLength(45);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => e.TokenHash)
+                  .IsUnique()
+                  .HasDatabaseName("uq_authtokens_tokenhash");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.AuthTokens)
+                  .HasForeignKey(e => e.UserId)
+                  .HasConstraintName("fk_authtokens_users");
+        });
+
+        modelBuilder.Entity<LoginAttempt>(entity =>
+        {
+            entity.ToTable("LoginAttempts");
+            entity.HasKey(e => e.LoginAttemptId);
+            entity.Property(e => e.LoginAttemptId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.UserId);
+            entity.Property(e => e.AttemptedIdentifier).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.LoginMethod).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.IpAddress).HasMaxLength(45);
+            entity.Property(e => e.UserAgent).HasMaxLength(1000);
+            entity.Property(e => e.DeviceFingerprint).HasMaxLength(255);
+            entity.Property(e => e.IsSuccessful).IsRequired();
+            entity.Property(e => e.FailureReason).HasMaxLength(255);
+            entity.Property(e => e.AttemptedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.LoginAttempts)
+                  .HasForeignKey(e => e.UserId)
+                  .HasConstraintName("fk_loginattempts_users");
+        });
+
+        modelBuilder.Entity<AccountStatusHistory>(entity =>
+        {
+            entity.ToTable("AccountStatusHistory");
+            entity.HasKey(e => e.StatusHistoryId);
+            entity.Property(e => e.StatusHistoryId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.OldStatus).HasMaxLength(30);
+            entity.Property(e => e.NewStatus).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Reason).HasMaxLength(500);
+            entity.Property(e => e.ChangeSource).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.SourceActionId);
+            entity.Property(e => e.ChangedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(e => e.User)
+                  .WithMany(u => u.AccountStatusHistories)
+                  .HasForeignKey(e => e.UserId)
+                  .HasConstraintName("fk_accstatushistory_users");
         });
     }
 }

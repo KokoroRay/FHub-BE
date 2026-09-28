@@ -4,11 +4,10 @@ namespace Profile.Domain.Entities;
 
 public class MutedTag
 {
-    public int MutedTagId { get; set; }
-    public int UserProfileId { get; set; }
-    public int TagId { get; set; }
+    public long MutedTagId { get; set; }
+    public long ProfileId { get; set; }
+    public long SemanticTagId { get; set; }
     public DateTime MutedAt { get; set; } = DateTime.UtcNow;
 
-    public virtual UserProfile? UserProfile { get; set; }
-    public virtual ProfileTag? Tag { get; set; }
+    public virtual UserProfile? Profile { get; set; }
 }

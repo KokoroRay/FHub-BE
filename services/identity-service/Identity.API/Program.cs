@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Identity.API.Configurations;
 using Identity.Infrastructure.Persistence.Context;
 
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -33,15 +35,12 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline.
-app.UseMiddleware<Identity.API.Middlewares.ExceptionHandlingMiddleware>();
-
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
-app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapControllers();

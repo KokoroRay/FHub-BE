@@ -59,7 +59,7 @@ spec:
                   name: fhub-common-config
                   key: DB_IAM_MASTER_SSLMODE
             - name: ConnectionStrings__DefaultConnection
-              value: "Host=$(DB_IAM_MASTER_HOST);Port=$(DB_IAM_MASTER_PORT);Database=governance_db;Username=$(DB_IAM_MASTER_USER);Password=$(DB_IAM_MASTER_PASSWORD);Search Path=governance_service;SSL Mode=$(DB_IAM_MASTER_SSLMODE)"
+              value: "Host=$(DB_IAM_MASTER_HOST);Port=$(DB_IAM_MASTER_PORT);Database=governance_db;Username=$(DB_IAM_MASTER_USER);Password=$(DB_IAM_MASTER_PASSWORD);Search Path=Governance;SSL Mode=$(DB_IAM_MASTER_SSLMODE)"
           resources:
             requests:
               cpu: 50m

@@ -11,9 +11,7 @@ import (
 	"time"
 
 	"github.com/fhub/interaction-service/internal/adapters/handlers"
-	"github.com/fhub/interaction-service/internal/adapters/repositories"
 	"github.com/fhub/interaction-service/internal/config"
-	"github.com/fhub/interaction-service/internal/core/services"
 	"github.com/fhub/interaction-service/pkg/logger"
 )
 
@@ -35,14 +33,9 @@ func main() {
 			logger.Info("Successfully auto-migrated schema tables for interaction-service")
 		}
 	}
-	var badgeHandler *handlers.BadgeHandler
-	if db != nil {
-		badgeRepo := repositories.NewBadgeRepository(db)
-		badgeService := services.NewBadgeService(badgeRepo)
-		badgeHandler = handlers.NewBadgeHandler(badgeService)
-	}
+	_ = db
 
-	router := handlers.SetupRouter(badgeHandler)
+	router := handlers.SetupRouter()
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,

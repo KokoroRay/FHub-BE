@@ -4,10 +4,12 @@ namespace Identity.Domain.Entities;
 
 public class UserRole
 {
-    public int UserRoleId { get; set; }
-    public int UserId { get; set; }
-    public int RoleId { get; set; }
+    public long UserRoleId { get; set; }
+    public long RoleId { get; set; }
+    public long UserId { get; set; }
     public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ExpiresAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
 
     public virtual User? User { get; set; }
     public virtual Role? Role { get; set; }

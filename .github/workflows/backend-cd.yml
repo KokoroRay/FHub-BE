@@ -7,7 +7,7 @@ on:
 
 jobs:
   # ============================================================================
-  # 1. BUILD AND PUSH 10 MICROSERVICES TO DOCKER HUB
+  # 1. BUILD AND PUSH 7 MICROSERVICES TO DOCKER HUB
   # ============================================================================
   build-and-push:
     name: Build & Push (${{ matrix.service }})
@@ -21,8 +21,8 @@ jobs:
             path: services/identity-service
           - service: profile-service
             path: services/profile-service
-          - service: academic-taxonomy-service
-            path: services/academic-taxonomy-service
+          - service: taxonomy-service
+            path: services/taxonomy-service
           - service: content-service
             path: services/content-service
           - service: governance-service
@@ -32,12 +32,6 @@ jobs:
             path: services/interaction-service
           - service: communication-service
             path: services/communication-service
-          - service: feed-service
-            path: services/feed-service
-          - service: marketplace-service
-            path: services/marketplace-service
-          - service: storage-service
-            path: services/storage-service
 
     steps:
       - name: Checkout Source Code
@@ -176,11 +170,11 @@ jobs:
             kubectl apply -f /root/fhub-k8s/04-redis.yaml
             kubectl apply -f /root/fhub-k8s/services/
 
-            echo "==> Triggering Rollout Restart for 10 microservices..."
+            echo "==> Triggering Rollout Restart for 7 microservices..."
             kubectl rollout restart deployment -n backend
 
             echo "==> Waiting for Rollout Completion..."
-            for svc in identity-service profile-service academic-taxonomy-service content-service governance-service interaction-service communication-service feed-service marketplace-service storage-service; do
+            for svc in identity-service profile-service taxonomy-service content-service governance-service interaction-service communication-service; do
               kubectl rollout status deployment/\$svc -n backend --timeout=180s || echo "Warning: \$svc rollout check timed out"
             done
 
@@ -190,5 +184,5 @@ jobs:
 
       - name: Deployment Success Notification
         run: |
-          echo "🎉 All 10 FHub microservices have been successfully deployed to Kubernetes from Docker Hub!"
+          echo "🎉 All 7 FHub microservices have been successfully deployed to Kubernetes from Docker Hub!"
           echo "API URL: https://api.fhub.com.vn"

@@ -7,17 +7,14 @@ param(
 $DotnetServices = @(
     "identity-service",
     "profile-service",
-    "academic-taxonomy-service",
+    "taxonomy-service",
     "content-service",
     "governance-service"
 )
 
 $GoServices = @(
     "interaction-service",
-    "communication-service",
-    "feed-service",
-    "marketplace-service",
-    "storage-service"
+    "communication-service"
 )
 
 $AllServices = $DotnetServices + $GoServices
