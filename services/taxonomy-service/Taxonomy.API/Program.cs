@@ -1,9 +1,11 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Taxonomy.API.Configurations;
 using Taxonomy.API.Middlewares;
+using Taxonomy.Application;
+using Taxonomy.Infrastructure;
 using Taxonomy.Infrastructure.Persistence.Context;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -45,7 +47,10 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// ── Database initialisation ──────────────────────────────────────────────────
+// Global Exception Handler
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+// Auto-create database tables on startup
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -67,7 +72,6 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
-app.UseMiddleware<ExceptionHandlingMiddleware>(); // Global exception handler — first in pipeline
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
