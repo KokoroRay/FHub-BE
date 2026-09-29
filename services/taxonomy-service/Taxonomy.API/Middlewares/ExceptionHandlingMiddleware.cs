@@ -6,10 +6,20 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.API.Middlewares;
 
-public class ExceptionHandlingMiddleware
+/// <summary>
+/// Global exception handling middleware.
+/// Maps known domain and application exceptions to appropriate HTTP status codes.
+/// Unknown exceptions are treated as HTTP 500 to avoid leaking internal details.
+/// </summary>
+public sealed class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionHandlingMiddleware> _logger;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
 
     public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
     {

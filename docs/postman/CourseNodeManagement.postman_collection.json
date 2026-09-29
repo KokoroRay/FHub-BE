@@ -1,0 +1,493 @@
+﻿{
+  "info": {
+    "_postman_id": "fhub-taxonomy-course-node-management",
+    "name": "FHub - Course Node Management (Admin)",
+    "description": "# FHub Taxonomy Service — Course Node Management\n\n**Role**: Admin only\n**Base URL**: `{{baseUrl}}`\n\n## Setup\n1. Set `baseUrl` variable to your Taxonomy Service URL (e.g., `http://localhost:5003`)\n2. Set `adminToken` variable with a valid JWT token that has `Admin` role claim.\n\n## Endpoints\n- GET `/api/course-nodes` — List (paginated, filterable)\n- GET `/api/course-nodes/{id}` — Detail\n- POST `/api/course-nodes` — Create\n- PUT `/api/course-nodes/{id}` — Update\n- DELETE `/api/course-nodes/{id}` — Soft Delete\n\n## Error Codes\n| Code | Scenario |\n|------|----------|\n| 400 | Validation failure |\n| 401 | Missing / invalid JWT |\n| 403 | Not Admin role |\n| 404 | CourseNode not found |\n| 409 | Duplicate CourseCode or already inactive |\n| 500 | Unexpected server error |",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5003", "type": "string" },
+    { "key": "adminToken", "value": "PASTE_YOUR_JWT_TOKEN_HERE", "type": "string" },
+    { "key": "courseNodeId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Course Nodes",
+      "item": [
+        {
+          "name": "01 - Create Course Node (Happy Path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Response has success=true', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.be.true;",
+                  "    pm.expect(body.data).to.have.property('courseNodeId');",
+                  "    pm.expect(body.data.courseCode).to.equal('PRN231');",
+                  "    // Store id for subsequent tests",
+                  "    pm.collectionVariables.set('courseNodeId', body.data.courseNodeId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"PRN231\",\n  \"courseName\": \"Web API with .NET\",\n  \"description\": \"Covers REST APIs, gRPC, and SignalR using ASP.NET Core.\",\n  \"creditCount\": 3,\n  \"isActive\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "02 - Create Course Node (No Credits / No Description)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('CreditCount is null', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data.creditCount).to.be.null;",
+                  "    pm.expect(body.data.description).to.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"SWP391\",\n  \"courseName\": \"Software Project\",\n  \"isActive\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "03 - Create Course Node (409 Conflict — Duplicate Code)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('success is false', () => pm.expect(pm.response.json().success).to.be.false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"PRN231\",\n  \"courseName\": \"Duplicate Course\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "04 - Create Course Node (400 Bad Request — Validation Fail)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Has validation errors', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.be.false;",
+                  "    pm.expect(body.errors).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"\",\n  \"courseName\": \"\",\n  \"creditCount\": 25\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "05 - View Course Nodes List (Default Pagination)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has paged structure', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.be.true;",
+                  "    pm.expect(body.data).to.have.property('items');",
+                  "    pm.expect(body.data).to.have.property('totalCount');",
+                  "    pm.expect(body.data).to.have.property('pageNumber');",
+                  "    pm.expect(body.data).to.have.property('pageSize');",
+                  "    pm.expect(body.data).to.have.property('totalPages');",
+                  "    pm.expect(body.data).to.have.property('hasNextPage');",
+                  "    pm.expect(body.data).to.have.property('hasPreviousPage');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "06 - View Course Nodes List (Filter Active Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('All items are active', () => {",
+                  "    const items = pm.response.json().data.items;",
+                  "    items.forEach(item => pm.expect(item.isActive).to.be.true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/course-nodes?isActive=true&pageNumber=1&pageSize=10",
+              "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"],
+              "query": [
+                { "key": "isActive", "value": "true" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - View Course Nodes List (Search by Code/Name)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/course-nodes?search=PRN&pageNumber=1&pageSize=5",
+              "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"],
+              "query": [
+                { "key": "search", "value": "PRN" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "5" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - View Course Node Detail (Happy Path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has detail fields including counts', () => {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data).to.have.property('courseNodeId');",
+                  "    pm.expect(data).to.have.property('tagCount');",
+                  "    pm.expect(data).to.have.property('curriculumCount');",
+                  "    pm.expect(data).to.have.property('followerCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/{{courseNodeId}}", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "{{courseNodeId}}"] }
+          }
+        },
+        {
+          "name": "09 - View Course Node Detail (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('success is false', () => pm.expect(pm.response.json().success).to.be.false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/999999", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "999999"] }
+          }
+        },
+        {
+          "name": "10 - Update Course Node (Happy Path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('CourseName updated', () => {",
+                  "    pm.expect(pm.response.json().data.courseName).to.equal('Updated Web API with .NET');",
+                  "});",
+                  "pm.test('CourseCode unchanged', () => {",
+                  "    pm.expect(pm.response.json().data.courseCode).to.equal('PRN231');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseName\": \"Updated Web API with .NET\",\n  \"description\": \"Updated description for PRN231\",\n  \"creditCount\": 4,\n  \"isActive\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/{{courseNodeId}}", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "{{courseNodeId}}"] }
+          }
+        },
+        {
+          "name": "11 - Update Course Node (400 Bad Request — Empty Name)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Has validation errors', () => pm.expect(pm.response.json().errors).to.be.an('array').that.is.not.empty);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseName\": \"\",\n  \"creditCount\": 99,\n  \"isActive\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/{{courseNodeId}}", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "{{courseNodeId}}"] }
+          }
+        },
+        {
+          "name": "12 - Update Course Node (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseName\": \"Does Not Exist\",\n  \"isActive\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/999999", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "999999"] }
+          }
+        },
+        {
+          "name": "13 - Delete Course Node (Soft Delete — Happy Path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Success message returned', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.be.true;",
+                  "    pm.expect(body.message).to.include('deactivated');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/{{courseNodeId}}", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "{{courseNodeId}}"] }
+          }
+        },
+        {
+          "name": "14 - Delete Course Node (409 Already Inactive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('success is false', () => pm.expect(pm.response.json().success).to.be.false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/{{courseNodeId}}", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "{{courseNodeId}}"] }
+          }
+        },
+        {
+          "name": "15 - Delete Course Node (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes/999999", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes", "999999"] }
+          }
+        },
+        {
+          "name": "16 - Unauthorized (No Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "17 - Create Invalid CourseCode Format (Special Chars)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('CourseCode validation error', () => {",
+                  "    const errors = pm.response.json().errors;",
+                  "    pm.expect(errors.some(e => e.toLowerCase().includes('coursecode') || e.toLowerCase().includes('letters'))).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"PRN 231!\",\n  \"courseName\": \"Invalid Code Format\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/course-nodes", "host": ["{{baseUrl}}"], "path": ["api", "course-nodes"] }
+          }
+        },
+        {
+          "name": "18 - Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    }
+  ]
+}
