@@ -47,8 +47,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-builder.Services.AddAuthorization(options => options.AddPolicy("Student", policy =>
-    policy.RequireAuthenticatedUser().RequireRole("Student")));
+builder.Services.AddAuthorization(options => options.AddPolicy("StudentOrRep", policy =>
+    policy.RequireAuthenticatedUser().RequireRole("Student", "SchoolRepresentative")));
 var app = builder.Build();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseStatusCodePages(async context =>

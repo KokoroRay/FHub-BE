@@ -12,7 +12,7 @@ namespace Content.API.Controllers;
 
 [ApiController]
 [Route("api/content/articles")]
-[Authorize(Policy = "Student")]
+[Authorize(Policy = "StudentOrRep")]
 [RequestSizeLimit(1_048_576)]
 public sealed class ArticlesController(IMediator mediator) : ControllerBase
 {

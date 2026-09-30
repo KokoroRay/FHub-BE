@@ -1,0 +1,130 @@
+{
+  "info": {
+    "name": "FHub - SchoolRep & Moderator",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Content Service (News)",
+      "item": [
+        {
+          "name": "1. Create Tech/Career News (SchoolRep)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{schoolRepToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tech Event 2026\",\n  \"content\": \"<p>Don't miss the biggest IT career fair this year.</p>\",\n  \"summary\": \"Career Fair 2026\",\n  \"status\": \"DRAFT\"\n}"
+            },
+            "url": { "raw": "{{contentBaseUrl}}/api/content/articles", "host": ["{{contentBaseUrl}}"], "path": ["api","content","articles"] }
+          }
+        },
+        {
+          "name": "2. Publish News Article",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{schoolRepToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "If-Match", "value": "\"{{articleEtag}}\"" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tech Event 2026\",\n  \"content\": \"<p>Don't miss the biggest IT career fair this year.</p>\",\n  \"status\": \"PUBLISHED\"\n}"
+            },
+            "url": { "raw": "{{contentBaseUrl}}/api/content/articles/{{articleId}}", "host": ["{{contentBaseUrl}}"], "path": ["api","content","articles","{{articleId}}"] }
+          }
+        },
+        {
+          "name": "3. Delete News Article",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{schoolRepToken}}" },
+              { "key": "If-Match", "value": "\"{{articleEtag}}\"" }
+            ],
+            "url": { "raw": "{{contentBaseUrl}}/api/content/articles/{{articleId}}", "host": ["{{contentBaseUrl}}"], "path": ["api","content","articles","{{articleId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Communication Service (Broadcasts)",
+      "item": [
+        {
+          "name": "4. Create Official Broadcast (SchoolRep)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{schoolRepToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Welcome to the New Semester!\",\n  \"body\": \"Classes start next Monday. Make sure to check your schedule.\",\n  \"audienceType\": \"ALL\",\n  \"deliveryChannels\": \"APP,EMAIL\"\n}"
+            },
+            "url": { "raw": "{{commBaseUrl}}/api/communication/broadcasts", "host": ["{{commBaseUrl}}"], "path": ["api","communication","broadcasts"] }
+          }
+        },
+        {
+          "name": "5. Delete Official Broadcast",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{schoolRepToken}}" }
+            ],
+            "url": { "raw": "{{commBaseUrl}}/api/communication/broadcasts/{{broadcastId}}", "host": ["{{commBaseUrl}}"], "path": ["api","communication","broadcasts","{{broadcastId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Governance Service (Reports)",
+      "item": [
+        {
+          "name": "6. View Reports Queue (Moderator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" }
+            ],
+            "url": {
+              "raw": "{{govBaseUrl}}/api/governance/reports?status=PENDING&pageNumber=1&pageSize=10",
+              "host": ["{{govBaseUrl}}"],
+              "path": ["api","governance","reports"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7. View Report Detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" }
+            ],
+            "url": { "raw": "{{govBaseUrl}}/api/governance/reports/{{reportId}}", "host": ["{{govBaseUrl}}"], "path": ["api","governance","reports","{{reportId}}"] }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "schoolRepToken", "value": "" },
+    { "key": "moderatorToken", "value": "" },
+    { "key": "contentBaseUrl", "value": "http://localhost:5121" },
+    { "key": "commBaseUrl", "value": "http://localhost:5123" },
+    { "key": "govBaseUrl", "value": "http://localhost:5122" },
+    { "key": "articleId", "value": "1" },
+    { "key": "articleEtag", "value": "123" },
+    { "key": "broadcastId", "value": "1" },
+    { "key": "reportId", "value": "1" }
+  ]
+}
