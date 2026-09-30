@@ -50,6 +50,7 @@ public class ContentDbContext : DbContext
         {
             entity.ToTable("Articles");
             entity.HasKey(e => e.ArticleId);
+            entity.Property(e => e.Version).IsRowVersion();
 
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Summary).HasMaxLength(1000);

@@ -2,6 +2,8 @@ namespace Content.Domain.Entities;
 
 public class Article
 {
+    // PostgreSQL xmin: optimistic concurrency without changing the DB-first schema.
+    public uint Version { get; set; }
     public long ArticleId { get; set; }
     public long AuthorUserId { get; set; }
     public string Title { get; set; } = string.Empty;
