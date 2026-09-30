@@ -416,6 +416,94 @@
           }
         }
       ]
+    },
+    {
+      "name": "Student: Submit Verification Request",
+      "item": [
+        {
+          "name": "21. Submit Verification (STUDENT_ID) — Thành công",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"SE123456\",\n  \"evidenceUrl\": \"https://storage.fhub.com/evidence/student-card.jpg\",\n  \"requestReason\": \"Xác minh tài khoản sinh viên FPT.\"\n}"
+            },
+            "description": "Student nộp yêu cầu xác minh danh tính. Trả về 201 Created."
+          }
+        },
+        {
+          "name": "22. Submit Verification — Đã có PENDING (Expects 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"SE123456\",\n  \"evidenceUrl\": null,\n  \"requestReason\": \"Gửi lại lần 2\"\n}"
+            },
+            "description": "Nộp yêu cầu khi đã có PENDING → HTTP 409 Conflict."
+          }
+        },
+        {
+          "name": "23. Submit Verification — Thiếu StudentCode (Expects 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": null,\n  \"evidenceUrl\": null,\n  \"requestReason\": null\n}"
+            },
+            "description": "VerificationType=STUDENT_ID không có StudentCode → HTTP 400."
+          }
+        },
+        {
+          "name": "24. Submit Verification — Không có token (Expects 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"SE999\",\n  \"evidenceUrl\": null,\n  \"requestReason\": null\n}"
+            },
+            "description": "Không có JWT token → HTTP 401 Unauthorized."
+          }
+        }
+      ]
     }
   ]
 }

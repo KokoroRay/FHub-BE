@@ -8,5 +8,7 @@ namespace Governance.Application.Interfaces;
 public interface IVerificationRequestRepository
 {
     Task<ManualVerificationRequest?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
+    Task<ManualVerificationRequest?> GetPendingByAccountIdAsync(long requesterAccountId, CancellationToken cancellationToken = default);
+    Task AddAsync(ManualVerificationRequest request, CancellationToken cancellationToken = default);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
