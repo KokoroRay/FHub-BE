@@ -3,4 +3,5 @@
   <Project Path="Governance.Application/Governance.Application.csproj" />
   <Project Path="Governance.Domain/Governance.Domain.csproj" />
   <Project Path="Governance.Infrastructure/Governance.Infrastructure.csproj" />
+  <Project Path="Governance.Tests/Governance.Tests.csproj" />
 </Solution>
