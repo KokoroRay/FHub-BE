@@ -22,6 +22,7 @@ var jwtKey = jwtSection["Key"] ?? "PLACEHOLDER_KEY_REPLACE_IN_PRODUCTION";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
@@ -31,11 +32,23 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = !string.IsNullOrEmpty(jwtSection["Audience"]),
             ValidAudience = jwtSection["Audience"],
             ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30)
+            ClockSkew = TimeSpan.FromSeconds(30),
+            RoleClaimType = "role",
+            NameClaimType = "sub"
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = ctx =>
+            {
+                if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
+                    ctx.Fail("Invalid subject.");
+                return Task.CompletedTask;
+            }
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.AddPolicy("Moderator", policy =>
+    policy.RequireAuthenticatedUser().RequireRole("CommunityModerator")));
 
 // ── Clean Architecture Layers ─────────────────────────────────────────────────
 builder.Services.AddApplicationServices();

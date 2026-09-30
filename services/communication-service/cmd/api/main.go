@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/fhub/communication-service/internal/adapters/handlers"
+	"github.com/fhub/communication-service/internal/adapters/repositories"
 	"github.com/fhub/communication-service/internal/config"
+	"github.com/fhub/communication-service/internal/core/services"
 	"github.com/fhub/communication-service/pkg/logger"
 )
 
@@ -35,7 +37,12 @@ func main() {
 	}
 	_ = db
 
-	router := handlers.SetupRouter()
+	// Initialize Campaign components
+	campaignRepo := repositories.NewCampaignRepository(db)
+	campaignSvc := services.NewCampaignService(campaignRepo)
+	campaignHandler := handlers.NewCampaignHandler(campaignSvc)
+
+	router := handlers.SetupRouter(campaignHandler)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,

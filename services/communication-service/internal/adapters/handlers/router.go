@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-func SetupRouter() http.Handler {
+func SetupRouter(campaignHandler *CampaignHandler) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -16,6 +16,11 @@ func SetupRouter() http.Handler {
 			"service": "communication-service",
 		})
 	})
+
+	if campaignHandler != nil {
+		mux.HandleFunc("POST /api/communication/broadcasts", campaignHandler.CreateBroadcast)
+		mux.HandleFunc("DELETE /api/communication/broadcasts/{id}", campaignHandler.DeleteBroadcast)
+	}
 
 	return mux
 }
