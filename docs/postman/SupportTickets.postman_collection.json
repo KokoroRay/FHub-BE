@@ -1,0 +1,163 @@
+{
+	"info": {
+		"_postman_id": "7648325f-2b5d-4f0e-b01b-99d98a0c7e09",
+		"name": "Governance Support Tickets API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "View Support Tickets List",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{admin_token}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{base_url}}/api/support-tickets?pageNumber=1&pageSize=10",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"support-tickets"
+					],
+					"query": [
+						{
+							"key": "pageNumber",
+							"value": "1"
+						},
+						{
+							"key": "pageSize",
+							"value": "10"
+						},
+						{
+							"key": "status",
+							"value": "OPEN",
+							"disabled": true
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "View Support Ticket Detail",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{admin_token}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{base_url}}/api/support-tickets/1",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"support-tickets",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Support Ticket Reply",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{admin_token}}",
+						"type": "text"
+					},
+					{
+						"key": "X-Governance-Account-Id",
+						"value": "1",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"body\": \"This is an admin reply.\",\n  \"attachmentUrl\": null,\n  \"isInternalNote\": false\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/support-tickets/1/replies",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"support-tickets",
+						"1",
+						"replies"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Update Support Ticket Status",
+			"request": {
+				"method": "PATCH",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{admin_token}}",
+						"type": "text"
+					},
+					{
+						"key": "X-Governance-Account-Id",
+						"value": "1",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"status\": \"RESOLVED\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/support-tickets/1/status",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"support-tickets",
+						"1",
+						"status"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:5000"
+		},
+		{
+			"key": "admin_token",
+			"value": "your_jwt_admin_token_here"
+		}
+	]
+}
