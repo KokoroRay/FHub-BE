@@ -3,4 +3,5 @@
   <Project Path="Content.Application/Content.Application.csproj" />
   <Project Path="Content.Domain/Content.Domain.csproj" />
   <Project Path="Content.Infrastructure/Content.Infrastructure.csproj" />
+  <Project Path="Content.Tests/Content.Tests.csproj" />
 </Solution>

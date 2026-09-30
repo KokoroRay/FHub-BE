@@ -1,48 +1,75 @@
-using Microsoft.EntityFrameworkCore;
+using System.Text;
 using Content.API.Configurations;
-using Content.Infrastructure.Persistence.Context;
-
-AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+using Content.API.Middlewares;
+using Content.Application.DTOs.Articles;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    options.InvalidModelStateResponseFactory = context => new BadRequestObjectResult(
+        new ApiResponse<object>(false, "Invalid request.", null,
+            context.ModelState.Where(p => p.Value?.Errors.Count > 0).Select(p => $"Invalid value for {p.Key}.").ToArray(),
+            "VALIDATION_ERROR", context.HttpContext.TraceIdentifier));
+});
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
-
-// Register Clean Architecture layers
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+var jwt = builder.Configuration.GetSection("Jwt");
+var key = jwt["Key"];
+if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32
+    || string.IsNullOrWhiteSpace(jwt["Issuer"]) || string.IsNullOrWhiteSpace(jwt["Audience"]))
+    throw new InvalidOperationException("Configure Jwt:Key (at least 32 UTF-8 bytes), Jwt:Issuer and Jwt:Audience.");
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+{
+    options.MapInboundClaims = false;
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
+        ValidateIssuer = true, ValidIssuer = jwt["Issuer"],
+        ValidateAudience = true, ValidAudience = jwt["Audience"],
+        ValidateLifetime = true, RequireExpirationTime = true,
+        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+        RoleClaimType = "role", NameClaimType = "sub", ClockSkew = TimeSpan.FromSeconds(30)
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = ctx =>
+        {
+            if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
+                ctx.Fail("Invalid subject.");
+            return Task.CompletedTask;
+        }
+    };
+});
+builder.Services.AddAuthorization(options => options.AddPolicy("Student", policy =>
+    policy.RequireAuthenticatedUser().RequireRole("Student")));
 var app = builder.Build();
-
-// Auto-create database tables on startup
-using (var scope = app.Services.CreateScope())
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseStatusCodePages(async context =>
 {
-    var services = scope.ServiceProvider;
-    try
+    var response = context.HttpContext.Response;
+    await response.WriteAsJsonAsync(new ApiResponse<object>(false, response.StatusCode switch
     {
-        var context = services.GetRequiredService<ContentDbContext>();
-        // EnsureCreated creates the schema and all tables automatically
-        context.Database.EnsureCreated();
-    }
-    catch (Exception ex)
-    {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogWarning(ex, "Could not automatically initialize PostgreSQL tables. Ensure PostgreSQL is running on port 5432.");
-    }
-}
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+        401 => "Authentication required.", 403 => "Access denied.", 404 => "Resource not found.",
+        _ => "Request failed."
+    }, null, Code: $"HTTP_{response.StatusCode}", TraceId: context.HttpContext.TraceIdentifier));
+});
+app.Use(async (context, next) =>
 {
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
+    context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    await next();
+});
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapControllers();
-
 app.Run();
+public partial class Program { }

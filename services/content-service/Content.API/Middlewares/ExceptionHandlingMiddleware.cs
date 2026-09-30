@@ -1,42 +1,43 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Net;
-using System.Text.Json;
-using System.Threading.Tasks;
+using Content.Application.DTOs.Articles;
+using Content.Domain.Exceptions;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Content.API.Middlewares;
 
-public class ExceptionHandlingMiddleware
+public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<ExceptionHandlingMiddleware> _logger;
-
-    public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
-
     public async Task Invoke(HttpContext context)
     {
-        try
+        try { await next(context); }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            await _next(context);
+            if (!context.Response.HasStarted) context.Response.StatusCode = 499;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!context.Response.HasStarted)
         {
-            _logger.LogError(ex, "An unhandled exception occurred.");
-            await HandleExceptionAsync(context, ex);
+            var (status, code, message) = ex switch
+            {
+                ValidationException => (400, "VALIDATION_ERROR", "Invalid request."),
+                ArticleException a => (a.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "VERSION_CONFLICT" => 412, "PRECONDITION_REQUIRED" => 428,
+                    "ARTICLE_LOCKED" or "INVALID_TRANSITION" => 409,
+                    _ => 400
+                }, a.Code, a.Message),
+                DbUpdateConcurrencyException => (412, "VERSION_CONFLICT", "The article changed. Reload it before retrying."),
+                BadHttpRequestException bad => (bad.StatusCode, "INVALID_REQUEST", "Invalid request."),
+                NpgsqlException { IsTransient: true } => (503, "DATABASE_UNAVAILABLE", "Database temporarily unavailable."),
+                DbUpdateException { InnerException: NpgsqlException { IsTransient: true } } => (503, "DATABASE_UNAVAILABLE", "Database temporarily unavailable."),
+                _ => (500, "INTERNAL_ERROR", "An unexpected error occurred.")
+            };
+            if (status >= 500) logger.LogError(ex, "Request failed: {Code}, TraceId={TraceId}", code, context.TraceIdentifier);
+            context.Response.StatusCode = status;
+            await context.Response.WriteAsJsonAsync(new ApiResponse<object>(false, message, null,
+                ex is ValidationException validation ? validation.Errors.Select(e => e.ErrorMessage).ToArray() : null,
+                code, context.TraceIdentifier), context.RequestAborted);
         }
-    }
-
-    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
-    {
-        context.Response.ContentType = "application/json";
-        context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
-
-        var result = JsonSerializer.Serialize(new { error = exception.Message });
-        return context.Response.WriteAsync(result);
     }
 }
