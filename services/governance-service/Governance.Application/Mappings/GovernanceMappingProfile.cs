@@ -32,5 +32,10 @@ public sealed class GovernanceMappingProfile : Profile
 
         // ManualVerificationRequest -> ManualVerificationRequestDto
         CreateMap<ManualVerificationRequest, ManualVerificationRequestDto>();
+
+        // SupportTicket mappings
+        CreateMap<SupportTicket, Governance.Application.DTOs.SupportTickets.SupportTicketDto>();
+        CreateMap<SupportTicketMessage, Governance.Application.DTOs.SupportTickets.SupportTicketMessageDto>();
+        CreateMap<SupportTicket, Governance.Application.DTOs.SupportTickets.SupportTicketDetailDto>();
     }
 }

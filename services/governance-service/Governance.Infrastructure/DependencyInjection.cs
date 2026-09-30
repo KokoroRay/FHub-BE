@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IVerificationRequestRepository, VerificationRequestRepository>();
         services.AddScoped<IContentReportRepository, ContentReportRepository>();
         services.AddScoped<IGovernanceActionRepository, GovernanceActionRepository>();
+        services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
 
         return services;
     }
