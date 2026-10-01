@@ -17,6 +17,10 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 			NoLowerCase: true,
 		},
 	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to PostgreSQL: %w", err)
+	}
+
 	sqlDB, err := db.DB()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database instance: %w", err)
