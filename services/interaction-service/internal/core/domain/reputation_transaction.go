@@ -13,7 +13,7 @@ type ReputationTransaction struct {
 	Description             *string            `json:"description,omitempty" gorm:"type:varchar(500);column:Description"`
 	CreatedAt               time.Time          `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	ReversedAt              *time.Time         `json:"reversed_at,omitempty" gorm:"type:timestamp;column:ReversedAt"`
-	Vote                    *Vote              `json:"vote,omitempty" gorm:"foreignKey:VoteId;references:VoteId"`
-	ReputationRule          *ReputationRule    `json:"reputation_rule,omitempty" gorm:"foreignKey:ReputationRuleId;references:ReputationRuleId"`
-	EngagementAccount       *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId"`
+	Vote                    *Vote              `json:"vote,omitempty" gorm:"foreignKey:VoteId;references:VoteId;belongsTo"`
+	ReputationRule          *ReputationRule    `json:"reputation_rule,omitempty" gorm:"foreignKey:ReputationRuleId;references:ReputationRuleId;belongsTo"`
+	EngagementAccount       *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId;belongsTo"`
 }

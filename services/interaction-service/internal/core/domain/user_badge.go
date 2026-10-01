@@ -9,6 +9,6 @@ type UserBadge struct {
 	AwardReason         *string            `json:"award_reason,omitempty" gorm:"type:varchar(500);column:AwardReason"`
 	AwardedAt           time.Time          `json:"awarded_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:AwardedAt"`
 	RevokedAt           *time.Time         `json:"revoked_at,omitempty" gorm:"type:timestamp;column:RevokedAt"`
-	Badge               *Badge             `json:"badge,omitempty" gorm:"foreignKey:BadgeId;references:BadgeId"`
-	EngagementAccount   *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId"`
+	Badge               *Badge             `json:"badge,omitempty" gorm:"foreignKey:BadgeId;references:BadgeId;belongsTo"`
+	EngagementAccount   *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId;belongsTo"`
 }
