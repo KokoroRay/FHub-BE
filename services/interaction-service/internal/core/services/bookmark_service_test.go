@@ -3,7 +3,6 @@ package services_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/fhub/interaction-service/internal/core/domain"
 	"github.com/fhub/interaction-service/internal/core/services"
