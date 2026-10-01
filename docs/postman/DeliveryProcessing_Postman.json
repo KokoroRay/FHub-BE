@@ -1,0 +1,34 @@
+{
+  "info": {
+    "name": "FHub - Communication Admin (Process Deliveries)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Admin Process Deliveries (Batch 100)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": { 
+          "raw": "{{commBaseUrl}}/api/communication/admin/deliveries/process?batchSize=100", 
+          "host": ["{{commBaseUrl}}"], 
+          "path": ["api","communication","admin","deliveries","process"],
+          "query": [
+            {
+              "key": "batchSize",
+              "value": "100"
+            }
+          ]
+        },
+        "description": "Endpoint dành cho Admin (hoặc hệ thống background) để kích hoạt quét các PENDING NotificationDeliveries và xử lý gửi (Push/Email) dựa trên setting của user."
+      }
+    }
+  ],
+  "variable": [
+    { "key": "adminToken", "value": "your_admin_jwt_token_here" },
+    { "key": "commBaseUrl", "value": "http://localhost:5123" }
+  ]
+}

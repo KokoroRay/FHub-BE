@@ -1,0 +1,21 @@
+using System;
+using System.Collections.Generic;
+
+namespace Governance.Application.DTOs.SupportTickets;
+
+public class SupportTicketDto
+{
+    public long SupportTicketId { get; set; }
+    public long SubmitterAccountId { get; set; }
+    public long? HandlerAccountId { get; set; }
+    public string TicketNumber { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Priority { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+    public DateTime? ClosedAt { get; set; }
+}
