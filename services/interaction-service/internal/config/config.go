@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"os"
+
+	"github.com/joho/godotenv"
 )
 
 type Config struct {
@@ -13,6 +15,8 @@ type Config struct {
 }
 
 func LoadConfig() *Config {
+	// Tìm nạp .env ở thư mục hiện tại hoặc thư mục service khi chạy từ GoLand/thư mục gốc
+	_ = godotenv.Load(".env", "FHub-BE/services/interaction-service/.env", "../.env", "../../.env")
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -43,7 +47,7 @@ func LoadConfig() *Config {
 		}
 		dbName := os.Getenv("DB_NAME")
 		if dbName == "" {
-			dbName = "fhub_db"
+			dbName = "postgres"
 		}
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable&search_path=%s", dbUser, dbPass, dbHost, dbPort, dbName, schema)
 	}

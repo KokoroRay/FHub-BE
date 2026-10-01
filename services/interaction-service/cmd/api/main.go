@@ -11,7 +11,10 @@ import (
 	"time"
 
 	"github.com/fhub/interaction-service/internal/adapters/handlers"
+	"github.com/fhub/interaction-service/internal/adapters/messaging"
+	"github.com/fhub/interaction-service/internal/adapters/repositories"
 	"github.com/fhub/interaction-service/internal/config"
+	"github.com/fhub/interaction-service/internal/core/services"
 	"github.com/fhub/interaction-service/pkg/logger"
 )
 
@@ -33,9 +36,39 @@ func main() {
 			logger.Info("Successfully auto-migrated schema tables for interaction-service")
 		}
 	}
-	_ = db
 
-	router := handlers.SetupRouter(db)
+	// 1. Initialize Event Bus for System Background Functions
+	bus := messaging.NewInMemoryEventBus(1000)
+
+	// 2. Initialize Repositories & Services
+	var badgeService = services.NewBadgeService(nil, nil, nil)
+	var reputationService = services.NewReputationService(nil, nil, nil, nil, nil)
+
+	if db != nil {
+		accountRepo := repositories.NewEngagementAccountRepository(db)
+		badgeRepo := repositories.NewBadgeRepository(db)
+		userBadgeRepo := repositories.NewUserBadgeRepository(db)
+		ruleRepo := repositories.NewReputationRuleRepository(db)
+		txRepo := repositories.NewReputationTransactionRepository(db)
+
+		badgeService = services.NewBadgeService(badgeRepo, userBadgeRepo, accountRepo)
+		reputationService = services.NewReputationService(ruleRepo, txRepo, accountRepo, badgeService, bus)
+	}
+
+	// 3. Start System Background Workers
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	defer workerCancel()
+
+	// 19.7 Karma Calculation & Event Processor [SYSTEM]
+	karmaWorker := messaging.NewKarmaEventProcessor(bus, reputationService, 3)
+	karmaWorker.Start(workerCtx)
+
+	// 19.8 Automated Badge Evaluator [SYSTEM]
+	badgeWorker := messaging.NewBadgeEvaluatorWorker(bus, badgeService, 2)
+	badgeWorker.Start(workerCtx)
+
+	// 4. Setup HTTP Router & Server
+	router := handlers.SetupRouter(db, bus, reputationService, badgeService)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
@@ -54,7 +87,13 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	logger.Info("Shutting down server...")
+	logger.Info("Shutting down server and background workers...")
+
+	// Stop background workers
+	workerCancel()
+	karmaWorker.Stop()
+	badgeWorker.Stop()
+	bus.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
