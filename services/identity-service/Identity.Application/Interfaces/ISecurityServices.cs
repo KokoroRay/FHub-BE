@@ -1,0 +1,45 @@
+using Identity.Domain.Entities;
+
+namespace Identity.Application.Interfaces;
+
+public interface IPasswordHasher
+{
+    string HashPassword(string password);
+    bool VerifyPassword(string password, string passwordHash);
+}
+
+public interface IJwtTokenGenerator
+{
+    string GenerateAccessToken(User user, IEnumerable<string> effectiveRoles, long sessionId);
+    (string Token, string TokenHash) GenerateRefreshToken();
+    string HashToken(string token);
+    int AccessTokenExpirationSeconds { get; }
+}
+
+public interface ITwoFactorService
+{
+    string GenerateSecret();
+    bool ValidateTotpCode(string secret, string code);
+    string GenerateEmailOtp();
+    (string PlainToken, string TokenHash) GenerateChallengeToken();
+}
+
+public record GoogleUserInfo
+{
+    public string Subject { get; init; } = string.Empty;
+    public string Email { get; init; } = string.Empty;
+    public bool EmailVerified { get; init; }
+    public string? Name { get; init; }
+    public string? HostedDomain { get; init; }
+}
+
+public interface IGoogleTokenValidator
+{
+    Task<GoogleUserInfo> ValidateAsync(string idToken, CancellationToken cancellationToken = default);
+}
+
+public interface IEmailService
+{
+    Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default);
+    Task SendTwoFactorOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default);
+}

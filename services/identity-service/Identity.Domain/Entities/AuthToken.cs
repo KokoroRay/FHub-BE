@@ -16,4 +16,16 @@ public class AuthToken
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public virtual User? User { get; set; }
+
+    public bool IsValid() => UsedAt == null && RevokedAt == null && ExpiresAt > DateTime.UtcNow;
+
+    public void MarkUsed()
+    {
+        UsedAt = DateTime.UtcNow;
+    }
+
+    public void Revoke()
+    {
+        RevokedAt = DateTime.UtcNow;
+    }
 }

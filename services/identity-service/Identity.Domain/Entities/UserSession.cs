@@ -18,4 +18,12 @@ public class UserSession
 
     public virtual User? User { get; set; }
     public virtual UserDevice? Device { get; set; }
+
+    public bool IsActive() => RevokedAt == null && RefreshTokenExpiresAt > DateTime.UtcNow;
+
+    public void Revoke(string reason)
+    {
+        RevokedAt = DateTime.UtcNow;
+        RevokeReason = reason;
+    }
 }

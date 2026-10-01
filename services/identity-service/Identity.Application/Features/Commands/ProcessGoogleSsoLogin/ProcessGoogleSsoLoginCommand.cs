@@ -1,0 +1,279 @@
+using System.Text.RegularExpressions;
+using MediatR;
+using Identity.Application.DTOs.Auth;
+using Identity.Application.Interfaces;
+using Identity.Domain.Constants;
+using Identity.Domain.Entities;
+using Identity.Domain.Exceptions;
+
+namespace Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
+
+public sealed record ProcessGoogleSsoLoginCommand(
+    string IdToken,
+    string? DeviceFingerprint = null,
+    string? DeviceName = null,
+    string? DeviceType = null,
+    string? OperatingSystem = null,
+    string? Browser = null,
+    string? IpAddress = null,
+    string? UserAgent = null
+) : IRequest<LoginResponseDto>;
+
+public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandler<ProcessGoogleSsoLoginCommand, LoginResponseDto>
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IUserSessionRepository _sessionRepository;
+    private readonly IUserDeviceRepository _deviceRepository;
+    private readonly IExternalLoginRepository _externalLoginRepository;
+    private readonly ILoginAttemptRepository _loginAttemptRepository;
+    private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IGoogleTokenValidator _googleTokenValidator;
+
+    public ProcessGoogleSsoLoginCommandHandler(
+        IUserRepository userRepository,
+        IUserSessionRepository sessionRepository,
+        IUserDeviceRepository deviceRepository,
+        IExternalLoginRepository externalLoginRepository,
+        ILoginAttemptRepository loginAttemptRepository,
+        IJwtTokenGenerator jwtTokenGenerator,
+        IGoogleTokenValidator googleTokenValidator)
+    {
+        _userRepository = userRepository;
+        _sessionRepository = sessionRepository;
+        _deviceRepository = deviceRepository;
+        _externalLoginRepository = externalLoginRepository;
+        _loginAttemptRepository = loginAttemptRepository;
+        _jwtTokenGenerator = jwtTokenGenerator;
+        _googleTokenValidator = googleTokenValidator;
+    }
+
+    public async Task<LoginResponseDto> Handle(ProcessGoogleSsoLoginCommand request, CancellationToken cancellationToken)
+    {
+        var googleUser = await _googleTokenValidator.ValidateAsync(request.IdToken, cancellationToken);
+
+        if (!googleUser.EmailVerified)
+        {
+            await RecordAttemptAsync(null, googleUser.Email, false, "GOOGLE_EMAIL_NOT_VERIFIED", request, cancellationToken);
+            throw new UnauthorizedException("Google account email is not verified.");
+        }
+
+        var normalizedEmail = googleUser.Email.Trim().ToUpperInvariant();
+        var externalLogin = await _externalLoginRepository.GetByProviderAndProviderUserIdAsync("GOOGLE", googleUser.Subject, cancellationToken);
+
+        User user;
+
+        if (externalLogin != null)
+        {
+            var existingUser = await _userRepository.GetByIdAsync(externalLogin.UserId, cancellationToken);
+            if (existingUser == null || existingUser.DeletedAt != null)
+            {
+                await RecordAttemptAsync(null, googleUser.Email, false, "LINKED_USER_NOT_FOUND", request, cancellationToken);
+                throw new UnauthorizedException("User account associated with this Google login no longer exists.");
+            }
+
+            if (!existingUser.IsActive())
+            {
+                await RecordAttemptAsync(existingUser.UserId, googleUser.Email, false, $"ACCOUNT_{existingUser.AccountStatus}", request, cancellationToken);
+                throw new ForbiddenException($"Account status is {existingUser.AccountStatus}. Please contact support.");
+            }
+
+            if (existingUser.IsLockedOut())
+            {
+                await RecordAttemptAsync(existingUser.UserId, googleUser.Email, false, "ACCOUNT_LOCKED", request, cancellationToken);
+                throw new AccountLockedException(existingUser.LockedUntil);
+            }
+
+            externalLogin.LastLoginAt = DateTime.UtcNow;
+            user = existingUser;
+        }
+        else
+        {
+            // Check if user already exists by email
+            var existingUser = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
+            if (existingUser != null)
+            {
+                if (existingUser.DeletedAt != null || !existingUser.IsActive())
+                {
+                    await RecordAttemptAsync(existingUser.UserId, googleUser.Email, false, $"ACCOUNT_{existingUser.AccountStatus}", request, cancellationToken);
+                    throw new ForbiddenException($"Account status is {existingUser.AccountStatus}. Please contact support.");
+                }
+
+                // Verify user hasn't linked another Google account
+                var existingGoogle = await _externalLoginRepository.GetByUserIdAndProviderAsync(existingUser.UserId, "GOOGLE", cancellationToken);
+                if (existingGoogle != null && existingGoogle.ProviderUserId != googleUser.Subject)
+                {
+                    await RecordAttemptAsync(existingUser.UserId, googleUser.Email, false, "EXTERNAL_ACCOUNT_CONFLICT", request, cancellationToken);
+                    throw new ConflictException("This email address is already linked with another Google account.");
+                }
+
+                if (existingGoogle == null)
+                {
+                    var newExtLogin = new ExternalLogin
+                    {
+                        UserId = existingUser.UserId,
+                        Provider = "GOOGLE",
+                        ProviderUserId = googleUser.Subject,
+                        ProviderEmail = googleUser.Email,
+                        LinkedAt = DateTime.UtcNow,
+                        LastLoginAt = DateTime.UtcNow
+                    };
+                    await _externalLoginRepository.AddAsync(newExtLogin, cancellationToken);
+                }
+
+                if (!existingUser.EmailVerifiedAt.HasValue)
+                {
+                    existingUser.EmailVerifiedAt = DateTime.UtcNow;
+                    existingUser.VerificationStatus = "VERIFIED";
+                    existingUser.VerificationMethod = "GOOGLE_SSO";
+                    existingUser.VerifiedAt = DateTime.UtcNow;
+                }
+
+                user = existingUser;
+            }
+            else
+            {
+                // Auto-provision new User (Guest / Student)
+                var studentCode = ExtractStudentCode(googleUser.Email);
+
+                user = new User
+                {
+                    Email = googleUser.Email,
+                    NormalizedEmail = normalizedEmail,
+                    PasswordHash = string.Empty, // No password set yet
+                    StudentCode = studentCode,
+                    EmailVerifiedAt = DateTime.UtcNow,
+                    VerificationStatus = "VERIFIED",
+                    VerificationMethod = "GOOGLE_SSO",
+                    VerifiedAt = DateTime.UtcNow,
+                    TwoFactorEnabled = false,
+                    AccountStatus = AccountStatusConstants.Active,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+
+                await _userRepository.AddAsync(user, cancellationToken);
+                await _userRepository.SaveChangesAsync(cancellationToken);
+
+                // Assign default Student role (base role for student, alumni, moderators, reps)
+                await _userRepository.AssignRoleAsync(user.UserId, RoleConstants.Student, cancellationToken);
+
+                var newExtLogin = new ExternalLogin
+                {
+                    UserId = user.UserId,
+                    Provider = "GOOGLE",
+                    ProviderUserId = googleUser.Subject,
+                    ProviderEmail = googleUser.Email,
+                    LinkedAt = DateTime.UtcNow,
+                    LastLoginAt = DateTime.UtcNow
+                };
+                await _externalLoginRepository.AddAsync(newExtLogin, cancellationToken);
+            }
+        }
+
+        // Upsert Device
+        var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
+            ? request.DeviceFingerprint.Trim()
+            : "browser-google-" + (request.UserAgent?.GetHashCode() ?? 0);
+
+        var device = await _deviceRepository.GetByUserAndFingerprintAsync(user.UserId, fingerprint, cancellationToken);
+        if (device == null)
+        {
+            device = new UserDevice
+            {
+                UserId = user.UserId,
+                DeviceFingerprint = fingerprint,
+                DeviceName = request.DeviceName ?? "Standard Browser (Google SSO)",
+                DeviceType = request.DeviceType ?? "Desktop",
+                OperatingSystem = request.OperatingSystem,
+                Browser = request.Browser,
+                IsTrusted = true, // Google SSO authenticated device
+                FirstSeenAt = DateTime.UtcNow,
+                LastSeenAt = DateTime.UtcNow
+            };
+            await _deviceRepository.AddAsync(device, cancellationToken);
+            await _deviceRepository.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            device.Touch(request.DeviceName, request.DeviceType, request.OperatingSystem, request.Browser);
+            await _deviceRepository.SaveChangesAsync(cancellationToken);
+        }
+
+        // Create Session
+        var (refreshToken, refreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
+        var session = new UserSession
+        {
+            UserId = user.UserId,
+            DeviceId = device.DeviceId,
+            RefreshTokenHash = refreshTokenHash,
+            RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7),
+            IpAddress = request.IpAddress,
+            UserAgent = request.UserAgent,
+            CreatedAt = DateTime.UtcNow,
+            LastActiveAt = DateTime.UtcNow
+        };
+        await _sessionRepository.AddAsync(session, cancellationToken);
+        await _sessionRepository.SaveChangesAsync(cancellationToken);
+
+        // Fetch Roles & Inherited Roles
+        var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
+        var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
+
+        var accessToken = _jwtTokenGenerator.GenerateAccessToken(user, effectiveRoles, session.SessionId);
+        user.LastLoginAt = DateTime.UtcNow;
+
+        await RecordAttemptAsync(user.UserId, googleUser.Email, true, null, request, cancellationToken);
+        await _userRepository.SaveChangesAsync(cancellationToken);
+
+        return new LoginResponseDto
+        {
+            RequiresTwoFactor = false,
+            AccessToken = accessToken,
+            RefreshToken = refreshToken,
+            ExpiresInSeconds = _jwtTokenGenerator.AccessTokenExpirationSeconds,
+            SessionId = session.SessionId,
+            User = new UserInfoDto
+            {
+                UserId = user.UserId,
+                Email = user.Email,
+                StudentCode = user.StudentCode,
+                Roles = effectiveRoles,
+                AccountStatus = user.AccountStatus,
+                EmailVerified = true
+            }
+        };
+    }
+
+    private static string? ExtractStudentCode(string email)
+    {
+        // Matches FPT student code pattern e.g. he163421, se170001, etc.
+        var match = StudentCodeRegex().Match(email);
+        return match.Success ? match.Value.ToUpperInvariant() : null;
+    }
+
+    [GeneratedRegex(@"\b[a-zA-Z]{2}\d{6}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex StudentCodeRegex();
+
+    private async Task RecordAttemptAsync(
+        long? userId,
+        string identifier,
+        bool success,
+        string? failureReason,
+        ProcessGoogleSsoLoginCommand request,
+        CancellationToken cancellationToken)
+    {
+        var attempt = new LoginAttempt
+        {
+            UserId = userId,
+            AttemptedIdentifier = identifier,
+            LoginMethod = LoginMethods.GoogleSso,
+            IpAddress = request.IpAddress,
+            UserAgent = request.UserAgent,
+            DeviceFingerprint = request.DeviceFingerprint,
+            IsSuccessful = success,
+            FailureReason = failureReason,
+            AttemptedAt = DateTime.UtcNow
+        };
+        await _loginAttemptRepository.AddAsync(attempt, cancellationToken);
+    }
+}

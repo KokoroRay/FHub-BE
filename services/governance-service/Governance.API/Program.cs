@@ -6,6 +6,9 @@ using Governance.Application;
 using Governance.Infrastructure;
 using Governance.Infrastructure.Persistence.Context;
 
+// Load local .env file if present
+Governance.API.EnvLoader.Load();
+
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);

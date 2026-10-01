@@ -19,4 +19,13 @@ public class UserDevice
 
     public virtual User? User { get; set; }
     public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
+
+    public void Touch(string? deviceName = null, string? deviceType = null, string? os = null, string? browser = null)
+    {
+        LastSeenAt = DateTime.UtcNow;
+        if (!string.IsNullOrWhiteSpace(deviceName)) DeviceName = deviceName;
+        if (!string.IsNullOrWhiteSpace(deviceType)) DeviceType = deviceType;
+        if (!string.IsNullOrWhiteSpace(os)) OperatingSystem = os;
+        if (!string.IsNullOrWhiteSpace(browser)) Browser = browser;
+    }
 }

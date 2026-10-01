@@ -1,0 +1,77 @@
+namespace Identity.Domain.Constants;
+
+public static class AccountStatusConstants
+{
+    public const string Pending = "PENDING";
+    public const string Active = "ACTIVE";
+    public const string Suspended = "SUSPENDED";
+    public const string Locked = "LOCKED";
+    public const string Deleted = "DELETED";
+}
+
+public static class RoleConstants
+{
+    public const string Admin = "Admin";
+    public const string Student = "Student";
+    public const string Alumni = "Alumni";
+    public const string SchoolRepresentative = "SchoolRepresentative";
+    public const string CommunityModerator = "CommunityModerator";
+    public const string Staff = "Staff";
+    public const string Guest = "Guest";
+
+    /// <summary>
+    /// Implements role inheritance:
+    /// - Admin is standalone.
+    /// - Alumni, SchoolRepresentative, and CommunityModerator all inherit from Student.
+    /// - Student has base student privileges.
+    /// </summary>
+    public static HashSet<string> ResolveEffectiveRoles(IEnumerable<string>? directRoles)
+    {
+        var effective = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (directRoles == null) return effective;
+
+        foreach (var role in directRoles)
+        {
+            if (string.IsNullOrWhiteSpace(role)) continue;
+            effective.Add(role);
+
+            // Inherit from Student
+            if (role.Equals(Alumni, StringComparison.OrdinalIgnoreCase) ||
+                role.Equals(SchoolRepresentative, StringComparison.OrdinalIgnoreCase) ||
+                role.Equals(CommunityModerator, StringComparison.OrdinalIgnoreCase))
+            {
+                effective.Add(Student);
+            }
+        }
+        return effective;
+    }
+}
+
+public static class AuthTokenTypes
+{
+    public const string TwoFactorChallenge = "TWO_FACTOR_CHALLENGE";
+    public const string PasswordReset = "PASSWORD_RESET";
+}
+
+public static class LoginMethods
+{
+    public const string LegacyEmail = "LEGACY_EMAIL";
+    public const string GoogleSso = "GOOGLE_SSO";
+    public const string TwoFactor = "TWO_FACTOR";
+}
+
+public static class TwoFactorMethods
+{
+    public const string Totp = "TOTP";
+    public const string EmailOtp = "EMAIL_OTP";
+}
+
+public static class RevokeReasons
+{
+    public const string UserLogout = "USER_LOGOUT";
+    public const string AdminRevoked = "ADMIN_REVOKED";
+    public const string PasswordReset = "PASSWORD_RESET";
+    public const string LogoutAllDevices = "LOGOUT_ALL_DEVICES";
+    public const string SessionExpired = "SESSION_EXPIRED";
+    public const string TokenReplaced = "TOKEN_REPLACED";
+}
