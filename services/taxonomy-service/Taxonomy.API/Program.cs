@@ -8,6 +8,9 @@ using Taxonomy.Application;
 using Taxonomy.Infrastructure;
 using Taxonomy.Infrastructure.Persistence.Context;
 
+// Load local .env file if present
+EnvLoader.Load();
+
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);

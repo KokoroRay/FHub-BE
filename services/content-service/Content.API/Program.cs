@@ -6,6 +6,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 
+// Load local .env file if present
+EnvLoader.Load();
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {
@@ -20,9 +23,11 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var jwt = builder.Configuration.GetSection("Jwt");
-var key = jwt["Key"];
+var key = builder.Configuration["JWT_SECRET_KEY"] ?? jwt["Key"];
+var issuer = builder.Configuration["JWT_ISSUER"] ?? jwt["Issuer"];
+var audience = builder.Configuration["JWT_AUDIENCE"] ?? jwt["Audience"];
 if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32
-    || string.IsNullOrWhiteSpace(jwt["Issuer"]) || string.IsNullOrWhiteSpace(jwt["Audience"]))
+    || string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience))
     throw new InvalidOperationException("Configure Jwt:Key (at least 32 UTF-8 bytes), Jwt:Issuer and Jwt:Audience.");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
@@ -31,8 +36,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
-        ValidateIssuer = true, ValidIssuer = jwt["Issuer"],
-        ValidateAudience = true, ValidAudience = jwt["Audience"],
+        ValidateIssuer = true, ValidIssuer = issuer,
+        ValidateAudience = true, ValidAudience = audience,
         ValidateLifetime = true, RequireExpirationTime = true,
         ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
         RoleClaimType = "role", NameClaimType = "sub", ClockSkew = TimeSpan.FromSeconds(30)

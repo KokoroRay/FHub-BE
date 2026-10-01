@@ -6,6 +6,9 @@ using Profile.Infrastructure;
 using Profile.Infrastructure.Persistence.Context;
 using System.Text;
 
+// Load local .env file if present
+Profile.API.EnvLoader.Load();
+
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
