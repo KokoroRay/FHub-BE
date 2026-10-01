@@ -35,7 +35,7 @@ func main() {
 	}
 	_ = db
 
-	router := handlers.SetupRouter()
+	router := handlers.SetupRouter(db)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,

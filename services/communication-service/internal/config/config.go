@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"os"
+
+	"github.com/joho/godotenv"
 )
 
 type Config struct {
@@ -13,6 +15,8 @@ type Config struct {
 }
 
 func LoadConfig() *Config {
+	// Bỏ qua lỗi nếu không tìm thấy file .env (ví dụ chạy trên Docker)
+	_ = godotenv.Load()
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
