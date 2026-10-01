@@ -42,7 +42,12 @@ func main() {
 	campaignSvc := services.NewCampaignService(campaignRepo)
 	campaignHandler := handlers.NewCampaignHandler(campaignSvc)
 
-	router := handlers.SetupRouter(campaignHandler)
+	// Initialize Delivery components
+	deliveryRepo := repositories.NewDeliveryRepository(db)
+	deliverySvc := services.NewDeliveryService(deliveryRepo)
+	deliveryHandler := handlers.NewDeliveryHandler(deliverySvc)
+
+	router := handlers.SetupRouter(campaignHandler, deliveryHandler)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
