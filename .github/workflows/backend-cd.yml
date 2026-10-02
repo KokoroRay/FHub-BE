@@ -73,39 +73,44 @@ jobs:
     name: Deploy to Kubernetes Cluster
     needs: build-and-push
     runs-on: ubuntu-latest
+    env:
+      TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
 
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
       - name: Connect to Tailscale (VPN Mesh)
-        if: "${{ secrets.TAILSCALE_AUTHKEY != '' }}"
+        if: env.TAILSCALE_AUTHKEY != ''
         uses: tailscale/github-action@v2
         with:
-          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          authkey: ${{ env.TAILSCALE_AUTHKEY }}
 
       - name: Setup SSH Authentication & JumpHost
+        env:
+          BASTION_HOST: ${{ secrets.BASTION_HOST || '100.69.92.109' }}
+          K8S_MASTER_IP: ${{ secrets.K8S_MASTER_IP || '10.10.10.60' }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
 
-          # Add SSH key if provided
-          if [ -n "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
-            echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          if [ -n "$SSH_PRIVATE_KEY" ]; then
+            echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
             chmod 600 ~/.ssh/id_rsa
           fi
 
-          # Disable host key checking for automated runner
-          cat << 'EOF' > ~/.ssh/config
+          cat << EOF > ~/.ssh/config
           Host bastion
-            HostName ${{ secrets.BASTION_HOST || '100.69.92.109' }}
-            User ${{ secrets.SSH_USER || 'root' }}
+            HostName $BASTION_HOST
+            User $SSH_USER
             StrictHostKeyChecking no
             UserKnownHostsFile /dev/null
 
           Host k8s-master
-            HostName ${{ secrets.K8S_MASTER_IP || '10.10.10.60' }}
-            User ${{ secrets.SSH_USER || 'root' }}
+            HostName $K8S_MASTER_IP
+            User $SSH_USER
             ProxyJump bastion
             StrictHostKeyChecking no
             UserKnownHostsFile /dev/null
