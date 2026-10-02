@@ -18,6 +18,7 @@ spec:
         app: interaction-service
         tier: iam-master
     spec:
+      terminationGracePeriodSeconds: 10
       imagePullSecrets:
         - name: dockerhub-secret
       containers:

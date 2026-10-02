@@ -18,6 +18,7 @@ spec:
         app: identity-service
         tier: high-throughput
     spec:
+      terminationGracePeriodSeconds: 10
       imagePullSecrets:
         - name: dockerhub-secret
       containers:

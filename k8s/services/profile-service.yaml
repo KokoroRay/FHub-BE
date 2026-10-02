@@ -18,6 +18,7 @@ spec:
         app: profile-service
         tier: high-throughput
     spec:
+      terminationGracePeriodSeconds: 10
       imagePullSecrets:
         - name: dockerhub-secret
       containers:
