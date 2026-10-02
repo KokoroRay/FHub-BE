@@ -18,6 +18,8 @@ public static class DependencyInjection
                 npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Taxonomy")));
 
         services.AddScoped<ICampusRepository, CampusRepository>();
+        services.AddScoped<IMajorRepository, MajorRepository>();
+        services.AddScoped<Taxonomy.Application.Interfaces.ICourseNodeRepository, CourseNodeRepository>();
 
         return services;
     }
