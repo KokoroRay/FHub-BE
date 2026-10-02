@@ -105,6 +105,7 @@ jobs:
           Host bastion
             HostName $BASTION_HOST
             User $SSH_USER
+            ForwardAgent yes
             StrictHostKeyChecking no
             UserKnownHostsFile /dev/null
 
