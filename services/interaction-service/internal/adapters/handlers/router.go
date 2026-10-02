@@ -56,7 +56,7 @@ func SetupRouter(
 		mux.HandleFunc("GET /api/bookmarks", bookmarkHandler.ViewOrFilterBookmarks)
 	}
 
-	// 2. Badges routes (19.8)
+	// 2. Badges routes (19.8 & Reputation Rule Management)
 	if badgeService != nil {
 		badgeHandler := NewBadgeHandler(badgeService)
 		mux.HandleFunc("POST /api/badges/evaluate/{userId}", badgeHandler.EvaluateBadges)
@@ -64,6 +64,10 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/admin/badges/award", badgeHandler.AwardManual)
 		mux.HandleFunc("POST /api/admin/badges/revoke/{userBadgeId}", badgeHandler.RevokeBadge)
 		mux.HandleFunc("POST /api/admin/badges", badgeHandler.CreateBadge)
+		mux.HandleFunc("GET /api/admin/badges", badgeHandler.ListBadges)
+		mux.HandleFunc("GET /api/admin/badges/{id}", badgeHandler.GetBadgeDetail)
+		mux.HandleFunc("PUT /api/admin/badges/{id}", badgeHandler.UpdateBadge)
+		mux.HandleFunc("DELETE /api/admin/badges/{id}", badgeHandler.DeleteBadge)
 		mux.HandleFunc("GET /api/badges", badgeHandler.ListBadges)
 	}
 
@@ -75,7 +79,10 @@ func SetupRouter(
 		mux.HandleFunc("GET /api/reputation/history/{userId}", reputationHandler.GetHistory)
 		mux.HandleFunc("GET /api/reputation/rules", reputationHandler.ListRules)
 		mux.HandleFunc("GET /api/reputation/rules/{id}", reputationHandler.GetRuleDetail)
+		mux.HandleFunc("GET /api/admin/reputation/rules", reputationHandler.ListRules)
+		mux.HandleFunc("GET /api/admin/reputation/rules/{id}", reputationHandler.GetRuleDetail)
 		mux.HandleFunc("POST /api/admin/reputation/rules", reputationHandler.CreateRule)
+		mux.HandleFunc("PUT /api/admin/reputation/rules/{id}", reputationHandler.UpdateRule)
 	}
 
 	return mux

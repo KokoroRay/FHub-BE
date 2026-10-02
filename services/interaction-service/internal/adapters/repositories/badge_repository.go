@@ -41,9 +41,13 @@ func (r *badgeRepository) GetByCode(ctx context.Context, badgeCode string) (*dom
 	return &badge, nil
 }
 
-func (r *badgeRepository) List(ctx context.Context) ([]domain.Badge, error) {
+func (r *badgeRepository) List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error) {
 	var badges []domain.Badge
-	err := r.db.WithContext(ctx).Order("\"BadgeId\" ASC").Find(&badges).Error
+	query := r.db.WithContext(ctx)
+	if len(isActive) > 0 && isActive[0] != nil {
+		query = query.Where("\"IsActive\" = ?", *isActive[0])
+	}
+	err := query.Order("\"CriteriaValue\" ASC, \"BadgeId\" ASC").Find(&badges).Error
 	if err != nil {
 		return nil, err
 	}
@@ -51,12 +55,8 @@ func (r *badgeRepository) List(ctx context.Context) ([]domain.Badge, error) {
 }
 
 func (r *badgeRepository) ListActive(ctx context.Context) ([]domain.Badge, error) {
-	var badges []domain.Badge
-	err := r.db.WithContext(ctx).Where("\"IsActive\" = true").Order("\"CriteriaValue\" ASC").Find(&badges).Error
-	if err != nil {
-		return nil, err
-	}
-	return badges, nil
+	active := true
+	return r.List(ctx, &active)
 }
 
 func (r *badgeRepository) Create(ctx context.Context, badge *domain.Badge) error {
@@ -66,4 +66,8 @@ func (r *badgeRepository) Create(ctx context.Context, badge *domain.Badge) error
 func (r *badgeRepository) Update(ctx context.Context, badge *domain.Badge) error {
 	badge.UpdatedAt = time.Now().UTC()
 	return r.db.WithContext(ctx).Save(badge).Error
+}
+
+func (r *badgeRepository) Delete(ctx context.Context, badgeId int64) error {
+	return r.db.WithContext(ctx).Where("\"BadgeId\" = ?", badgeId).Delete(&domain.Badge{}).Error
 }

@@ -41,9 +41,13 @@ func (r *reputationRuleRepository) GetByCode(ctx context.Context, code string) (
 	return &rule, nil
 }
 
-func (r *reputationRuleRepository) List(ctx context.Context) ([]domain.ReputationRule, error) {
+func (r *reputationRuleRepository) List(ctx context.Context, isActive ...*bool) ([]domain.ReputationRule, error) {
 	var rules []domain.ReputationRule
-	err := r.db.WithContext(ctx).Order("\"ReputationRuleId\" ASC").Find(&rules).Error
+	query := r.db.WithContext(ctx)
+	if len(isActive) > 0 && isActive[0] != nil {
+		query = query.Where("\"IsActive\" = ?", *isActive[0])
+	}
+	err := query.Order("\"ReputationRuleId\" ASC").Find(&rules).Error
 	if err != nil {
 		return nil, err
 	}
@@ -51,12 +55,8 @@ func (r *reputationRuleRepository) List(ctx context.Context) ([]domain.Reputatio
 }
 
 func (r *reputationRuleRepository) ListActive(ctx context.Context) ([]domain.ReputationRule, error) {
-	var rules []domain.ReputationRule
-	err := r.db.WithContext(ctx).Where("\"IsActive\" = true").Order("\"ReputationRuleId\" ASC").Find(&rules).Error
-	if err != nil {
-		return nil, err
-	}
-	return rules, nil
+	active := true
+	return r.List(ctx, &active)
 }
 
 func (r *reputationRuleRepository) Create(ctx context.Context, rule *domain.ReputationRule) error {

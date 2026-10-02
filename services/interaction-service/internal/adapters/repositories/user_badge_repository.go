@@ -64,3 +64,14 @@ func (r *userBadgeRepository) Revoke(ctx context.Context, userBadgeId int64, rev
 		Where("\"UserBadgeId\" = ?", userBadgeId).
 		Update("RevokedAt", revokedAt).Error
 }
+
+func (r *userBadgeRepository) CountByBadgeId(ctx context.Context, badgeId int64) (int64, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Model(&domain.UserBadge{}).
+		Where("\"BadgeId\" = ?", badgeId).
+		Count(&count).Error
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}

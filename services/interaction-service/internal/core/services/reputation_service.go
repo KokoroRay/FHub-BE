@@ -270,7 +270,7 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 		return nil, domain.ErrInternal
 	}
 	if existing != nil {
-		return nil, domain.ErrInvalidInput // code already exists
+		return nil, domain.ErrRuleAlreadyExists
 	}
 
 	isActive := true
@@ -309,8 +309,49 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 	}, nil
 }
 
-func (s *reputationService) ListRules(ctx context.Context) ([]domain.ReputationRuleResponse, error) {
-	rules, err := s.ruleRepo.ListActive(ctx)
+func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
+	if ruleId <= 0 || strings.TrimSpace(req.RuleName) == "" || strings.TrimSpace(req.EventType) == "" {
+		return nil, domain.ErrInvalidInput
+	}
+
+	rule, err := s.ruleRepo.GetById(ctx, ruleId)
+	if err != nil {
+		return nil, domain.ErrInternal
+	}
+	if rule == nil {
+		return nil, domain.ErrRuleNotFound
+	}
+
+	rule.RuleName = strings.TrimSpace(req.RuleName)
+	rule.EventType = strings.ToUpper(strings.TrimSpace(req.EventType))
+	rule.PointsDelta = req.PointsDelta
+	rule.DailyLimit = req.DailyLimit
+	rule.Description = req.Description
+	if req.IsActive != nil {
+		rule.IsActive = *req.IsActive
+	}
+	rule.UpdatedAt = time.Now().UTC()
+
+	if err := s.ruleRepo.Update(ctx, rule); err != nil {
+		return nil, domain.ErrInternal
+	}
+
+	return &domain.ReputationRuleResponse{
+		RuleId:      rule.ReputationRuleId,
+		RuleCode:    rule.RuleCode,
+		RuleName:    rule.RuleName,
+		EventType:   rule.EventType,
+		PointsDelta: rule.PointsDelta,
+		DailyLimit:  rule.DailyLimit,
+		Description: rule.Description,
+		IsActive:    rule.IsActive,
+		CreatedAt:   rule.CreatedAt,
+		UpdatedAt:   rule.UpdatedAt,
+	}, nil
+}
+
+func (s *reputationService) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
+	rules, err := s.ruleRepo.List(ctx, isActive...)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}

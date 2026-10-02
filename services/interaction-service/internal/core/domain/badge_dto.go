@@ -41,6 +41,16 @@ type CreateBadgeRequest struct {
 	IsActive      *bool   `json:"is_active,omitempty"`
 }
 
+// UpdateBadgeRequest represents admin payload to update an existing badge
+type UpdateBadgeRequest struct {
+	BadgeName     string  `json:"badge_name"`
+	Description   *string `json:"description,omitempty"`
+	IconUrl       *string `json:"icon_url,omitempty"`
+	CriteriaType  string  `json:"criteria_type"`
+	CriteriaValue int     `json:"criteria_value"`
+	IsActive      *bool   `json:"is_active,omitempty"`
+}
+
 // AwardBadgeRequest represents admin manual badge awarding
 type AwardBadgeRequest struct {
 	UserId      int64   `json:"user_id"`
