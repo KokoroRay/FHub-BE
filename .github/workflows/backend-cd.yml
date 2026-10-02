@@ -149,7 +149,8 @@ jobs:
           done
 
           # 7. Transfer k8s manifests to k8s-master
-          scp -r k8s k8s-master:/root/fhub-k8s
+          ssh k8s-master "rm -rf /root/fhub-k8s && mkdir -p /root/fhub-k8s"
+          scp -r k8s/* k8s-master:/root/fhub-k8s/
 
           # 8. Apply Manifests & Perform Rolling Update on Cluster
           ssh k8s-master << ENDSSH
