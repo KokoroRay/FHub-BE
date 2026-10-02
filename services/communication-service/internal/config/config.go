@@ -39,15 +39,24 @@ func LoadConfig() *Config {
 		}
 		dbUser := os.Getenv("DB_USER")
 		if dbUser == "" {
+			dbUser = os.Getenv("POSTGRES_USER")
+		}
+		if dbUser == "" {
 			dbUser = "postgres"
 		}
 		dbPass := os.Getenv("DB_PASSWORD")
+		if dbPass == "" {
+			dbPass = os.Getenv("POSTGRES_PASSWORD")
+		}
 		if dbPass == "" {
 			dbPass = "123456"
 		}
 		dbName := os.Getenv("DB_NAME")
 		if dbName == "" {
-			dbName = "postgres"
+			dbName = os.Getenv("POSTGRES_DB")
+		}
+		if dbName == "" {
+			dbName = "fhub_db"
 		}
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable&search_path=%s", dbUser, dbPass, dbHost, dbPort, dbName, schema)
 	}

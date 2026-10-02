@@ -24,7 +24,11 @@ builder.Services.AddHealthChecks();
 // The API Gateway validates tokens; this service trusts the forwarded claims.
 // Configure JwtBearerOptions to validate audience & issuer if running standalone.
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var jwtKey = jwtSection["Key"] ?? "PLACEHOLDER_KEY_REPLACE_IN_PRODUCTION";
+var jwtKey = !string.IsNullOrWhiteSpace(builder.Configuration["JWT_SECRET_KEY"])
+    ? builder.Configuration["JWT_SECRET_KEY"]!
+    : (!string.IsNullOrWhiteSpace(jwtSection["Key"])
+        ? jwtSection["Key"]!
+        : "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

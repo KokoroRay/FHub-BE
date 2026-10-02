@@ -15,14 +15,10 @@ data:
   REDIS_HOST: "redis-service"
   REDIS_PORT: "6379"
 
-  # High-Throughput DB Config (LXC 1)
+  # LXC 1: High-Throughput DB (Governance, Identity, Profile)
   DB_HIGH_THROUGHPUT_PORT: "5432"
   DB_HIGH_THROUGHPUT_SSLMODE: "disable"
 
-  # Core Content DB Config (LXC 2)
-  DB_CORE_CONTENT_PORT: "5432"
-  DB_CORE_CONTENT_SSLMODE: "disable"
-
-  # IAM & Master Data DB Config (LXC 3 / Azure)
+  # LXC 3: IAM & Master DB (Communication, Content, Interaction, Taxonomy)
   DB_IAM_MASTER_PORT: "5432"
-  DB_IAM_MASTER_SSLMODE: "prefer"
+  DB_IAM_MASTER_SSLMODE: "disable"

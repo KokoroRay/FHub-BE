@@ -5,7 +5,7 @@ metadata:
   namespace: backend
   labels:
     app: identity-service
-    tier: iam-master
+    tier: high-throughput
     app.kubernetes.io/part-of: fhub
 spec:
   replicas: 1
@@ -16,7 +16,7 @@ spec:
     metadata:
       labels:
         app: identity-service
-        tier: iam-master
+        tier: high-throughput
     spec:
       imagePullSecrets:
         - name: dockerhub-secret
@@ -33,33 +33,33 @@ spec:
                 configMapKeyRef:
                   name: fhub-common-config
                   key: ASPNETCORE_ENVIRONMENT
-            - name: DB_IAM_MASTER_HOST
+            - name: DB_HIGH_THROUGHPUT_HOST
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_HOST
-            - name: DB_IAM_MASTER_PORT
+                  key: DB_HIGH_THROUGHPUT_HOST
+            - name: DB_HIGH_THROUGHPUT_PORT
               valueFrom:
                 configMapKeyRef:
                   name: fhub-common-config
-                  key: DB_IAM_MASTER_PORT
-            - name: DB_IAM_MASTER_USER
+                  key: DB_HIGH_THROUGHPUT_PORT
+            - name: DB_HIGH_THROUGHPUT_USER
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_USER
-            - name: DB_IAM_MASTER_PASSWORD
+                  key: DB_HIGH_THROUGHPUT_USER
+            - name: DB_HIGH_THROUGHPUT_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_PASSWORD
-            - name: DB_IAM_MASTER_SSLMODE
+                  key: DB_HIGH_THROUGHPUT_PASSWORD
+            - name: DB_HIGH_THROUGHPUT_SSLMODE
               valueFrom:
                 configMapKeyRef:
                   name: fhub-common-config
-                  key: DB_IAM_MASTER_SSLMODE
+                  key: DB_HIGH_THROUGHPUT_SSLMODE
             - name: ConnectionStrings__DefaultConnection
-              value: "Host=$(DB_IAM_MASTER_HOST);Port=$(DB_IAM_MASTER_PORT);Database=identity_db;Username=$(DB_IAM_MASTER_USER);Password=$(DB_IAM_MASTER_PASSWORD);Search Path=Identity;SSL Mode=$(DB_IAM_MASTER_SSLMODE)"
+              value: "Host=$(DB_HIGH_THROUGHPUT_HOST);Port=$(DB_HIGH_THROUGHPUT_PORT);Database=postgres;Username=$(DB_HIGH_THROUGHPUT_USER);Password=$(DB_HIGH_THROUGHPUT_PASSWORD);Search Path=Identity;SSL Mode=$(DB_HIGH_THROUGHPUT_SSLMODE)"
             - name: JWT_SECRET_KEY
               valueFrom:
                 secretKeyRef:

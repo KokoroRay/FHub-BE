@@ -5,7 +5,7 @@ metadata:
   namespace: backend
   labels:
     app: interaction-service
-    tier: high-throughput
+    tier: iam-master
     app.kubernetes.io/part-of: fhub
 spec:
   replicas: 1
@@ -16,7 +16,7 @@ spec:
     metadata:
       labels:
         app: interaction-service
-        tier: high-throughput
+        tier: iam-master
     spec:
       imagePullSecrets:
         - name: dockerhub-secret
@@ -42,24 +42,24 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_HOST
+                  key: DB_IAM_MASTER_HOST
             - name: DB_PORT
               valueFrom:
                 configMapKeyRef:
                   name: fhub-common-config
-                  key: DB_HIGH_THROUGHPUT_PORT
+                  key: DB_IAM_MASTER_PORT
             - name: DB_USER
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_USER
+                  key: DB_IAM_MASTER_USER
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_PASSWORD
+                  key: DB_IAM_MASTER_PASSWORD
             - name: DB_NAME
-              value: "interaction_db"
+              value: "postgres"
             - name: DB_SCHEMA
               value: "Interaction"
           resources:

@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # .NET 10 Services
+          # .NET 10 Services (5 Services)
           - service: identity-service
             path: services/identity-service
           - service: profile-service
@@ -27,7 +27,7 @@ jobs:
             path: services/content-service
           - service: governance-service
             path: services/governance-service
-          # Go 1.25 Services
+          # Go 1.25 Services (2 Services)
           - service: interaction-service
             path: services/interaction-service
           - service: communication-service
@@ -122,9 +122,6 @@ jobs:
           DB_HIGH_THROUGHPUT_HOST: ${{ secrets.DB_HIGH_THROUGHPUT_HOST }}
           DB_HIGH_THROUGHPUT_USER: ${{ secrets.DB_HIGH_THROUGHPUT_USER || 'postgres' }}
           DB_HIGH_THROUGHPUT_PASSWORD: ${{ secrets.DB_HIGH_THROUGHPUT_PASSWORD }}
-          DB_CORE_CONTENT_HOST: ${{ secrets.DB_CORE_CONTENT_HOST }}
-          DB_CORE_CONTENT_USER: ${{ secrets.DB_CORE_CONTENT_USER || 'postgres' }}
-          DB_CORE_CONTENT_PASSWORD: ${{ secrets.DB_CORE_CONTENT_PASSWORD }}
           DB_IAM_MASTER_HOST: ${{ secrets.DB_IAM_MASTER_HOST }}
           DB_IAM_MASTER_USER: ${{ secrets.DB_IAM_MASTER_USER || 'postgres' }}
           DB_IAM_MASTER_PASSWORD: ${{ secrets.DB_IAM_MASTER_PASSWORD }}

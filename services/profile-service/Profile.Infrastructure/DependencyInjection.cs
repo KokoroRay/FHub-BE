@@ -24,8 +24,17 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // 1. Lấy chuỗi kết nối (Connection String) từ appsettings.json
+        // 1. Lấy chuỗi kết nối (Connection String) từ appsettings.json hoặc env
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            var host = configuration["DB_HOST"] ?? "localhost";
+            var port = configuration["DB_PORT"] ?? "5432";
+            var db = configuration["POSTGRES_DB"] ?? "fhub_db";
+            var user = configuration["POSTGRES_USER"] ?? "postgres";
+            var pass = configuration["POSTGRES_PASSWORD"] ?? "123456";
+            connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Profile";
+        }
 
         // 2. Đăng ký ProfileDbContext (EF Core)
         // - Sử dụng PostgreSQL (UseNpgsql).
