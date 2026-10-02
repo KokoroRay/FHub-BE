@@ -23,7 +23,8 @@ type IReputationService interface {
 
 	// UC29.1 & UC29.2 Reputation Rule Management
 	CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error)
-	ListRules(ctx context.Context) ([]domain.ReputationRuleResponse, error)
+	UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error)
+	ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error)
 	GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error)
 }
 
@@ -37,5 +38,8 @@ type IBadgeService interface {
 
 	// Badge definition management
 	CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error)
-	ListBadges(ctx context.Context) ([]domain.BadgeResponse, error)
+	UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error)
+	DeleteBadge(ctx context.Context, badgeId int64) error
+	GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error)
+	ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error)
 }

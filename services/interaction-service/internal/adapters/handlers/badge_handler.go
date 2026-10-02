@@ -133,13 +133,94 @@ func (h *BadgeHandler) CreateBadge(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, badge)
 }
 
-// ListBadges handles retrieving all active achievement badges
+// ListBadges handles retrieving achievement badges with optional is_active filter
 func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
-	badges, err := h.badgeService.ListBadges(r.Context())
+	var isActive *bool
+	if activeStr := r.URL.Query().Get("is_active"); activeStr != "" {
+		if b, err := strconv.ParseBool(activeStr); err == nil {
+			isActive = &b
+		}
+	}
+
+	badges, err := h.badgeService.ListBadges(r.Context(), isActive)
 	if err != nil {
 		handleReputationDomainError(w, err)
 		return
 	}
 
 	respondWithJSON(w, http.StatusOK, badges)
+}
+
+// GetBadgeDetail handles viewing details of a specific badge rule
+func (h *BadgeHandler) GetBadgeDetail(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	if idStr == "" {
+		parts := strings.Split(r.URL.Path, "/")
+		idStr = parts[len(parts)-1]
+	}
+	badgeId, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || badgeId <= 0 {
+		respondWithError(w, http.StatusBadRequest, "Invalid badge ID format")
+		return
+	}
+
+	badge, err := h.badgeService.GetBadgeById(r.Context(), badgeId)
+	if err != nil {
+		handleReputationDomainError(w, err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, badge)
+}
+
+// UpdateBadge handles Admin updating an existing achievement badge rule
+func (h *BadgeHandler) UpdateBadge(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	if idStr == "" {
+		parts := strings.Split(r.URL.Path, "/")
+		idStr = parts[len(parts)-1]
+	}
+	badgeId, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || badgeId <= 0 {
+		respondWithError(w, http.StatusBadRequest, "Invalid badge ID format")
+		return
+	}
+
+	var req domain.UpdateBadgeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	badge, err := h.badgeService.UpdateBadge(r.Context(), badgeId, req)
+	if err != nil {
+		handleReputationDomainError(w, err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, badge)
+}
+
+// DeleteBadge handles Admin deleting an existing achievement badge rule
+func (h *BadgeHandler) DeleteBadge(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	if idStr == "" {
+		parts := strings.Split(r.URL.Path, "/")
+		idStr = parts[len(parts)-1]
+	}
+	badgeId, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || badgeId <= 0 {
+		respondWithError(w, http.StatusBadRequest, "Invalid badge ID format")
+		return
+	}
+
+	err = h.badgeService.DeleteBadge(r.Context(), badgeId)
+	if err != nil {
+		handleReputationDomainError(w, err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]string{
+		"message": "Badge rule deleted successfully",
+	})
 }

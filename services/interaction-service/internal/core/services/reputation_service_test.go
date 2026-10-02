@@ -33,18 +33,22 @@ func (m *MockReputationRuleRepo) GetByCode(ctx context.Context, code string) (*d
 	return nil, nil
 }
 
-func (m *MockReputationRuleRepo) List(ctx context.Context) ([]domain.ReputationRule, error) {
+func (m *MockReputationRuleRepo) List(ctx context.Context, isActive ...*bool) ([]domain.ReputationRule, error) {
+	if len(isActive) > 0 && isActive[0] != nil {
+		var filtered []domain.ReputationRule
+		for _, r := range m.allRules {
+			if r.IsActive == *isActive[0] {
+				filtered = append(filtered, r)
+			}
+		}
+		return filtered, nil
+	}
 	return m.allRules, nil
 }
 
 func (m *MockReputationRuleRepo) ListActive(ctx context.Context) ([]domain.ReputationRule, error) {
-	var active []domain.ReputationRule
-	for _, r := range m.allRules {
-		if r.IsActive {
-			active = append(active, r)
-		}
-	}
-	return active, nil
+	active := true
+	return m.List(ctx, &active)
 }
 
 func (m *MockReputationRuleRepo) Create(ctx context.Context, rule *domain.ReputationRule) error {
@@ -59,7 +63,18 @@ func (m *MockReputationRuleRepo) Create(ctx context.Context, rule *domain.Reputa
 }
 
 func (m *MockReputationRuleRepo) Update(ctx context.Context, rule *domain.ReputationRule) error {
-	return m.updateErr
+	if m.updateErr != nil {
+		return m.updateErr
+	}
+	m.rulesByCode[rule.RuleCode] = rule
+	m.rulesById[rule.ReputationRuleId] = rule
+	for i, r := range m.allRules {
+		if r.ReputationRuleId == rule.ReputationRuleId {
+			m.allRules[i] = *rule
+			break
+		}
+	}
+	return nil
 }
 
 // MockReputationTransactionRepo
@@ -427,13 +442,23 @@ func TestUC29_ViewRulesAndDetail(t *testing.T) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
 	}
 
-	// UC29.1: ListRules
+	// UC29.1: ListRules (all rules)
 	rules, err := service.ListRules(ctx)
 	if err != nil {
 		t.Fatalf("expected success, got error: %v", err)
 	}
-	if len(rules) != 1 { // only 1 active rule
-		t.Errorf("expected 1 active rule, got %d", len(rules))
+	if len(rules) != 2 {
+		t.Errorf("expected 2 rules, got %d", len(rules))
+	}
+
+	// Active only filter
+	trueVal := true
+	activeRules, err := service.ListRules(ctx, &trueVal)
+	if err != nil {
+		t.Fatalf("expected success, got error: %v", err)
+	}
+	if len(activeRules) != 1 {
+		t.Errorf("expected 1 active rule, got %d", len(activeRules))
 	}
 
 	// UC29.2: GetRuleById
@@ -479,10 +504,10 @@ func TestCreateRule(t *testing.T) {
 		t.Errorf("unexpected rule created: %+v", rule)
 	}
 
-	// Duplicate rule code
+	// Duplicate rule code -> ErrRuleAlreadyExists
 	_, err = service.CreateRule(ctx, req)
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput for duplicate rule, got %v", err)
+	if err != domain.ErrRuleAlreadyExists {
+		t.Errorf("expected ErrRuleAlreadyExists for duplicate rule, got %v", err)
 	}
 }
 
@@ -534,5 +559,166 @@ func TestGetAccountAndHistory(t *testing.T) {
 	}
 	if hist.CurrentScore != 30 {
 		t.Errorf("expected history current score 30, got %d", hist.CurrentScore)
+	}
+}
+
+func TestUpdateRule(t *testing.T) {
+	ruleRepo, _, _, _, service := setupReputationTest()
+	ctx := context.Background()
+
+	// Seed a rule
+	rule := &domain.ReputationRule{
+		ReputationRuleId: 10,
+		RuleCode:         "POST_UPVOTE",
+		RuleName:         "Post Upvoted",
+		EventType:        "POST_VOTE",
+		PointsDelta:      5,
+		IsActive:         true,
+	}
+	_ = ruleRepo.Create(ctx, rule)
+
+	// Invalid input: ruleId <= 0
+	_, err := service.UpdateRule(ctx, 0, domain.UpdateReputationRuleRequest{
+		RuleName:  "Test",
+		EventType: "POST_VOTE",
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Invalid input: empty RuleName
+	_, err = service.UpdateRule(ctx, 10, domain.UpdateReputationRuleRequest{
+		RuleName:  "",
+		EventType: "POST_VOTE",
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Invalid input: empty EventType
+	_, err = service.UpdateRule(ctx, 10, domain.UpdateReputationRuleRequest{
+		RuleName:  "Post Upvoted",
+		EventType: "",
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Non-existent rule
+	_, err = service.UpdateRule(ctx, 9999, domain.UpdateReputationRuleRequest{
+		RuleName:  "Non Existent",
+		EventType: "POST_VOTE",
+	})
+	if err != domain.ErrRuleNotFound {
+		t.Errorf("expected ErrRuleNotFound, got %v", err)
+	}
+
+	// Successful update
+	desc := "Updated description for post upvote"
+	dailyLimit := 50
+	activeFalse := false
+	updated, err := service.UpdateRule(ctx, rule.ReputationRuleId, domain.UpdateReputationRuleRequest{
+		RuleName:    "Post Upvoted Deluxe",
+		EventType:   "post_vote", // should be converted to uppercase
+		PointsDelta: 10,
+		DailyLimit:  &dailyLimit,
+		Description: &desc,
+		IsActive:    &activeFalse,
+	})
+	if err != nil {
+		t.Fatalf("expected success updating rule, got %v", err)
+	}
+
+	if updated.RuleName != "Post Upvoted Deluxe" {
+		t.Errorf("expected updated name, got %s", updated.RuleName)
+	}
+	if updated.EventType != "POST_VOTE" {
+		t.Errorf("expected uppercase POST_VOTE, got %s", updated.EventType)
+	}
+	if updated.PointsDelta != 10 {
+		t.Errorf("expected points delta 10, got %d", updated.PointsDelta)
+	}
+	if updated.DailyLimit == nil || *updated.DailyLimit != 50 {
+		t.Errorf("expected daily limit 50, got %v", updated.DailyLimit)
+	}
+	if updated.IsActive != false {
+		t.Errorf("expected isActive false, got true")
+	}
+	// Verify rule code is immutable
+	if updated.RuleCode != "POST_UPVOTE" {
+		t.Errorf("expected rule code to remain POST_UPVOTE, got %s", updated.RuleCode)
+	}
+}
+
+func TestGetRuleById(t *testing.T) {
+	_, _, _, _, service := setupReputationTest()
+	ctx := context.Background()
+
+	// Invalid ID
+	_, err := service.GetRuleById(ctx, 0)
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Non-existent ID
+	_, err = service.GetRuleById(ctx, 7777)
+	if err != domain.ErrRuleNotFound {
+		t.Errorf("expected ErrRuleNotFound, got %v", err)
+	}
+
+	// Existing rule (ID 1 seeded in setupReputationTest)
+	rule, err := service.GetRuleById(ctx, 1)
+	if err != nil {
+		t.Fatalf("expected success getting rule, got %v", err)
+	}
+	if rule.RuleCode != "POST_UPVOTED" {
+		t.Errorf("expected POST_UPVOTED, got %s", rule.RuleCode)
+	}
+}
+
+func TestListRules_Filters(t *testing.T) {
+	ruleRepo, _, _, _, service := setupReputationTest()
+	ctx := context.Background()
+
+	// Seed inactive rule
+	inactiveRule := &domain.ReputationRule{
+		ReputationRuleId: 99,
+		RuleCode:         "DEPRECATED_ACTION",
+		RuleName:         "Deprecated Action",
+		EventType:        "CUSTOM",
+		PointsDelta:      1,
+		IsActive:         false,
+	}
+	_ = ruleRepo.Create(ctx, inactiveRule)
+
+	// List all without filter (returns active + inactive)
+	all, err := service.ListRules(ctx)
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+	if len(all) < 2 {
+		t.Errorf("expected at least 2 rules, got %d", len(all))
+	}
+
+	// Filter active only
+	trueVal := true
+	activeOnly, err := service.ListRules(ctx, &trueVal)
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+	for _, r := range activeOnly {
+		if !r.IsActive {
+			t.Errorf("expected active rules only, found inactive rule %s", r.RuleCode)
+		}
+	}
+
+	// Filter inactive only
+	falseVal := false
+	inactiveOnly, err := service.ListRules(ctx, &falseVal)
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+	if len(inactiveOnly) != 2 {
+		t.Errorf("expected 2 inactive rules, got %d", len(inactiveOnly))
 	}
 }

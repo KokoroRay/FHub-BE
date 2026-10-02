@@ -19,6 +19,19 @@ public static class RoleConstants
     public const string Staff = "Staff";
     public const string Guest = "Guest";
 
+    public static readonly IReadOnlyList<string> All = new[]
+    {
+        Admin, Student, Alumni, SchoolRepresentative, CommunityModerator, Staff, Guest
+    };
+
+    public static string? NormalizeRole(string? role)
+    {
+        if (string.IsNullOrWhiteSpace(role)) return null;
+        var trimmed = role.Trim();
+        if (trimmed.Equals("moderator", StringComparison.OrdinalIgnoreCase)) return CommunityModerator;
+        return All.FirstOrDefault(r => r.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// Implements role inheritance:
     /// - Admin is standalone.

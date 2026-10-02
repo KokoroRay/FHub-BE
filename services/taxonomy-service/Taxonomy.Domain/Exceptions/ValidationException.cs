@@ -13,4 +13,20 @@ public class ValidationException : Exception
     {
         Errors = errors;
     }
+
+    public ValidationException(string propertyName, string errorMessage) : base(errorMessage)
+    {
+        Errors = new Dictionary<string, string[]>
+        {
+            { propertyName, new[] { errorMessage } }
+        };
+    }
+
+    public ValidationException(string errorMessage) : base(errorMessage)
+    {
+        Errors = new Dictionary<string, string[]>
+        {
+            { "General", new[] { errorMessage } }
+        };
+    }
 }

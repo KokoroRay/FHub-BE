@@ -36,7 +36,7 @@ type IEngagementAccountRepository interface {
 type IReputationRuleRepository interface {
 	GetById(ctx context.Context, id int64) (*domain.ReputationRule, error)
 	GetByCode(ctx context.Context, code string) (*domain.ReputationRule, error)
-	List(ctx context.Context) ([]domain.ReputationRule, error)
+	List(ctx context.Context, isActive ...*bool) ([]domain.ReputationRule, error)
 	ListActive(ctx context.Context) ([]domain.ReputationRule, error)
 	Create(ctx context.Context, rule *domain.ReputationRule) error
 	Update(ctx context.Context, rule *domain.ReputationRule) error
@@ -55,10 +55,11 @@ type IReputationTransactionRepository interface {
 type IBadgeRepository interface {
 	GetById(ctx context.Context, badgeId int64) (*domain.Badge, error)
 	GetByCode(ctx context.Context, badgeCode string) (*domain.Badge, error)
-	List(ctx context.Context) ([]domain.Badge, error)
+	List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error)
 	ListActive(ctx context.Context) ([]domain.Badge, error)
 	Create(ctx context.Context, badge *domain.Badge) error
 	Update(ctx context.Context, badge *domain.Badge) error
+	Delete(ctx context.Context, badgeId int64) error
 }
 
 // IUserBadgeRepository defines database operations for User Badges
@@ -68,4 +69,5 @@ type IUserBadgeRepository interface {
 	GetByAccountAndBadge(ctx context.Context, accountId int64, badgeId int64) (*domain.UserBadge, error)
 	ListActiveByAccountId(ctx context.Context, accountId int64) ([]domain.UserBadge, error)
 	Revoke(ctx context.Context, userBadgeId int64, revokedAt time.Time) error
+	CountByBadgeId(ctx context.Context, badgeId int64) (int64, error)
 }

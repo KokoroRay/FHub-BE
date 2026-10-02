@@ -55,6 +55,16 @@ type CreateReputationRuleRequest struct {
 	IsActive    *bool   `json:"is_active,omitempty"`
 }
 
+// UpdateReputationRuleRequest represents admin payload to update an existing rule
+type UpdateReputationRuleRequest struct {
+	RuleName    string  `json:"rule_name"`
+	EventType   string  `json:"event_type"`
+	PointsDelta int     `json:"points_delta"`
+	DailyLimit  *int    `json:"daily_limit,omitempty"`
+	Description *string `json:"description,omitempty"`
+	IsActive    *bool   `json:"is_active,omitempty"`
+}
+
 // EngagementAccountResponse represents karma account status
 type EngagementAccountResponse struct {
 	AccountId       int64     `json:"account_id"`

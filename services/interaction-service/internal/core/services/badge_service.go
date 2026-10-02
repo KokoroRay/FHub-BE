@@ -270,7 +270,7 @@ func (s *badgeService) GetUserBadges(ctx context.Context, userId int64) ([]domai
 }
 
 func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
-	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" {
+	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -279,7 +279,7 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 		return nil, domain.ErrInternal
 	}
 	if existing != nil {
-		return nil, domain.ErrInvalidInput // Badge code already taken
+		return nil, domain.ErrBadgeAlreadyExists
 	}
 
 	isActive := true
@@ -318,8 +318,101 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 	}, nil
 }
 
-func (s *badgeService) ListBadges(ctx context.Context) ([]domain.BadgeResponse, error) {
-	badges, err := s.badgeRepo.ListActive(ctx)
+func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
+	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
+		return nil, domain.ErrInvalidInput
+	}
+
+	badge, err := s.badgeRepo.GetById(ctx, badgeId)
+	if err != nil {
+		return nil, domain.ErrInternal
+	}
+	if badge == nil {
+		return nil, domain.ErrBadgeNotFound
+	}
+
+	badge.BadgeName = strings.TrimSpace(req.BadgeName)
+	badge.Description = req.Description
+	badge.IconUrl = req.IconUrl
+	badge.CriteriaType = strings.ToUpper(strings.TrimSpace(req.CriteriaType))
+	badge.CriteriaValue = req.CriteriaValue
+	if req.IsActive != nil {
+		badge.IsActive = *req.IsActive
+	}
+	badge.UpdatedAt = time.Now().UTC()
+
+	if err := s.badgeRepo.Update(ctx, badge); err != nil {
+		return nil, domain.ErrInternal
+	}
+
+	return &domain.BadgeResponse{
+		BadgeId:       badge.BadgeId,
+		BadgeCode:     badge.BadgeCode,
+		BadgeName:     badge.BadgeName,
+		Description:   badge.Description,
+		IconUrl:       badge.IconUrl,
+		CriteriaType:  badge.CriteriaType,
+		CriteriaValue: badge.CriteriaValue,
+		IsActive:      badge.IsActive,
+		CreatedAt:     badge.CreatedAt,
+		UpdatedAt:     badge.UpdatedAt,
+	}, nil
+}
+
+func (s *badgeService) DeleteBadge(ctx context.Context, badgeId int64) error {
+	if badgeId <= 0 {
+		return domain.ErrInvalidInput
+	}
+
+	badge, err := s.badgeRepo.GetById(ctx, badgeId)
+	if err != nil {
+		return domain.ErrInternal
+	}
+	if badge == nil {
+		return domain.ErrBadgeNotFound
+	}
+
+	// Referential integrity guard: ensure badge hasn't been awarded to users
+	count, err := s.userBadgeRepo.CountByBadgeId(ctx, badgeId)
+	if err != nil {
+		return domain.ErrInternal
+	}
+	if count > 0 {
+		return domain.ErrBadgeInUse
+	}
+
+	return s.badgeRepo.Delete(ctx, badgeId)
+}
+
+func (s *badgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error) {
+	if badgeId <= 0 {
+		return nil, domain.ErrInvalidInput
+	}
+
+	b, err := s.badgeRepo.GetById(ctx, badgeId)
+	if err != nil {
+		return nil, domain.ErrInternal
+	}
+	if b == nil {
+		return nil, domain.ErrBadgeNotFound
+	}
+
+	return &domain.BadgeResponse{
+		BadgeId:       b.BadgeId,
+		BadgeCode:     b.BadgeCode,
+		BadgeName:     b.BadgeName,
+		Description:   b.Description,
+		IconUrl:       b.IconUrl,
+		CriteriaType:  b.CriteriaType,
+		CriteriaValue: b.CriteriaValue,
+		IsActive:      b.IsActive,
+		CreatedAt:     b.CreatedAt,
+		UpdatedAt:     b.UpdatedAt,
+	}, nil
+}
+
+func (s *badgeService) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
+	badges, err := s.badgeRepo.List(ctx, isActive...)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}

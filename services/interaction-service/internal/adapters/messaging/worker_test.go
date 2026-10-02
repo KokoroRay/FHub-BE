@@ -42,7 +42,10 @@ func (m *MockRepServiceForWorker) GetHistory(ctx context.Context, userId int64, 
 func (m *MockRepServiceForWorker) CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
 	return nil, nil
 }
-func (m *MockRepServiceForWorker) ListRules(ctx context.Context) ([]domain.ReputationRuleResponse, error) {
+func (m *MockRepServiceForWorker) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
+	return nil, nil
+}
+func (m *MockRepServiceForWorker) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
 	return nil, nil
 }
 func (m *MockRepServiceForWorker) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {
@@ -83,7 +86,16 @@ func (m *MockBadgeServiceForWorker) GetUserBadges(ctx context.Context, userId in
 func (m *MockBadgeServiceForWorker) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
 	return nil, nil
 }
-func (m *MockBadgeServiceForWorker) ListBadges(ctx context.Context) ([]domain.BadgeResponse, error) {
+func (m *MockBadgeServiceForWorker) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
+	return nil, nil
+}
+func (m *MockBadgeServiceForWorker) DeleteBadge(ctx context.Context, badgeId int64) error {
+	return nil
+}
+func (m *MockBadgeServiceForWorker) GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error) {
+	return nil, nil
+}
+func (m *MockBadgeServiceForWorker) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
 	return nil, nil
 }
 

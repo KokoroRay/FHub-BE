@@ -12,4 +12,13 @@ public sealed class GovernanceValidationException : GovernanceException
     {
         Errors = errors;
     }
+
+    public GovernanceValidationException(string field, string error)
+        : base(error)
+    {
+        Errors = new Dictionary<string, string[]>
+        {
+            { field, new[] { error } }
+        };
+    }
 }

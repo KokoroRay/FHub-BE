@@ -1,0 +1,48 @@
+name: fhub-backend-prod
+
+# ==============================================================================
+# Production Docker Compose Override for LXC Database Deployment
+# ==============================================================================
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Note:
+#   PostgreSQL container is excluded by default via COMPOSE_PROFILES=prod.
+#   All microservices connect directly to the external LXC database specified in .env.
+# ==============================================================================
+
+services:
+  identity-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+
+  profile-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+
+  taxonomy-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+
+  content-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+
+  governance-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+
+  interaction-service:
+    restart: always
+    environment:
+      - ENV=production
+
+  communication-service:
+    restart: always
+    environment:
+      - ENV=production

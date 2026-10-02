@@ -12,6 +12,15 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            var host = configuration["DB_HOST"] ?? "localhost";
+            var port = configuration["DB_PORT"] ?? "5432";
+            var db = configuration["POSTGRES_DB"] ?? "fhub_db";
+            var user = configuration["POSTGRES_USER"] ?? "postgres";
+            var pass = configuration["POSTGRES_PASSWORD"] ?? "123456";
+            connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Profile";
+        }
 
         services.AddDbContext<ProfileDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>

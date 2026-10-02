@@ -22,6 +22,8 @@ type MockReputationService struct {
 	rulesResult   []domain.ReputationRuleResponse
 	ruleResult    *domain.ReputationRuleResponse
 	ruleErr       error
+	createRuleErr error
+	updateRuleErr error
 }
 
 func (m *MockReputationService) ProcessEvent(ctx context.Context, req domain.ProcessReputationEventRequest) (*domain.ReputationTransactionResponse, error) {
@@ -34,9 +36,18 @@ func (m *MockReputationService) GetHistory(ctx context.Context, userId int64, li
 	return &domain.ReputationHistoryResponse{UserId: userId, CurrentScore: 50, Total: 1}, nil
 }
 func (m *MockReputationService) CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
+	if m.createRuleErr != nil {
+		return nil, m.createRuleErr
+	}
 	return &domain.ReputationRuleResponse{RuleId: 1, RuleCode: req.RuleCode, RuleName: req.RuleName}, nil
 }
-func (m *MockReputationService) ListRules(ctx context.Context) ([]domain.ReputationRuleResponse, error) {
+func (m *MockReputationService) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
+	if m.updateRuleErr != nil {
+		return nil, m.updateRuleErr
+	}
+	return &domain.ReputationRuleResponse{RuleId: ruleId, RuleName: req.RuleName, PointsDelta: req.PointsDelta}, nil
+}
+func (m *MockReputationService) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
 	return m.rulesResult, nil
 }
 func (m *MockReputationService) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {
@@ -45,10 +56,15 @@ func (m *MockReputationService) GetRuleById(ctx context.Context, id int64) (*dom
 
 // MockBadgeService
 type MockBadgeService struct {
-	evalResult    *domain.BadgeEvaluationResult
-	evalErr       error
-	badgesResult  []domain.BadgeResponse
-	userBadgesRes []domain.UserBadgeResponse
+	evalResult     *domain.BadgeEvaluationResult
+	evalErr        error
+	badgesResult   []domain.BadgeResponse
+	userBadgesRes  []domain.UserBadgeResponse
+	createBadgeErr error
+	updateBadgeErr error
+	deleteBadgeErr error
+	badgeResult    *domain.BadgeResponse
+	badgeErr       error
 }
 
 func (m *MockBadgeService) EvaluateAndAward(ctx context.Context, userId int64) (*domain.BadgeEvaluationResult, error) {
@@ -64,9 +80,30 @@ func (m *MockBadgeService) GetUserBadges(ctx context.Context, userId int64) ([]d
 	return m.userBadgesRes, nil
 }
 func (m *MockBadgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
+	if m.createBadgeErr != nil {
+		return nil, m.createBadgeErr
+	}
 	return &domain.BadgeResponse{BadgeId: 1, BadgeCode: req.BadgeCode, BadgeName: req.BadgeName}, nil
 }
-func (m *MockBadgeService) ListBadges(ctx context.Context) ([]domain.BadgeResponse, error) {
+func (m *MockBadgeService) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
+	if m.updateBadgeErr != nil {
+		return nil, m.updateBadgeErr
+	}
+	return &domain.BadgeResponse{BadgeId: badgeId, BadgeName: req.BadgeName}, nil
+}
+func (m *MockBadgeService) DeleteBadge(ctx context.Context, badgeId int64) error {
+	return m.deleteBadgeErr
+}
+func (m *MockBadgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error) {
+	if m.badgeErr != nil {
+		return nil, m.badgeErr
+	}
+	if m.badgeResult != nil {
+		return m.badgeResult, nil
+	}
+	return &domain.BadgeResponse{BadgeId: badgeId, BadgeCode: "TOP_CONTRIBUTOR", BadgeName: "Top Contributor"}, nil
+}
+func (m *MockBadgeService) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
 	return m.badgesResult, nil
 }
 
@@ -166,5 +203,222 @@ func TestBadgeHandler_EvaluateAndUserBadges(t *testing.T) {
 	router.ServeHTTP(wBadges, reqBadges)
 	if wBadges.Code != http.StatusOK {
 		t.Errorf("expected 200, got %d", wBadges.Code)
+	}
+}
+
+func TestReputationHandler_AdminManagement(t *testing.T) {
+	repMock := &MockReputationService{
+		rulesResult: []domain.ReputationRuleResponse{
+			{RuleId: 1, RuleCode: "UPVOTE", RuleName: "Upvote", PointsDelta: 10, IsActive: true},
+			{RuleId: 2, RuleCode: "INACTIVE", RuleName: "Inactive", PointsDelta: 0, IsActive: false},
+		},
+		ruleResult: &domain.ReputationRuleResponse{
+			RuleId: 1, RuleCode: "UPVOTE", RuleName: "Upvote", PointsDelta: 10, IsActive: true,
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, repMock, nil)
+
+	// 1. Create rule success (201)
+	createBody, _ := json.Marshal(domain.CreateReputationRuleRequest{
+		RuleCode:    "NEW_RULE",
+		RuleName:    "New Rule",
+		EventType:   "NEW",
+		PointsDelta: 5,
+	})
+	reqCreate := httptest.NewRequest("POST", "/api/admin/reputation/rules", bytes.NewReader(createBody))
+	reqCreate.Header.Set("Content-Type", "application/json")
+	wCreate := httptest.NewRecorder()
+	router.ServeHTTP(wCreate, reqCreate)
+	if wCreate.Code != http.StatusCreated {
+		t.Errorf("expected 201 Created, got %d", wCreate.Code)
+	}
+
+	// 2. Create rule duplicate (409 Conflict)
+	repMock.createRuleErr = domain.ErrRuleAlreadyExists
+	reqDup := httptest.NewRequest("POST", "/api/admin/reputation/rules", bytes.NewReader(createBody))
+	wDup := httptest.NewRecorder()
+	router.ServeHTTP(wDup, reqDup)
+	if wDup.Code != http.StatusConflict {
+		t.Errorf("expected 409 Conflict for duplicate rule, got %d", wDup.Code)
+	}
+	repMock.createRuleErr = nil
+
+	// 3. Update rule success (200)
+	updateBody, _ := json.Marshal(domain.UpdateReputationRuleRequest{
+		RuleName:    "Updated Rule Name",
+		EventType:   "UPVOTE",
+		PointsDelta: 15,
+	})
+	reqUpdate := httptest.NewRequest("PUT", "/api/admin/reputation/rules/1", bytes.NewReader(updateBody))
+	wUpdate := httptest.NewRecorder()
+	router.ServeHTTP(wUpdate, reqUpdate)
+	if wUpdate.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wUpdate.Code)
+	}
+
+	// 4. Update rule not found (404)
+	repMock.updateRuleErr = domain.ErrRuleNotFound
+	reqUpdate404 := httptest.NewRequest("PUT", "/api/admin/reputation/rules/999", bytes.NewReader(updateBody))
+	wUpdate404 := httptest.NewRecorder()
+	router.ServeHTTP(wUpdate404, reqUpdate404)
+	if wUpdate404.Code != http.StatusNotFound {
+		t.Errorf("expected 404 Not Found, got %d", wUpdate404.Code)
+	}
+	repMock.updateRuleErr = nil
+
+	// 5. Update rule invalid ID (400)
+	reqUpdateBadId := httptest.NewRequest("PUT", "/api/admin/reputation/rules/invalid", bytes.NewReader(updateBody))
+	wUpdateBadId := httptest.NewRecorder()
+	router.ServeHTTP(wUpdateBadId, reqUpdateBadId)
+	if wUpdateBadId.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 Bad Request, got %d", wUpdateBadId.Code)
+	}
+
+	// 6. List admin rules with ?is_active=true (200)
+	reqListAdmin := httptest.NewRequest("GET", "/api/admin/reputation/rules?is_active=true", nil)
+	wListAdmin := httptest.NewRecorder()
+	router.ServeHTTP(wListAdmin, reqListAdmin)
+	if wListAdmin.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wListAdmin.Code)
+	}
+
+	// 7. Get admin rule detail (200)
+	reqDetailAdmin := httptest.NewRequest("GET", "/api/admin/reputation/rules/1", nil)
+	wDetailAdmin := httptest.NewRecorder()
+	router.ServeHTTP(wDetailAdmin, reqDetailAdmin)
+	if wDetailAdmin.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wDetailAdmin.Code)
+	}
+
+	// 8. Get admin rule detail not found (404)
+	repMock.ruleErr = domain.ErrRuleNotFound
+	reqDetail404 := httptest.NewRequest("GET", "/api/admin/reputation/rules/999", nil)
+	wDetail404 := httptest.NewRecorder()
+	router.ServeHTTP(wDetail404, reqDetail404)
+	if wDetail404.Code != http.StatusNotFound {
+		t.Errorf("expected 404 Not Found, got %d", wDetail404.Code)
+	}
+}
+
+func TestBadgeHandler_AdminManagement(t *testing.T) {
+	badgeMock := &MockBadgeService{
+		badgesResult: []domain.BadgeResponse{
+			{BadgeId: 1, BadgeCode: "BRONZE", BadgeName: "Bronze", CriteriaType: "KARMA", CriteriaValue: 50, IsActive: true},
+			{BadgeId: 2, BadgeCode: "INACTIVE", BadgeName: "Inactive", CriteriaType: "KARMA", CriteriaValue: 10, IsActive: false},
+		},
+		badgeResult: &domain.BadgeResponse{
+			BadgeId: 1, BadgeCode: "BRONZE", BadgeName: "Bronze", CriteriaType: "KARMA", CriteriaValue: 50, IsActive: true,
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock)
+
+	// 1. Create badge success (201)
+	createBody, _ := json.Marshal(domain.CreateBadgeRequest{
+		BadgeCode:     "SILVER",
+		BadgeName:     "Silver",
+		CriteriaType:  "KARMA",
+		CriteriaValue: 200,
+	})
+	reqCreate := httptest.NewRequest("POST", "/api/admin/badges", bytes.NewReader(createBody))
+	reqCreate.Header.Set("Content-Type", "application/json")
+	wCreate := httptest.NewRecorder()
+	router.ServeHTTP(wCreate, reqCreate)
+	if wCreate.Code != http.StatusCreated {
+		t.Errorf("expected 201 Created, got %d", wCreate.Code)
+	}
+
+	// 2. Create badge duplicate (409 Conflict)
+	badgeMock.createBadgeErr = domain.ErrBadgeAlreadyExists
+	reqDup := httptest.NewRequest("POST", "/api/admin/badges", bytes.NewReader(createBody))
+	wDup := httptest.NewRecorder()
+	router.ServeHTTP(wDup, reqDup)
+	if wDup.Code != http.StatusConflict {
+		t.Errorf("expected 409 Conflict, got %d", wDup.Code)
+	}
+	badgeMock.createBadgeErr = nil
+
+	// 3. Update badge success (200)
+	updateBody, _ := json.Marshal(domain.UpdateBadgeRequest{
+		BadgeName:     "Silver Updated",
+		CriteriaType:  "KARMA",
+		CriteriaValue: 250,
+	})
+	reqUpdate := httptest.NewRequest("PUT", "/api/admin/badges/1", bytes.NewReader(updateBody))
+	wUpdate := httptest.NewRecorder()
+	router.ServeHTTP(wUpdate, reqUpdate)
+	if wUpdate.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wUpdate.Code)
+	}
+
+	// 4. Update badge not found (404)
+	badgeMock.updateBadgeErr = domain.ErrBadgeNotFound
+	reqUpdate404 := httptest.NewRequest("PUT", "/api/admin/badges/999", bytes.NewReader(updateBody))
+	wUpdate404 := httptest.NewRecorder()
+	router.ServeHTTP(wUpdate404, reqUpdate404)
+	if wUpdate404.Code != http.StatusNotFound {
+		t.Errorf("expected 404 Not Found, got %d", wUpdate404.Code)
+	}
+	badgeMock.updateBadgeErr = nil
+
+	// 5. Delete badge in use (409 Conflict)
+	badgeMock.deleteBadgeErr = domain.ErrBadgeInUse
+	reqDelConflict := httptest.NewRequest("DELETE", "/api/admin/badges/1", nil)
+	wDelConflict := httptest.NewRecorder()
+	router.ServeHTTP(wDelConflict, reqDelConflict)
+	if wDelConflict.Code != http.StatusConflict {
+		t.Errorf("expected 409 Conflict for badge in use, got %d", wDelConflict.Code)
+	}
+
+	// 6. Delete badge success (200)
+	badgeMock.deleteBadgeErr = nil
+	reqDelSuccess := httptest.NewRequest("DELETE", "/api/admin/badges/2", nil)
+	wDelSuccess := httptest.NewRecorder()
+	router.ServeHTTP(wDelSuccess, reqDelSuccess)
+	if wDelSuccess.Code != http.StatusOK {
+		t.Errorf("expected 200 OK for successful delete, got %d", wDelSuccess.Code)
+	}
+
+	// 7. Delete badge not found (404)
+	badgeMock.deleteBadgeErr = domain.ErrBadgeNotFound
+	reqDel404 := httptest.NewRequest("DELETE", "/api/admin/badges/999", nil)
+	wDel404 := httptest.NewRecorder()
+	router.ServeHTTP(wDel404, reqDel404)
+	if wDel404.Code != http.StatusNotFound {
+		t.Errorf("expected 404 Not Found, got %d", wDel404.Code)
+	}
+	badgeMock.deleteBadgeErr = nil
+
+	// 8. List admin badges with ?is_active=false (200)
+	reqListAdmin := httptest.NewRequest("GET", "/api/admin/badges?is_active=false", nil)
+	wListAdmin := httptest.NewRecorder()
+	router.ServeHTTP(wListAdmin, reqListAdmin)
+	if wListAdmin.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wListAdmin.Code)
+	}
+
+	// 9. Get badge detail success (200)
+	reqDetail := httptest.NewRequest("GET", "/api/admin/badges/1", nil)
+	wDetail := httptest.NewRecorder()
+	router.ServeHTTP(wDetail, reqDetail)
+	if wDetail.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wDetail.Code)
+	}
+
+	// 10. Get badge detail not found (404)
+	badgeMock.badgeErr = domain.ErrBadgeNotFound
+	reqDetail404 := httptest.NewRequest("GET", "/api/admin/badges/999", nil)
+	wDetail404 := httptest.NewRecorder()
+	router.ServeHTTP(wDetail404, reqDetail404)
+	if wDetail404.Code != http.StatusNotFound {
+		t.Errorf("expected 404 Not Found, got %d", wDetail404.Code)
+	}
+	badgeMock.badgeErr = nil
+
+	// 11. Public badges endpoint (200)
+	reqPublic := httptest.NewRequest("GET", "/api/badges", nil)
+	wPublic := httptest.NewRecorder()
+	router.ServeHTTP(wPublic, reqPublic)
+	if wPublic.Code != http.StatusOK {
+		t.Errorf("expected 200 OK, got %d", wPublic.Code)
 	}
 }

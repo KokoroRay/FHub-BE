@@ -419,6 +419,7 @@ secrets/
 !.env.example
 !.env.template
 !.env.production.example
+!.env.prod.example
 k8s/02-secrets.yaml
 k8s/*.local.yaml
 !k8s/02-secrets.template.yaml

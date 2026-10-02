@@ -37,5 +37,18 @@ public sealed class GovernanceMappingProfile : Profile
         CreateMap<SupportTicket, Governance.Application.DTOs.SupportTickets.SupportTicketDto>();
         CreateMap<SupportTicketMessage, Governance.Application.DTOs.SupportTickets.SupportTicketMessageDto>();
         CreateMap<SupportTicket, Governance.Application.DTOs.SupportTickets.SupportTicketDetailDto>();
+
+        // AuditLog mappings
+        CreateMap<AuditLog, Governance.Application.DTOs.AuditLogs.AuditLogDto>()
+            .ForMember(d => d.ActorUserId,
+                o => o.MapFrom(s => s.ActorAccount != null ? s.ActorAccount.UserId : (long?)null))
+            .ForMember(d => d.ActorRole,
+                o => o.MapFrom(s => s.ActorAccount != null ? s.ActorAccount.GovernanceRole : null));
+
+        CreateMap<AuditLog, Governance.Application.DTOs.AuditLogs.AuditLogDetailDto>()
+            .ForMember(d => d.ActorUserId,
+                o => o.MapFrom(s => s.ActorAccount != null ? s.ActorAccount.UserId : (long?)null))
+            .ForMember(d => d.ActorRole,
+                o => o.MapFrom(s => s.ActorAccount != null ? s.ActorAccount.GovernanceRole : null));
     }
 }

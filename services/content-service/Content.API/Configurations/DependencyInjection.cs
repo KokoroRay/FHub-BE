@@ -17,7 +17,18 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         // DB_V3 uses timestamp without time zone. Keep trigger and application clocks in UTC.
-        var connectionString = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("DefaultConnection"))
+        var rawConn = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(rawConn))
+        {
+            var host = configuration["DB_HOST"] ?? "localhost";
+            var port = configuration["DB_PORT"] ?? "5432";
+            var db = configuration["POSTGRES_DB"] ?? "fhub_db";
+            var user = configuration["POSTGRES_USER"] ?? "postgres";
+            var pass = configuration["POSTGRES_PASSWORD"] ?? "123456";
+            rawConn = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Content";
+        }
+
+        var connectionString = new NpgsqlConnectionStringBuilder(rawConn)
         { Timezone = "UTC" }.ConnectionString;
 
         services.AddDbContext<ContentDbContext>(options =>

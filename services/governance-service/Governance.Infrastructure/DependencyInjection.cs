@@ -16,9 +16,16 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException(
-                "Connection string 'DefaultConnection' is missing from configuration.");
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            var host = configuration["DB_HOST"] ?? "localhost";
+            var port = configuration["DB_PORT"] ?? "5432";
+            var db = configuration["POSTGRES_DB"] ?? "fhub_db";
+            var user = configuration["POSTGRES_USER"] ?? "postgres";
+            var pass = configuration["POSTGRES_PASSWORD"] ?? "123456";
+            connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Governance";
+        }
 
         services.AddDbContext<GovernanceDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
@@ -30,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IContentReportRepository, ContentReportRepository>();
         services.AddScoped<IGovernanceActionRepository, GovernanceActionRepository>();
         services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
         return services;
     }

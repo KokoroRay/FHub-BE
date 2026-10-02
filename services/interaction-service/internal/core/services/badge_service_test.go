@@ -32,18 +32,22 @@ func (m *MockBadgeRepo) GetByCode(ctx context.Context, badgeCode string) (*domai
 	return nil, nil
 }
 
-func (m *MockBadgeRepo) List(ctx context.Context) ([]domain.Badge, error) {
+func (m *MockBadgeRepo) List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error) {
+	if len(isActive) > 0 && isActive[0] != nil {
+		var filtered []domain.Badge
+		for _, b := range m.allBadges {
+			if b.IsActive == *isActive[0] {
+				filtered = append(filtered, b)
+			}
+		}
+		return filtered, nil
+	}
 	return m.allBadges, nil
 }
 
 func (m *MockBadgeRepo) ListActive(ctx context.Context) ([]domain.Badge, error) {
-	var active []domain.Badge
-	for _, b := range m.allBadges {
-		if b.IsActive {
-			active = append(active, b)
-		}
-	}
-	return active, nil
+	active := true
+	return m.List(ctx, &active)
 }
 
 func (m *MockBadgeRepo) Create(ctx context.Context, badge *domain.Badge) error {
@@ -58,7 +62,27 @@ func (m *MockBadgeRepo) Create(ctx context.Context, badge *domain.Badge) error {
 }
 
 func (m *MockBadgeRepo) Update(ctx context.Context, badge *domain.Badge) error {
+	m.badgesByCode[badge.BadgeCode] = badge
+	m.badgesById[badge.BadgeId] = badge
+	for i, b := range m.allBadges {
+		if b.BadgeId == badge.BadgeId {
+			m.allBadges[i] = *badge
+			break
+		}
+	}
 	return nil
+}
+
+func (m *MockBadgeRepo) Delete(ctx context.Context, badgeId int64) error {
+	for i, b := range m.allBadges {
+		if b.BadgeId == badgeId {
+			m.allBadges = append(m.allBadges[:i], m.allBadges[i+1:]...)
+			delete(m.badgesById, badgeId)
+			delete(m.badgesByCode, b.BadgeCode)
+			return nil
+		}
+	}
+	return domain.ErrNotFound
 }
 
 // MockUserBadgeRepo
@@ -112,6 +136,16 @@ func (m *MockUserBadgeRepo) Revoke(ctx context.Context, userBadgeId int64, revok
 		}
 	}
 	return domain.ErrNotFound
+}
+
+func (m *MockUserBadgeRepo) CountByBadgeId(ctx context.Context, badgeId int64) (int64, error) {
+	var count int64
+	for _, ub := range m.userBadges {
+		if ub.BadgeId == badgeId {
+			count++
+		}
+	}
+	return count, nil
 }
 
 func setupBadgeTest() (
@@ -413,14 +447,25 @@ func TestCreateAndListBadges(t *testing.T) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
 	}
 
-	// Duplicate code
+	// Negative criteria value
+	_, err = service.CreateBadge(ctx, domain.CreateBadgeRequest{
+		BadgeCode:     "TEST",
+		BadgeName:     "Test",
+		CriteriaType:  "KARMA_THRESHOLD",
+		CriteriaValue: -5,
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for negative criteria, got %v", err)
+	}
+
+	// Duplicate code -> ErrBadgeAlreadyExists
 	_, err = service.CreateBadge(ctx, domain.CreateBadgeRequest{
 		BadgeCode:    "KARMA_BRONZE",
 		BadgeName:    "Duplicate",
 		CriteriaType: "KARMA_THRESHOLD",
 	})
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput for duplicate badge, got %v", err)
+	if err != domain.ErrBadgeAlreadyExists {
+		t.Errorf("expected ErrBadgeAlreadyExists for duplicate badge, got %v", err)
 	}
 
 	desc := "Awarded to verified FPT mentors"
@@ -442,7 +487,228 @@ func TestCreateAndListBadges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected success listing badges, got: %v", err)
 	}
-	if len(badges) != 3 { // 2 seeded active + 1 newly created
-		t.Errorf("expected 3 active badges, got %d", len(badges))
+	if len(badges) != 4 { // 2 seeded active + 1 seeded inactive + 1 newly created
+		t.Errorf("expected 4 total badges, got %d", len(badges))
+	}
+}
+
+func TestUpdateBadge(t *testing.T) {
+	badgeRepo, _, _, service := setupBadgeTest()
+	ctx := context.Background()
+
+	// Seed an existing badge
+	badge := &domain.Badge{
+		BadgeId:       10,
+		BadgeCode:     "TOP_WRITER",
+		BadgeName:     "Top Writer",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
+		IsActive:      true,
+	}
+	_ = badgeRepo.Create(ctx, badge)
+
+	// Invalid input: badgeId <= 0
+	_, err := service.UpdateBadge(ctx, 0, domain.UpdateBadgeRequest{
+		BadgeName:    "Valid",
+		CriteriaType: "ACCEPTED_ANSWERS",
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Invalid input: empty badge name
+	_, err = service.UpdateBadge(ctx, 10, domain.UpdateBadgeRequest{
+		BadgeName:    "",
+		CriteriaType: "ACCEPTED_ANSWERS",
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for empty name, got %v", err)
+	}
+
+	// Invalid input: negative criteria value
+	_, err = service.UpdateBadge(ctx, 10, domain.UpdateBadgeRequest{
+		BadgeName:     "Valid Name",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: -1,
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for negative criteria, got %v", err)
+	}
+
+	// Non-existent badge
+	_, err = service.UpdateBadge(ctx, 9999, domain.UpdateBadgeRequest{
+		BadgeName:    "Non Existent",
+		CriteriaType: "ACCEPTED_ANSWERS",
+	})
+	if err != domain.ErrBadgeNotFound {
+		t.Errorf("expected ErrBadgeNotFound, got %v", err)
+	}
+
+	// Successful update
+	newDesc := "Updated top writer description"
+	newIcon := "https://cdn.example.com/top-writer.png"
+	activeFalse := false
+	updated, err := service.UpdateBadge(ctx, badge.BadgeId, domain.UpdateBadgeRequest{
+		BadgeName:     "Top Contributor 2026",
+		Description:   &newDesc,
+		IconUrl:       &newIcon,
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 20,
+		IsActive:      &activeFalse,
+	})
+	if err != nil {
+		t.Fatalf("expected success updating badge, got %v", err)
+	}
+
+	if updated.BadgeName != "Top Contributor 2026" {
+		t.Errorf("expected updated name, got %s", updated.BadgeName)
+	}
+	if updated.CriteriaValue != 20 {
+		t.Errorf("expected updated criteria value 20, got %d", updated.CriteriaValue)
+	}
+	if updated.IsActive != false {
+		t.Errorf("expected isActive to be false, got true")
+	}
+	// Verify badge code is immutable
+	if updated.BadgeCode != "TOP_WRITER" {
+		t.Errorf("expected badge code to remain TOP_WRITER, got %s", updated.BadgeCode)
+	}
+}
+
+func TestDeleteBadge_SuccessAndReferentialConflict(t *testing.T) {
+	badgeRepo, ubRepo, _, service := setupBadgeTest()
+	ctx := context.Background()
+
+	// Seed badge 20
+	badge := &domain.Badge{
+		BadgeId:       20,
+		BadgeCode:     "COMMUNITY_HERO",
+		BadgeName:     "Community Hero",
+		CriteriaType:  "MANUAL_AWARD",
+		CriteriaValue: 0,
+		IsActive:      true,
+	}
+	_ = badgeRepo.Create(ctx, badge)
+
+	// Invalid input: badgeId <= 0
+	err := service.DeleteBadge(ctx, 0)
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Not found: badgeId 9999
+	err = service.DeleteBadge(ctx, 9999)
+	if err != domain.ErrBadgeNotFound {
+		t.Errorf("expected ErrBadgeNotFound, got %v", err)
+	}
+
+	// Referential conflict: badge has been awarded to a user
+	_ = ubRepo.Create(ctx, &domain.UserBadge{
+		EngagementAccountId: 100,
+		BadgeId:             badge.BadgeId,
+		AwardedAt:           time.Now().UTC(),
+	})
+
+	err = service.DeleteBadge(ctx, badge.BadgeId)
+	if err != domain.ErrBadgeInUse {
+		t.Errorf("expected ErrBadgeInUse when badge is already awarded, got %v", err)
+	}
+
+	// Delete another badge that has NOT been awarded
+	badge2 := &domain.Badge{
+		BadgeId:       21,
+		BadgeCode:     "UNUSED_BADGE",
+		BadgeName:     "Unused Badge",
+		CriteriaType:  "MANUAL_AWARD",
+		CriteriaValue: 0,
+		IsActive:      true,
+	}
+	_ = badgeRepo.Create(ctx, badge2)
+
+	err = service.DeleteBadge(ctx, badge2.BadgeId)
+	if err != nil {
+		t.Fatalf("expected success deleting unused badge, got %v", err)
+	}
+
+	// Verify it cannot be retrieved anymore
+	b, err := badgeRepo.GetById(ctx, badge2.BadgeId)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if b != nil {
+		t.Errorf("expected badge to be deleted from repo")
+	}
+}
+
+func TestGetBadgeById(t *testing.T) {
+	_, _, _, service := setupBadgeTest()
+	ctx := context.Background()
+
+	// Invalid ID
+	_, err := service.GetBadgeById(ctx, 0)
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Non-existent ID
+	_, err = service.GetBadgeById(ctx, 8888)
+	if err != domain.ErrBadgeNotFound {
+		t.Errorf("expected ErrBadgeNotFound, got %v", err)
+	}
+
+	// Existing ID (1 was seeded in setupBadgeTest)
+	badge, err := service.GetBadgeById(ctx, 1)
+	if err != nil {
+		t.Fatalf("expected success getting badge, got %v", err)
+	}
+	if badge.BadgeCode != "KARMA_BRONZE" {
+		t.Errorf("expected KARMA_BRONZE, got %s", badge.BadgeCode)
+	}
+}
+
+func TestListBadges_Filters(t *testing.T) {
+	badgeRepo, _, _, service := setupBadgeTest()
+	ctx := context.Background()
+
+	// Seed an inactive badge
+	inactiveBadge := &domain.Badge{
+		BadgeId:       30,
+		BadgeCode:     "OLD_BADGE",
+		BadgeName:     "Old Inactive Badge",
+		CriteriaType:  "MANUAL_AWARD",
+		CriteriaValue: 0,
+		IsActive:      false,
+	}
+	_ = badgeRepo.Create(ctx, inactiveBadge)
+
+	// List all without filter (includes both active and inactive)
+	all, err := service.ListBadges(ctx)
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+	if len(all) < 3 {
+		t.Errorf("expected at least 3 badges, got %d", len(all))
+	}
+
+	// Filter active only
+	trueVal := true
+	activeOnly, err := service.ListBadges(ctx, &trueVal)
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+	for _, b := range activeOnly {
+		if !b.IsActive {
+			t.Errorf("expected all active badges, found inactive badge %s", b.BadgeCode)
+		}
+	}
+
+	// Filter inactive only
+	falseVal := false
+	inactiveOnly, err := service.ListBadges(ctx, &falseVal)
+	if err != nil {
+		t.Fatalf("expected success, got %v", err)
+	}
+	if len(inactiveOnly) != 2 {
+		t.Errorf("expected 2 inactive badges, got %d", len(inactiveOnly))
 	}
 }

@@ -111,6 +111,30 @@ public sealed class GovernanceAccountsController : ControllerBase
     }
 
     /// <summary>
+    /// Updates the governance role of a target account (e.g. promoting to COMMUNITYMODERATOR or ADMIN).
+    /// </summary>
+    [HttpPut("{id:long}/role")]
+    [ProducesResponseType(typeof(ApiResponse<GovernanceAccountDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateRole(
+        long id,
+        [FromBody] UpdateGovernanceRoleRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var performerId = 1L;
+        if (HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
+            && long.TryParse(adminIdHeader, out var parsedId))
+        {
+            performerId = parsedId;
+        }
+
+        var command = new UpdateGovernanceAccountRoleCommand(id, request.GovernanceRole, performerId);
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<GovernanceAccountDto>.Ok(result, $"Account role updated to '{result.GovernanceRole}'."));
+    }
+
+    /// <summary>
     /// Permanently deactivates a governance account and records a WIPE_DATA audit entry.
     /// This is a soft-wipe — downstream services handle actual data erasure via events.
     /// </summary>
