@@ -1,0 +1,113 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fhub-backend-ingress
+  namespace: backend
+  labels:
+    app.kubernetes.io/part-of: fhub
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://fhub.com.vn, http://localhost:3000, http://localhost:5173"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, PUT, POST, DELETE, PATCH, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: api.fhub.com.vn
+      http:
+        paths:
+          # ====================================================================
+          # .NET Services (5 Services)
+          # ====================================================================
+          - path: /api/identity
+            pathType: Prefix
+            backend:
+              service:
+                name: identity-service
+                port:
+                  number: 8080
+          - path: /api/Identity
+            pathType: Prefix
+            backend:
+              service:
+                name: identity-service
+                port:
+                  number: 8080
+          - path: /api/profile
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-service
+                port:
+                  number: 8080
+          - path: /api/Profile
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-service
+                port:
+                  number: 8080
+          - path: /api/taxonomy
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
+          - path: /api/Taxonomy
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
+          - path: /api/content
+            pathType: Prefix
+            backend:
+              service:
+                name: content-service
+                port:
+                  number: 8080
+          - path: /api/Content
+            pathType: Prefix
+            backend:
+              service:
+                name: content-service
+                port:
+                  number: 8080
+          - path: /api/governance
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/Governance
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+
+          # ====================================================================
+          # Go Services (2 Services)
+          # ====================================================================
+          - path: /api/interaction
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
+          - path: /api/communication
+            pathType: Prefix
+            backend:
+              service:
+                name: communication-service
+                port:
+                  number: 8080

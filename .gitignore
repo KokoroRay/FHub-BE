@@ -418,6 +418,12 @@ secrets/
 .env.*
 !.env.example
 !.env.template
+!.env.production.example
+!.env.prod.example
+k8s/02-secrets.yaml
+k8s/*.local.yaml
+!k8s/02-secrets.template.yaml
+!k8s/secrets.example.env
 
 # Local Helm chart dependency/build files
 charts/*/charts/
@@ -438,3 +444,13 @@ kustomize/overlays/**/*.local.yaml
 *local-values*.yml
 *local-override*.yaml
 *local-override*.yml
+
+# ------------------------------------------------------------------------------
+# 5. UNIT TEST & CODE COVERAGE REPORTS
+# ------------------------------------------------------------------------------
+coverage-results/
+coverage-report*/
+coverage.html
+coverage.out
+TestResults/
+

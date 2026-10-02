@@ -1,0 +1,509 @@
+{
+  "info": {
+    "_postman_id": "governance-service-collection",
+    "name": "FHub — Governance Service",
+    "description": "User Account Management APIs for the Governance Service.\nRole: Admin\n\nSetup:\n1. Set {{base_url}} = http://localhost:5000\n2. Set {{token}} = your JWT Bearer token with role=Admin\n3. Set {{admin_account_id}} = GovernanceAccountId of the admin making the request\n\nToken generation: Use the FHub Identity Service /api/auth/login endpoint.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5249", "type": "string" },
+    { "key": "token", "value": "YOUR_JWT_TOKEN_HERE", "type": "string" },
+    { "key": "admin_account_id", "value": "1", "type": "string" },
+    { "key": "target_account_id", "value": "2", "type": "string" },
+    { "key": "verification_request_id", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Governance Accounts",
+      "item": [
+        {
+          "name": "1. View User Accounts List",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts?pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Returns a paginated list of all governance accounts. Requires Admin JWT."
+          }
+        },
+        {
+          "name": "2. View Accounts List — Filter by Role (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts?governanceRole=ADMIN&pageNumber=1&pageSize=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts"],
+              "query": [
+                { "key": "governanceRole", "value": "ADMIN" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            },
+            "description": "Filter accounts by GovernanceRole = ADMIN."
+          }
+        },
+        {
+          "name": "3. View Accounts List — Filter by Active Status (false)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts?isActive=false&pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts"],
+              "query": [
+                { "key": "isActive", "value": "false" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Filter accounts by IsActive = false (suspended accounts)."
+          }
+        },
+        {
+          "name": "4. View User Account Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}"]
+            },
+            "description": "Returns full details of one governance account including action history and verification requests."
+          }
+        },
+        {
+          "name": "5. View Account Details — Not Found (ID 99999)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/99999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "99999"]
+            },
+            "description": "Expects 404 Not Found response."
+          }
+        },
+        {
+          "name": "6. Update Account Status — SUSPEND",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionType\": \"SUSPEND\",\n  \"reason\": \"Repeated policy violations — account temporarily suspended.\",\n  \"expiresAt\": null\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/actions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "actions"]
+            },
+            "description": "Permanently suspends the target account. Sets IsActive=false and records a SUSPEND GovernanceAction."
+          }
+        },
+        {
+          "name": "7. Update Account Status — MUTE (with expiry)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionType\": \"MUTE\",\n  \"reason\": \"Excessive spam in comments section.\",\n  \"expiresAt\": \"2027-01-01T00:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/actions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "actions"]
+            },
+            "description": "Mutes the account until the specified expiry date. Does NOT deactivate the account."
+          }
+        },
+        {
+          "name": "8. Update Account Status — WARN",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionType\": \"WARN\",\n  \"reason\": \"First warning for inappropriate content.\",\n  \"expiresAt\": null\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/actions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "actions"]
+            },
+            "description": "Issues a formal warning. No account deactivation."
+          }
+        },
+        {
+          "name": "9. Apply Action — SUSPEND Again (Expects 409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionType\": \"SUSPEND\",\n  \"reason\": \"Trying to suspend already suspended account.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/actions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "actions"]
+            },
+            "description": "Expects 409 Conflict — account is already suspended."
+          }
+        },
+        {
+          "name": "10. Apply Action — Invalid ActionType (Expects 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actionType\": \"DELETE\",\n  \"reason\": \"This action type does not exist.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/actions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "actions"]
+            },
+            "description": "Expects 400 Bad Request — DELETE is not a valid ActionType."
+          }
+        },
+        {
+          "name": "11. Delete User Account / Wipe Data",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"User submitted a GDPR data erasure request. All personal data must be removed.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/wipe",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "wipe"]
+            },
+            "description": "Soft-wipes the account: sets IsActive=false and records a WIPE_DATA audit action. Cross-service deletion is handled by downstream events."
+          }
+        },
+        {
+          "name": "12. Wipe — Self Wipe (Expects 409 Conflict)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Attempting to wipe own account.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{admin_account_id}}/wipe",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{admin_account_id}}", "wipe"]
+            },
+            "description": "Expects 409 Conflict — an admin cannot wipe their own account."
+          }
+        },
+        {
+          "name": "13. Wipe — Empty Reason (Expects 400)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance-accounts/{{target_account_id}}/wipe",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance-accounts", "{{target_account_id}}", "wipe"]
+            },
+            "description": "Expects 400 Bad Request — reason is required for a wipe action."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Manual Verifications",
+      "item": [
+        {
+          "name": "14. Process Verification — APPROVE",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\",\n  \"reviewNote\": \"Student ID card verified successfully. Matches university records.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications/{{verification_request_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications", "{{verification_request_id}}", "process"]
+            },
+            "description": "Approves a PENDING manual verification request."
+          }
+        },
+        {
+          "name": "15. Process Verification — REJECT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJECTED\",\n  \"reviewNote\": \"Uploaded document is blurry and unreadable. Please resubmit with a clearer photo.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications/{{verification_request_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications", "{{verification_request_id}}", "process"]
+            },
+            "description": "Rejects a PENDING manual verification request with a reason."
+          }
+        },
+        {
+          "name": "16. Process Verification — Already Processed (Expects 409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\",\n  \"reviewNote\": \"Trying to re-process an already processed request.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications/{{verification_request_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications", "{{verification_request_id}}", "process"]
+            },
+            "description": "Expects 409 Conflict — request has already been APPROVED or REJECTED."
+          }
+        },
+        {
+          "name": "17. Process Verification — Not Found (Expects 404)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\",\n  \"reviewNote\": \"Does not exist.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications/99999/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications", "99999", "process"]
+            },
+            "description": "Expects 404 Not Found."
+          }
+        },
+        {
+          "name": "18. Process Verification — Invalid Status (Expects 400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Governance-Account-Id", "value": "{{admin_account_id}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PENDING\",\n  \"reviewNote\": \"Invalid status value.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications/{{verification_request_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications", "{{verification_request_id}}", "process"]
+            },
+            "description": "Expects 400 Bad Request — only APPROVED and REJECTED are valid."
+          }
+        },
+        {
+          "name": "19. Process Verification — Unauthorized (Expects 401)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\",\n  \"reviewNote\": \"No token provided.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications/{{verification_request_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications", "{{verification_request_id}}", "process"]
+            },
+            "description": "Expects 401 Unauthorized — no Bearer token provided."
+          }
+        },
+        {
+          "name": "20. Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Service health check — no auth required."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student: Submit Verification Request",
+      "item": [
+        {
+          "name": "21. Submit Verification (STUDENT_ID) — Thành công",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"SE123456\",\n  \"evidenceUrl\": \"https://storage.fhub.com/evidence/student-card.jpg\",\n  \"requestReason\": \"Xác minh tài khoản sinh viên FPT.\"\n}"
+            },
+            "description": "Student nộp yêu cầu xác minh danh tính. Trả về 201 Created."
+          }
+        },
+        {
+          "name": "22. Submit Verification — Đã có PENDING (Expects 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"SE123456\",\n  \"evidenceUrl\": null,\n  \"requestReason\": \"Gửi lại lần 2\"\n}"
+            },
+            "description": "Nộp yêu cầu khi đã có PENDING → HTTP 409 Conflict."
+          }
+        },
+        {
+          "name": "23. Submit Verification — Thiếu StudentCode (Expects 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": null,\n  \"evidenceUrl\": null,\n  \"requestReason\": null\n}"
+            },
+            "description": "VerificationType=STUDENT_ID không có StudentCode → HTTP 400."
+          }
+        },
+        {
+          "name": "24. Submit Verification — Không có token (Expects 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Governance-Account-Id", "value": "{{target_account_id}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/manual-verifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "manual-verifications"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"SE999\",\n  \"evidenceUrl\": null,\n  \"requestReason\": null\n}"
+            },
+            "description": "Không có JWT token → HTTP 401 Unauthorized."
+          }
+        }
+      ]
+    }
+  ]
+}

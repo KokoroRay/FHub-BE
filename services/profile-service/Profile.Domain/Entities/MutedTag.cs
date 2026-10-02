@@ -1,0 +1,13 @@
+using System;
+
+namespace Profile.Domain.Entities;
+
+public class MutedTag
+{
+    public long MutedTagId { get; set; }
+    public long ProfileId { get; set; }
+    public long SemanticTagId { get; set; }
+    public DateTime MutedAt { get; set; } = DateTime.UtcNow;
+
+    public virtual UserProfile? Profile { get; set; }
+}

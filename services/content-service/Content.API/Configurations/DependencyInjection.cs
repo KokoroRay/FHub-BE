@@ -1,5 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
+using Content.Infrastructure.Persistence.Context;
+using Content.Application.Behaviors;
+using Content.Application.Interfaces;
+using Content.Application.Validators.Articles;
+using Content.Infrastructure.Persistence.Repositories;
+using Content.Infrastructure.Security;
+using FluentValidation;
+using Npgsql;
 
 namespace Content.API.Configurations;
 
@@ -7,13 +16,40 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
-        // Register Infrastructure services here
+        // DB_V3 uses timestamp without time zone. Keep trigger and application clocks in UTC.
+        var rawConn = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(rawConn))
+        {
+            var host = configuration["DB_HOST"] ?? "localhost";
+            var port = configuration["DB_PORT"] ?? "5432";
+            var db = configuration["POSTGRES_DB"] ?? "fhub_db";
+            var user = configuration["POSTGRES_USER"] ?? "postgres";
+            var pass = configuration["POSTGRES_PASSWORD"] ?? "123456";
+            rawConn = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Content";
+        }
+
+        var connectionString = new NpgsqlConnectionStringBuilder(rawConn)
+        { Timezone = "UTC" }.ConnectionString;
+
+        services.AddDbContext<ContentDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsqlOptions =>
+                npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Content")));
+
+        services.AddScoped<IArticleRepository, ArticleRepository>();
+        services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
+        services.AddSingleton(TimeProvider.System);
+
         return services;
     }
 
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Register Application services here
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(typeof(ArticleRequestValidator).Assembly);
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+        });
+        services.AddValidatorsFromAssemblyContaining<ArticleRequestValidator>();
         return services;
     }
 }

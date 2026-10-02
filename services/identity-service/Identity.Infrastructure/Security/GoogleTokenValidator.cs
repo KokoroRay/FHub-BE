@@ -1,0 +1,107 @@
+using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Identity.Application.Interfaces;
+using Identity.Domain.Exceptions;
+
+namespace Identity.Infrastructure.Security;
+
+public sealed class GoogleTokenValidator : IGoogleTokenValidator
+{
+    private readonly HttpClient _httpClient;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<GoogleTokenValidator> _logger;
+
+    public GoogleTokenValidator(
+        HttpClient httpClient,
+        IConfiguration configuration,
+        ILogger<GoogleTokenValidator> logger)
+    {
+        _httpClient = httpClient;
+        _configuration = configuration;
+        _logger = logger;
+    }
+
+    public async Task<GoogleUserInfo> ValidateAsync(string idToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(idToken))
+        {
+            throw new IdentityValidationException("IdToken", "Google ID token cannot be empty.");
+        }
+
+        var token = idToken.Trim();
+        var env = _configuration["ASPNETCORE_ENVIRONMENT"]
+            ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
+
+        var isDevOrTest = env.Equals("Development", StringComparison.OrdinalIgnoreCase)
+            || env.Equals("Testing", StringComparison.OrdinalIgnoreCase)
+            || env.Equals("Local", StringComparison.OrdinalIgnoreCase);
+
+        // ── Development / Testing Bypass ───────────────────────────────────────────
+        // Allows Postman and unit/integration testing without requiring an interactive browser Google login
+        if (isDevOrTest && (token.StartsWith("dev_google_", StringComparison.OrdinalIgnoreCase) || token.StartsWith("test_google_", StringComparison.OrdinalIgnoreCase)))
+        {
+            var parts = token.Split('_', 3);
+            var email = parts.Length == 3 && parts[2].Contains('@') ? parts[2] : "student.fpt@fpt.edu.vn";
+            var sub = "google-dev-sub-" + Math.Abs(email.GetHashCode());
+
+            _logger.LogInformation("Using Dev Google SSO Mock for token {Token} -> Email: {Email}, Sub: {Sub}", token, email, sub);
+
+            return new GoogleUserInfo
+            {
+                Subject = sub,
+                Email = email,
+                EmailVerified = true,
+                Name = "Dev FPT User",
+                HostedDomain = "fpt.edu.vn"
+            };
+        }
+
+        // ── Production / Real Google Verification ────────────────────────────────
+        try
+        {
+            var response = await _httpClient.GetAsync($"https://oauth2.googleapis.com/tokeninfo?id_token={Uri.EscapeDataString(token)}", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogWarning("Google token validation failed with status {StatusCode}: {ErrorBody}", response.StatusCode, errorBody);
+                throw new UnauthorizedException("Google ID token validation failed. Token may be expired or invalid.");
+            }
+
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("sub", out var subProp) || string.IsNullOrWhiteSpace(subProp.GetString()))
+            {
+                throw new UnauthorizedException("Invalid Google token payload: missing 'sub' claim.");
+            }
+
+            if (!root.TryGetProperty("email", out var emailProp) || string.IsNullOrWhiteSpace(emailProp.GetString()))
+            {
+                throw new UnauthorizedException("Invalid Google token payload: missing 'email' claim.");
+            }
+
+            var emailVerified = root.TryGetProperty("email_verified", out var evProp) &&
+                                (evProp.ValueKind == JsonValueKind.True || (evProp.ValueKind == JsonValueKind.String && evProp.GetString() == "true"));
+
+            var name = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
+            var hd = root.TryGetProperty("hd", out var hdProp) ? hdProp.GetString() : null;
+
+            return new GoogleUserInfo
+            {
+                Subject = subProp.GetString()!,
+                Email = emailProp.GetString()!,
+                EmailVerified = emailVerified,
+                Name = name,
+                HostedDomain = hd
+            };
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Failed to connect to Google OAuth2 tokeninfo endpoint.");
+            throw new IdentityException("Unable to reach Google OAuth2 service to verify token.", ex);
+        }
+    }
+}

@@ -1,8 +1,58 @@
+using System;
+using System.Collections.Generic;
+
 namespace Identity.Domain.Entities;
 
 public class User
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public string Username { get; set; } = string.Empty;
+    public long UserId { get; set; }
     public string Email { get; set; } = string.Empty;
+    public string NormalizedEmail { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public string? StudentCode { get; set; }
+    public DateTime? EmailVerifiedAt { get; set; }
+    public string VerificationStatus { get; set; } = "UNVERIFIED";
+    public string? VerificationMethod { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public bool TwoFactorEnabled { get; set; } = false;
+    public string? TwoFactorMethod { get; set; }
+    public string? TwoFactorSecretEncrypted { get; set; }
+    public int FailedLoginCount { get; set; } = 0;
+    public DateTime? LockedUntil { get; set; }
+    public string AccountStatus { get; set; } = "PENDING";
+    public int TokenVersion { get; set; } = 0;
+    public DateTime? PasswordChangedAt { get; set; }
+    public DateTime? LastLoginAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? DeletedAt { get; set; }
+
+    public virtual ICollection<ExternalLogin> ExternalLogins { get; set; } = new List<ExternalLogin>();
+    public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
+    public virtual ICollection<UserDevice> UserDevices { get; set; } = new List<UserDevice>();
+    public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
+    public virtual ICollection<AuthToken> AuthTokens { get; set; } = new List<AuthToken>();
+    public virtual ICollection<LoginAttempt> LoginAttempts { get; set; } = new List<LoginAttempt>();
+    public virtual ICollection<AccountStatusHistory> AccountStatusHistories { get; set; } = new List<AccountStatusHistory>();
+
+    public bool IsLockedOut() => LockedUntil.HasValue && LockedUntil.Value > DateTime.UtcNow;
+
+    public void RecordFailedLogin(int maxFailedAttempts = 5, int lockoutMinutes = 15)
+    {
+        FailedLoginCount++;
+        if (FailedLoginCount >= maxFailedAttempts)
+        {
+            LockedUntil = DateTime.UtcNow.AddMinutes(lockoutMinutes);
+        }
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void ResetFailedLogin()
+    {
+        FailedLoginCount = 0;
+        LockedUntil = null;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public bool IsActive() => AccountStatus == Constants.AccountStatusConstants.Active && DeletedAt == null;
 }

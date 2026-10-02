@@ -1,0 +1,697 @@
+{
+  "info": {
+    "_postman_id": "77aa8921-9988-4c11-9a72-fhub-reputation-rule-mgmt",
+    "name": "FHub Interaction Service - Reputation & Badge Rule Management",
+    "description": "Production-grade Postman collection for testing the 7 Admin Reputation Rule Management and Achievement Badge Rule Management use cases in FHub Interaction Service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminUserId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "testUserId",
+      "value": "100",
+      "type": "string"
+    },
+    {
+      "key": "ruleId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "badgeId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "tempBadgeId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Service is healthy\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.status).to.eql(\"healthy\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "02. Create Reputation Rule (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "if (jsonData.rule_id) {",
+              "    pm.collectionVariables.set('ruleId', jsonData.rule_id.toString());",
+              "}",
+              "pm.test(\"Rule code matches\", function () {",
+              "    pm.expect(jsonData.rule_code).to.eql(\"QUESTION_UPVOTE_PM\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rule_code\": \"QUESTION_UPVOTE_PM\",\n  \"rule_name\": \"Question Received Upvote\",\n  \"event_type\": \"QUESTION_VOTE\",\n  \"points_delta\": 5,\n  \"daily_limit\": 50,\n  \"description\": \"Author receives 5 karma when their question is upvoted\",\n  \"is_active\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules"]
+        }
+      }
+    },
+    {
+      "name": "03. Create Reputation Rule - Duplicate Code (Expect 409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 409 Conflict\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Error message indicates already exists\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.error).to.include(\"rule with this code already exists\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rule_code\": \"QUESTION_UPVOTE_PM\",\n  \"rule_name\": \"Duplicate Rule\",\n  \"event_type\": \"QUESTION_VOTE\",\n  \"points_delta\": 10\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules"]
+        }
+      }
+    },
+    {
+      "name": "04. View Reputation Rules List (Admin - All Rules)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Returns array of rules\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.be.an(\"array\");",
+              "    pm.expect(jsonData.length).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules"]
+        }
+      }
+    },
+    {
+      "name": "05. View Reputation Rules List Filtered (?is_active=true)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"All returned rules are active\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    jsonData.forEach(function(r) {",
+              "        pm.expect(r.is_active).to.eql(true);",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules?is_active=true",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules"],
+          "query": [
+            { "key": "is_active", "value": "true" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "06. View Reputation Rule Detail (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Returns rule detail object\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.rule_id.toString()).to.eql(pm.collectionVariables.get('ruleId'));",
+              "    pm.expect(jsonData.rule_code).to.eql(\"QUESTION_UPVOTE_PM\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules/{{ruleId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules", "{{ruleId}}"]
+        }
+      }
+    },
+    {
+      "name": "07. Update Reputation Rule (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Updated attributes verified\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.rule_name).to.eql(\"Question Received Upvote - Premium Edition\");",
+              "    pm.expect(jsonData.points_delta).to.eql(8);",
+              "    pm.expect(jsonData.daily_limit).to.eql(80);",
+              "    pm.expect(jsonData.rule_code).to.eql(\"QUESTION_UPVOTE_PM\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rule_name\": \"Question Received Upvote - Premium Edition\",\n  \"event_type\": \"QUESTION_VOTE\",\n  \"points_delta\": 8,\n  \"daily_limit\": 80,\n  \"description\": \"Updated description with points adjusted to 8\",\n  \"is_active\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules/{{ruleId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules", "{{ruleId}}"]
+        }
+      }
+    },
+    {
+      "name": "08. Update Reputation Rule - Validation Failure (Expect 400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rule_name\": \"\",\n  \"event_type\": \"\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules/{{ruleId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules", "{{ruleId}}"]
+        }
+      }
+    },
+    {
+      "name": "09. Create Achievement Badge Rule (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "if (jsonData.badge_id) {",
+              "    pm.collectionVariables.set('badgeId', jsonData.badge_id.toString());",
+              "}",
+              "pm.test(\"Badge code matches\", function () {",
+              "    pm.expect(jsonData.badge_code).to.eql(\"COMMUNITY_PILLAR_PM\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"badge_code\": \"COMMUNITY_PILLAR_PM\",\n  \"badge_name\": \"Community Pillar\",\n  \"description\": \"Awarded to students who achieve 300 Karma points\",\n  \"criteria_type\": \"KARMA_THRESHOLD\",\n  \"criteria_value\": 300,\n  \"icon_url\": \"https://cdn.fhub.edu.vn/badges/community_pillar.png\",\n  \"is_active\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges"]
+        }
+      }
+    },
+    {
+      "name": "10. Create Achievement Badge Rule - Duplicate (Expect 409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 409 Conflict\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Error indicates badge exists\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.error).to.include(\"badge with this code already exists\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"badge_code\": \"COMMUNITY_PILLAR_PM\",\n  \"badge_name\": \"Duplicate Pillar\",\n  \"criteria_type\": \"KARMA_THRESHOLD\",\n  \"criteria_value\": 300\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges"]
+        }
+      }
+    },
+    {
+      "name": "11. View Achievement Badge Rules List (Admin - All Badges)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Returns array of badges\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.be.an(\"array\");",
+              "    pm.expect(jsonData.length).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges"]
+        }
+      }
+    },
+    {
+      "name": "12. View Achievement Badge Rule Detail (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Badge detail matches\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.badge_id.toString()).to.eql(pm.collectionVariables.get('badgeId'));",
+              "    pm.expect(jsonData.badge_code).to.eql(\"COMMUNITY_PILLAR_PM\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/{{badgeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "{{badgeId}}"]
+        }
+      }
+    },
+    {
+      "name": "13. Update Achievement Badge Rule (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Updated attributes verified\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.badge_name).to.eql(\"Community Pillar - Elite\");",
+              "    pm.expect(jsonData.criteria_value).to.eql(350);",
+              "    pm.expect(jsonData.badge_code).to.eql(\"COMMUNITY_PILLAR_PM\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"badge_name\": \"Community Pillar - Elite\",\n  \"description\": \"Upgraded criteria: Awarded at 350 Karma points\",\n  \"criteria_type\": \"KARMA_THRESHOLD\",\n  \"criteria_value\": 350,\n  \"icon_url\": \"https://cdn.fhub.edu.vn/badges/pillar_elite.png\",\n  \"is_active\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/{{badgeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "{{badgeId}}"]
+        }
+      }
+    },
+    {
+      "name": "14. Award Badge to User (Setup for In-Use Conflict Test)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Badge awarded successfully (200 or 201)\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": {{testUserId}},\n  \"badge_code\": \"COMMUNITY_PILLAR_PM\",\n  \"award_reason\": \"Manual award for student excellence\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/award",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "award"]
+        }
+      }
+    },
+    {
+      "name": "15. Delete Achievement Badge Rule - In-Use Conflict Check (Expect 409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 409 Conflict\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Referential integrity error message\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.error).to.include(\"badge is already in use\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/{{badgeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "{{badgeId}}"]
+        }
+      }
+    },
+    {
+      "name": "16. Create Temporary Unused Badge Rule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "if (jsonData.badge_id) {",
+              "    pm.collectionVariables.set('tempBadgeId', jsonData.badge_id.toString());",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"badge_code\": \"TEMP_UNUSED_BADGE\",\n  \"badge_name\": \"Temporary Unused Badge\",\n  \"description\": \"Created specifically to verify successful deletion\",\n  \"criteria_type\": \"MANUAL_AWARD\",\n  \"criteria_value\": 0,\n  \"is_active\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges"]
+        }
+      }
+    },
+    {
+      "name": "17. Delete Achievement Badge Rule - Success (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Deletion success message\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.message).to.include(\"Badge deleted successfully\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/{{tempBadgeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "{{tempBadgeId}}"]
+        }
+      }
+    },
+    {
+      "name": "18. Verify Deleted Badge Returns 404 Not Found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "{{adminUserId}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/{{tempBadgeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "{{tempBadgeId}}"]
+        }
+      }
+    },
+    {
+      "name": "19. Public Badges List (Students)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Returns array of badges\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.be.an(\"array\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "badges"]
+        }
+      }
+    }
+  ]
+}

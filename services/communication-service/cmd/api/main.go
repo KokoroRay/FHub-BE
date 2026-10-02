@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/fhub/communication-service/internal/adapters/handlers"
+	"github.com/fhub/communication-service/internal/adapters/repositories"
 	"github.com/fhub/communication-service/internal/config"
+	"github.com/fhub/communication-service/internal/core/services"
 	"github.com/fhub/communication-service/pkg/logger"
 )
 
@@ -21,13 +23,31 @@ func main() {
 
 	cfg := config.LoadConfig()
 
+	// Initialize database with GORM
 	db, err := config.ConnectDatabase(cfg)
 	if err != nil {
-		logger.Fatal(fmt.Sprintf("Failed to connect to database: %v", err))
+		logger.Warn(fmt.Sprintf("Warning: could not connect to PostgreSQL: %v. Server will continue...", err))
+	} else {
+		// Auto-migrate domain entities into the dedicated schema
+		if err := config.AutoMigrate(db); err != nil {
+			logger.Warn(fmt.Sprintf("AutoMigrate warning for communication-service: %v", err))
+		} else {
+			logger.Info("Successfully auto-migrated schema tables for communication-service")
+		}
 	}
 	_ = db
 
-	router := handlers.SetupRouter()
+	// Initialize Campaign components
+	campaignRepo := repositories.NewCampaignRepository(db)
+	campaignSvc := services.NewCampaignService(campaignRepo)
+	campaignHandler := handlers.NewCampaignHandler(campaignSvc)
+
+	// Initialize Delivery components
+	deliveryRepo := repositories.NewDeliveryRepository(db)
+	deliverySvc := services.NewDeliveryService(deliveryRepo)
+	deliveryHandler := handlers.NewDeliveryHandler(deliverySvc)
+
+	router := handlers.SetupRouter(campaignHandler, deliveryHandler)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,

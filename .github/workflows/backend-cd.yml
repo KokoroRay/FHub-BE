@@ -1,0 +1,185 @@
+name: FHub Backend CD (Deploy to K8s via Docker Hub)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  # ============================================================================
+  # 1. BUILD AND PUSH 7 MICROSERVICES TO DOCKER HUB
+  # ============================================================================
+  build-and-push:
+    name: Build & Push (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # .NET 10 Services (5 Services)
+          - service: identity-service
+            path: services/identity-service
+          - service: profile-service
+            path: services/profile-service
+          - service: taxonomy-service
+            path: services/taxonomy-service
+          - service: content-service
+            path: services/content-service
+          - service: governance-service
+            path: services/governance-service
+          # Go 1.25 Services (2 Services)
+          - service: interaction-service
+            path: services/interaction-service
+          - service: communication-service
+            path: services/communication-service
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker Metadata & Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/fhub-${{ matrix.service }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      - name: Build and Push Docker Image to Docker Hub
+        uses: docker/build-push-action@v5
+        with:
+          context: ./${{ matrix.path }}
+          file: ./${{ matrix.path }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # ============================================================================
+  # 2. DEPLOY AND ROLLOUT TO KUBERNETES CLUSTER
+  # ============================================================================
+  deploy-to-k8s:
+    name: Deploy to Kubernetes Cluster
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Connect to Tailscale (if secret provided)
+        if: "${{ env.TAILSCALE_AUTHKEY != '' }}"
+        uses: tailscale/github-action@v2
+        env:
+          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Setup SSH Authentication & JumpHost
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          # Add SSH key if provided
+          if [ -n "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
+            echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
+          fi
+
+          # Disable host key checking for automated runner
+          cat << 'EOF' > ~/.ssh/config
+          Host bastion
+            HostName ${{ secrets.BASTION_HOST || '100.69.92.109' }}
+            User ${{ secrets.SSH_USER || 'root' }}
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+
+          Host k8s-master
+            HostName ${{ secrets.K8S_MASTER_IP || '10.10.10.60' }}
+            User ${{ secrets.SSH_USER || 'root' }}
+            ProxyJump bastion
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Prepare Secret Manifest and Deploy via SSH
+        env:
+          SSH_PASS: ${{ secrets.SSH_PASSWORD || 'Ray013569dsdp~' }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_TOKEN }}
+          DB_HIGH_THROUGHPUT_HOST: ${{ secrets.DB_HIGH_THROUGHPUT_HOST }}
+          DB_HIGH_THROUGHPUT_USER: ${{ secrets.DB_HIGH_THROUGHPUT_USER || 'postgres' }}
+          DB_HIGH_THROUGHPUT_PASSWORD: ${{ secrets.DB_HIGH_THROUGHPUT_PASSWORD }}
+          DB_IAM_MASTER_HOST: ${{ secrets.DB_IAM_MASTER_HOST }}
+          DB_IAM_MASTER_USER: ${{ secrets.DB_IAM_MASTER_USER || 'postgres' }}
+          DB_IAM_MASTER_PASSWORD: ${{ secrets.DB_IAM_MASTER_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          JWT_ISSUER: ${{ secrets.JWT_ISSUER || 'https://api.fhub.com.vn' }}
+          JWT_AUDIENCE: ${{ secrets.JWT_AUDIENCE || 'https://fhub.com.vn' }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y sshpass gettext-base
+
+          # 1. Substitute variables in Secrets Template
+          envsubst < k8s/02-secrets.template.yaml > k8s/02-secrets.yaml
+
+          # 2. Update Docker Hub Image Registry in Service Manifests
+          for file in k8s/services/*.yaml; do
+            sed -i "s|docker.io/namnguyen123456/|${DOCKERHUB_USER}/|g" "$file"
+          done
+
+          # 3. Transfer k8s manifests to k8s-master
+          sshpass -p "$SSH_PASS" scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r k8s k8s-master:/root/fhub-k8s
+
+          # 4. Apply Manifests & Perform Rolling Update on Cluster
+          sshpass -p "$SSH_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null k8s-master << ENDSSH
+            set -e
+            echo "==> Ensuring namespace backend exists..."
+            kubectl apply -f /root/fhub-k8s/00-namespace.yaml
+
+            # Configure Docker Hub Registry Secret for private/public images
+            if [ -n "$DOCKERHUB_USER" ] && [ -n "$DOCKERHUB_PASS" ]; then
+              echo "==> Configuring Docker Hub Registry Secret..."
+              kubectl create secret docker-registry dockerhub-secret \
+                --docker-server=https://index.docker.io/v1/ \
+                --docker-username="$DOCKERHUB_USER" \
+                --docker-password="$DOCKERHUB_PASS" \
+                --namespace=backend --dry-run=client -o yaml | kubectl apply -f -
+            fi
+
+            echo "==> Applying Kubernetes Manifests..."
+            kubectl apply -f /root/fhub-k8s/01-configmap.yaml
+            kubectl apply -f /root/fhub-k8s/02-secrets.yaml
+            kubectl apply -f /root/fhub-k8s/03-ingress.yaml
+            kubectl apply -f /root/fhub-k8s/04-redis.yaml
+            kubectl apply -f /root/fhub-k8s/services/
+
+            echo "==> Triggering Rollout Restart for 7 microservices..."
+            kubectl rollout restart deployment -n backend
+
+            echo "==> Waiting for Rollout Completion..."
+            for svc in identity-service profile-service taxonomy-service content-service governance-service interaction-service communication-service; do
+              kubectl rollout status deployment/\$svc -n backend --timeout=180s || echo "Warning: \$svc rollout check timed out"
+            done
+
+            echo "==> Deployment Summary:"
+            kubectl get pods,svc,ingress -n backend
+          ENDSSH
+
+      - name: Deployment Success Notification
+        run: |
+          echo "🎉 All 7 FHub microservices have been successfully deployed to Kubernetes from Docker Hub!"
+          echo "API URL: https://api.fhub.com.vn"

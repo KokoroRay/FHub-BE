@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profile-service
+  namespace: backend
+  labels:
+    app: profile-service
+    tier: high-throughput
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: profile-service
+  template:
+    metadata:
+      labels:
+        app: profile-service
+        tier: high-throughput
+    spec:
+      imagePullSecrets:
+        - name: dockerhub-secret
+      containers:
+        - name: profile-service
+          image: docker.io/namnguyen123456/fhub-profile-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: ASPNETCORE_ENVIRONMENT
+            - name: DB_HIGH_THROUGHPUT_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_HIGH_THROUGHPUT_HOST
+            - name: DB_HIGH_THROUGHPUT_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: DB_HIGH_THROUGHPUT_PORT
+            - name: DB_HIGH_THROUGHPUT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_HIGH_THROUGHPUT_USER
+            - name: DB_HIGH_THROUGHPUT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_HIGH_THROUGHPUT_PASSWORD
+            - name: DB_HIGH_THROUGHPUT_SSLMODE
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: DB_HIGH_THROUGHPUT_SSLMODE
+            - name: ConnectionStrings__DefaultConnection
+              value: "Host=$(DB_HIGH_THROUGHPUT_HOST);Port=$(DB_HIGH_THROUGHPUT_PORT);Database=postgres;Username=$(DB_HIGH_THROUGHPUT_USER);Password=$(DB_HIGH_THROUGHPUT_PASSWORD);Search Path=Profile;SSL Mode=$(DB_HIGH_THROUGHPUT_SSLMODE)"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: profile-service
+  namespace: backend
+  labels:
+    app: profile-service
+    app.kubernetes.io/part-of: fhub
+spec:
+  type: ClusterIP
+  selector:
+    app: profile-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http

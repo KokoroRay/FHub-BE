@@ -1,0 +1,84 @@
+package domain
+
+import "time"
+
+// ProcessReputationEventRequest represents the incoming payload for processing a reputation event
+type ProcessReputationEventRequest struct {
+	UserId              int64   `json:"user_id"`
+	RuleCode            string  `json:"rule_code"`
+	VoteId              *int64  `json:"vote_id,omitempty"`   // Foreign key to Interaction.Votes
+	SourceType          *string `json:"source_type,omitempty"` // e.g. "Article", "Comment", "Vote", "System"
+	SourceId            *int64  `json:"source_id,omitempty"`
+	PointsDeltaOverride *int    `json:"points_delta_override,omitempty"`
+	Description         *string `json:"description,omitempty"`
+}
+
+// ReputationTransactionResponse represents the output of a recorded transaction
+type ReputationTransactionResponse struct {
+	TransactionId   int64      `json:"transaction_id"`
+	UserId          int64      `json:"user_id"`
+	AccountId       int64      `json:"account_id"`
+	RuleCode        string     `json:"rule_code"`
+	RuleName        string     `json:"rule_name"`
+	VoteId          *int64     `json:"vote_id,omitempty"`
+	SourceType      *string    `json:"source_type,omitempty"`
+	SourceId        *int64     `json:"source_id,omitempty"`
+	PointsDelta     int        `json:"points_delta"`
+	NewReputation   int        `json:"new_reputation"`
+	Description     *string    `json:"description,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	ReversedAt      *time.Time `json:"reversed_at,omitempty"`
+}
+
+// ReputationRuleResponse represents rule details (for UC29.1 and UC29.2)
+type ReputationRuleResponse struct {
+	RuleId      int64     `json:"rule_id"`
+	RuleCode    string    `json:"rule_code"`
+	RuleName    string    `json:"rule_name"`
+	EventType   string    `json:"event_type"`
+	PointsDelta int       `json:"points_delta"`
+	DailyLimit  *int      `json:"daily_limit,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// CreateReputationRuleRequest represents admin payload to configure a new rule
+type CreateReputationRuleRequest struct {
+	RuleCode    string  `json:"rule_code"`
+	RuleName    string  `json:"rule_name"`
+	EventType   string  `json:"event_type"`
+	PointsDelta int     `json:"points_delta"`
+	DailyLimit  *int    `json:"daily_limit,omitempty"`
+	Description *string `json:"description,omitempty"`
+	IsActive    *bool   `json:"is_active,omitempty"`
+}
+
+// UpdateReputationRuleRequest represents admin payload to update an existing rule
+type UpdateReputationRuleRequest struct {
+	RuleName    string  `json:"rule_name"`
+	EventType   string  `json:"event_type"`
+	PointsDelta int     `json:"points_delta"`
+	DailyLimit  *int    `json:"daily_limit,omitempty"`
+	Description *string `json:"description,omitempty"`
+	IsActive    *bool   `json:"is_active,omitempty"`
+}
+
+// EngagementAccountResponse represents karma account status
+type EngagementAccountResponse struct {
+	AccountId       int64     `json:"account_id"`
+	UserId          int64     `json:"user_id"`
+	ReputationScore int       `json:"reputation_score"`
+	IsActive        bool      `json:"is_active"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// ReputationHistoryResponse represents paginated list of transactions
+type ReputationHistoryResponse struct {
+	UserId       int64                           `json:"user_id"`
+	CurrentScore int                             `json:"current_score"`
+	Total        int64                           `json:"total"`
+	Transactions []ReputationTransactionResponse `json:"transactions"`
+}

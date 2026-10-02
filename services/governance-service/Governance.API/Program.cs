@@ -1,23 +1,100 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using Governance.API.Middlewares;
+using Governance.Application;
+using Governance.Infrastructure;
+using Governance.Infrastructure.Persistence.Context;
+
+// Load local .env file if present
+Governance.API.EnvLoader.Load();
+
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
+// ── Controllers & OpenAPI ─────────────────────────────────────────────────────
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
+
+// ── Authentication (JWT Bearer) ───────────────────────────────────────────────
+var jwtSection = builder.Configuration.GetSection("Jwt");
+var jwtKey = !string.IsNullOrWhiteSpace(builder.Configuration["JWT_SECRET_KEY"])
+    ? builder.Configuration["JWT_SECRET_KEY"]!
+    : (!string.IsNullOrWhiteSpace(jwtSection["Key"])
+        ? jwtSection["Key"]!
+        : "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateIssuer = !string.IsNullOrEmpty(jwtSection["Issuer"]),
+            ValidIssuer = jwtSection["Issuer"],
+            ValidateAudience = !string.IsNullOrEmpty(jwtSection["Audience"]),
+            ValidAudience = jwtSection["Audience"],
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            RoleClaimType = "role",
+            NameClaimType = "sub"
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = ctx =>
+            {
+                if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
+                    ctx.Fail("Invalid subject.");
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+builder.Services.AddAuthorization(options => options.AddPolicy("Moderator", policy =>
+    policy.RequireAuthenticatedUser().RequireRole("CommunityModerator")));
+
+// ── Clean Architecture Layers ─────────────────────────────────────────────────
+builder.Services.AddApplicationServices();
+builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// ── Global Exception Handler ──────────────────────────────────────────────────
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+// ── Database initialization ───────────────────────────────────────────────────
+using (var scope = app.Services.CreateScope())
 {
-    app.MapOpenApi();
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<GovernanceDbContext>();
+        context.Database.EnsureCreated();
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogWarning(ex,
+            "Could not automatically initialize PostgreSQL tables. " +
+            "Ensure PostgreSQL is running and the connection string is correct.");
+    }
 }
 
+// ── Middleware Pipeline ───────────────────────────────────────────────────────
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();
+
 app.UseHttpsRedirection();
-
+app.UseAuthentication();
 app.UseAuthorization();
-
+app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
+
+// Accessible for WebApplicationFactory in integration tests
+public partial class Program { }

@@ -1,0 +1,413 @@
+{
+  "info": {
+    "_postman_id": "profile-service-collection",
+    "name": "FHub — Profile Service",
+    "description": "Profile & Preference Management APIs cho Student.\n\nSetup:\n1. Đặt {{base_url}} = http://localhost:PORT (xem launchSettings.json)\n2. Đặt {{token}} = JWT Bearer token hợp lệ (lấy từ Identity Service)\n\nLưu ý: Tất cả endpoints đều yêu cầu JWT token. UserId được tự động lấy từ token claim.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5130", "type": "string" },
+    { "key": "token", "value": "YOUR_JWT_TOKEN_HERE", "type": "string" },
+    { "key": "semantic_tag_id", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Personal Information",
+      "item": [
+        {
+          "name": "1. Update Personal Info — Thành công",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/personal-info",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "personal-info"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"displayName\": \"Nguyen Van A\",\n  \"bio\": \"Sinh viên FPT - Khoa Kỹ thuật phần mềm. Đam mê lập trình và công nghệ.\",\n  \"avatarUrl\": \"https://example.com/avatars/user1.png\",\n  \"links\": [\n    { \"platformName\": \"GitHub\", \"url\": \"https://github.com/nguyenvana\", \"displayOrder\": 1 },\n    { \"platformName\": \"LinkedIn\", \"url\": \"https://linkedin.com/in/nguyenvana\", \"displayOrder\": 2 }\n  ]\n}"
+            },
+            "description": "Cập nhật thông tin cá nhân: tên hiển thị, bio, avatar và danh sách link mạng xã hội."
+          }
+        },
+        {
+          "name": "2. Update Personal Info — Bio quá 1000 ký tự (Expects 400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/personal-info",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "personal-info"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"displayName\": \"Test\",\n  \"bio\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"avatarUrl\": null,\n  \"links\": []\n}"
+            },
+            "description": "Validation: Bio vượt quá 1000 ký tự → HTTP 400 Validation Failed."
+          }
+        },
+        {
+          "name": "3. Update Personal Info — AvatarUrl không hợp lệ (Expects 400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/personal-info",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "personal-info"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"displayName\": null,\n  \"bio\": null,\n  \"avatarUrl\": \"not-a-valid-url\",\n  \"links\": []\n}"
+            },
+            "description": "Validation: AvatarUrl không phải URL tuyệt đối hợp lệ → HTTP 400."
+          }
+        },
+        {
+          "name": "4. Update Personal Info — Không có token (Expects 401)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/personal-info",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "personal-info"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{ \"displayName\": \"Test\", \"bio\": null, \"avatarUrl\": null, \"links\": [] }"
+            },
+            "description": "Không có JWT Token → HTTP 401 Unauthorized."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Academic Information",
+      "item": [
+        {
+          "name": "5. Update Academic Info — Thành công",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/academic-info",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "academic-info"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"campusId\": 1,\n  \"majorId\": 2,\n  \"currentSemester\": 5,\n  \"graduationYear\": 2026\n}"
+            },
+            "description": "Cập nhật thông tin học thuật: campus, ngành học, học kỳ hiện tại và năm tốt nghiệp."
+          }
+        },
+        {
+          "name": "6. Update Academic Info — Học kỳ vượt range (Expects 400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/academic-info",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "academic-info"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"campusId\": 1,\n  \"majorId\": 2,\n  \"currentSemester\": 15,\n  \"graduationYear\": 2026\n}"
+            },
+            "description": "Validation: CurrentSemester = 15 vượt quá giới hạn 1-12 → HTTP 400."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feed Preferences",
+      "item": [
+        {
+          "name": "7. Update Feed Preferences — Thành công",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/feed-preferences",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "feed-preferences"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"feedPreferenceJson\": \"{\\\"articles\\\": 0.8, \\\"questions\\\": 0.5, \\\"studyMaterials\\\": 0.9, \\\"courseReviews\\\": 0.7}\"\n}"
+            },
+            "description": "Lưu cấu hình cá nhân hóa feed dưới dạng JSON tùy ý."
+          }
+        },
+        {
+          "name": "8. Update Feed Preferences — JSON không hợp lệ (Expects 400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/feed-preferences",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "feed-preferences"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"feedPreferenceJson\": \"this is not valid json{\"\n}"
+            },
+            "description": "Validation: FeedPreferenceJson không phải JSON hợp lệ → HTTP 400."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Privacy Settings",
+      "item": [
+        {
+          "name": "9. Update Privacy Settings — PUBLIC (Thành công)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/privacy-settings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "privacy-settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"profileVisibility\": \"PUBLIC\",\n  \"allowSearchEngineIndexing\": false,\n  \"showVoteHistory\": true,\n  \"showContributionHistory\": true\n}"
+            },
+            "description": "Đặt hồ sơ công khai, ẩn khỏi search engine, hiển thị lịch sử bỏ phiếu."
+          }
+        },
+        {
+          "name": "10. Update Privacy Settings — PRIVATE (Thành công)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/privacy-settings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "privacy-settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"profileVisibility\": \"PRIVATE\",\n  \"allowSearchEngineIndexing\": false,\n  \"showVoteHistory\": false,\n  \"showContributionHistory\": false\n}"
+            },
+            "description": "Đặt hồ sơ riêng tư hoàn toàn."
+          }
+        },
+        {
+          "name": "11. Update Privacy Settings — Visibility không hợp lệ (Expects 400)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/privacy-settings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "privacy-settings"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"profileVisibility\": \"UNKNOWN_VALUE\",\n  \"allowSearchEngineIndexing\": false,\n  \"showVoteHistory\": true,\n  \"showContributionHistory\": true\n}"
+            },
+            "description": "Validation: ProfileVisibility không nằm trong PUBLIC/PRIVATE/CONNECTIONS_ONLY → HTTP 400."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Muted Tags",
+      "item": [
+        {
+          "name": "12. Add Muted Tag — Thành công",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/muted-tags",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "muted-tags"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"semanticTagId\": {{semantic_tag_id}}\n}"
+            },
+            "description": "Thêm SemanticTag vào danh sách bị chặn. Người dùng sẽ không thấy nội dung có tag này."
+          }
+        },
+        {
+          "name": "13. Add Muted Tag — Đã tồn tại (Expects 409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/muted-tags",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "muted-tags"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"semanticTagId\": {{semantic_tag_id}}\n}"
+            },
+            "description": "Thêm tag đã bị mute rồi → HTTP 409 Conflict."
+          }
+        },
+        {
+          "name": "14. Add Muted Tag — TagId = 0 (Expects 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/muted-tags",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "muted-tags"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"semanticTagId\": 0\n}"
+            },
+            "description": "Validation: SemanticTagId = 0 không hợp lệ → HTTP 400."
+          }
+        },
+        {
+          "name": "15. Remove Muted Tag — Thành công",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/muted-tags/{{semantic_tag_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "muted-tags", "{{semantic_tag_id}}"]
+            },
+            "description": "Xóa SemanticTag khỏi danh sách bị chặn → HTTP 204 No Content."
+          }
+        },
+        {
+          "name": "16. Remove Muted Tag — Không tồn tại (Expects 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/muted-tags/99999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "muted-tags", "99999"]
+            },
+            "description": "Xóa tag chưa được muted → HTTP 404 Not Found."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Data Export (Takeout)",
+      "item": [
+        {
+          "name": "17. Request Data Export — JSON format (Thành công)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/data-export",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "data-export"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"exportFormat\": \"JSON\"\n}"
+            },
+            "description": "Khởi tạo yêu cầu xuất dữ liệu cá nhân. Trạng thái ban đầu là PENDING → HTTP 202 Accepted."
+          }
+        },
+        {
+          "name": "18. Request Data Export — CSV format (Thành công)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/data-export",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "data-export"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"exportFormat\": \"CSV\"\n}"
+            },
+            "description": "Xuất dữ liệu dạng CSV."
+          }
+        },
+        {
+          "name": "19. Request Data Export — Đã có PENDING (Expects 409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/data-export",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "data-export"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"exportFormat\": \"JSON\"\n}"
+            },
+            "description": "Đã có yêu cầu PENDING chưa xử lý → HTTP 409 Conflict."
+          }
+        },
+        {
+          "name": "20. Request Data Export — Format không hợp lệ (Expects 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/profiles/me/data-export",
+              "host": ["{{base_url}}"],
+              "path": ["api", "profiles", "me", "data-export"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"exportFormat\": \"XML\"\n}"
+            },
+            "description": "Validation: ExportFormat phải là JSON hoặc CSV → HTTP 400."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "21. Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Kiểm tra trạng thái service."
+          }
+        }
+      ]
+    }
+  ]
+}
