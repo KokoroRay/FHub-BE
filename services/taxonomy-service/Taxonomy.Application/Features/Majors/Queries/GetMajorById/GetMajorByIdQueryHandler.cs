@@ -23,41 +23,6 @@ public class GetMajorByIdQueryHandler : IRequestHandler<GetMajorByIdQuery, Major
             throw new NotFoundException(nameof(Major), request.MajorId);
         }
 
-        var campusSummaries = major.CampusMajors?
-            .Where(cm => cm.Campus != null)
-            .Select(cm => new MajorCampusSummaryDto
-            {
-                CampusId = cm.CampusId,
-                CampusCode = cm.Campus!.CampusCode,
-                CampusName = cm.Campus.CampusName,
-                City = cm.Campus.City,
-                IsActive = cm.IsActive && cm.Campus.IsActive
-            })
-            .ToList() ?? new List<MajorCampusSummaryDto>();
-
-        var curriculumSummaries = major.Curricula?
-            .Select(c => new MajorCurriculumSummaryDto
-            {
-                CurriculumId = c.CurriculumId,
-                CurriculumCode = c.CurriculumCode,
-                CurriculumName = c.CurriculumName,
-                IsActive = c.IsActive
-            })
-            .ToList() ?? new List<MajorCurriculumSummaryDto>();
-
-        return new MajorDetailDto
-        {
-            MajorId = major.MajorId,
-            MajorCode = major.MajorCode,
-            MajorName = major.MajorName,
-            Description = major.Description,
-            IsActive = major.IsActive,
-            CreatedAt = major.CreatedAt,
-            UpdatedAt = major.UpdatedAt,
-            LinkedCampusesCount = campusSummaries.Count,
-            LinkedCurriculaCount = curriculumSummaries.Count,
-            Campuses = campusSummaries,
-            Curricula = curriculumSummaries
-        };
+        return MajorCurriculumRoadmapBuilder.BuildDetailDto(major);
     }
 }

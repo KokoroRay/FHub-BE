@@ -12,3 +12,10 @@ public sealed class GovernanceAccountDto
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
 }
+
+/// <summary>
+/// Request payload for updating the governance role of an account.
+/// </summary>
+public sealed record UpdateGovernanceRoleRequest(
+    string GovernanceRole
+);

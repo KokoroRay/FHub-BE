@@ -10,6 +10,8 @@ public interface IUserRepository
     Task<List<string>> GetRolesByUserIdAsync(long userId, CancellationToken cancellationToken = default);
     Task AddAsync(User user, CancellationToken cancellationToken = default);
     Task AssignRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default);
+    Task RevokeRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default);
+    Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

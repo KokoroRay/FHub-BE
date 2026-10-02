@@ -3,9 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.Majors;
+using Taxonomy.Application.Features.Majors.Commands.AddCourseToSemester;
 using Taxonomy.Application.Features.Majors.Commands.CreateMajor;
 using Taxonomy.Application.Features.Majors.Commands.DeleteMajor;
+using Taxonomy.Application.Features.Majors.Commands.RemoveCourseFromSemester;
 using Taxonomy.Application.Features.Majors.Commands.UpdateMajor;
+using Taxonomy.Application.Features.Majors.Queries.GetMajorByCode;
 using Taxonomy.Application.Features.Majors.Queries.GetMajorById;
 using Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
 
@@ -13,8 +16,8 @@ namespace Taxonomy.API.Controllers;
 
 /// <summary>
 /// Endpoints for Major Management (Taxonomy service).
-/// Mutation endpoints (Create, Update, Delete) require the Admin role.
-/// Query endpoints (GetList, GetById) are available to authenticated users.
+/// Mutation endpoints (Create, Update, Delete, AddCourse, RemoveCourse) require the Admin role.
+/// Query endpoints (GetList, GetById, GetByCode) are available to authenticated users.
 /// </summary>
 [ApiController]
 [Route("api/majors")]
@@ -91,7 +94,7 @@ public class MajorsController : ControllerBase
     }
 
     /// <summary>
-    /// 3. View Major Detail by ID (includes linked campuses and curricula).
+    /// 3A. View Major Detail by ID (includes linked campuses, curricula, and 9-semester matrix).
     /// </summary>
     /// <param name="id">Primary key of the Major.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -103,6 +106,24 @@ public class MajorsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(new GetMajorByIdQuery(id), cancellationToken);
+        return Ok(ApiResponse<MajorDetailDto>.Ok(result, "Major details retrieved successfully."));
+    }
+
+    /// <summary>
+    /// 3B. View Major Detail by Major Code (e.g., 'SE', 'IA') with 9-semester matrix and prerequisites.
+    /// Supports direct matching for UI route /majors/:code.
+    /// </summary>
+    /// <param name="code">Code of the Major.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpGet("code/{code}")]
+    [HttpGet("{code}")]
+    [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByCode(
+        string code,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(new GetMajorByCodeQuery(code), cancellationToken);
         return Ok(ApiResponse<MajorDetailDto>.Ok(result, "Major details retrieved successfully."));
     }
 
@@ -155,5 +176,62 @@ public class MajorsController : ControllerBase
     {
         await _mediator.Send(new DeleteMajorCommand(id), cancellationToken);
         return Ok(ApiResponse.Ok("Major deleted successfully."));
+    }
+
+    /// <summary>
+    /// 6. Add or map a course node to a specific semester in this major's curriculum (Admin only).
+    /// </summary>
+    /// <param name="id">Primary key of the Major.</param>
+    /// <param name="request">Course node assignment payload.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpPost("{id:long}/curriculum-courses")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddCourseToSemester(
+        long id,
+        [FromBody] AddCourseToSemesterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new AddCourseToSemesterCommand(
+            MajorId: id,
+            SemesterNumber: request.SemesterNumber,
+            CourseCode: request.CourseCode,
+            CourseTitle: request.CourseTitle,
+            Credits: request.Credits,
+            Prerequisites: request.Prerequisites,
+            IsMandatory: request.IsMandatory
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<MajorDetailDto>.Ok(result, $"Added course '{request.CourseCode}' to Semester {request.SemesterNumber}."));
+    }
+
+    /// <summary>
+    /// 7. Remove a course node from a semester in this major's curriculum (Admin only).
+    /// </summary>
+    /// <param name="id">Primary key of the Major.</param>
+    /// <param name="courseCode">Course code to remove.</param>
+    /// <param name="semester">Semester number.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpDelete("{id:long}/curriculum-courses/{courseCode}")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveCourseFromSemester(
+        long id,
+        string courseCode,
+        [FromQuery] short semester = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new RemoveCourseFromSemesterCommand(
+            MajorId: id,
+            SemesterNumber: semester,
+            CourseCode: courseCode
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<MajorDetailDto>.Ok(result, $"Removed course '{courseCode}' from Semester {semester}."));
     }
 }

@@ -66,6 +66,34 @@ public sealed class UserRepository : IUserRepository
                 AssignedAt = DateTime.UtcNow
             }, cancellationToken);
         }
+        else if (existing.RevokedAt != null)
+        {
+            existing.RevokedAt = null;
+            existing.AssignedAt = DateTime.UtcNow;
+        }
+    }
+
+    public async Task RevokeRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
+    {
+        var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == roleCode, cancellationToken);
+        if (role == null) return;
+
+        var existing = await _context.UserRoles
+            .FirstOrDefaultAsync(ur => ur.UserId == userId && ur.RoleId == role.RoleId && ur.RevokedAt == null, cancellationToken);
+
+        if (existing != null)
+        {
+            existing.RevokedAt = DateTime.UtcNow;
+        }
+    }
+
+    public async Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default)
+    {
+        var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == Identity.Domain.Constants.RoleConstants.Admin, cancellationToken);
+        if (adminRole == null) return 0;
+
+        return await _context.UserRoles
+            .CountAsync(ur => ur.RoleId == adminRole.RoleId && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow), cancellationToken);
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
