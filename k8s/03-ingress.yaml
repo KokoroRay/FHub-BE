@@ -11,9 +11,10 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
     nginx.ingress.kubernetes.io/enable-cors: "true"
-    nginx.ingress.kubernetes.io/cors-allow-origin: "https://fhub.com.vn, http://localhost:3000, http://localhost:5173"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://fhub.com.vn, https://admin.fhub.com.vn, http://localhost:3000, http://localhost:5173"
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
     nginx.ingress.kubernetes.io/cors-allow-methods: "GET, PUT, POST, DELETE, PATCH, OPTIONS"
-    nginx.ingress.kubernetes.io/cors-allow-headers: "DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id"
 spec:
   ingressClassName: nginx
   rules:
@@ -21,8 +22,15 @@ spec:
       http:
         paths:
           # ====================================================================
-          # .NET Services (5 Services)
+          # 1. Identity Service (Auth, Users, Tokens)
           # ====================================================================
+          - path: /api/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: identity-service
+                port:
+                  number: 8080
           - path: /api/identity
             pathType: Prefix
             backend:
@@ -30,11 +38,22 @@ spec:
                 name: identity-service
                 port:
                   number: 8080
-          - path: /api/Identity
+          - path: /api/users
             pathType: Prefix
             backend:
               service:
                 name: identity-service
+                port:
+                  number: 8080
+
+          # ====================================================================
+          # 2. Profile Service (Profiles, User Metadata)
+          # ====================================================================
+          - path: /api/profiles
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-service
                 port:
                   number: 8080
           - path: /api/profile
@@ -44,11 +63,29 @@ spec:
                 name: profile-service
                 port:
                   number: 8080
-          - path: /api/Profile
+
+          # ====================================================================
+          # 3. Taxonomy Service (Campuses, Majors, Course Nodes)
+          # ====================================================================
+          - path: /api/campuses
             pathType: Prefix
             backend:
               service:
-                name: profile-service
+                name: taxonomy-service
+                port:
+                  number: 8080
+          - path: /api/majors
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
+          - path: /api/course-nodes
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
                 port:
                   number: 8080
           - path: /api/taxonomy
@@ -58,13 +95,10 @@ spec:
                 name: taxonomy-service
                 port:
                   number: 8080
-          - path: /api/Taxonomy
-            pathType: Prefix
-            backend:
-              service:
-                name: taxonomy-service
-                port:
-                  number: 8080
+
+          # ====================================================================
+          # 4. Content Service (Articles, Questions, Feed)
+          # ====================================================================
           - path: /api/content
             pathType: Prefix
             backend:
@@ -72,13 +106,17 @@ spec:
                 name: content-service
                 port:
                   number: 8080
-          - path: /api/Content
+          - path: /api/articles
             pathType: Prefix
             backend:
               service:
                 name: content-service
                 port:
                   number: 8080
+
+          # ====================================================================
+          # 5. Governance Service (Admin Dashboard, Logs, Tickets, Moderation)
+          # ====================================================================
           - path: /api/governance
             pathType: Prefix
             backend:
@@ -86,7 +124,42 @@ spec:
                 name: governance-service
                 port:
                   number: 8080
-          - path: /api/Governance
+          - path: /api/dashboard
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/governance-accounts
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/support-tickets
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/manual-verifications
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/audit-logs
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/system-logs
             pathType: Prefix
             backend:
               service:
@@ -95,7 +168,7 @@ spec:
                   number: 8080
 
           # ====================================================================
-          # Go Services (2 Services)
+          # 6. Interaction Service (Go - Reputation, Badges, Bookmarks)
           # ====================================================================
           - path: /api/interaction
             pathType: Prefix
@@ -104,6 +177,31 @@ spec:
                 name: interaction-service
                 port:
                   number: 8080
+          - path: /api/reputation
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
+          - path: /api/badges
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
+          - path: /api/bookmarks
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
+
+          # ====================================================================
+          # 7. Communication Service (Go - Chat, Notifications, Broadcasts)
+          # ====================================================================
           - path: /api/communication
             pathType: Prefix
             backend:
