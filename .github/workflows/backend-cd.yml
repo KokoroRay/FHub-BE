@@ -86,41 +86,12 @@ jobs:
         with:
           authkey: ${{ env.TAILSCALE_AUTHKEY }}
 
-      - name: Setup SSH Authentication & JumpHost
-        env:
-          BASTION_HOST: ${{ secrets.BASTION_HOST || '100.69.92.109' }}
-          K8S_MASTER_IP: ${{ secrets.K8S_MASTER_IP || '10.10.10.60' }}
-          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-
-          if [ -n "$SSH_PRIVATE_KEY" ]; then
-            echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-            chmod 600 ~/.ssh/id_rsa
-          fi
-
-          cat << EOF > ~/.ssh/config
-          Host bastion
-            HostName $BASTION_HOST
-            User $SSH_USER
-            ForwardAgent yes
-            StrictHostKeyChecking no
-            UserKnownHostsFile /dev/null
-
-          Host k8s-master
-            HostName $K8S_MASTER_IP
-            User $SSH_USER
-            ProxyJump bastion
-            StrictHostKeyChecking no
-            UserKnownHostsFile /dev/null
-          EOF
-          chmod 600 ~/.ssh/config
-
       - name: Prepare Secret Manifest and Deploy via SSH
         env:
           SSH_PASS: ${{ secrets.SSH_PASSWORD || 'Ray013569dsdp~' }}
+          BASTION_HOST: ${{ secrets.BASTION_HOST || '100.69.92.109' }}
+          K8S_MASTER_IP: ${{ secrets.K8S_MASTER_IP || '10.10.10.60' }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
           DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_TOKEN }}
           DB_HIGH_THROUGHPUT_HOST: ${{ secrets.DB_HIGH_THROUGHPUT_HOST }}
@@ -137,19 +108,51 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass gettext-base
 
-          # 1. Substitute variables in Secrets Template
+          # 1. Generate SSH Key on Runner for passwordless multi-hop authentication
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -q
+          RUNNER_PUBKEY=$(cat ~/.ssh/id_ed25519.pub)
+
+          # 2. Authorize Runner's SSH key on Bastion Host
+          sshpass -p "$SSH_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${BASTION_HOST}" \
+            "mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '$RUNNER_PUBKEY' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+
+          # 3. Authorize Runner's SSH key on K8s Master via Bastion
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${BASTION_HOST}" \
+            "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${SSH_USER}@${K8S_MASTER_IP} 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo \"$RUNNER_PUBKEY\" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'"
+
+          # 4. Configure ~/.ssh/config for passwordless ProxyJump
+          cat << EOF > ~/.ssh/config
+          Host bastion
+            HostName $BASTION_HOST
+            User $SSH_USER
+            IdentityFile ~/.ssh/id_ed25519
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+
+          Host k8s-master
+            HostName $K8S_MASTER_IP
+            User $SSH_USER
+            IdentityFile ~/.ssh/id_ed25519
+            ProxyJump bastion
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+          EOF
+          chmod 600 ~/.ssh/config
+
+          # 5. Substitute variables in Secrets Template
           envsubst < k8s/02-secrets.template.yaml > k8s/02-secrets.yaml
 
-          # 2. Update Docker Hub Image Registry in Service Manifests
+          # 6. Update Docker Hub Image Registry in Service Manifests
           for file in k8s/services/*.yaml; do
             sed -i "s|docker.io/namnguyen123456/|${DOCKERHUB_USER}/|g" "$file"
           done
 
-          # 3. Transfer k8s manifests to k8s-master
-          sshpass -p "$SSH_PASS" scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r k8s k8s-master:/root/fhub-k8s
+          # 7. Transfer k8s manifests to k8s-master
+          scp -r k8s k8s-master:/root/fhub-k8s
 
-          # 4. Apply Manifests & Perform Rolling Update on Cluster
-          sshpass -p "$SSH_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null k8s-master << ENDSSH
+          # 8. Apply Manifests & Perform Rolling Update on Cluster
+          ssh k8s-master << ENDSSH
             set -e
             echo "==> Ensuring namespace backend exists..."
             kubectl apply -f /root/fhub-k8s/00-namespace.yaml
