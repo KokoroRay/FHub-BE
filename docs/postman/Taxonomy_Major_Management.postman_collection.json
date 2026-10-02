@@ -1,0 +1,784 @@
+{
+  "info": {
+    "_postman_id": "fhub-taxonomy-major-management",
+    "name": "FHub - Major Management (Taxonomy Service)",
+    "description": "# FHub Taxonomy Service — Major Management\n\n**Feature**: Major Management\n**Service**: Taxonomy service (.NET 10 / Clean Architecture + DDD)\n**Role**: Admin for mutation operations (Create, Update, Delete); Authenticated users for Queries (List, Detail).\n**Base URL**: `{{baseUrl}}`\n\n## Setup Instructions\n1. Set the collection variable `baseUrl` to your running Taxonomy Service endpoint (default: `http://localhost:5155` or `http://localhost:5003`).\n2. Set `adminToken` with a valid JWT token issued with role `Admin`.\n3. Run the requests in sequential order (01 to 17). The collection automatically captures `createdMajorId` from request 01 and propagates it across subsequent tests.\n\n## Business Rules Covered\n- MajorCode is normalized (uppercase, trimmed) and immutable after creation.\n- MajorCode uniqueness check with HTTP 409 Conflict.\n- Referential integrity validation: Deletion is rejected with 409 Conflict if linked to campus or curriculum entities.\n- Production-standard ApiResponse envelope: `{ success, message, data, errors, timestamp }`.\n- Full FluentValidation input guards with HTTP 400 Bad Request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5155",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "PASTE_YOUR_ADMIN_JWT_TOKEN_HERE",
+      "type": "string"
+    },
+    {
+      "key": "createdMajorId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Create Major (Happy Path)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('Response envelope matches ApiResponse standard', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.true;",
+              "    pm.expect(body.data).to.have.property('majorId');",
+              "    pm.expect(body.data.majorCode).to.equal('SE');",
+              "    pm.expect(body.data.majorName).to.equal('Software Engineering');",
+              "    pm.expect(body.data.isActive).to.be.true;",
+              "    pm.collectionVariables.set('createdMajorId', body.data.majorId);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorCode\": \"se\",\n  \"majorName\": \"Software Engineering\",\n  \"description\": \"Specialization in Software Engineering, Architecture, and DevOps\",\n  \"isActive\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Creates a new Major. MajorCode 'se' will be auto-normalized to uppercase 'SE'."
+      }
+    },
+    {
+      "name": "02 - Create Second Major (IA - Information Assurance)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('Created IA major successfully', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.true;",
+              "    pm.expect(body.data.majorCode).to.equal('IA');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorCode\": \"IA\",\n  \"majorName\": \"Information Assurance\",\n  \"description\": \"Cyber Security and Network Forensics\",\n  \"isActive\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Creates another major to facilitate testing pagination and filtering."
+      }
+    },
+    {
+      "name": "03 - Create Major (409 Conflict — Duplicate MajorCode)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+              "pm.test('Response reports conflict error', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.false;",
+              "    pm.expect(body.message.toLowerCase()).to.include('already exists');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorCode\": \"SE\",\n  \"majorName\": \"Duplicate Software Engineering\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Fails with 409 Conflict because MajorCode 'SE' already exists."
+      }
+    },
+    {
+      "name": "04 - Create Major (400 Bad Request — Empty Required Fields)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Response contains validation error details', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.false;",
+              "    pm.expect(body.errors).to.be.an('array').that.is.not.empty;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorCode\": \"\",\n  \"majorName\": \"\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Fails validation due to missing MajorCode and MajorName."
+      }
+    },
+    {
+      "name": "05 - Create Major (400 Bad Request — Invalid Code Characters)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Validation mentions alphanumeric characters', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.errors.some(e => e.toLowerCase().includes('alphanumeric'))).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorCode\": \"SE @#$\",\n  \"majorName\": \"Invalid Code Major\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Fails validation regex ^[A-Za-z0-9_-]+$."
+      }
+    },
+    {
+      "name": "06 - View Majors List (Default Pagination)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('PagedResult contains valid metadata', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.true;",
+              "    pm.expect(body.data).to.have.property('items');",
+              "    pm.expect(body.data).to.have.property('totalCount');",
+              "    pm.expect(body.data.pageNumber).to.equal(1);",
+              "    pm.expect(body.data.pageSize).to.equal(20);",
+              "    pm.expect(body.data.items).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Retrieves the first page of majors (default 20 items per page)."
+      }
+    },
+    {
+      "name": "07 - View Majors List (Filter Active Only & Paging)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('All returned majors are active', () => {",
+              "    const items = pm.response.json().data.items;",
+              "    items.forEach(m => pm.expect(m.isActive).to.be.true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors?isActive=true&pageNumber=1&pageSize=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ],
+          "query": [
+            {
+              "key": "isActive",
+              "value": "true"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            }
+          ]
+        },
+        "description": "Filters majors by active status."
+      }
+    },
+    {
+      "name": "08 - View Majors List (Search by Keyword)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Search matches expected query', () => {",
+              "    const items = pm.response.json().data.items;",
+              "    pm.expect(items.some(m => m.majorCode === 'SE' || m.majorName.includes('Software'))).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors?search=Software&pageNumber=1&pageSize=5",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "Software"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "5"
+            }
+          ]
+        },
+        "description": "Searches majors by code or name substring."
+      }
+    },
+    {
+      "name": "09 - View Major Detail (Happy Path)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Returns complete Major detail with associations', () => {",
+              "    const data = pm.response.json().data;",
+              "    pm.expect(data).to.have.property('majorId');",
+              "    pm.expect(data.majorCode).to.equal('SE');",
+              "    pm.expect(data).to.have.property('linkedCampusesCount');",
+              "    pm.expect(data).to.have.property('linkedCurriculaCount');",
+              "    pm.expect(data).to.have.property('campuses');",
+              "    pm.expect(data).to.have.property('curricula');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/{{createdMajorId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "{{createdMajorId}}"
+          ]
+        },
+        "description": "Fetches detail of the created major including linked campuses and curricula lists."
+      }
+    },
+    {
+      "name": "10 - View Major Detail (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));",
+              "pm.test('Error response matches ApiResponse schema', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.false;",
+              "    pm.expect(body.message.toLowerCase()).to.include('not found');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "999999"
+          ]
+        },
+        "description": "Tests 404 handler when querying a non-existent MajorId."
+      }
+    },
+    {
+      "name": "11 - Update Major (Happy Path)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Major fields updated correctly while MajorCode remains intact', () => {",
+              "    const data = pm.response.json().data;",
+              "    pm.expect(data.majorName).to.equal('Software Engineering (Enterprise Track)');",
+              "    pm.expect(data.majorCode).to.equal('SE');",
+              "    pm.expect(data.description).to.equal('Advanced Enterprise Application Development');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorName\": \"Software Engineering (Enterprise Track)\",\n  \"description\": \"Advanced Enterprise Application Development\",\n  \"isActive\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/{{createdMajorId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "{{createdMajorId}}"
+          ]
+        },
+        "description": "Updates MajorName and Description. MajorCode cannot be changed."
+      }
+    },
+    {
+      "name": "12 - Update Major (400 Bad Request — Empty Name)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Validation error on MajorName', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.false;",
+              "    pm.expect(body.errors.some(e => e.toLowerCase().includes('majorname'))).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorName\": \"\",\n  \"isActive\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/{{createdMajorId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "{{createdMajorId}}"
+          ]
+        },
+        "description": "Fails validation when MajorName is empty."
+      }
+    },
+    {
+      "name": "13 - Update Major (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorName\": \"Non-existent Major\",\n  \"isActive\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "999999"
+          ]
+        },
+        "description": "Tests 404 when updating non-existent MajorId."
+      }
+    },
+    {
+      "name": "14 - Delete Major (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "999999"
+          ]
+        },
+        "description": "Tests 404 when attempting to delete a non-existent MajorId."
+      }
+    },
+    {
+      "name": "15 - Delete Major (Happy Path — Unlinked Major)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Deletion success message', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.true;",
+              "    pm.expect(body.message.toLowerCase()).to.include('deleted successfully');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/{{createdMajorId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "{{createdMajorId}}"
+          ]
+        },
+        "description": "Deletes the Major since it has no linked campuses or curricula."
+      }
+    },
+    {
+      "name": "16 - Verify Deleted Major (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/majors/{{createdMajorId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors",
+            "{{createdMajorId}}"
+          ]
+        },
+        "description": "Confirms the deleted major no longer exists."
+      }
+    },
+    {
+      "name": "17 - Unauthorized Access (No JWT Token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"majorCode\": \"FAIL\",\n  \"majorName\": \"Unauthorized Attempt\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/majors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "majors"
+          ]
+        },
+        "description": "Verifies that mutation endpoints reject requests without a valid Authorization header."
+      }
+    }
+  ]
+}
