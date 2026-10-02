@@ -78,11 +78,9 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Connect to Tailscale (if secret provided)
-        if: "${{ env.TAILSCALE_AUTHKEY != '' }}"
+      - name: Connect to Tailscale (VPN Mesh)
+        if: "${{ secrets.TAILSCALE_AUTHKEY != '' }}"
         uses: tailscale/github-action@v2
-        env:
-          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
 
