@@ -45,24 +45,9 @@ spec:
               mountPath: /data
       volumes:
         - name: redis-data
-          persistentVolumeClaim:
-            claimName: redis-pvc
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: redis-pvc
-  namespace: backend
-  labels:
-    app: redis
-    app.kubernetes.io/part-of: fhub
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: local-path
-  resources:
-    requests:
-      storage: 2Gi
+          hostPath:
+            path: /var/lib/fhub-redis
+            type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service
