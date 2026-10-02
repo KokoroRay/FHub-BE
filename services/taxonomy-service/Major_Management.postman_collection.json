@@ -1,0 +1,259 @@
+{
+	"info": {
+		"_postman_id": "c8d7e6f5-a4b3-4210-8765-43210fedcba9",
+		"name": "FHub - Major Management API Collection",
+		"description": "Complete Postman Collection for Major Management Feature in Taxonomy Service.\nIncludes endpoints for Create Major, Update Major, Delete Major, View Major Detail, and View Majors List with pagination and search filters.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Create Major (Admin)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"majorCode\": \"SE\",\n  \"majorName\": \"Software Engineering\",\n  \"description\": \"Nganh Ky Thuat Phan Mem - Dai Hoc FPT\",\n  \"isActive\": true\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/majors",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"majors"
+					]
+				},
+				"description": "Creates a new major entity in Taxonomy service. Returns HTTP 201 Created on success or 409 Conflict if majorCode already exists."
+			},
+			"response": [
+				{
+					"name": "201 Created Response",
+					"status": "Created",
+					"code": 201,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"majorId\": 1,\n  \"majorCode\": \"SE\",\n  \"majorName\": \"Software Engineering\",\n  \"description\": \"Nganh Ky Thuat Phan Mem - Dai Hoc FPT\",\n  \"isActive\": true,\n  \"createdAt\": \"2026-09-28T15:30:00Z\",\n  \"updatedAt\": \"2026-09-28T15:30:00Z\"\n}"
+				},
+				{
+					"name": "400 Bad Request - Validation Error",
+					"status": "Bad Request",
+					"code": 400,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"type\": \"ValidationError\",\n  \"title\": \"Validation Failed\",\n  \"status\": 400,\n  \"errors\": {\n    \"MajorCode\": [\n      \"MajorCode is required.\"\n    ]\n  }\n}"
+				},
+				{
+					"name": "409 Conflict - Duplicate Major Code",
+					"status": "Conflict",
+					"code": 409,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"type\": \"Conflict\",\n  \"title\": \"Resource Conflict\",\n  \"status\": 409,\n  \"detail\": \"Major with code 'SE' already exists.\"\n}"
+				}
+			]
+		},
+		{
+			"name": "2. Update Major (Admin)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"majorId\": 1,\n  \"majorCode\": \"SE-ADV\",\n  \"majorName\": \"Software Engineering Advanced\",\n  \"description\": \"Nganh Ky Thuat Phan Mem Nang Cao\",\n  \"isActive\": true\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/majors/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"majors",
+						"1"
+					]
+				},
+				"description": "Updates details of an existing major by ID. Returns HTTP 200 OK on success or 404 Not Found if ID does not exist."
+			},
+			"response": [
+				{
+					"name": "200 OK Response",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"majorId\": 1,\n  \"majorCode\": \"SE-ADV\",\n  \"majorName\": \"Software Engineering Advanced\",\n  \"description\": \"Nganh Ky Thuat Phan Mem Nang Cao\",\n  \"isActive\": true,\n  \"createdAt\": \"2026-09-28T15:30:00Z\",\n  \"updatedAt\": \"2026-09-28T15:35:00Z\"\n}"
+				},
+				{
+					"name": "404 Not Found Response",
+					"status": "Not Found",
+					"code": 404,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"type\": \"NotFound\",\n  \"title\": \"Resource Not Found\",\n  \"status\": 404,\n  \"detail\": \"Major with ID 1 not found.\"\n}"
+				}
+			]
+		},
+		{
+			"name": "3. Delete Major (Admin)",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/majors/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"majors",
+						"1"
+					]
+				},
+				"description": "Deletes a major by ID. Returns HTTP 204 No Content on success, 404 Not Found if non-existent, or 409 Conflict if associated with campuses/curricula."
+			},
+			"response": [
+				{
+					"name": "204 No Content Response",
+					"status": "No Content",
+					"code": 204,
+					"header": [],
+					"body": ""
+				},
+				{
+					"name": "409 Conflict - Dependent Resources",
+					"status": "Conflict",
+					"code": 409,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"type\": \"Conflict\",\n  \"title\": \"Resource Conflict\",\n  \"status\": 409,\n  \"detail\": \"Cannot delete major with ID 1 because it is associated with existing campuses or curricula.\"\n}"
+				}
+			]
+		},
+		{
+			"name": "4. View Major Detail",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/majors/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"majors",
+						"1"
+					]
+				},
+				"description": "Fetches detailed information for a specific major by ID."
+			},
+			"response": [
+				{
+					"name": "200 OK Response",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"majorId\": 1,\n  \"majorCode\": \"SE\",\n  \"majorName\": \"Software Engineering\",\n  \"description\": \"Nganh Ky Thuat Phan Mem - Dai Hoc FPT\",\n  \"isActive\": true,\n  \"createdAt\": \"2026-09-28T15:30:00Z\",\n  \"updatedAt\": \"2026-09-28T15:30:00Z\"\n}"
+				}
+			]
+		},
+		{
+			"name": "5. View Majors List (Paged & Filtered)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/majors?pageNumber=1&pageSize=10&searchTerm=SE&isActive=true",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"majors"
+					],
+					"query": [
+						{
+							"key": "pageNumber",
+							"value": "1"
+						},
+						{
+							"key": "pageSize",
+							"value": "10"
+						},
+						{
+							"key": "searchTerm",
+							"value": "SE"
+						},
+						{
+							"key": "isActive",
+							"value": "true"
+						}
+					]
+				},
+				"description": "Retrieves a paginated list of majors with optional search filter by code/name and active status filter."
+			},
+			"response": [
+				{
+					"name": "200 OK Response",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"items\": [\n    {\n      \"majorId\": 1,\n      \"majorCode\": \"SE\",\n      \"majorName\": \"Software Engineering\",\n      \"description\": \"Nganh Ky Thuat Phan Mem - Dai Hoc FPT\",\n      \"isActive\": true,\n      \"createdAt\": \"2026-09-28T15:30:00Z\",\n      \"updatedAt\": \"2026-09-28T15:30:00Z\"\n    }\n  ],\n  \"totalCount\": 1,\n  \"pageNumber\": 1,\n  \"pageSize\": 10,\n  \"totalPages\": 1,\n  \"hasPreviousPage\": false,\n  \"hasNextPage\": false\n}"
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5155",
+			"type": "string"
+		}
+	]
+}

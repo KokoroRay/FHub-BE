@@ -1,0 +1,38 @@
+using MediatR;
+using Taxonomy.Application.DTOs;
+using Taxonomy.Domain.Interfaces;
+
+namespace Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
+
+public class GetMajorsListQueryHandler : IRequestHandler<GetMajorsListQuery, PagedResult<MajorDto>>
+{
+    private readonly IMajorRepository _majorRepository;
+
+    public GetMajorsListQueryHandler(IMajorRepository majorRepository)
+    {
+        _majorRepository = majorRepository;
+    }
+
+    public async Task<PagedResult<MajorDto>> Handle(GetMajorsListQuery request, CancellationToken cancellationToken)
+    {
+        var (items, totalCount) = await _majorRepository.GetPagedListAsync(
+            request.PageNumber,
+            request.PageSize,
+            request.SearchTerm,
+            request.IsActive,
+            cancellationToken);
+
+        var dtos = items.Select(m => new MajorDto
+        {
+            MajorId = m.MajorId,
+            MajorCode = m.MajorCode,
+            MajorName = m.MajorName,
+            Description = m.Description,
+            IsActive = m.IsActive,
+            CreatedAt = m.CreatedAt,
+            UpdatedAt = m.UpdatedAt
+        });
+
+        return new PagedResult<MajorDto>(dtos, totalCount, request.PageNumber, request.PageSize);
+    }
+}

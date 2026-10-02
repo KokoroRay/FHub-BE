@@ -1,0 +1,210 @@
+{
+	"info": {
+		"_postman_id": "e9f8d7c6-b5a4-3210-9876-123456abcdef",
+		"name": "FHub - System Log Management API Collection",
+		"description": "Complete Postman Collection for System Log Management Feature in Governance Service.\nIncludes endpoints for Export System Logs (CSV & JSON), View Audit Log Detail, and View Audit Logs List with pagination and date range/action/entity filters.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. View Audit Logs List (Paged & Filtered)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/system-logs/audit?pageNumber=1&pageSize=10&actionType=UPDATE_USER_ROLE&searchTerm=User",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"system-logs",
+						"audit"
+					],
+					"query": [
+						{
+							"key": "pageNumber",
+							"value": "1"
+						},
+						{
+							"key": "pageSize",
+							"value": "10"
+						},
+						{
+							"key": "actionType",
+							"value": "UPDATE_USER_ROLE"
+						},
+						{
+							"key": "searchTerm",
+							"value": "User"
+						}
+					]
+				},
+				"description": "Retrieves a paginated list of audit logs with optional date range, action type, entity type, actor ID, and keyword search filters."
+			},
+			"response": [
+				{
+					"name": "200 OK Response",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"items\": [\n    {\n      \"auditLogId\": 1,\n      \"actorAccountId\": 5,\n      \"actorRole\": \"ADMIN\",\n      \"actionType\": \"UPDATE_USER_ROLE\",\n      \"entityType\": \"User\",\n      \"entityId\": 100,\n      \"oldValues\": \"{\\\"role\\\":\\\"USER\\\"}\",\n      \"newValues\": \"{\\\"role\\\":\\\"ADMIN\\\"}\",\n      \"ipAddress\": \"127.0.0.1\",\n      \"userAgent\": \"PostmanRuntime/7.32.3\",\n      \"createdAt\": \"2026-09-28T16:00:00Z\"\n    }\n  ],\n  \"totalCount\": 1,\n  \"pageNumber\": 1,\n  \"pageSize\": 10,\n  \"totalPages\": 1,\n  \"hasPreviousPage\": false,\n  \"hasNextPage\": false\n}"
+				}
+			]
+		},
+		{
+			"name": "2. View Audit Log Detail",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/system-logs/audit/1",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"system-logs",
+						"audit",
+						"1"
+					]
+				},
+				"description": "Fetches detailed information for a specific audit log entry by ID."
+			},
+			"response": [
+				{
+					"name": "200 OK Response",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"auditLogId\": 1,\n  \"actorAccountId\": 5,\n  \"actorRole\": \"ADMIN\",\n  \"actionType\": \"UPDATE_USER_ROLE\",\n  \"entityType\": \"User\",\n  \"entityId\": 100,\n  \"oldValues\": \"{\\\"role\\\":\\\"USER\\\"}\",\n  \"newValues\": \"{\\\"role\\\":\\\"ADMIN\\\"}\",\n  \"ipAddress\": \"127.0.0.1\",\n  \"userAgent\": \"PostmanRuntime/7.32.3\",\n  \"createdAt\": \"2026-09-28T16:00:00Z\"\n}"
+				},
+				{
+					"name": "404 Not Found Response",
+					"status": "Not Found",
+					"code": 404,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"type\": \"NotFound\",\n  \"title\": \"Resource Not Found\",\n  \"status\": 404,\n  \"detail\": \"Audit log entry with ID 1 not found.\"\n}"
+				}
+			]
+		},
+		{
+			"name": "3. Export System Logs (CSV)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/system-logs/audit/export?format=csv&maxRecords=1000",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"system-logs",
+						"audit",
+						"export"
+					],
+					"query": [
+						{
+							"key": "format",
+							"value": "csv"
+						},
+						{
+							"key": "maxRecords",
+							"value": "1000"
+						}
+					]
+				},
+				"description": "Exports audit logs matching search/filter criteria as a downloadable CSV file."
+			},
+			"response": [
+				{
+					"name": "200 OK Response (CSV File)",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "text/csv"
+						},
+						{
+							"key": "Content-Disposition",
+							"value": "attachment; filename=audit_logs_export_20260928_160000.csv"
+						}
+					],
+					"body": "AuditLogId,ActorAccountId,ActorRole,ActionType,EntityType,EntityId,OldValues,NewValues,IpAddress,UserAgent,CreatedAt\n1,5,ADMIN,UPDATE_USER_ROLE,User,100,\"{\\\"role\\\":\\\"USER\\\"}\",\"{\\\"role\\\":\\\"ADMIN\\\"}\",127.0.0.1,PostmanRuntime/7.32.3,2026-09-28T16:00:00.0000000Z"
+				}
+			]
+		},
+		{
+			"name": "4. Export System Logs (JSON)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/system-logs/audit/export?format=json&maxRecords=1000",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"system-logs",
+						"audit",
+						"export"
+					],
+					"query": [
+						{
+							"key": "format",
+							"value": "json"
+						},
+						{
+							"key": "maxRecords",
+							"value": "1000"
+						}
+					]
+				},
+				"description": "Exports audit logs matching search/filter criteria as a downloadable JSON file."
+			},
+			"response": [
+				{
+					"name": "200 OK Response (JSON File)",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						},
+						{
+							"key": "Content-Disposition",
+							"value": "attachment; filename=audit_logs_export_20260928_160000.json"
+						}
+					],
+					"body": "[\n  {\n    \"auditLogId\": 1,\n    \"actorAccountId\": 5,\n    \"actorRole\": \"ADMIN\",\n    \"actionType\": \"UPDATE_USER_ROLE\",\n    \"entityType\": \"User\",\n    \"entityId\": 100,\n    \"oldValues\": \"{\\\"role\\\":\\\"USER\\\"}\",\n    \"newValues\": \"{\\\"role\\\":\\\"ADMIN\\\"}\",\n    \"ipAddress\": \"127.0.0.1\",\n    \"userAgent\": \"PostmanRuntime/7.32.3\",\n    \"createdAt\": \"2026-09-28T16:00:00Z\"\n  }\n]"
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5158",
+			"type": "string"
+		}
+	]
+}
