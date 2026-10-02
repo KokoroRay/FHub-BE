@@ -1,12 +1,13 @@
 package config
 
 import (
+	"os"
 	"testing"
 )
 
 func TestLiveDatabaseConnectionAndMapping(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping live database connection test in short mode")
+	if testing.Short() || os.Getenv("CI") != "" {
+		t.Skip("Skipping live database connection test in CI or short mode")
 	}
 	cfg := LoadConfig()
 	db, err := ConnectDatabase(cfg)

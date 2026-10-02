@@ -68,9 +68,21 @@ type MockEngagementAccountRepo struct {
 func (m *MockEngagementAccountRepo) GetByUserId(ctx context.Context, userId int64) (*domain.EngagementAccount, error) {
 	return m.getResult, m.getError
 }
+func (m *MockEngagementAccountRepo) GetById(ctx context.Context, accountId int64) (*domain.EngagementAccount, error) {
+	return m.getResult, m.getError
+}
 func (m *MockEngagementAccountRepo) Create(ctx context.Context, account *domain.EngagementAccount) error {
 	account.EngagementAccountId = 1
 	return m.createErr
+}
+func (m *MockEngagementAccountRepo) Update(ctx context.Context, account *domain.EngagementAccount) error {
+	return nil
+}
+func (m *MockEngagementAccountRepo) UpdateScore(ctx context.Context, accountId int64, delta int) (*domain.EngagementAccount, error) {
+	if m.getResult != nil {
+		m.getResult.ReputationScore += delta
+	}
+	return m.getResult, nil
 }
 
 // Tests

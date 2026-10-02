@@ -4,7 +4,7 @@ import "time"
 
 type ReputationRule struct {
 	ReputationRuleId int64     `json:"reputation_rule_id" gorm:"primaryKey;autoIncrement;column:ReputationRuleId"`
-	RuleCode         string    `json:"rule_code" gorm:"type:varchar(50);not null;uniqueIndex:uq_reputationrules_rulecode;column:RuleCode"`
+	RuleCode         string    `json:"rule_code" gorm:"type:varchar(50);not null;unique;column:RuleCode"`
 	RuleName         string    `json:"rule_name" gorm:"type:varchar(150);not null;column:RuleName"`
 	EventType        string    `json:"event_type" gorm:"type:varchar(50);not null;column:EventType"`
 	PointsDelta      int       `json:"points_delta" gorm:"not null;column:PointsDelta"`

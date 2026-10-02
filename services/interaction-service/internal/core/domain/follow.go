@@ -8,6 +8,6 @@ type Follow struct {
 	EngagementAccountId int64              `json:"engagement_account_id" gorm:"not null;uniqueIndex:uq_follows_engagementaccountid_engagementtargetid,priority:1;column:EngagementAccountId"`
 	CreatedAt           time.Time          `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	UnfollowedAt        *time.Time         `json:"unfollowed_at,omitempty" gorm:"type:timestamp;column:UnfollowedAt"`
-	EngagementTarget    *EngagementTarget  `json:"engagement_target,omitempty" gorm:"foreignKey:EngagementTargetId;references:EngagementTargetId"`
-	EngagementAccount   *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId"`
+	EngagementTarget    *EngagementTarget  `json:"engagement_target,omitempty" gorm:"foreignKey:EngagementTargetId;references:EngagementTargetId;belongsTo"`
+	EngagementAccount   *EngagementAccount `json:"engagement_account,omitempty" gorm:"foreignKey:EngagementAccountId;references:EngagementAccountId;belongsTo"`
 }

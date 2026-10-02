@@ -13,3 +13,29 @@ type IBookmarkService interface {
 	ViewBookmarksList(ctx context.Context, userId int64) ([]domain.BookmarkResponse, error)
 	FilterBookmarksByType(ctx context.Context, userId int64, targetType string) ([]domain.BookmarkResponse, error)
 }
+
+// IReputationService defines the use cases for reputation management (19.7, UC29.1, UC29.2)
+type IReputationService interface {
+	// 19.7 Process Reputation Event & Update Karma
+	ProcessEvent(ctx context.Context, req domain.ProcessReputationEventRequest) (*domain.ReputationTransactionResponse, error)
+	GetAccountByUserId(ctx context.Context, userId int64) (*domain.EngagementAccountResponse, error)
+	GetHistory(ctx context.Context, userId int64, limit int, offset int) (*domain.ReputationHistoryResponse, error)
+
+	// UC29.1 & UC29.2 Reputation Rule Management
+	CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error)
+	ListRules(ctx context.Context) ([]domain.ReputationRuleResponse, error)
+	GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error)
+}
+
+// IBadgeService defines the use cases for badge evaluation and award (19.8)
+type IBadgeService interface {
+	// 19.8 Evaluate Badge Criteria & Award Achievement Badge
+	EvaluateAndAward(ctx context.Context, userId int64) (*domain.BadgeEvaluationResult, error)
+	AwardManual(ctx context.Context, adminId int64, req domain.AwardBadgeRequest) (*domain.UserBadgeResponse, error)
+	RevokeBadge(ctx context.Context, adminId int64, req domain.RevokeBadgeRequest) error
+	GetUserBadges(ctx context.Context, userId int64) ([]domain.UserBadgeResponse, error)
+
+	// Badge definition management
+	CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error)
+	ListBadges(ctx context.Context) ([]domain.BadgeResponse, error)
+}

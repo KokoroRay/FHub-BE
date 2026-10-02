@@ -1,0 +1,294 @@
+{
+  "info": {
+    "_postman_id": "9933ab12-6543-4def-9111-fhub-interaction-reputation",
+    "name": "FHub Interaction Service - Reputation & Badge Management",
+    "description": "Collection for testing Reputation Rule Management (19.7, 19.8, UC29.1, UC29.2) in FHub Interaction Service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "testUserId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "ruleId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "userBadgeId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "02. UC29.1 - Create Reputation Rule (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.rule_id) {",
+              "    pm.collectionVariables.set('ruleId', jsonData.rule_id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rule_code\": \"POST_UPVOTED\",\n  \"rule_name\": \"Post Received Upvote\",\n  \"event_type\": \"UPVOTE\",\n  \"points_delta\": 10,\n  \"daily_limit\": 50,\n  \"description\": \"Author awarded 10 points when their post is upvoted\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reputation/rules",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reputation", "rules"]
+        }
+      }
+    },
+    {
+      "name": "03. UC29.1 - View Reputation Rules List",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/rules",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "rules"]
+        }
+      }
+    },
+    {
+      "name": "04. UC29.2 - View Rule Detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/rules/{{ruleId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "rules", "{{ruleId}}"]
+        }
+      }
+    },
+    {
+      "name": "05. 19.7 - Process Reputation Event with VoteId [SYSTEM / Simulation]",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 1,\n  \"rule_code\": \"POST_UPVOTED\",\n  \"vote_id\": 101,\n  \"description\": \"Upvote received on Article #50\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/events",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "events"]
+        }
+      }
+    },
+    {
+      "name": "06. 19.7 - Test Idempotency (Duplicate VoteId Rejected)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 1,\n  \"rule_code\": \"POST_UPVOTED\",\n  \"vote_id\": 101,\n  \"description\": \"Duplicate event for same vote\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/events",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "events"]
+        }
+      }
+    },
+    {
+      "name": "07. 19.7 - Process Reputation Event with Override (Penalty)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 1,\n  \"rule_code\": \"POST_UPVOTED\",\n  \"points_delta_override\": -5,\n  \"description\": \"Administrative penalty for toxic comment\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/events",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "events"]
+        }
+      }
+    },
+    {
+      "name": "08. Get Engagement Account Karma",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/accounts/{{testUserId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "accounts", "{{testUserId}}"]
+        }
+      }
+    },
+    {
+      "name": "09. Get Reputation Transaction History",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reputation/history/{{testUserId}}?limit=10&offset=0",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reputation", "history", "{{testUserId}}"],
+          "query": [
+            { "key": "limit", "value": "10" },
+            { "key": "offset", "value": "0" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. Create Achievement Badge (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"badge_code\": \"KARMA_BRONZE\",\n  \"badge_name\": \"Bronze Contributor\",\n  \"description\": \"Awarded upon reaching 50 Karma points\",\n  \"criteria_type\": \"KARMA_THRESHOLD\",\n  \"criteria_value\": 50,\n  \"icon_url\": \"https://fhub.com.vn/badges/bronze.png\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges"]
+        }
+      }
+    },
+    {
+      "name": "11. List All Active Badges",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "badges"]
+        }
+      }
+    },
+    {
+      "name": "12. 19.8 - Trigger Automated Badge Evaluation [SYSTEM / Manual]",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/badges/evaluate/{{testUserId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "badges", "evaluate", "{{testUserId}}"]
+        }
+      }
+    },
+    {
+      "name": "13. Award Achievement Badge Manually (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.user_badge_id) {",
+              "    pm.collectionVariables.set('userBadgeId', jsonData.user_badge_id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 1,\n  \"badge_code\": \"KARMA_BRONZE\",\n  \"award_reason\": \"Special honors for community contribution\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/award",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "award"]
+        }
+      }
+    },
+    {
+      "name": "14. View User Earned Badges List",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/users/{{testUserId}}/badges",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "users", "{{testUserId}}", "badges"]
+        }
+      }
+    },
+    {
+      "name": "15. Revoke Achievement Badge (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Role", "value": "Admin" },
+          { "key": "X-User-Id", "value": "1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Badge revoked due to cheating detected\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/badges/revoke/{{userBadgeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "badges", "revoke", "{{userBadgeId}}"]
+        }
+      }
+    }
+  ]
+}

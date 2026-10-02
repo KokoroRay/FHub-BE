@@ -5,11 +5,17 @@ import (
 	"net/http"
 
 	"github.com/fhub/interaction-service/internal/adapters/repositories"
+	"github.com/fhub/interaction-service/internal/core/ports"
 	"github.com/fhub/interaction-service/internal/core/services"
 	"gorm.io/gorm"
 )
 
-func SetupRouter(db *gorm.DB) http.Handler {
+func SetupRouter(
+	db *gorm.DB,
+	bus ports.IEventBus,
+	reputationService ports.IReputationService,
+	badgeService ports.IBadgeService,
+) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -21,19 +27,55 @@ func SetupRouter(db *gorm.DB) http.Handler {
 		})
 	})
 
+	var bookmarkService ports.IBookmarkService
 	if db != nil {
-		bookmarkRepo := repositories.NewBookmarkRepository(db)
-		targetRepo := repositories.NewEngagementTargetRepository(db)
 		accountRepo := repositories.NewEngagementAccountRepository(db)
+		targetRepo := repositories.NewEngagementTargetRepository(db)
+		bookmarkRepo := repositories.NewBookmarkRepository(db)
+		ruleRepo := repositories.NewReputationRuleRepository(db)
+		txRepo := repositories.NewReputationTransactionRepository(db)
+		badgeRepo := repositories.NewBadgeRepository(db)
+		userBadgeRepo := repositories.NewUserBadgeRepository(db)
 
-		bookmarkService := services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
+		bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
+
+		if badgeService == nil {
+			badgeService = services.NewBadgeService(badgeRepo, userBadgeRepo, accountRepo)
+		}
+		if reputationService == nil {
+			reputationService = services.NewReputationService(ruleRepo, txRepo, accountRepo, badgeService, bus)
+		}
+	}
+
+	// 1. Bookmarks routes
+	if bookmarkService != nil {
 		bookmarkHandler := NewBookmarkHandler(bookmarkService)
-
-		// Note: using Go 1.22 routing pattern
 		mux.HandleFunc("POST /api/bookmarks", bookmarkHandler.AddBookmark)
 		mux.HandleFunc("DELETE /api/bookmarks/{id}", bookmarkHandler.RemoveBookmark)
 		mux.HandleFunc("GET /api/bookmarks/filter", bookmarkHandler.ViewOrFilterBookmarks)
 		mux.HandleFunc("GET /api/bookmarks", bookmarkHandler.ViewOrFilterBookmarks)
+	}
+
+	// 2. Badges routes (19.8)
+	if badgeService != nil {
+		badgeHandler := NewBadgeHandler(badgeService)
+		mux.HandleFunc("POST /api/badges/evaluate/{userId}", badgeHandler.EvaluateBadges)
+		mux.HandleFunc("GET /api/users/{userId}/badges", badgeHandler.GetUserBadges)
+		mux.HandleFunc("POST /api/admin/badges/award", badgeHandler.AwardManual)
+		mux.HandleFunc("POST /api/admin/badges/revoke/{userBadgeId}", badgeHandler.RevokeBadge)
+		mux.HandleFunc("POST /api/admin/badges", badgeHandler.CreateBadge)
+		mux.HandleFunc("GET /api/badges", badgeHandler.ListBadges)
+	}
+
+	// 3. Reputation & Karma routes (19.7, UC29.1, UC29.2)
+	if reputationService != nil {
+		reputationHandler := NewReputationHandler(reputationService)
+		mux.HandleFunc("POST /api/reputation/events", reputationHandler.ProcessEvent)
+		mux.HandleFunc("GET /api/reputation/accounts/{userId}", reputationHandler.GetAccount)
+		mux.HandleFunc("GET /api/reputation/history/{userId}", reputationHandler.GetHistory)
+		mux.HandleFunc("GET /api/reputation/rules", reputationHandler.ListRules)
+		mux.HandleFunc("GET /api/reputation/rules/{id}", reputationHandler.GetRuleDetail)
+		mux.HandleFunc("POST /api/admin/reputation/rules", reputationHandler.CreateRule)
 	}
 
 	return mux
