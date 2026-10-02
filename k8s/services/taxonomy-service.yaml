@@ -34,33 +34,26 @@ spec:
                 configMapKeyRef:
                   name: fhub-common-config
                   key: ASPNETCORE_ENVIRONMENT
-            - name: DB_IAM_MASTER_HOST
+            # DB vars matching Taxonomy DI fallback (DB_HOST, DB_PORT, POSTGRES_*)
+            - name: DB_HOST
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: DB_IAM_MASTER_HOST
-            - name: DB_IAM_MASTER_PORT
-              valueFrom:
-                configMapKeyRef:
-                  name: fhub-common-config
-                  key: DB_IAM_MASTER_PORT
-            - name: DB_IAM_MASTER_USER
+            - name: DB_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              value: "postgres"
+            - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: DB_IAM_MASTER_USER
-            - name: DB_IAM_MASTER_PASSWORD
+            - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: DB_IAM_MASTER_PASSWORD
-            - name: DB_IAM_MASTER_SSLMODE
-              valueFrom:
-                configMapKeyRef:
-                  name: fhub-common-config
-                  key: DB_IAM_MASTER_SSLMODE
-            - name: ConnectionStrings__DefaultConnection
-              value: "Host=$(DB_IAM_MASTER_HOST);Port=$(DB_IAM_MASTER_PORT);Database=postgres;Username=$(DB_IAM_MASTER_USER);Password=$(DB_IAM_MASTER_PASSWORD);Search Path=Taxonomy;SSL Mode=$(DB_IAM_MASTER_SSLMODE)"
           resources:
             requests:
               cpu: 50m
