@@ -243,6 +243,20 @@ spec:
                 name: interaction-service
                 port:
                   number: 8080
+          - path: /api/admin/badges
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
+          - path: /api/admin/reputation
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
           - path: /api/bookmarks
             pathType: Prefix
             backend:

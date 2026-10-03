@@ -47,10 +47,15 @@ type ReputationRuleResponse struct {
 // CreateReputationRuleRequest represents admin payload to configure a new rule
 type CreateReputationRuleRequest struct {
 	RuleCode    string  `json:"rule_code"`
+	ActionCode  string  `json:"actionCode"`
 	RuleName    string  `json:"rule_name"`
+	ActionName  string  `json:"actionName"`
 	EventType   string  `json:"event_type"`
+	Category    string  `json:"category"`
 	PointsDelta int     `json:"points_delta"`
+	PointDelta  int     `json:"pointDelta"`
 	DailyLimit  *int    `json:"daily_limit,omitempty"`
+	DailyCap    *int    `json:"dailyCap,omitempty"`
 	Description *string `json:"description,omitempty"`
 	IsActive    *bool   `json:"is_active,omitempty"`
 }
@@ -58,9 +63,13 @@ type CreateReputationRuleRequest struct {
 // UpdateReputationRuleRequest represents admin payload to update an existing rule
 type UpdateReputationRuleRequest struct {
 	RuleName    string  `json:"rule_name"`
+	ActionName  string  `json:"actionName"`
 	EventType   string  `json:"event_type"`
+	Category    string  `json:"category"`
 	PointsDelta int     `json:"points_delta"`
+	PointDelta  int     `json:"pointDelta"`
 	DailyLimit  *int    `json:"daily_limit,omitempty"`
+	DailyCap    *int    `json:"dailyCap,omitempty"`
 	Description *string `json:"description,omitempty"`
 	IsActive    *bool   `json:"is_active,omitempty"`
 }

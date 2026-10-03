@@ -270,6 +270,28 @@ func (s *badgeService) GetUserBadges(ctx context.Context, userId int64) ([]domai
 }
 
 func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
+	if strings.TrimSpace(req.BadgeCode) == "" && strings.TrimSpace(req.Code) != "" {
+		req.BadgeCode = req.Code
+	}
+	if strings.TrimSpace(req.BadgeName) == "" && strings.TrimSpace(req.Name) != "" {
+		req.BadgeName = req.Name
+	}
+	if req.IconUrl == nil && req.Icon != nil {
+		req.IconUrl = req.Icon
+	}
+	if strings.TrimSpace(req.CriteriaType) == "" {
+		if strings.TrimSpace(req.TriggerCriteria) != "" {
+			req.CriteriaType = req.TriggerCriteria
+		} else if strings.TrimSpace(req.Category) != "" {
+			req.CriteriaType = req.Category
+		} else {
+			req.CriteriaType = "KARMA_THRESHOLD"
+		}
+	}
+	if req.CriteriaValue == 0 && req.PointValue != 0 {
+		req.CriteriaValue = req.PointValue
+	}
+
 	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
 		return nil, domain.ErrInvalidInput
 	}
@@ -319,6 +341,25 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 }
 
 func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
+	if strings.TrimSpace(req.BadgeName) == "" && strings.TrimSpace(req.Name) != "" {
+		req.BadgeName = req.Name
+	}
+	if req.IconUrl == nil && req.Icon != nil {
+		req.IconUrl = req.Icon
+	}
+	if strings.TrimSpace(req.CriteriaType) == "" {
+		if strings.TrimSpace(req.TriggerCriteria) != "" {
+			req.CriteriaType = req.TriggerCriteria
+		} else if strings.TrimSpace(req.Category) != "" {
+			req.CriteriaType = req.Category
+		} else {
+			req.CriteriaType = "KARMA_THRESHOLD"
+		}
+	}
+	if req.CriteriaValue == 0 && req.PointValue != 0 {
+		req.CriteriaValue = req.PointValue
+	}
+
 	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
 		return nil, domain.ErrInvalidInput
 	}
