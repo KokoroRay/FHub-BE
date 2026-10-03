@@ -267,12 +267,8 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 	if strings.TrimSpace(req.RuleName) == "" && strings.TrimSpace(req.ActionName) != "" {
 		req.RuleName = req.ActionName
 	}
-	if strings.TrimSpace(req.EventType) == "" {
-		if strings.TrimSpace(req.Category) != "" {
-			req.EventType = req.Category
-		} else {
-			req.EventType = "CUSTOM_ACTION"
-		}
+	if strings.TrimSpace(req.EventType) == "" && strings.TrimSpace(req.Category) != "" {
+		req.EventType = req.Category
 	}
 	if req.PointsDelta == 0 && req.PointDelta != 0 {
 		req.PointsDelta = req.PointDelta
@@ -333,12 +329,8 @@ func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req do
 	if strings.TrimSpace(req.RuleName) == "" && strings.TrimSpace(req.ActionName) != "" {
 		req.RuleName = req.ActionName
 	}
-	if strings.TrimSpace(req.EventType) == "" {
-		if strings.TrimSpace(req.Category) != "" {
-			req.EventType = req.Category
-		} else {
-			req.EventType = "CUSTOM_ACTION"
-		}
+	if strings.TrimSpace(req.EventType) == "" && strings.TrimSpace(req.Category) != "" {
+		req.EventType = req.Category
 	}
 	if req.PointsDelta == 0 && req.PointDelta != 0 {
 		req.PointsDelta = req.PointDelta

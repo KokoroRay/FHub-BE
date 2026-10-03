@@ -284,8 +284,6 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 			req.CriteriaType = req.TriggerCriteria
 		} else if strings.TrimSpace(req.Category) != "" {
 			req.CriteriaType = req.Category
-		} else {
-			req.CriteriaType = "KARMA_THRESHOLD"
 		}
 	}
 	if req.CriteriaValue == 0 && req.PointValue != 0 {
@@ -352,8 +350,6 @@ func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domai
 			req.CriteriaType = req.TriggerCriteria
 		} else if strings.TrimSpace(req.Category) != "" {
 			req.CriteriaType = req.Category
-		} else {
-			req.CriteriaType = "KARMA_THRESHOLD"
 		}
 	}
 	if req.CriteriaValue == 0 && req.PointValue != 0 {
