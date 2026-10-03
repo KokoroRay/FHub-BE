@@ -23,7 +23,7 @@ spec:
         - name: dockerhub-secret
       containers:
         - name: content-service
-          image: docker.io/namnguyen123456/fhub-content-service:latest
+          image: kokororay156/fhub-content-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
@@ -54,6 +54,16 @@ spec:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: DB_IAM_MASTER_PASSWORD
+            # JWT configuration
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: JWT_SECRET_KEY
+            - name: JWT_ISSUER
+              value: "https://api.fhub.com.vn"
+            - name: JWT_AUDIENCE
+              value: "https://fhub.com.vn"
           resources:
             requests:
               cpu: 50m

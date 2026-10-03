@@ -23,7 +23,7 @@ spec:
         - name: dockerhub-secret
       containers:
         - name: profile-service
-          image: docker.io/namnguyen123456/fhub-profile-service:latest
+          image: kokororay156/fhub-profile-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
@@ -54,6 +54,16 @@ spec:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: DB_HIGH_THROUGHPUT_PASSWORD
+            # JWT configuration
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: JWT_SECRET_KEY
+            - name: JWT_ISSUER
+              value: "https://api.fhub.com.vn"
+            - name: JWT_AUDIENCE
+              value: "https://fhub.com.vn"
           resources:
             requests:
               cpu: 50m
@@ -65,12 +75,18 @@ spec:
             httpGet:
               path: /health
               port: 8080
+              httpHeaders:
+                - name: X-Forwarded-Proto
+                  value: https
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
               port: 8080
+              httpHeaders:
+                - name: X-Forwarded-Proto
+                  value: https
             initialDelaySeconds: 10
             periodSeconds: 15
 ---

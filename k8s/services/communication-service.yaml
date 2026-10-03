@@ -23,7 +23,7 @@ spec:
         - name: dockerhub-secret
       containers:
         - name: communication-service
-          image: docker.io/namnguyen123456/fhub-communication-service:latest
+          image: kokororay156/fhub-communication-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

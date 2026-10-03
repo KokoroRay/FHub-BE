@@ -23,7 +23,7 @@ spec:
         - name: dockerhub-secret
       containers:
         - name: identity-service
-          image: docker.io/namnguyen123456/fhub-identity-service:latest
+          image: kokororay156/fhub-identity-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
