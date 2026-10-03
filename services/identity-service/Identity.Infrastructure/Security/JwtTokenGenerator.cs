@@ -26,8 +26,8 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             : (!string.IsNullOrWhiteSpace(jwtSection["Key"])
                 ? jwtSection["Key"]!
                 : "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!");
-        _issuer = configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "FHub.IdentityService";
-        _audience = configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "FHub.Clients";
+        _issuer = configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "https://api.fhub.com.vn";
+        _audience = configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "https://fhub.com.vn";
         var expireStr = configuration["JWT_EXPIRE_MINUTES"] ?? jwtSection["ExpireMinutes"];
         _expireMinutes = int.TryParse(expireStr, out var mins) && mins > 0 ? mins : 60;
     }

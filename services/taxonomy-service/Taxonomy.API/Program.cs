@@ -21,28 +21,31 @@ builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 // ── Authentication (JWT Bearer) ──────────────────────────────────────────────
-// The API Gateway validates tokens; this service trusts the forwarded claims.
-// Configure JwtBearerOptions to validate audience & issuer if running standalone.
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = !string.IsNullOrWhiteSpace(builder.Configuration["JWT_SECRET_KEY"])
     ? builder.Configuration["JWT_SECRET_KEY"]!
     : (!string.IsNullOrWhiteSpace(jwtSection["Key"])
         ? jwtSection["Key"]!
         : "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!");
+var jwtIssuer = builder.Configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "https://api.fhub.com.vn";
+var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "https://fhub.com.vn";
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            ValidateIssuer = !string.IsNullOrEmpty(jwtSection["Issuer"]),
-            ValidIssuer = jwtSection["Issuer"],
-            ValidateAudience = !string.IsNullOrEmpty(jwtSection["Audience"]),
-            ValidAudience = jwtSection["Audience"],
+            ValidateIssuer = !string.IsNullOrEmpty(jwtIssuer),
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = !string.IsNullOrEmpty(jwtAudience),
+            ValidAudience = jwtAudience,
             ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30)
+            ClockSkew = TimeSpan.FromSeconds(30),
+            RoleClaimType = "role",
+            NameClaimType = "sub"
         };
     });
 
