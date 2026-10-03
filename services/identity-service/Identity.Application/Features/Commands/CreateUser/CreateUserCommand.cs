@@ -76,6 +76,10 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Creat
         await _userRepository.SaveChangesAsync(cancellationToken);
 
         await _userRepository.EnsureGovernanceAccountAsync(user.UserId, roleCode, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(request.FullName))
+        {
+            await _userRepository.EnsureProfileAsync(user.UserId, request.FullName.Trim(), cancellationToken);
+        }
 
         return new CreateUserResultDto
         {

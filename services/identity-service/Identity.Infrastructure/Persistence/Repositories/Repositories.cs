@@ -121,6 +121,181 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
+    public async Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync(
+                @"INSERT INTO ""Profile"".""UserProfiles"" (""UserId"", ""FullName"", ""ProfileVisibility"", ""CreatedAt"", ""UpdatedAt"")
+                  VALUES ({0}, {1}, 'PUBLIC', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                  ON CONFLICT (""UserId"") DO UPDATE SET ""FullName"" = EXCLUDED.""FullName"";",
+                new object[] { userId, fullName },
+                cancellationToken);
+        }
+        catch
+        {
+            // Ignore if Profile schema is not accessible in this context
+        }
+    }
+
+    public async Task<(List<Identity.Application.DTOs.Users.UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
+        string? search,
+        string? role,
+        string? campus,
+        string? status,
+        bool? isActive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Users
+            .AsNoTracking()
+            .Where(u => u.DeletedAt == null);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim().ToUpperInvariant();
+            query = query.Where(u =>
+                u.NormalizedEmail.Contains(s) ||
+                (u.StudentCode != null && u.StudentCode.ToUpper().Contains(s)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(u => u.AccountStatus == status.ToUpperInvariant());
+        }
+
+        if (isActive.HasValue)
+        {
+            if (isActive.Value)
+            {
+                query = query.Where(u => u.AccountStatus == "ACTIVE");
+            }
+            else
+            {
+                query = query.Where(u => u.AccountStatus != "ACTIVE");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(role) && !role.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            var normalizedRole = role.Trim().ToUpperInvariant();
+            query = query.Where(u => _context.UserRoles
+                .Any(ur => ur.UserId == u.UserId && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow) &&
+                           _context.Roles.Any(r => r.RoleId == ur.RoleId && r.IsActive && r.RoleCode.ToUpper() == normalizedRole)));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var users = await query
+            .OrderByDescending(u => u.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var userIds = users.Select(u => u.UserId).ToList();
+
+        var rolesMap = await _context.UserRoles
+            .Where(ur => userIds.Contains(ur.UserId) && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow))
+            .Join(_context.Roles.Where(r => r.IsActive),
+                ur => ur.RoleId,
+                r => r.RoleId,
+                (ur, r) => new { ur.UserId, r.RoleCode })
+            .ToListAsync(cancellationToken);
+
+        // Optional profile enrichment from Profile schema if present
+        var profileMap = new Dictionary<long, (string FullName, string? AvatarUrl)>();
+        try
+        {
+            var userIdsStr = string.Join(",", userIds);
+            if (!string.IsNullOrEmpty(userIdsStr))
+            {
+                var conn = _context.Database.GetDbConnection();
+                if (conn.State != System.Data.ConnectionState.Open)
+                {
+                    await conn.OpenAsync(cancellationToken);
+                }
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $@"SELECT ""UserId"", ""FullName"", ""AvatarUrl"" FROM ""Profile"".""UserProfiles"" WHERE ""UserId"" IN ({userIdsStr})";
+                using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    var uid = reader.GetInt64(0);
+                    var fname = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                    var avatar = reader.IsDBNull(2) ? null : reader.GetString(2);
+                    profileMap[uid] = (fname, avatar);
+                }
+            }
+        }
+        catch
+        {
+            // Fallback if Profile schema is separate
+        }
+
+        var items = users.Select(u =>
+        {
+            var userRoles = rolesMap.Where(r => r.UserId == u.UserId).Select(r => r.RoleCode).ToList();
+            var primaryRole = userRoles.FirstOrDefault() ?? "Student";
+
+            var campusCode = "HL";
+            if (!string.IsNullOrEmpty(u.StudentCode))
+            {
+                var prefix = u.StudentCode.Substring(0, Math.Min(2, u.StudentCode.Length)).ToUpperInvariant();
+                campusCode = prefix switch
+                {
+                    "QE" => "QN",
+                    "CE" => "CT",
+                    "DE" => "DN",
+                    "SE" or "HE" => "HL",
+                    _ => "HL"
+                };
+            }
+
+            string displayName;
+            string? avatarUrl = null;
+            if (profileMap.TryGetValue(u.UserId, out var prof) && !string.IsNullOrWhiteSpace(prof.FullName))
+            {
+                displayName = prof.FullName;
+                avatarUrl = prof.AvatarUrl;
+            }
+            else if (primaryRole.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                displayName = "System Administrator";
+            }
+            else
+            {
+                var emailPrefix = u.Email.Split('@')[0];
+                displayName = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(emailPrefix.Replace('.', ' ').Replace('_', ' '));
+            }
+
+            return new Identity.Application.DTOs.Users.UserSummaryDto
+            {
+                UserId = u.UserId,
+                Email = u.Email,
+                FullName = displayName,
+                AvatarUrl = avatarUrl,
+                StudentCode = u.StudentCode,
+                Role = primaryRole,
+                Roles = userRoles,
+                Campus = campusCode,
+                Major = "Software Engineering",
+                AccountStatus = u.AccountStatus,
+                VerificationStatus = u.VerificationStatus,
+                IsActive = u.AccountStatus == "ACTIVE",
+                Karma = 0,
+                CreatedAt = u.CreatedAt,
+                LastLoginAt = u.LastLoginAt
+            };
+        }).ToList();
+
+        if (!string.IsNullOrWhiteSpace(campus) && !campus.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            items = items.Where(i => i.Campus.Equals(campus, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return (items, totalCount);
+    }
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await _context.SaveChangesAsync(cancellationToken);

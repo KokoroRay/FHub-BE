@@ -52,3 +52,25 @@ public class CreateUserResultDto
     public string AccountStatus { get; set; } = "ACTIVE";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Summary DTO for listing users with enriched role and profile details.
+/// </summary>
+public class UserSummaryDto
+{
+    public long UserId { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string? AvatarUrl { get; set; }
+    public string? StudentCode { get; set; }
+    public string Role { get; set; } = "Student";
+    public List<string> Roles { get; set; } = new();
+    public string Campus { get; set; } = "HL";
+    public string Major { get; set; } = "Software Engineering";
+    public string AccountStatus { get; set; } = "ACTIVE";
+    public string VerificationStatus { get; set; } = "VERIFIED";
+    public bool IsActive { get; set; } = true;
+    public int Karma { get; set; } = 0;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastLoginAt { get; set; }
+}
