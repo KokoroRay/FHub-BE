@@ -95,15 +95,16 @@ using (var scope = app.Services.CreateScope())
 }
 
 // ── HTTP Request Pipeline ─────────────────────────────────────────────────────
+app.MapHealthChecks("/health");
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
