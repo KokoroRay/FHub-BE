@@ -62,6 +62,13 @@ spec:
                 name: identity-service
                 port:
                   number: 8080
+          - path: /api/health/identity
+            pathType: Prefix
+            backend:
+              service:
+                name: identity-service
+                port:
+                  number: 8080
 
           # ====================================================================
           # 2. Profile Service (Profiles, User Metadata)
@@ -74,6 +81,13 @@ spec:
                 port:
                   number: 8080
           - path: /api/profile
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-service
+                port:
+                  number: 8080
+          - path: /api/health/profile
             pathType: Prefix
             backend:
               service:
@@ -112,6 +126,13 @@ spec:
                 name: taxonomy-service
                 port:
                   number: 8080
+          - path: /api/health/taxonomy
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
 
           # ====================================================================
           # 4. Content Service (Articles, Questions, Feed)
@@ -124,6 +145,13 @@ spec:
                 port:
                   number: 8080
           - path: /api/articles
+            pathType: Prefix
+            backend:
+              service:
+                name: content-service
+                port:
+                  number: 8080
+          - path: /api/health/content
             pathType: Prefix
             backend:
               service:
@@ -183,6 +211,13 @@ spec:
                 name: governance-service
                 port:
                   number: 8080
+          - path: /api/health/governance
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
 
           # ====================================================================
           # 6. Interaction Service (Go - Reputation, Badges, Bookmarks)
@@ -215,11 +250,25 @@ spec:
                 name: interaction-service
                 port:
                   number: 8080
+          - path: /api/health/interaction
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
 
           # ====================================================================
           # 7. Communication Service (Go - Chat, Notifications, Broadcasts)
           # ====================================================================
           - path: /api/communication
+            pathType: Prefix
+            backend:
+              service:
+                name: communication-service
+                port:
+                  number: 8080
+          - path: /api/health/communication
             pathType: Prefix
             backend:
               service:

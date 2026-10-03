@@ -75,6 +75,8 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
+app.MapHealthChecks("/api/health/content");
+app.MapHealthChecks("/api/content/health");
 app.MapControllers();
 app.Run();
 public partial class Program { }

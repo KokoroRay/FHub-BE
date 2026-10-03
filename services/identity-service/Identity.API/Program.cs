@@ -94,8 +94,9 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// ── HTTP Request Pipeline ─────────────────────────────────────────────────────
 app.MapHealthChecks("/health");
+app.MapHealthChecks("/api/health/identity");
+app.MapHealthChecks("/api/identity/health");
 
 if (app.Environment.IsDevelopment())
 {

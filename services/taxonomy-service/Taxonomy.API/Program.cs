@@ -78,8 +78,9 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// ── Middleware Pipeline ───────────────────────────────────────────────────────
 app.MapHealthChecks("/health");
+app.MapHealthChecks("/api/health/taxonomy");
+app.MapHealthChecks("/api/taxonomy/health");
 
 if (app.Environment.IsDevelopment())
 {

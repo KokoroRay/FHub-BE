@@ -18,14 +18,18 @@ func SetupRouter(
 ) http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+	healthHandler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(map[string]string{
 			"status":  "healthy",
 			"service": "interaction-service",
 		})
-	})
+	}
+
+	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /api/health/interaction", healthHandler)
+	mux.HandleFunc("GET /api/interaction/health", healthHandler)
 
 	var bookmarkService ports.IBookmarkService
 	if db != nil {
