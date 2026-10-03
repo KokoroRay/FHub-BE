@@ -96,6 +96,31 @@ public sealed class UserRepository : IUserRepository
             .CountAsync(ur => ur.RoleId == adminRole.RoleId && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow), cancellationToken);
     }
 
+    public async Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var govRole = roleCode.ToUpperInvariant() switch
+            {
+                "ADMIN" => "ADMIN",
+                "COMMUNITYMODERATOR" or "MODERATOR" => "COMMUNITYMODERATOR",
+                "STAFF" => "STAFF",
+                _ => "USER"
+            };
+
+            await _context.Database.ExecuteSqlRawAsync(
+                @"INSERT INTO ""Governance"".""GovernanceAccounts"" (""UserId"", ""GovernanceRole"", ""IsActive"", ""CreatedAt"", ""UpdatedAt"")
+                  VALUES ({0}, {1}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                  ON CONFLICT (""UserId"") DO NOTHING;",
+                new object[] { userId, govRole },
+                cancellationToken);
+        }
+        catch
+        {
+            // Ignore if Governance table or schema is not accessible in this context
+        }
+    }
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await _context.SaveChangesAsync(cancellationToken);

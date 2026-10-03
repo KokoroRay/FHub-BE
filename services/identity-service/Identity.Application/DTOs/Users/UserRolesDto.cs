@@ -25,3 +25,30 @@ public record AssignUserRoleRequest(
 public record RevokeUserRoleRequest(
     string RoleCode
 );
+
+/// <summary>
+/// Request payload for creating a new user by Admin.
+/// </summary>
+public record CreateUserRequest(
+    string Email,
+    string? FullName = null,
+    string? StudentId = null,
+    string? StudentCode = null,
+    string? Role = null,
+    string? Campus = null,
+    string? Major = null,
+    string? Password = null
+);
+
+/// <summary>
+/// Result DTO returned after creating a new user.
+/// </summary>
+public class CreateUserResultDto
+{
+    public long UserId { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string? StudentCode { get; set; }
+    public string Role { get; set; } = "STUDENT";
+    public string AccountStatus { get; set; } = "ACTIVE";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

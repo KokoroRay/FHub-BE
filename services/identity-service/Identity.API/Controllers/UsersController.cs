@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Identity.Application.DTOs.Common;
 using Identity.Application.DTOs.Users;
 using Identity.Application.Features.Commands.AssignUserRole;
+using Identity.Application.Features.Commands.CreateUser;
 using Identity.Application.Features.Commands.RevokeUserRole;
 using Identity.Application.Features.Queries.GetUserRoles;
 
@@ -27,6 +28,34 @@ public class UsersController : ControllerBase
     {
         _mediator = mediator;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// 0. Create a new user (Admin).
+    /// </summary>
+    /// <param name="request">User creation payload.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpPost]
+    [ProducesResponseType(typeof(ApiResponse<CreateUserResultDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<CreateUserResultDto>>> CreateUser(
+        [FromBody] CreateUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateUserCommand(
+            Email: request.Email,
+            FullName: request.FullName,
+            StudentId: request.StudentId ?? request.StudentCode,
+            Role: request.Role,
+            Campus: request.Campus,
+            Major: request.Major,
+            Password: request.Password
+        );
+        var result = await _mediator.Send(command, cancellationToken);
+        return CreatedAtAction(nameof(GetRoles), new { id = result.UserId }, ApiResponse<CreateUserResultDto>.Created(result, "User created successfully."));
     }
 
     /// <summary>
