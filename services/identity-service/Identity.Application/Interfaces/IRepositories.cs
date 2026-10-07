@@ -12,6 +12,17 @@ public interface IUserRepository
     Task AssignRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default);
     Task RevokeRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default);
     Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default);
+    Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default);
+    Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default);
+    Task<(List<DTOs.Users.UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
+        string? search,
+        string? role,
+        string? campus,
+        string? status,
+        bool? isActive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

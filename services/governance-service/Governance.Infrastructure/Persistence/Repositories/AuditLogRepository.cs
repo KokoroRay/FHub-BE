@@ -40,7 +40,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         if (parameters.ActorAccountId.HasValue)
         {
-            query = query.Where(a => a.ActorAccountId == parameters.ActorAccountId.Value);
+            query = query.Where(a => a.GovernanceAccountId == parameters.ActorAccountId.Value);
         }
 
         if (parameters.FromUtc.HasValue)
@@ -108,7 +108,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         if (parameters.ActorAccountId.HasValue)
         {
-            query = query.Where(a => a.ActorAccountId == parameters.ActorAccountId.Value);
+            query = query.Where(a => a.GovernanceAccountId == parameters.ActorAccountId.Value);
         }
 
         if (parameters.FromUtc.HasValue)

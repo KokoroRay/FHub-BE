@@ -18,5 +18,5 @@ type NotificationCampaign struct {
 	SentAt                 *time.Time            `json:"sent_at,omitempty" gorm:"type:timestamp;column:SentAt"`
 	CreatedAt              time.Time             `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	UpdatedAt              time.Time             `json:"updated_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:UpdatedAt"`
-	CreatedByAccount       *CommunicationAccount `json:"created_by_account,omitempty" gorm:"foreignKey:CreatedByAccountId;references:CommunicationAccountId"`
+	CreatedByAccount       *CommunicationAccount `json:"created_by_account,omitempty" gorm:"foreignKey:CreatedByAccountId;references:CommunicationAccountId;belongsTo"`
 }

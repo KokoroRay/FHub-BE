@@ -22,7 +22,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
         var items = await q.OrderByDescending(x => x.SubmittedAt)
             .Skip((query.PageNumber - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(r => new ContentReportDto(r.ContentReportId, r.ReporterAccountId, r.ReviewerAccountId,
+            .Select(r => new ContentReportDto(r.ContentReportId, r.ReporterUserId, r.ReviewerGovernanceAccountId,
                 r.TargetType, r.TargetId, r.ReasonCode, r.Description, r.EvidenceUrl, r.Status,
                 r.ResolutionNote, r.SubmittedAt, r.ReviewedAt))
             .ToArrayAsync(ct);

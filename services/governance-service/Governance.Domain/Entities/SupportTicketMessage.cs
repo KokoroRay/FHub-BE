@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
@@ -6,7 +7,8 @@ public class SupportTicketMessage
 {
     public long SupportTicketMessageId { get; set; }
     public long SupportTicketId { get; set; }
-    public long SenderAccountId { get; set; }
+    public long SenderId { get; set; }
+    public string SenderType { get; set; } = "USER";
     public string Body { get; set; } = string.Empty;
     public string? AttachmentUrl { get; set; }
     public bool IsInternalNote { get; set; } = false;
@@ -14,6 +16,12 @@ public class SupportTicketMessage
     public DateTime? EditedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 
+    [NotMapped]
+    public long SenderAccountId
+    {
+        get => SenderId;
+        set => SenderId = value;
+    }
+
     public SupportTicket SupportTicket { get; set; } = null!;
-    public GovernanceAccount SenderAccount { get; set; } = null!;
 }

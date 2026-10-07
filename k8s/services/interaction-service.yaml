@@ -18,11 +18,12 @@ spec:
         app: interaction-service
         tier: iam-master
     spec:
+      terminationGracePeriodSeconds: 10
       imagePullSecrets:
         - name: dockerhub-secret
       containers:
         - name: interaction-service
-          image: docker.io/namnguyen123456/fhub-interaction-service:latest
+          image: kokororay156/fhub-interaction-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

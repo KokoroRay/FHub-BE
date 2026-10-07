@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -17,48 +18,49 @@ type Config struct {
 func LoadConfig() *Config {
 	// Tìm nạp .env ở thư mục hiện tại hoặc thư mục service khi chạy từ GoLand/thư mục gốc
 	_ = godotenv.Load(".env", "FHub-BE/services/communication-service/.env", "../.env", "../../.env")
-	port := os.Getenv("PORT")
+	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8080"
 	}
 
-	schema := os.Getenv("DB_SCHEMA")
+	schema := strings.TrimSpace(os.Getenv("DB_SCHEMA"))
 	if schema == "" {
 		schema = "Communication"
 	}
 
-	dbURL := os.Getenv("DATABASE_URL")
+	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if dbURL == "" {
-		dbHost := os.Getenv("DB_HOST")
+		dbHost := strings.TrimSpace(os.Getenv("DB_HOST"))
 		if dbHost == "" {
 			dbHost = "localhost"
 		}
-		dbPort := os.Getenv("DB_PORT")
+		dbPort := strings.TrimSpace(os.Getenv("DB_PORT"))
 		if dbPort == "" {
 			dbPort = "5432"
 		}
-		dbUser := os.Getenv("DB_USER")
+		dbUser := strings.TrimSpace(os.Getenv("DB_USER"))
 		if dbUser == "" {
-			dbUser = os.Getenv("POSTGRES_USER")
+			dbUser = strings.TrimSpace(os.Getenv("POSTGRES_USER"))
 		}
 		if dbUser == "" {
 			dbUser = "postgres"
 		}
-		dbPass := os.Getenv("DB_PASSWORD")
+		dbPass := strings.TrimSpace(os.Getenv("DB_PASSWORD"))
 		if dbPass == "" {
-			dbPass = os.Getenv("POSTGRES_PASSWORD")
+			dbPass = strings.TrimSpace(os.Getenv("POSTGRES_PASSWORD"))
 		}
 		if dbPass == "" {
 			dbPass = "123456"
 		}
-		dbName := os.Getenv("DB_NAME")
+		dbName := strings.TrimSpace(os.Getenv("DB_NAME"))
 		if dbName == "" {
-			dbName = os.Getenv("POSTGRES_DB")
+			dbName = strings.TrimSpace(os.Getenv("POSTGRES_DB"))
 		}
 		if dbName == "" {
-			dbName = "fhub_db"
+			dbName = "postgres"
 		}
-		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable&search_path=%s", dbUser, dbPass, dbHost, dbPort, dbName, schema)
+		dbURL = fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable search_path=%s",
+			dbHost, dbUser, dbPass, dbName, dbPort, schema)
 	}
 
 	env := os.Getenv("ENV")

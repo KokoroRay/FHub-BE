@@ -41,13 +41,13 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- 4. Governance.GovernanceAccounts
-INSERT INTO "Governance"."GovernanceAccounts" ("UserId", "GovernanceRole", "IsActive", "CreatedAt", "UpdatedAt")
+INSERT INTO "Governance"."GovernanceAccounts" ("StaffId", "IsActive", "CreatedAt", "UpdatedAt")
 VALUES 
-    (1, 'ADMIN', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (3, 'STUDENT', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (4, 'ALUMNI', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (5, 'COMMUNITYMODERATOR', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (6, 'SCHOOLREPRESENTATIVE', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    (1, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (2, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (3, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (4, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (5, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT DO NOTHING;
 
 -- 5. Interaction.ReputationRules
@@ -72,7 +72,7 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- 7. Governance.SupportTickets
-INSERT INTO "Governance"."SupportTickets" ("SubmitterAccountId", "TicketNumber", "Subject", "Category", "Description", "Priority", "Status", "CreatedAt", "UpdatedAt")
+INSERT INTO "Governance"."SupportTickets" ("SubmitterUserId", "TicketNumber", "Subject", "Category", "Description", "Priority", "Status", "CreatedAt", "UpdatedAt")
 VALUES 
     (2, 'TKT-2026-001', 'Cannot access PRN211 course in Ho Chi Minh campus', 'ACADEMIC', 'Em can duoc cap quyen xem tai lieu mon PRN211 chuyen sang ky he.', 'HIGH', 'OPEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (3, 'TKT-2026-002', 'Duplicate marketplace listing report', 'MARKETPLACE', 'Co 2 bai dang ban sach trung lap voi noi dung gay hieu lam.', 'MEDIUM', 'IN_PROGRESS', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
@@ -81,9 +81,9 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- 8. Governance.AuditLogs
-INSERT INTO "Governance"."AuditLogs" ("ActorAccountId", "ActionType", "EntityType", "EntityId", "OldValues", "NewValues", "IpAddress", "UserAgent", "CreatedAt")
+INSERT INTO "Governance"."AuditLogs" ("GovernanceAccountId", "ActionType", "EntityType", "EntityId", "OldValues", "NewValues", "IpAddress", "UserAgent", "CreatedAt")
 VALUES 
     (1, 'SYSTEM_INITIALIZE', 'Database', 1, NULL, '{"status":"ONLINE"}', '127.0.0.1', 'FHub Admin Console', CURRENT_TIMESTAMP - INTERVAL '2 hours'),
-    (1, 'ROLE_ASSIGNED', 'UserAccount', 4, '{"role":"STUDENT"}', '{"role":"COMMUNITYMODERATOR"}', '127.0.0.1', 'FHub Admin Console', CURRENT_TIMESTAMP - INTERVAL '1 hour'),
+    (1, 'ROLE_ASSIGNED', 'Staff', 4, '{"role":"STUDENT"}', '{"role":"COMMUNITYMODERATOR"}', '127.0.0.1', 'FHub Admin Console', CURRENT_TIMESTAMP - INTERVAL '1 hour'),
     (1, 'TAXONOMY_SYNC', 'CourseNode', 1, NULL, '{"courses":["PRN211","PRN221","PRN231"]}', '127.0.0.1', 'FHub Admin Console', CURRENT_TIMESTAMP - INTERVAL '30 minutes')
 ON CONFLICT DO NOTHING;

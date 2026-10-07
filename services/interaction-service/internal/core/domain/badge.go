@@ -10,7 +10,9 @@ type Badge struct {
 	IconUrl       *string   `json:"icon_url,omitempty" gorm:"type:varchar(1000);column:IconUrl"`
 	CriteriaType  string    `json:"criteria_type" gorm:"type:varchar(50);not null;column:CriteriaType"`
 	CriteriaValue int       `json:"criteria_value" gorm:"not null;column:CriteriaValue"`
-	IsActive      bool      `json:"is_active" gorm:"not null;default:true;column:IsActive"`
-	CreatedAt     time.Time `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
-	UpdatedAt     time.Time `json:"updated_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:UpdatedAt"`
+	IsActive         bool      `json:"is_active" gorm:"not null;default:true;column:IsActive"`
+	CreatedByStaffId *int64    `json:"created_by_staff_id,omitempty" gorm:"column:CreatedByStaffId"`
+	UpdatedByStaffId *int64    `json:"updated_by_staff_id,omitempty" gorm:"column:UpdatedByStaffId"`
+	CreatedAt        time.Time `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
+	UpdatedAt        time.Time `json:"updated_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:UpdatedAt"`
 }

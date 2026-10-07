@@ -4,8 +4,11 @@ using Microsoft.AspNetCore.Mvc;
 using Identity.Application.DTOs.Common;
 using Identity.Application.DTOs.Users;
 using Identity.Application.Features.Commands.AssignUserRole;
+using Identity.Application.Features.Commands.CreateUser;
 using Identity.Application.Features.Commands.RevokeUserRole;
+using Identity.Application.Features.Queries.GetUserById;
 using Identity.Application.Features.Queries.GetUserRoles;
+using Identity.Application.Features.Queries.GetUsersList;
 
 namespace Identity.API.Controllers;
 
@@ -27,6 +30,73 @@ public class UsersController : ControllerBase
     {
         _mediator = mediator;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// 0A. List all registered users with pagination, search, and role filtering.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<UserSummaryDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ApiResponse<PagedResult<UserSummaryDto>>>> GetUsers(
+        [FromQuery] string? search,
+        [FromQuery] string? role,
+        [FromQuery] string? campus,
+        [FromQuery] string? status,
+        [FromQuery] bool? isActive,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetUsersListQuery(search, role, campus, status, isActive, pageNumber, pageSize);
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(ApiResponse<PagedResult<UserSummaryDto>>.Ok(result, $"Retrieved {result.Items.Count} user(s)."));
+    }
+
+    /// <summary>
+    /// 0B. Get user details by ID.
+    /// </summary>
+    [HttpGet("{id:long}")]
+    [ProducesResponseType(typeof(ApiResponse<UserSummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<UserSummaryDto>>> GetUserById(
+        long id,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetUserByIdQuery(id);
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(ApiResponse<UserSummaryDto>.Ok(result, $"Retrieved user {id}."));
+    }
+
+    /// <summary>
+    /// 0C. Create a new user (Admin).
+    /// </summary>
+    /// <param name="request">User creation payload.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpPost]
+    [ProducesResponseType(typeof(ApiResponse<CreateUserResultDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<CreateUserResultDto>>> CreateUser(
+        [FromBody] CreateUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateUserCommand(
+            Email: request.Email,
+            FullName: request.FullName,
+            StudentId: request.StudentId ?? request.StudentCode,
+            Role: request.Role,
+            Campus: request.Campus,
+            Major: request.Major,
+            Password: request.Password
+        );
+        var result = await _mediator.Send(command, cancellationToken);
+        return CreatedAtAction(nameof(GetRoles), new { id = result.UserId }, ApiResponse<CreateUserResultDto>.Created(result, "User created successfully."));
     }
 
     /// <summary>

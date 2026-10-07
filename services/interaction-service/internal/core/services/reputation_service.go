@@ -261,6 +261,22 @@ func (s *reputationService) GetHistory(ctx context.Context, userId int64, limit 
 }
 
 func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
+	if strings.TrimSpace(req.RuleCode) == "" && strings.TrimSpace(req.ActionCode) != "" {
+		req.RuleCode = req.ActionCode
+	}
+	if strings.TrimSpace(req.RuleName) == "" && strings.TrimSpace(req.ActionName) != "" {
+		req.RuleName = req.ActionName
+	}
+	if strings.TrimSpace(req.EventType) == "" && strings.TrimSpace(req.Category) != "" {
+		req.EventType = req.Category
+	}
+	if req.PointsDelta == 0 && req.PointDelta != 0 {
+		req.PointsDelta = req.PointDelta
+	}
+	if req.DailyLimit == nil && req.DailyCap != nil {
+		req.DailyLimit = req.DailyCap
+	}
+
 	if strings.TrimSpace(req.RuleCode) == "" || strings.TrimSpace(req.RuleName) == "" || strings.TrimSpace(req.EventType) == "" {
 		return nil, domain.ErrInvalidInput
 	}
@@ -310,6 +326,19 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 }
 
 func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
+	if strings.TrimSpace(req.RuleName) == "" && strings.TrimSpace(req.ActionName) != "" {
+		req.RuleName = req.ActionName
+	}
+	if strings.TrimSpace(req.EventType) == "" && strings.TrimSpace(req.Category) != "" {
+		req.EventType = req.Category
+	}
+	if req.PointsDelta == 0 && req.PointDelta != 0 {
+		req.PointsDelta = req.PointDelta
+	}
+	if req.DailyLimit == nil && req.DailyCap != nil {
+		req.DailyLimit = req.DailyCap
+	}
+
 	if ruleId <= 0 || strings.TrimSpace(req.RuleName) == "" || strings.TrimSpace(req.EventType) == "" {
 		return nil, domain.ErrInvalidInput
 	}

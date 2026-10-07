@@ -64,7 +64,13 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
 
         if (externalLogin != null)
         {
-            var existingUser = await _userRepository.GetByIdAsync(externalLogin.UserId, cancellationToken);
+            if (!externalLogin.UserId.HasValue)
+            {
+                await RecordAttemptAsync(null, googleUser.Email, false, "EXTERNAL_LOGIN_NOT_USER", request, cancellationToken);
+                throw new UnauthorizedException("Google login is not associated with a user account.");
+            }
+
+            var existingUser = await _userRepository.GetByIdAsync(externalLogin.UserId.Value, cancellationToken);
             if (existingUser == null || existingUser.DeletedAt != null)
             {
                 await RecordAttemptAsync(null, googleUser.Email, false, "LINKED_USER_NOT_FOUND", request, cancellationToken);

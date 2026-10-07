@@ -8,6 +8,8 @@ public class Answer
     public string Body { get; set; } = string.Empty;
     public bool IsAnonymous { get; set; } = false;
     public bool IsModeratorVerified { get; set; } = false;
+    public long? VerifiedByStaffId { get; set; }
+    public DateTime? VerifiedAt { get; set; }
     public string Status { get; set; } = "PUBLISHED";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

@@ -51,7 +51,8 @@ public sealed class ArticleRepository(ContentDbContext db) : IArticleRepository
             .Skip((request.PageNumber - 1) * request.PageSize).Take(request.PageSize)
             .Select(a => new ArticleListItem(a.ArticleId, a.AuthorUserId, a.Title, a.Summary, a.CoverImageUrl,
                 a.Status, a.PublishedAt, a.CreatedAt, a.Version,
-                a.ContentTags.OrderBy(t => t.SemanticTagId).Select(t => t.SemanticTagId).ToArray()))
+                a.ContentTags.OrderBy(t => t.SemanticTagId).Select(t => t.SemanticTagId).ToArray(),
+                a.AuthorStaffId, a.ArticleType))
             .ToListAsync(ct);
         return new(items, total, request.PageNumber, request.PageSize);
     }
