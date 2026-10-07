@@ -3,13 +3,14 @@ namespace Content.Application.DTOs.Articles;
 public sealed record ArticleRequest(string Title, string Content, string? Summary = null,
     string? CoverImageUrl = null, string Status = "DRAFT", long[]? SemanticTagIds = null);
 
-public sealed record ArticleDto(long ArticleId, long AuthorUserId, string Title, string? Summary,
+public sealed record ArticleDto(long ArticleId, long? AuthorUserId, string Title, string? Summary,
     string Content, string? CoverImageUrl, string Status, bool AreCommentsLocked,
-    DateTime? PublishedAt, DateTime CreatedAt, DateTime UpdatedAt, uint Version, long[] SemanticTagIds);
+    DateTime? PublishedAt, DateTime CreatedAt, DateTime UpdatedAt, uint Version, long[] SemanticTagIds,
+    long? AuthorStaffId = null, string ArticleType = "ARTICLE");
 
-public sealed record ArticleListItem(long ArticleId, long AuthorUserId, string Title, string? Summary,
+public sealed record ArticleListItem(long ArticleId, long? AuthorUserId, string Title, string? Summary,
     string? CoverImageUrl, string Status, DateTime? PublishedAt, DateTime CreatedAt, uint Version,
-    long[] SemanticTagIds);
+    long[] SemanticTagIds, long? AuthorStaffId = null, string ArticleType = "ARTICLE");
 
 public sealed record ArticlePage(IReadOnlyList<ArticleListItem> Items, int TotalCount, int PageNumber, int PageSize);
 

@@ -28,12 +28,15 @@ public class User
     public DateTime? DeletedAt { get; set; }
 
     public virtual ICollection<ExternalLogin> ExternalLogins { get; set; } = new List<ExternalLogin>();
-    public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
-    public virtual ICollection<UserDevice> UserDevices { get; set; } = new List<UserDevice>();
-    public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
+    public virtual ICollection<AccountDevice> AccountDevices { get; set; } = new List<AccountDevice>();
+    public virtual ICollection<AccountSession> AccountSessions { get; set; } = new List<AccountSession>();
     public virtual ICollection<AuthToken> AuthTokens { get; set; } = new List<AuthToken>();
     public virtual ICollection<LoginAttempt> LoginAttempts { get; set; } = new List<LoginAttempt>();
     public virtual ICollection<AccountStatusHistory> AccountStatusHistories { get; set; } = new List<AccountStatusHistory>();
+
+    // Backward compatibility aliases
+    public virtual ICollection<AccountDevice> UserDevices => AccountDevices;
+    public virtual ICollection<AccountSession> UserSessions => AccountSessions;
 
     public bool IsLockedOut() => LockedUntil.HasValue && LockedUntil.Value > DateTime.UtcNow;
 

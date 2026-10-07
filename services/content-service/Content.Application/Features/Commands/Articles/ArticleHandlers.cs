@@ -96,5 +96,6 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
     private static ArticleException Missing() => new("NOT_FOUND", "Article not found.");
     private static ArticleDto Map(Article a) => new(a.ArticleId, a.AuthorUserId, a.Title, a.Summary,
         a.Content, a.CoverImageUrl, a.Status, a.AreCommentsLocked, a.PublishedAt, a.CreatedAt,
-        a.UpdatedAt, a.Version, a.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
+        a.UpdatedAt, a.Version, a.ContentTags.Select(t => t.SemanticTagId).Order().ToArray(),
+        a.AuthorStaffId, a.ArticleType);
 }

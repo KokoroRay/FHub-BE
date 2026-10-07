@@ -39,8 +39,9 @@ public record UserDeviceDto
 public record UserSessionDto
 {
     public long SessionId { get; init; }
-    public long UserId { get; init; }
-    public long DeviceId { get; init; }
+    public long? UserId { get; init; }
+    public long? StaffId { get; init; }
+    public long? DeviceId { get; init; }
     public string? IpAddress { get; init; }
     public string? UserAgent { get; init; }
     public DateTime CreatedAt { get; init; }

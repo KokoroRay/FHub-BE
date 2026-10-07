@@ -15,9 +15,9 @@ public sealed class GovernanceMappingProfile : Profile
         // GovernanceAccount -> GovernanceAccountDetailDto
         CreateMap<GovernanceAccount, GovernanceAccountDetailDto>()
             .ForMember(d => d.ActionHistory,
-                o => o.MapFrom(s => s.TargetedGovernanceActions))
+                o => o.MapFrom(s => s.PerformedGovernanceActions))
             .ForMember(d => d.VerificationRequests,
-                o => o.MapFrom(s => s.SubmittedVerificationRequests));
+                o => o.MapFrom(s => s.ReviewedVerificationRequests));
 
         // GovernanceAction -> GovernanceActionSummaryDto
         CreateMap<GovernanceAction, GovernanceActionSummaryDto>();

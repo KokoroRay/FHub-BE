@@ -10,6 +10,6 @@ type ConversationParticipant struct {
 	LeftAt                    *time.Time            `json:"left_at,omitempty" gorm:"type:timestamp;column:LeftAt"`
 	LastReadAt                *time.Time            `json:"last_read_at,omitempty" gorm:"type:timestamp;column:LastReadAt"`
 	IsMuted                   bool                  `json:"is_muted" gorm:"not null;default:false;column:IsMuted"`
-	CommunicationAccount      *CommunicationAccount `json:"communication_account,omitempty" gorm:"foreignKey:CommunicationAccountId;references:CommunicationAccountId"`
-	Conversation              *Conversation         `json:"conversation,omitempty" gorm:"foreignKey:ConversationId;references:ConversationId"`
+	CommunicationAccount      *CommunicationAccount `json:"communication_account,omitempty" gorm:"foreignKey:CommunicationAccountId;references:CommunicationAccountId;belongsTo"`
+	Conversation              *Conversation         `json:"conversation,omitempty" gorm:"foreignKey:ConversationId;references:ConversationId;belongsTo"`
 }

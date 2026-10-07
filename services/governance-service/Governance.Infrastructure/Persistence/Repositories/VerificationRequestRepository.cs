@@ -26,7 +26,7 @@ public sealed class VerificationRequestRepository : IVerificationRequestReposito
         CancellationToken cancellationToken = default)
         => await _context.ManualVerificationRequests
             .FirstOrDefaultAsync(r =>
-                r.RequesterAccountId == requesterAccountId
+                r.RequesterUserId == requesterAccountId
                 && r.Status == "PENDING", cancellationToken);
 
     public async Task AddAsync(ManualVerificationRequest request, CancellationToken cancellationToken = default)

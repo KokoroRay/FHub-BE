@@ -13,6 +13,6 @@ type Message struct {
 	SentAt          time.Time             `json:"sent_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:SentAt"`
 	EditedAt        *time.Time            `json:"edited_at,omitempty" gorm:"type:timestamp;column:EditedAt"`
 	DeletedAt       *time.Time            `json:"deleted_at,omitempty" gorm:"type:timestamp;column:DeletedAt"`
-	Conversation    *Conversation         `json:"conversation,omitempty" gorm:"foreignKey:ConversationId;references:ConversationId"`
-	SenderAccount   *CommunicationAccount `json:"sender_account,omitempty" gorm:"foreignKey:SenderAccountId;references:CommunicationAccountId"`
+	Conversation    *Conversation         `json:"conversation,omitempty" gorm:"foreignKey:ConversationId;references:ConversationId;belongsTo"`
+	SenderAccount   *CommunicationAccount `json:"sender_account,omitempty" gorm:"foreignKey:SenderAccountId;references:CommunicationAccountId;belongsTo"`
 }

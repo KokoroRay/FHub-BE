@@ -3,10 +3,11 @@ using System.Collections.Generic;
 
 namespace Identity.Domain.Entities;
 
-public class UserDevice
+public class AccountDevice
 {
     public long DeviceId { get; set; }
-    public long UserId { get; set; }
+    public long? UserId { get; set; }
+    public long? StaffId { get; set; }
     public string DeviceFingerprint { get; set; } = string.Empty;
     public string? DeviceName { get; set; }
     public string? DeviceType { get; set; }
@@ -18,7 +19,8 @@ public class UserDevice
     public DateTime? RevokedAt { get; set; }
 
     public virtual User? User { get; set; }
-    public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
+    public virtual Staff? Staff { get; set; }
+    public virtual ICollection<AccountSession> AccountSessions { get; set; } = new List<AccountSession>();
 
     public void Touch(string? deviceName = null, string? deviceType = null, string? os = null, string? browser = null)
     {

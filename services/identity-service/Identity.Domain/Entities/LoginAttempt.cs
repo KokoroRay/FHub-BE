@@ -6,6 +6,7 @@ public class LoginAttempt
 {
     public long LoginAttemptId { get; set; }
     public long? UserId { get; set; }
+    public long? StaffId { get; set; }
     public string AttemptedIdentifier { get; set; } = string.Empty;
     public string LoginMethod { get; set; } = string.Empty;
     public string? IpAddress { get; set; }
@@ -16,4 +17,5 @@ public class LoginAttempt
     public DateTime AttemptedAt { get; set; } = DateTime.UtcNow;
 
     public virtual User? User { get; set; }
+    public virtual Staff? Staff { get; set; }
 }

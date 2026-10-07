@@ -2,6 +2,7 @@ using MediatR;
 using Identity.Application.DTOs.Common;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
+using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ProcessLogoutSession;
@@ -55,7 +56,7 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
         }
 
         // Single session logout
-        Identity.Domain.Entities.UserSession? session = null;
+        AccountSession? session = null;
 
         if (request.SessionId.HasValue && request.SessionId.Value > 0)
         {

@@ -11,5 +11,5 @@ type Conversation struct {
 	CreatedAt          time.Time             `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	UpdatedAt          time.Time             `json:"updated_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:UpdatedAt"`
 	LastMessageAt      *time.Time            `json:"last_message_at,omitempty" gorm:"type:timestamp;column:LastMessageAt"`
-	CreatedByAccount   *CommunicationAccount `json:"created_by_account,omitempty" gorm:"foreignKey:CreatedByAccountId;references:CommunicationAccountId"`
+	CreatedByAccount   *CommunicationAccount `json:"created_by_account,omitempty" gorm:"foreignKey:CreatedByAccountId;references:CommunicationAccountId;belongsTo"`
 }

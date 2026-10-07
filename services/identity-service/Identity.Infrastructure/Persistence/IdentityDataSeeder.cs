@@ -114,14 +114,30 @@ public sealed class IdentityDataSeeder
                 await _context.SaveChangesAsync();
 
                 var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == item.RoleCode);
-                if (role != null)
+                if (role != null && item.RoleCode != RoleConstants.Student)
                 {
-                    await _context.UserRoles.AddAsync(new UserRole
+                    var staffExists = await _context.Staff.AnyAsync(s => s.NormalizedEmail == normalized);
+                    if (!staffExists)
                     {
-                        UserId = user.UserId,
-                        RoleId = role.RoleId,
-                        AssignedAt = DateTime.UtcNow
-                    });
+                        await _context.Staff.AddAsync(new Staff
+                        {
+                            RoleId = role.RoleId,
+                            Email = item.Email,
+                            NormalizedEmail = normalized,
+                            PasswordHash = user.PasswordHash,
+                            StaffCode = item.StudentCode ?? $"STF{user.UserId:D3}",
+                            EmailVerifiedAt = DateTime.UtcNow,
+                            VerificationStatus = "VERIFIED",
+                            VerificationMethod = "SYSTEM_SEED",
+                            VerifiedAt = DateTime.UtcNow,
+                            TwoFactorEnabled = item.TwoFactorEnabled,
+                            TwoFactorMethod = item.TwoFactorMethod,
+                            TwoFactorSecretEncrypted = item.TwoFactorSecret,
+                            AccountStatus = AccountStatusConstants.Active,
+                            CreatedAt = DateTime.UtcNow,
+                            UpdatedAt = DateTime.UtcNow
+                        });
+                    }
                 }
             }
         }

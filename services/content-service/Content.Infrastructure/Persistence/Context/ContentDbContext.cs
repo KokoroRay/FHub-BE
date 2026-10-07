@@ -52,10 +52,13 @@ public class ContentDbContext : DbContext
             entity.HasKey(e => e.ArticleId);
             entity.Property(e => e.Version).IsRowVersion();
 
+            entity.Property(e => e.AuthorUserId);
+            entity.Property(e => e.AuthorStaffId);
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Summary).HasMaxLength(1000);
             entity.Property(e => e.Content).IsRequired();
             entity.Property(e => e.CoverImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.ArticleType).HasMaxLength(30).HasDefaultValue("ARTICLE").IsRequired();
             entity.Property(e => e.AreCommentsLocked).HasDefaultValue(false);
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("DRAFT").IsRequired();
             entity.Property(e => e.PublishedAt).HasColumnType("timestamp without time zone");
@@ -217,6 +220,8 @@ public class ContentDbContext : DbContext
             entity.Property(e => e.Body).IsRequired();
             entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
             entity.Property(e => e.IsModeratorVerified).HasDefaultValue(false);
+            entity.Property(e => e.VerifiedByStaffId);
+            entity.Property(e => e.VerifiedAt).HasColumnType("timestamp without time zone");
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("PUBLISHED").IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");

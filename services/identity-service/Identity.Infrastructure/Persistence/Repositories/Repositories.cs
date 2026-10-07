@@ -35,13 +35,19 @@ public sealed class UserRepository : IUserRepository
 
     public async Task<List<string>> GetRolesByUserIdAsync(long userId, CancellationToken cancellationToken = default)
     {
-        return await _context.UserRoles
-            .Where(ur => ur.UserId == userId && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow))
-            .Join(_context.Roles.Where(r => r.IsActive),
-                ur => ur.RoleId,
-                r => r.RoleId,
-                (ur, r) => r.RoleCode)
-            .ToListAsync(cancellationToken);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+        if (user != null)
+        {
+            var staffRole = await _context.Staff
+                .Where(s => (s.NormalizedEmail == user.NormalizedEmail || s.StaffId == userId) && s.DeletedAt == null)
+                .Join(_context.Roles.Where(r => r.IsActive), s => s.RoleId, r => r.RoleId, (s, r) => r.RoleCode)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (!string.IsNullOrEmpty(staffRole))
+                return new List<string> { staffRole };
+        }
+
+        return new List<string> { Identity.Domain.Constants.RoleConstants.Student };
     }
 
     public async Task AddAsync(User user, CancellationToken cancellationToken = default)
@@ -54,36 +60,50 @@ public sealed class UserRepository : IUserRepository
         var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == roleCode, cancellationToken);
         if (role == null) return;
 
-        var existing = await _context.UserRoles
-            .FirstOrDefaultAsync(ur => ur.UserId == userId && ur.RoleId == role.RoleId, cancellationToken);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+        if (user == null) return;
 
-        if (existing == null)
+        var staff = await _context.Staff.FirstOrDefaultAsync(s => s.NormalizedEmail == user.NormalizedEmail || s.StaffId == userId, cancellationToken);
+        if (staff != null)
         {
-            await _context.UserRoles.AddAsync(new UserRole
-            {
-                UserId = userId,
-                RoleId = role.RoleId,
-                AssignedAt = DateTime.UtcNow
-            }, cancellationToken);
+            staff.RoleId = role.RoleId;
+            staff.UpdatedAt = DateTime.UtcNow;
         }
-        else if (existing.RevokedAt != null)
+        else
         {
-            existing.RevokedAt = null;
-            existing.AssignedAt = DateTime.UtcNow;
+            await _context.Staff.AddAsync(new Staff
+            {
+                RoleId = role.RoleId,
+                Email = user.Email,
+                NormalizedEmail = user.NormalizedEmail,
+                PasswordHash = user.PasswordHash,
+                StaffCode = user.StudentCode ?? $"STF{userId:D3}",
+                AccountStatus = "ACTIVE",
+                EmailVerifiedAt = user.EmailVerifiedAt,
+                VerificationStatus = user.VerificationStatus,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            }, cancellationToken);
         }
     }
 
     public async Task RevokeRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == roleCode, cancellationToken);
-        if (role == null) return;
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+        if (user == null) return;
 
-        var existing = await _context.UserRoles
-            .FirstOrDefaultAsync(ur => ur.UserId == userId && ur.RoleId == role.RoleId && ur.RevokedAt == null, cancellationToken);
-
-        if (existing != null)
+        var staff = await _context.Staff.FirstOrDefaultAsync(s => s.NormalizedEmail == user.NormalizedEmail || s.StaffId == userId, cancellationToken);
+        if (staff != null)
         {
-            existing.RevokedAt = DateTime.UtcNow;
+            var studentRole = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == Identity.Domain.Constants.RoleConstants.Student, cancellationToken);
+            if (studentRole != null)
+            {
+                staff.RoleId = studentRole.RoleId;
+            }
+            else
+            {
+                staff.DeletedAt = DateTime.UtcNow;
+            }
         }
     }
 
@@ -92,27 +112,19 @@ public sealed class UserRepository : IUserRepository
         var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == Identity.Domain.Constants.RoleConstants.Admin, cancellationToken);
         if (adminRole == null) return 0;
 
-        return await _context.UserRoles
-            .CountAsync(ur => ur.RoleId == adminRole.RoleId && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow), cancellationToken);
+        return await _context.Staff
+            .CountAsync(s => s.RoleId == adminRole.RoleId && s.DeletedAt == null && s.AccountStatus == "ACTIVE", cancellationToken);
     }
 
     public async Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
         try
         {
-            var govRole = roleCode.ToUpperInvariant() switch
-            {
-                "ADMIN" => "ADMIN",
-                "COMMUNITYMODERATOR" or "MODERATOR" => "COMMUNITYMODERATOR",
-                "STAFF" => "STAFF",
-                _ => "USER"
-            };
-
             await _context.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO ""Governance"".""GovernanceAccounts"" (""UserId"", ""GovernanceRole"", ""IsActive"", ""CreatedAt"", ""UpdatedAt"")
-                  VALUES ({0}, {1}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                  ON CONFLICT (""UserId"") DO NOTHING;",
-                new object[] { userId, govRole },
+                @"INSERT INTO ""Governance"".""GovernanceAccounts"" (""StaffId"", ""IsActive"", ""CreatedAt"", ""UpdatedAt"")
+                  VALUES ({0}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                  ON CONFLICT (""StaffId"") DO NOTHING;",
+                new object[] { userId },
                 cancellationToken);
         }
         catch
@@ -180,9 +192,9 @@ public sealed class UserRepository : IUserRepository
         if (!string.IsNullOrWhiteSpace(role) && !role.Equals("ALL", StringComparison.OrdinalIgnoreCase))
         {
             var normalizedRole = role.Trim().ToUpperInvariant();
-            query = query.Where(u => _context.UserRoles
-                .Any(ur => ur.UserId == u.UserId && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow) &&
-                           _context.Roles.Any(r => r.RoleId == ur.RoleId && r.IsActive && r.RoleCode.ToUpper() == normalizedRole)));
+            query = query.Where(u => _context.Staff
+                .Any(s => (s.NormalizedEmail == u.NormalizedEmail || s.StaffId == u.UserId) && s.DeletedAt == null &&
+                          _context.Roles.Any(r => r.RoleId == s.RoleId && r.IsActive && r.RoleCode.ToUpper() == normalizedRole)));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -193,20 +205,21 @@ public sealed class UserRepository : IUserRepository
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        var userIds = users.Select(u => u.UserId).ToList();
+        var userEmails = users.Select(u => u.NormalizedEmail).ToList();
 
-        var rolesMap = await _context.UserRoles
-            .Where(ur => userIds.Contains(ur.UserId) && ur.RevokedAt == null && (ur.ExpiresAt == null || ur.ExpiresAt > DateTime.UtcNow))
+        var rolesMap = await _context.Staff
+            .Where(s => userEmails.Contains(s.NormalizedEmail) && s.DeletedAt == null)
             .Join(_context.Roles.Where(r => r.IsActive),
-                ur => ur.RoleId,
+                s => s.RoleId,
                 r => r.RoleId,
-                (ur, r) => new { ur.UserId, r.RoleCode })
+                (s, r) => new { s.NormalizedEmail, r.RoleCode })
             .ToListAsync(cancellationToken);
 
         // Optional profile enrichment from Profile schema if present
         var profileMap = new Dictionary<long, (string FullName, string? AvatarUrl)>();
         try
         {
+            var userIds = users.Select(u => u.UserId).ToList();
             var userIdsStr = string.Join(",", userIds);
             if (!string.IsNullOrEmpty(userIdsStr))
             {
@@ -234,7 +247,7 @@ public sealed class UserRepository : IUserRepository
 
         var items = users.Select(u =>
         {
-            var userRoles = rolesMap.Where(r => r.UserId == u.UserId).Select(r => r.RoleCode).ToList();
+            var userRoles = rolesMap.Where(r => r.NormalizedEmail == u.NormalizedEmail).Select(r => r.RoleCode).ToList();
             var primaryRole = userRoles.FirstOrDefault() ?? "Student";
 
             var campusCode = "HL";
