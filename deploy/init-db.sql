@@ -24,6 +24,7 @@ CREATE TABLE "Identity"."Users" (
     "FailedLoginCount" INT NOT NULL DEFAULT 0,
     "LockedUntil" TIMESTAMP NULL,
     "AccountStatus" VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    "UserType" VARCHAR(30) NOT NULL DEFAULT 'STUDENT',
     "TokenVersion" INT NOT NULL DEFAULT 0,
     "PasswordChangedAt" TIMESTAMP NULL,
     "LastLoginAt" TIMESTAMP NULL,

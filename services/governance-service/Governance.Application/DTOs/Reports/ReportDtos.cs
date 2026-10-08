@@ -21,3 +21,10 @@ public sealed record ReportPage(
     int PageNumber,
     int PageSize
 );
+
+public sealed record ProcessReportRequest(
+    string Status, // RESOLVED | DISMISSED | ACTION_TAKEN
+    string? ResolutionNote = null,
+    string? ActionType = null, // WARN | HIDE_CONTENT | LOCK_DISCUSSION | PIN_CONTENT
+    string? ActionReason = null
+);

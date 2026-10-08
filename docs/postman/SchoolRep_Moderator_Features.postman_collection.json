@@ -112,6 +112,164 @@
             ],
             "url": { "raw": "{{govBaseUrl}}/api/governance/reports/{{reportId}}", "host": ["{{govBaseUrl}}"], "path": ["api","governance","reports","{{reportId}}"] }
           }
+        },
+        {
+          "name": "8. Process Content Report (Moderator)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolutionNote\": \"Processed by Community Moderator. Violation confirmed.\",\n  \"actionType\": \"HIDE_CONTENT\",\n  \"actionReason\": \"Spam/Harassment\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/reports/{{reportId}}/process", "host": ["{{govBaseUrl}}"], "path": ["api","governance","reports","{{reportId}}","process"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Governance Service (Community Moderation)",
+      "item": [
+        {
+          "name": "9. View Community Content List (Moderator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" }
+            ],
+            "url": {
+              "raw": "{{govBaseUrl}}/api/governance/moderation/content?contentType=QUESTION&pageNumber=1&pageSize=10",
+              "host": ["{{govBaseUrl}}"],
+              "path": ["api","governance","moderation","content"],
+              "query": [
+                { "key": "contentType", "value": "QUESTION" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10. View Community Content Detail (Moderator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" }
+            ],
+            "url": {
+              "raw": "{{govBaseUrl}}/api/governance/moderation/content/QUESTION/{{discussionId}}",
+              "host": ["{{govBaseUrl}}"],
+              "path": ["api","governance","moderation","content","QUESTION","{{discussionId}}"]
+            }
+          }
+        },
+        {
+          "name": "11. Lock Discussion (Moderator)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Discussion has become hostile, locking for moderation review.\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/discussions/{{discussionId}}/lock", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","discussions","{{discussionId}}","lock"] }
+          }
+        },
+        {
+          "name": "12. Unlock Discussion (Moderator)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Discussion re-opened following resolution.\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/discussions/{{discussionId}}/unlock", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","discussions","{{discussionId}}","unlock"] }
+          }
+        },
+        {
+          "name": "13. Hide Content (Moderator)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Inappropriate content reported by multiple students.\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/content/QUESTION/{{discussionId}}/hide", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","content","QUESTION","{{discussionId}}","hide"] }
+          }
+        },
+        {
+          "name": "14. Unhide Content (Moderator)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Reviewed and cleared of violations.\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/content/QUESTION/{{discussionId}}/unhide", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","content","QUESTION","{{discussionId}}","unhide"] }
+          }
+        },
+        {
+          "name": "15. Pin Content to Node (Moderator)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Important pinned announcement for course node.\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/nodes/1/pin/{{discussionId}}", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","nodes","1","pin","{{discussionId}}"] }
+          }
+        },
+        {
+          "name": "16. Unpin Content from Node (Moderator)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"No longer needs to be featured at the top.\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/nodes/1/unpin/{{discussionId}}", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","nodes","1","unpin","{{discussionId}}"] }
+          }
+        },
+        {
+          "name": "17. Issue Warning to User (Moderator)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{moderatorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"warningType\": \"ACADEMIC_MISCONDUCT\",\n  \"warningMessage\": \"Please refrain from sharing copyrighted assignment solutions.\",\n  \"relatedEntityId\": {{discussionId}},\n  \"relatedEntityType\": \"QUESTION\"\n}"
+            },
+            "url": { "raw": "{{govBaseUrl}}/api/governance/moderation/users/{{targetUserId}}/warn", "host": ["{{govBaseUrl}}"], "path": ["api","governance","moderation","users","{{targetUserId}}","warn"] }
+          }
         }
       ]
     }
@@ -125,6 +283,8 @@
     { "key": "articleId", "value": "1" },
     { "key": "articleEtag", "value": "123" },
     { "key": "broadcastId", "value": "1" },
-    { "key": "reportId", "value": "1" }
+    { "key": "reportId", "value": "1" },
+    { "key": "discussionId", "value": "1" },
+    { "key": "targetUserId", "value": "2" }
   ]
 }

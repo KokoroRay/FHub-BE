@@ -4,33 +4,6 @@ services:
   # ============================================================================
   # INFRASTRUCTURE SERVICES
   # ============================================================================
-  postgres:
-    image: postgres:16-alpine
-    container_name: fhub-postgres
-    profiles:
-      - local
-      - dev
-    restart: always
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
-      POSTGRES_DB: ${POSTGRES_DB:-fhub_db}
-    ports:
-      - "${DB_PORT:-5432}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-fhub_db}"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 512M
-
   redis:
     image: redis:7-alpine
     container_name: fhub-redis
@@ -62,8 +35,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Identity
-      - DB_HOST=${DB_HOST:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Identity
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-123456}
@@ -72,9 +45,6 @@ services:
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -95,8 +65,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Profile
-      - DB_HOST=${DB_HOST:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Profile
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-123456}
@@ -105,9 +75,6 @@ services:
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -128,8 +95,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Taxonomy
-      - DB_HOST=${DB_HOST:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Taxonomy
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-123456}
@@ -141,9 +108,6 @@ services:
       - Jwt__Issuer=${JWT_ISSUER:-FHub.IdentityService}
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -164,8 +128,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Content
-      - DB_HOST=${DB_HOST:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Content
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-123456}
@@ -177,9 +141,6 @@ services:
       - Jwt__Issuer=${JWT_ISSUER:-FHub.IdentityService}
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -200,8 +161,8 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
-      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Governance
-      - DB_HOST=${DB_HOST:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-fhub_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Governance
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-123456}
@@ -213,9 +174,6 @@ services:
       - Jwt__Issuer=${JWT_ISSUER:-FHub.IdentityService}
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -239,16 +197,13 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - PORT=8080
-      - DB_HOST=${DB_HOST:-postgres}
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - DB_USER=${POSTGRES_USER:-postgres}
       - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=Interaction
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -269,16 +224,13 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - PORT=8080
-      - DB_HOST=${DB_HOST:-postgres}
+      - DB_HOST=${DB_HOST:-host.docker.internal}
       - DB_PORT=${DB_PORT:-5432}
       - DB_USER=${POSTGRES_USER:-postgres}
       - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-fhub_db}
       - DB_SCHEMA=Communication
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
       redis:
         condition: service_healthy
         required: false
@@ -287,6 +239,3 @@ services:
         limits:
           cpus: '0.5'
           memory: 256M
-
-volumes:
-  postgres_data:
