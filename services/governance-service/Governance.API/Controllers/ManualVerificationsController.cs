@@ -69,7 +69,7 @@ public sealed class ManualVerificationsController : ControllerBase
 
     /// <summary>Admin duyệt hoặc từ chối yêu cầu. Chỉ xử lý yêu cầu PENDING.</summary>
     [HttpPut("{id:long}/process")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,CommunityModerator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]

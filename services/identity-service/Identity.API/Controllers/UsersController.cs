@@ -21,7 +21,7 @@ namespace Identity.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Route("api/identity/users")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,CommunityModerator")]
 [Produces("application/json")]
 public class UsersController : ControllerBase
 {
@@ -79,6 +79,7 @@ public class UsersController : ControllerBase
     /// <param name="request">User creation payload.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<CreateUserResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -109,6 +110,7 @@ public class UsersController : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost("{id:long}/roles")]
     [HttpPost("{id:long}/roles/assign")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -131,6 +133,7 @@ public class UsersController : ControllerBase
     /// <param name="roleCode">Role code to revoke (e.g. CommunityModerator).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpDelete("{id:long}/roles/{roleCode}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -154,6 +157,7 @@ public class UsersController : ControllerBase
     /// <param name="request">Role revocation payload.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost("{id:long}/roles/revoke")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -192,6 +196,7 @@ public class UsersController : ControllerBase
     /// Khi đổi thành SUSPENDED/DELETED, hệ thống tự động thu hồi mọi phiên đăng nhập (sessions) đang active.
     /// </summary>
     [HttpPatch("{id:long}/status")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -225,6 +230,7 @@ public class UsersController : ControllerBase
     /// Đổi trạng thái thành DELETED, lưu ngày xóa, và thu hồi toàn bộ session đang active.
     /// </summary>
     [HttpDelete("{id:long}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]

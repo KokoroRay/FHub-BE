@@ -27,9 +27,10 @@ public class CoursesController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy danh sách môn học có phân trang (Public hoặc tuỳ Auth rules, tạm thời cho mọi user đọc).
+    /// Lấy danh sách môn học có phân trang.
     /// </summary>
     [HttpGet]
+    [Authorize(Roles = "Admin,CommunityModerator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CourseDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<CourseDto>>>> GetCourses(
         [FromQuery] string? search,
@@ -47,6 +48,7 @@ public class CoursesController : ControllerBase
     /// Lấy thông tin chi tiết một môn học theo ID.
     /// </summary>
     [HttpGet("{id:long}")]
+    [Authorize(Roles = "Admin,CommunityModerator")]
     [ProducesResponseType(typeof(ApiResponse<CourseDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<CourseDetailDto>>> GetCourseById(
