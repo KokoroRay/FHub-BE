@@ -1,9 +1,12 @@
+using System;
+using System.Collections.Generic;
+
 namespace Governance.Application.DTOs.Reports;
 
 public sealed record ContentReportDto(
     long ContentReportId,
-    long ReporterAccountId,
-    long? ReviewerAccountId,
+    long ReporterUserId,
+    long? ReviewerGovernanceAccountId,
     string TargetType,
     long TargetId,
     string ReasonCode,
@@ -13,7 +16,55 @@ public sealed record ContentReportDto(
     string? ResolutionNote,
     DateTime SubmittedAt,
     DateTime? ReviewedAt
+)
+{
+    // Alias getters for backward compatibility
+    public long ReporterAccountId => ReporterUserId;
+    public long? ReviewerAccountId => ReviewerGovernanceAccountId;
+}
+
+public sealed record ReportedContentPreviewDto(
+    string TargetType,
+    long TargetId,
+    long AuthorUserId,
+    string? Title,
+    string? Body,
+    string? Status,
+    bool IsDeleted,
+    bool? AreCommentsLocked,
+    DateTime CreatedAt
 );
+
+public sealed record ReportGovernanceActionDto(
+    long GovernanceActionId,
+    string ActionType,
+    string Reason,
+    long PerformedByGovernanceAccountId,
+    DateTime StartsAt,
+    DateTime? ExpiresAt,
+    DateTime CreatedAt
+);
+
+public sealed record ContentReportDetailDto(
+    long ContentReportId,
+    long ReporterUserId,
+    long? ReviewerGovernanceAccountId,
+    string TargetType,
+    long TargetId,
+    string ReasonCode,
+    string? Description,
+    string? EvidenceUrl,
+    string Status,
+    string? ResolutionNote,
+    DateTime SubmittedAt,
+    DateTime? ReviewedAt,
+    ReportedContentPreviewDto? ReportedContent,
+    IReadOnlyList<ReportGovernanceActionDto> Actions
+)
+{
+    public long ReporterAccountId => ReporterUserId;
+    public long? ReviewerAccountId => ReviewerGovernanceAccountId;
+}
 
 public sealed record ReportPage(
     ContentReportDto[] Items,
@@ -23,8 +74,9 @@ public sealed record ReportPage(
 );
 
 public sealed record ProcessReportRequest(
-    string Status, // RESOLVED | DISMISSED | ACTION_TAKEN
-    string? ResolutionNote = null,
-    string? ActionType = null, // WARN | HIDE_CONTENT | LOCK_DISCUSSION | PIN_CONTENT
-    string? ActionReason = null
+    string Status, // ACCEPTED | RESOLVED | REJECTED | ESCALATED
+    string ResolutionNote,
+    string? ActionType = null, // HIDE_CONTENT | UNHIDE_CONTENT | LOCK_DISCUSSION | UNLOCK_DISCUSSION | WARN | ESCALATE | NONE
+    string? ActionReason = null,
+    DateTime? ActionExpiresAt = null
 );

@@ -1,3 +1,4 @@
+using Governance.Application.DTOs.Common;
 using Governance.Application.DTOs.Reports;
 using Governance.Application.Interfaces;
 using Governance.Domain.Entities;
@@ -7,20 +8,19 @@ using MediatR;
 namespace Governance.Application.Features.Queries.Reports;
 
 public sealed class ReportHandlers(IContentReportRepository repository) :
-    IRequestHandler<GetReportQuery, ContentReportDto>,
-    IRequestHandler<GetReportsQuery, ReportPage>
+    IRequestHandler<GetReportQuery, ContentReportDetailDto>,
+    IRequestHandler<GetReportsQuery, PagedResult<ContentReportDto>>
 {
-    public async Task<ContentReportDto> Handle(GetReportQuery request, CancellationToken ct)
+    public async Task<ContentReportDetailDto> Handle(GetReportQuery request, CancellationToken ct)
     {
-        var report = await repository.FindAsync(request.ReportId, ct);
-        if (report is null) throw new NotFoundException(nameof(ContentReport), request.ReportId);
-        return Map(report);
+        var detail = await repository.GetDetailByIdAsync(request.ReportId, ct);
+        if (detail is null)
+        {
+            throw new NotFoundException(nameof(ContentReport), request.ReportId);
+        }
+        return detail;
     }
 
-    public Task<ReportPage> Handle(GetReportsQuery request, CancellationToken ct) => repository.ListAsync(request, ct);
-
-    private static ContentReportDto Map(ContentReport r) => new(
-        r.ContentReportId, r.ReporterAccountId, r.ReviewerAccountId, r.TargetType,
-        r.TargetId, r.ReasonCode, r.Description, r.EvidenceUrl, r.Status, r.ResolutionNote,
-        r.SubmittedAt, r.ReviewedAt);
+    public Task<PagedResult<ContentReportDto>> Handle(GetReportsQuery request, CancellationToken ct)
+        => repository.ListAsync(request, ct);
 }
