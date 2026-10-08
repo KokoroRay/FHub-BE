@@ -1,3 +1,4 @@
+using Identity.Application.DTOs.Users;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Interfaces;
@@ -14,7 +15,7 @@ public interface IUserRepository
     Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default);
     Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default);
     Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default);
-    Task<(List<DTOs.Users.UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
+    Task<(List<UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
         string? search,
         string? role,
         string? campus,
@@ -23,6 +24,43 @@ public interface IUserRepository
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Gets a single user with enriched profile data for the Admin detail view.</summary>
+    Task<UserDetailDto?> GetUserDetailAsync(long userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates the AccountStatus of a User, writes an AccountStatusHistory record,
+    /// and — when newStatus is SUSPENDED or DELETED — revokes all active sessions.
+    /// </summary>
+    Task UpdateAccountStatusAsync(
+        long userId,
+        string newStatus,
+        string? reason,
+        string changeSource,
+        long? adminActorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Soft-deletes a User: sets AccountStatus = DELETED, DeletedAt = now,
+    /// writes AccountStatusHistory, and revokes all active sessions.
+    /// </summary>
+    Task SoftDeleteAsync(
+        long userId,
+        string? reason,
+        long? adminActorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the status change history for a User, newest first.</summary>
+    Task<List<AccountStatusHistoryDto>> GetStatusHistoryAsync(
+        long userId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Marks the user's VerificationStatus = VERIFIED after Manual Verification approval.</summary>
+    Task MarkUserVerifiedAsync(
+        long userId,
+        string verificationMethod,
+        CancellationToken cancellationToken = default);
+
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

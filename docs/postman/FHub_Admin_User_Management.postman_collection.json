@@ -1,0 +1,303 @@
+{
+	"info": {
+		"_postman_id": "a9a3b6d9-f5d6-4444-8888-c89b7d8b9d99",
+		"name": "FHub Admin User Management",
+		"description": "API Collection to test Identity and Governance features for the Admin role.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Identity Service (Admin)",
+			"item": [
+				{
+					"name": "1. View User List",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{identity_url}}/api/users?pageNumber=1&pageSize=20&status=ACTIVE",
+							"host": [
+								"{{identity_url}}"
+							],
+							"path": [
+								"api",
+								"users"
+							],
+							"query": [
+								{
+									"key": "pageNumber",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "20"
+								},
+								{
+									"key": "status",
+									"value": "ACTIVE"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "2. View User Detail",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{identity_url}}/api/users/{{target_user_id}}",
+							"host": [
+								"{{identity_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{target_user_id}}"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "3. Update User Status (Suspend)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"newStatus\": \"SUSPENDED\",\n  \"reason\": \"Vi phạm tiêu chuẩn cộng đồng nhiều lần\"\n}"
+						},
+						"url": {
+							"raw": "{{identity_url}}/api/users/{{target_user_id}}/status",
+							"host": [
+								"{{identity_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{target_user_id}}",
+								"status"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "4. Delete User Account",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"reason\": \"Yêu cầu từ người dùng hoặc vi phạm nghiêm trọng\"\n}"
+						},
+						"url": {
+							"raw": "{{identity_url}}/api/users/{{target_user_id}}",
+							"host": [
+								"{{identity_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{target_user_id}}"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "5. Update User Role (Assign)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"roleCode\": \"CommunityModerator\"\n}"
+						},
+						"url": {
+							"raw": "{{identity_url}}/api/users/{{target_user_id}}/roles",
+							"host": [
+								"{{identity_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{target_user_id}}",
+								"roles"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6. Update User Role (Revoke)",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{identity_url}}/api/users/{{target_user_id}}/roles/CommunityModerator",
+							"host": [
+								"{{identity_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{target_user_id}}",
+								"roles",
+								"CommunityModerator"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Governance Service",
+			"item": [
+				{
+					"name": "7. Student Submit Verification",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{student_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"verificationType\": \"STUDENT_ID\",\n  \"studentCode\": \"HE163421\",\n  \"evidenceUrl\": \"https://s3.fhub.com/docs/he163421.jpg\",\n  \"requestReason\": \"Xác minh để đăng bài\"\n}"
+						},
+						"url": {
+							"raw": "{{governance_url}}/api/manual-verifications",
+							"host": [
+								"{{governance_url}}"
+							],
+							"path": [
+								"api",
+								"manual-verifications"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "8. Admin Process Verification (Approve)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Governance-Account-Id",
+								"value": "{{admin_governance_account_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"APPROVED\",\n  \"reviewNote\": \"Giấy tờ hợp lệ\"\n}"
+						},
+						"url": {
+							"raw": "{{governance_url}}/api/manual-verifications/{{verification_request_id}}/process",
+							"host": [
+								"{{governance_url}}"
+							],
+							"path": [
+								"api",
+								"manual-verifications",
+								"{{verification_request_id}}",
+								"process"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "identity_url",
+			"value": "https://localhost:5001"
+		},
+		{
+			"key": "governance_url",
+			"value": "https://localhost:5004"
+		},
+		{
+			"key": "admin_token",
+			"value": "YOUR_ADMIN_JWT_HERE"
+		},
+		{
+			"key": "student_token",
+			"value": "YOUR_STUDENT_JWT_HERE"
+		},
+		{
+			"key": "target_user_id",
+			"value": "1"
+		},
+		{
+			"key": "admin_governance_account_id",
+			"value": "1"
+		},
+		{
+			"key": "verification_request_id",
+			"value": "1"
+		}
+	]
+}
