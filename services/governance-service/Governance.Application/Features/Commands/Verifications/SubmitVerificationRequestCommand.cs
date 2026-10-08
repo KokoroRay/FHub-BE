@@ -8,12 +8,12 @@ using MediatR;
 namespace Governance.Application.Features.Commands.Verifications;
 
 /// <summary>
-/// Command: Student nộp yêu cầu xác minh tài khoản thủ công.
-/// Cho phép đính kèm mã sinh viên, URL bằng chứng và lý do yêu cầu.
-/// Trả về 409 nếu đã có yêu cầu PENDING chưa được xử lý.
+/// Command: Học sinh nộp yêu cầu xác minh tài khoản (thủ công).
+/// Yêu cầu có thể đính kèm mã sinh viên (StudentCode), URL ảnh bằng chứng (EvidenceUrl) và lý do (RequestReason).
+/// Trả về lỗi 409 (Conflict) nếu người dùng đang có một yêu cầu PENDING chờ xử lý.
 /// </summary>
 public sealed record SubmitVerificationRequestCommand(
-    long RequesterAccountId,
+    long RequesterUserId,
     string VerificationType,
     string? StudentCode,
     string? EvidenceUrl,
@@ -44,32 +44,30 @@ public sealed class SubmitVerificationRequestHandler
         SubmitVerificationRequestCommand request,
         CancellationToken cancellationToken)
     {
-        // Kiểm tra VerificationType hợp lệ
+        // ── Bước 1: Kiểm tra loại xác minh hợp lệ ─────────────────────────────
         if (!AllowedTypes.Contains(request.VerificationType))
             throw new ArgumentException(
-                $"VerificationType '{request.VerificationType}' is invalid. " +
-                $"Allowed: {string.Join(", ", AllowedTypes)}.");
+                $"Loại xác minh '{request.VerificationType}' không hợp lệ. " +
+                $"Chỉ cho phép các loại: {string.Join(", ", AllowedTypes)}.");
 
-        // Kiểm tra tài khoản người nộp tồn tại
-        var requesterAccount = await _accountRepository.GetByIdAsync(request.RequesterAccountId, cancellationToken)
-            ?? throw new GovernanceAccountNotFoundException(request.RequesterAccountId);
-
-        // Kiểm tra StudentCode bắt buộc khi VerificationType là STUDENT_ID
+        // ── Bước 2: Ràng buộc logic nghiệp vụ ────────────────────────────────
+        // Bắt buộc phải cung cấp mã sinh viên khi loại xác minh là STUDENT_ID
         if (request.VerificationType.Equals("STUDENT_ID", StringComparison.OrdinalIgnoreCase)
             && string.IsNullOrWhiteSpace(request.StudentCode))
-            throw new ArgumentException("StudentCode is required when VerificationType is STUDENT_ID.");
+            throw new ArgumentException("Bắt buộc phải nhập Mã sinh viên (StudentCode) khi loại xác minh là STUDENT_ID.");
 
-        // Guard: chỉ được có 1 yêu cầu PENDING tại một thời điểm
+        // Guard: Mỗi người dùng chỉ được phép có 1 yêu cầu ở trạng thái PENDING
         var pending = await _requestRepository.GetPendingByAccountIdAsync(
-            request.RequesterAccountId, cancellationToken);
+            request.RequesterUserId, cancellationToken);
         if (pending is not null)
             throw new ConflictException(
-                "You already have a pending verification request. " +
-                "Please wait for it to be reviewed before submitting a new one.");
+                "Bạn đang có một yêu cầu xác minh chờ xử lý. " +
+                "Vui lòng đợi quản trị viên duyệt yêu cầu cũ trước khi gửi yêu cầu mới.");
 
+        // ── Bước 3: Lưu yêu cầu vào Database ─────────────────────────────────
         var verificationRequest = new ManualVerificationRequest
         {
-            RequesterAccountId = requesterAccount.GovernanceAccountId,
+            RequesterUserId = request.RequesterUserId,
             VerificationType = request.VerificationType.ToUpperInvariant(),
             StudentCode = request.StudentCode?.Trim(),
             EvidenceUrl = request.EvidenceUrl?.Trim(),

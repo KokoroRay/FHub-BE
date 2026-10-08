@@ -44,14 +44,13 @@ public sealed class ManualVerificationsController : ControllerBase
         [FromBody] SubmitVerificationRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var accountIdHeader)
-            || !long.TryParse(accountIdHeader, out var requesterAccountId))
+        if (!long.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var requesterUserId))
         {
-            return BadRequest(new { type = "BadRequest", title = "Missing or invalid X-Governance-Account-Id header.", status = 400 });
+            return BadRequest(new { type = "BadRequest", title = "Invalid user ID claim.", status = 400 });
         }
 
         var command = new SubmitVerificationRequestCommand(
-            RequesterAccountId: requesterAccountId,
+            RequesterUserId: requesterUserId,
             VerificationType: request.VerificationType,
             StudentCode: request.StudentCode,
             EvidenceUrl: request.EvidenceUrl,
