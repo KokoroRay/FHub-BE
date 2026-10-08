@@ -30,7 +30,7 @@ public class UpdateSupportTicketStatusCommandHandler : IRequestHandler<UpdateSup
         var ticket = await _supportTicketRepository.GetByIdAsync(request.SupportTicketId, cancellationToken);
         if (ticket == null)
         {
-            throw new Exception("Support ticket not found.");
+            throw new Governance.Domain.Exceptions.NotFoundException("SupportTicket", request.SupportTicketId);
         }
 
         ticket.Status = request.Status;
