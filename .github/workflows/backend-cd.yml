@@ -88,12 +88,13 @@ jobs:
 
       - name: Prepare Secret Manifest and Deploy via SSH
         env:
-          SSH_PASS: ${{ secrets.SSH_PASSWORD || 'Ray013569dsdp~' }}
-          BASTION_HOST: ${{ secrets.BASTION_HOST || '100.69.92.109' }}
-          K8S_MASTER_IP: ${{ secrets.K8S_MASTER_IP || '10.10.10.60' }}
+          SSH_PASS: ${{ secrets.SSH_PASSWORD }}
+          BASTION_HOST: ${{ secrets.BASTION_HOST }}
+          K8S_MASTER_IP: ${{ secrets.K8S_MASTER_IP }}
           SSH_USER: ${{ secrets.SSH_USER || 'root' }}
           DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_TOKEN }}
+          CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
           DB_HIGH_THROUGHPUT_HOST: ${{ secrets.DB_HIGH_THROUGHPUT_HOST }}
           DB_HIGH_THROUGHPUT_USER: ${{ secrets.DB_HIGH_THROUGHPUT_USER || 'postgres' }}
           DB_HIGH_THROUGHPUT_PASSWORD: ${{ secrets.DB_HIGH_THROUGHPUT_PASSWORD }}
@@ -107,6 +108,12 @@ jobs:
           SHORT_SHA: ${{ github.sha }}
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass gettext-base
+
+          # Verify required deployment secrets
+          if [ -z "$SSH_PASS" ] || [ -z "$BASTION_HOST" ] || [ -z "$K8S_MASTER_IP" ]; then
+            echo "::error::Missing critical deployment secrets (SSH_PASSWORD, BASTION_HOST, or K8S_MASTER_IP). Please ensure they are configured in GitHub Repository Secrets."
+            exit 1
+          fi
 
           # 1. Generate SSH Key on Runner for passwordless multi-hop authentication
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -142,11 +149,16 @@ jobs:
 
           # 5. Substitute variables in Secrets Template
           envsubst < k8s/02-secrets.template.yaml > k8s/02-secrets.yaml
+          if [ -f k8s/05-cloudflared.template.yaml ] && [ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]; then
+            envsubst < k8s/05-cloudflared.template.yaml > k8s/05-cloudflared.yaml
+          fi
 
           # 6. Update Docker Hub Image Registry in Service Manifests
-          for file in k8s/services/*.yaml; do
-            sed -i "s|docker.io/namnguyen123456/|${DOCKERHUB_USER}/|g" "$file"
-          done
+          if [ -n "$DOCKERHUB_USER" ]; then
+            for file in k8s/services/*.yaml; do
+              sed -i -E "s|([a-zA-Z0-9_.-]+/)?fhub-|${DOCKERHUB_USER}/fhub-|g" "$file"
+            done
+          fi
 
           # 7. Transfer k8s manifests to k8s-master
           ssh k8s-master "rm -rf /root/fhub-k8s && mkdir -p /root/fhub-k8s"
@@ -174,6 +186,11 @@ jobs:
             kubectl apply -f /root/fhub-k8s/03-ingress.yaml
             kubectl apply -f /root/fhub-k8s/04-redis.yaml
             kubectl apply -f /root/fhub-k8s/services/
+
+            if [ -f /root/fhub-k8s/05-cloudflared.yaml ]; then
+              echo "==> Applying Cloudflare Tunnel Daemon..."
+              kubectl apply -f /root/fhub-k8s/05-cloudflared.yaml
+            fi
 
             echo "==> Triggering Rollout Restart for 7 microservices..."
             kubectl rollout restart deployment -n backend
