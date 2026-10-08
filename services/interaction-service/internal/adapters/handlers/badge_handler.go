@@ -224,3 +224,20 @@ func (h *BadgeHandler) DeleteBadge(w http.ResponseWriter, r *http.Request) {
 		"message": "Badge rule deleted successfully",
 	})
 }
+
+// GetMyBadges handles listing all earned badges for the authenticated user
+func (h *BadgeHandler) GetMyBadges(w http.ResponseWriter, r *http.Request) {
+	userId, err := extractUserId(r)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	badges, err := h.badgeService.GetUserBadges(r.Context(), userId)
+	if err != nil {
+		handleReputationDomainError(w, err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, badges)
+}

@@ -17,6 +17,11 @@ type IBookmarkRepository interface {
 	CheckExists(ctx context.Context, accountId int64, targetId int64) (bool, error)
 }
 
+// IVoteRepository defines database operations for Votes
+type IVoteRepository interface {
+	GetVotesByAccountId(ctx context.Context, accountId int64) ([]domain.Vote, error)
+}
+
 // IEngagementTargetRepository defines database operations for Engagement Targets
 type IEngagementTargetRepository interface {
 	GetByExternalIdAndType(ctx context.Context, externalTargetId int64, targetType string) (*domain.EngagementTarget, error)
