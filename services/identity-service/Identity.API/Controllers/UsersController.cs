@@ -9,6 +9,8 @@ using Identity.Application.Features.Commands.RevokeUserRole;
 using Identity.Application.Features.Queries.GetUserById;
 using Identity.Application.Features.Queries.GetUserRoles;
 using Identity.Application.Features.Queries.GetUsersList;
+using Identity.Application.Features.Commands.UpdateUserAccountStatus;
+using Identity.Application.Features.Commands.DeleteUserAccount;
 
 namespace Identity.API.Controllers;
 
@@ -19,7 +21,7 @@ namespace Identity.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Route("api/identity/users")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,CommunityModerator")]
 [Produces("application/json")]
 public class UsersController : ControllerBase
 {
@@ -77,6 +79,7 @@ public class UsersController : ControllerBase
     /// <param name="request">User creation payload.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<CreateUserResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -107,6 +110,7 @@ public class UsersController : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost("{id:long}/roles")]
     [HttpPost("{id:long}/roles/assign")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -129,6 +133,7 @@ public class UsersController : ControllerBase
     /// <param name="roleCode">Role code to revoke (e.g. CommunityModerator).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpDelete("{id:long}/roles/{roleCode}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -152,6 +157,7 @@ public class UsersController : ControllerBase
     /// <param name="request">Role revocation payload.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost("{id:long}/roles/revoke")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -183,5 +189,71 @@ public class UsersController : ControllerBase
         var query = new GetUserRolesQuery(id);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Retrieved roles for user {id}."));
+    }
+
+    /// <summary>
+    /// 4. Cập nhật trạng thái tài khoản người dùng (VD: Khóa hoặc vô hiệu hóa).
+    /// Khi đổi thành SUSPENDED/DELETED, hệ thống tự động thu hồi mọi phiên đăng nhập (sessions) đang active.
+    /// </summary>
+    [HttpPatch("{id:long}/status")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(ApiResponse<UserDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<UserDetailDto>>> UpdateStatus(
+        long id,
+        [FromBody] UpdateAccountStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Lấy AdminActorId (ID của Admin thực hiện) từ token (claim "sub")
+        long? adminId = null;
+        if (long.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var parsedAdminId))
+        {
+            adminId = parsedAdminId;
+        }
+
+        var command = new UpdateUserAccountStatusCommand(
+            TargetUserId: id,
+            NewStatus: request.NewStatus,
+            Reason: request.Reason,
+            AdminActorId: adminId
+        );
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<UserDetailDto>.Ok(result, $"User account status successfully updated to {result.AccountStatus}."));
+    }
+
+    /// <summary>
+    /// 5. Xóa mềm (Soft Delete) tài khoản người dùng.
+    /// Đổi trạng thái thành DELETED, lưu ngày xóa, và thu hồi toàn bộ session đang active.
+    /// </summary>
+    [HttpDelete("{id:long}")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse>> DeleteUser(
+        long id,
+        [FromBody] DeleteUserAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        long? adminId = null;
+        if (long.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var parsedAdminId))
+        {
+            adminId = parsedAdminId;
+        }
+
+        var command = new DeleteUserAccountCommand(
+            TargetUserId: id,
+            Reason: request.Reason,
+            AdminActorId: adminId
+        );
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(result);
     }
 }

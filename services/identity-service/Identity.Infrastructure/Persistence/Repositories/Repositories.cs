@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Identity.Application.DTOs.Users;
 using Identity.Application.Interfaces;
+using Identity.Domain.Constants;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence.Context;
 
@@ -153,7 +155,7 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
-    public async Task<(List<Identity.Application.DTOs.Users.UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
+    public async Task<(List<UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
         string? search,
         string? role,
         string? campus,
@@ -253,20 +255,7 @@ public sealed class UserRepository : IUserRepository
             var userRoles = rolesMap.Where(r => r.NormalizedEmail == u.NormalizedEmail).Select(r => r.RoleCode).ToList();
             var primaryRole = userRoles.FirstOrDefault() ?? "Student";
 
-            var campusCode = "HL";
-            if (!string.IsNullOrEmpty(u.StudentCode))
-            {
-                var prefix = u.StudentCode.Substring(0, Math.Min(2, u.StudentCode.Length)).ToUpperInvariant();
-                campusCode = prefix switch
-                {
-                    "QE" => "QN",
-                    "CE" => "CT",
-                    "DE" => "DN",
-                    "SE" or "HE" => "HL",
-                    _ => "HL"
-                };
-            }
-
+            var campusCode = ResolveCampusFromStudentCode(u.StudentCode);
             string displayName;
             string? avatarUrl = null;
             if (profileMap.TryGetValue(u.UserId, out var prof) && !string.IsNullOrWhiteSpace(prof.FullName))
@@ -284,7 +273,7 @@ public sealed class UserRepository : IUserRepository
                 displayName = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(emailPrefix.Replace('.', ' ').Replace('_', ' '));
             }
 
-            return new Identity.Application.DTOs.Users.UserSummaryDto
+            return new UserSummaryDto
             {
                 UserId = u.UserId,
                 Email = u.Email,
@@ -297,7 +286,7 @@ public sealed class UserRepository : IUserRepository
                 Major = "Software Engineering",
                 AccountStatus = u.AccountStatus,
                 VerificationStatus = u.VerificationStatus,
-                IsActive = u.AccountStatus == "ACTIVE",
+                IsActive = u.AccountStatus == AccountStatusConstants.Active && u.DeletedAt == null,
                 Karma = 0,
                 CreatedAt = u.CreatedAt,
                 LastLoginAt = u.LastLoginAt
@@ -310,6 +299,262 @@ public sealed class UserRepository : IUserRepository
         }
 
         return (items, totalCount);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // GetUserDetailAsync
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public async Task<UserDetailDto?> GetUserDetailAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+
+        if (user == null) return null;
+
+        // Roles
+        var roles = await GetRolesByUserIdAsync(userId, cancellationToken);
+        var primaryRole = roles.FirstOrDefault() ?? RoleConstants.Student;
+
+        // Campus
+        var campusCode = ResolveCampusFromStudentCode(user.StudentCode);
+
+        // Profile enrichment
+        string displayName;
+        string? avatarUrl = null;
+        try
+        {
+            var conn = _context.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open)
+                await conn.OpenAsync(cancellationToken);
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"SELECT ""FullName"", ""AvatarUrl"" FROM ""Profile"".""UserProfiles"" WHERE ""UserId"" = @uid";
+            var p = cmd.CreateParameter();
+            p.ParameterName = "@uid";
+            p.Value = userId;
+            cmd.Parameters.Add(p);
+
+            using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                displayName = reader.IsDBNull(0) ? BuildDisplayName(user, primaryRole) : reader.GetString(0);
+                avatarUrl = reader.IsDBNull(1) ? null : reader.GetString(1);
+            }
+            else
+            {
+                displayName = BuildDisplayName(user, primaryRole);
+            }
+        }
+        catch
+        {
+            displayName = BuildDisplayName(user, primaryRole);
+        }
+
+        // Status History
+        var history = await GetStatusHistoryAsync(userId, cancellationToken);
+
+        return new UserDetailDto
+        {
+            UserId = user.UserId,
+            Email = user.Email,
+            FullName = displayName,
+            AvatarUrl = avatarUrl,
+            StudentCode = user.StudentCode,
+            Role = primaryRole,
+            Roles = roles,
+            Campus = campusCode,
+            Major = "Software Engineering",
+            AccountStatus = user.AccountStatus,
+            VerificationStatus = user.VerificationStatus,
+            IsActive = user.AccountStatus == AccountStatusConstants.Active && user.DeletedAt == null,
+            Karma = 0,
+            CreatedAt = user.CreatedAt,
+            LastLoginAt = user.LastLoginAt,
+            // Security fields
+            EmailVerifiedAt = user.EmailVerifiedAt,
+            VerificationMethod = user.VerificationMethod,
+            VerifiedAt = user.VerifiedAt,
+            TwoFactorEnabled = user.TwoFactorEnabled,
+            TwoFactorMethod = user.TwoFactorMethod,
+            FailedLoginCount = user.FailedLoginCount,
+            LockedUntil = user.LockedUntil,
+            PasswordChangedAt = user.PasswordChangedAt,
+            DeletedAt = user.DeletedAt,
+            UpdatedAt = user.UpdatedAt,
+            StatusHistory = history
+        };
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // GetStatusHistoryAsync
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public async Task<List<AccountStatusHistoryDto>> GetStatusHistoryAsync(
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.AccountStatusHistory
+            .AsNoTracking()
+            .Where(h => h.UserId == userId)
+            .OrderByDescending(h => h.ChangedAt)
+            .Select(h => new AccountStatusHistoryDto
+            {
+                StatusHistoryId = h.StatusHistoryId,
+                OldStatus = h.OldStatus,
+                NewStatus = h.NewStatus,
+                Reason = h.Reason,
+                ChangeSource = h.ChangeSource,
+                ChangedAt = h.ChangedAt
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // UpdateAccountStatusAsync
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public async Task UpdateAccountStatusAsync(
+        long userId,
+        string newStatus,
+        string? reason,
+        string changeSource,
+        long? adminActorId,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+        if (user == null) return;
+
+        var oldStatus = user.AccountStatus;
+        user.AccountStatus = newStatus;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        // Write AccountStatusHistory record
+        var historyEntry = new AccountStatusHistory
+        {
+            UserId = userId,
+            OldStatus = oldStatus,
+            NewStatus = newStatus,
+            Reason = reason,
+            ChangeSource = changeSource,
+            ChangedAt = DateTime.UtcNow
+        };
+        await _context.AccountStatusHistory.AddAsync(historyEntry, cancellationToken);
+
+        // Revoke all active sessions when suspending or deleting
+        if (newStatus.Equals(AccountStatusConstants.Suspended, StringComparison.OrdinalIgnoreCase)
+            || newStatus.Equals(AccountStatusConstants.Deleted, StringComparison.OrdinalIgnoreCase))
+        {
+            await RevokeAllActiveSessionsAsync(userId, $"{changeSource}: status changed to {newStatus}", cancellationToken);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SoftDeleteAsync
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public async Task SoftDeleteAsync(
+        long userId,
+        string? reason,
+        long? adminActorId,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+        if (user == null) return;
+
+        var oldStatus = user.AccountStatus;
+        var now = DateTime.UtcNow;
+
+        user.AccountStatus = AccountStatusConstants.Deleted;
+        user.DeletedAt = now;
+        user.UpdatedAt = now;
+        // Increment token version to invalidate all issued JWTs
+        user.TokenVersion++;
+
+        // Write AccountStatusHistory record
+        await _context.AccountStatusHistory.AddAsync(new AccountStatusHistory
+        {
+            UserId = userId,
+            OldStatus = oldStatus,
+            NewStatus = AccountStatusConstants.Deleted,
+            Reason = reason,
+            ChangeSource = ChangeSourceConstants.AdminAction,
+            ChangedAt = now
+        }, cancellationToken);
+
+        // Revoke all active sessions
+        await RevokeAllActiveSessionsAsync(userId, $"Account deleted by admin (actor: {adminActorId})", cancellationToken);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // MarkUserVerifiedAsync
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public async Task MarkUserVerifiedAsync(
+        long userId,
+        string verificationMethod,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+        if (user == null) return;
+
+        user.VerificationStatus = VerificationStatusConstants.Verified;
+        user.VerificationMethod = verificationMethod;
+        user.VerifiedAt = DateTime.UtcNow;
+        user.UpdatedAt = DateTime.UtcNow;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Private helpers
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private async Task RevokeAllActiveSessionsAsync(
+        long userId,
+        string revokeReason,
+        CancellationToken cancellationToken)
+    {
+        var activeSessions = await _context.AccountSessions
+            .Where(s => s.UserId == userId
+                && s.RevokedAt == null
+                && s.RefreshTokenExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        foreach (var session in activeSessions)
+        {
+            session.RevokedAt = now;
+            session.RevokeReason = revokeReason.Length > 255
+                ? revokeReason[..255]
+                : revokeReason;
+        }
+    }
+
+    private static string ResolveCampusFromStudentCode(string? studentCode)
+    {
+        if (string.IsNullOrEmpty(studentCode)) return "HL";
+        var prefix = studentCode[..Math.Min(2, studentCode.Length)].ToUpperInvariant();
+        return prefix switch
+        {
+            "QE" => "QN",
+            "CE" => "CT",
+            "DE" => "DN",
+            "SE" or "HE" => "HL",
+            _ => "HL"
+        };
+    }
+
+    private static string BuildDisplayName(User user, string primaryRole)
+    {
+        if (primaryRole.Equals(RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
+            return "System Administrator";
+
+        var emailPrefix = user.Email.Split('@')[0];
+        return System.Globalization.CultureInfo.CurrentCulture.TextInfo
+            .ToTitleCase(emailPrefix.Replace('.', ' ').Replace('_', ' '));
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
