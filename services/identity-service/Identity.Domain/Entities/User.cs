@@ -20,6 +20,7 @@ public class User
     public int FailedLoginCount { get; set; } = 0;
     public DateTime? LockedUntil { get; set; }
     public string AccountStatus { get; set; } = "PENDING";
+    public string UserType { get; set; } = "STUDENT";
     public int TokenVersion { get; set; } = 0;
     public DateTime? PasswordChangedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
@@ -58,4 +59,34 @@ public class User
     }
 
     public bool IsActive() => AccountStatus == Constants.AccountStatusConstants.Active && DeletedAt == null;
+
+    public bool IsAlumni() => string.Equals(UserType, "ALUMNI", StringComparison.OrdinalIgnoreCase);
+
+    public void DetermineAlumniStatus(int graduatedCohortThreshold = 16)
+    {
+        var code = StudentCode;
+        if (string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(Email))
+        {
+            var prefix = Email.Split('@')[0];
+            code = prefix;
+        }
+
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(code, @"[A-Za-z]+(\d{2})\d*");
+            if (match.Success && int.TryParse(match.Groups[1].Value, out var cohort))
+            {
+                if (cohort <= graduatedCohortThreshold)
+                {
+                    UserType = "ALUMNI";
+                    return;
+                }
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(UserType))
+        {
+            UserType = "STUDENT";
+        }
+    }
 }

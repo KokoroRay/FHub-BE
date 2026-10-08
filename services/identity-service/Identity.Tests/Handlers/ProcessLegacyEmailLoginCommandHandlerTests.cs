@@ -236,4 +236,52 @@ public class ProcessLegacyEmailLoginCommandHandlerTests
         var ex = await Assert.ThrowsAsync<ForbiddenException>(() => _handler.Handle(command, CancellationToken.None));
         Assert.Contains("SUSPENDED", ex.Message);
     }
+
+    [Fact]
+    public async Task Handle_StaffCredentials_Admin_ReturnsTokensAndSession()
+    {
+        var staffRepoMock = new Mock<IStaffRepository>();
+        var handler = new ProcessLegacyEmailLoginCommandHandler(
+            _userRepoMock.Object,
+            _sessionRepoMock.Object,
+            _deviceRepoMock.Object,
+            _tokenRepoMock.Object,
+            _attemptRepoMock.Object,
+            _hasherMock.Object,
+            _jwtMock.Object,
+            _twoFactorMock.Object,
+            _emailMock.Object,
+            staffRepoMock.Object
+        );
+
+        var staff = new Staff
+        {
+            StaffId = 10,
+            Email = "admin@fhub.com.vn",
+            NormalizedEmail = "ADMIN@FHUB.COM.VN",
+            PasswordHash = "hashed-pw",
+            StaffCode = "STF001",
+            AccountStatus = AccountStatusConstants.Active,
+            TwoFactorEnabled = false,
+            Role = new Role { RoleCode = RoleConstants.Admin, RoleName = "Administrator" }
+        };
+
+        staffRepoMock.Setup(r => r.GetByNormalizedEmailAsync("ADMIN@FHUB.COM.VN", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(staff);
+        _hasherMock.Setup(h => h.VerifyPassword("Password123!", "hashed-pw"))
+            .Returns(true);
+        _jwtMock.Setup(j => j.GenerateRefreshToken())
+            .Returns(("refresh-plain", "refresh-hash"));
+        _jwtMock.Setup(j => j.GenerateAccessTokenForStaff(staff, It.IsAny<IEnumerable<string>>(), It.IsAny<long>()))
+            .Returns("admin-access-token");
+
+        var command = new ProcessLegacyEmailLoginCommand("admin@fhub.com.vn", "Password123!", DeviceFingerprint: "staff-pc");
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.RequiresTwoFactor);
+        Assert.Equal("admin-access-token", result.AccessToken);
+        Assert.NotNull(result.User);
+        Assert.Equal(10, result.User.UserId);
+        Assert.Contains(RoleConstants.Admin, result.User.Roles);
+    }
 }

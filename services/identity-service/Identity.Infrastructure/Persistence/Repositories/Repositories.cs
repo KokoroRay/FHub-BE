@@ -45,6 +45,9 @@ public sealed class UserRepository : IUserRepository
 
             if (!string.IsNullOrEmpty(staffRole))
                 return new List<string> { staffRole };
+
+            if (user.IsAlumni())
+                return new List<string> { Identity.Domain.Constants.RoleConstants.Alumni, Identity.Domain.Constants.RoleConstants.Student };
         }
 
         return new List<string> { Identity.Domain.Constants.RoleConstants.Student };
@@ -346,6 +349,14 @@ public sealed class UserSessionRepository : IUserSessionRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<UserSession>> GetActiveSessionsByStaffIdAsync(long staffId, CancellationToken cancellationToken = default)
+    {
+        return await _context.UserSessions
+            .Include(s => s.Device)
+            .Where(s => s.StaffId == staffId && s.RevokedAt == null && s.RefreshTokenExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<(List<UserSession> Items, int TotalCount)> GetSessionsPagedAsync(
         long userId,
         bool activeOnly,
@@ -405,6 +416,12 @@ public sealed class UserDeviceRepository : IUserDeviceRepository
             .FirstOrDefaultAsync(d => d.UserId == userId && d.DeviceFingerprint == fingerprint, cancellationToken);
     }
 
+    public async Task<UserDevice?> GetByStaffAndFingerprintAsync(long staffId, string fingerprint, CancellationToken cancellationToken = default)
+    {
+        return await _context.UserDevices
+            .FirstOrDefaultAsync(d => d.StaffId == staffId && d.DeviceFingerprint == fingerprint, cancellationToken);
+    }
+
     public async Task<List<UserDevice>> GetDevicesByUserIdAsync(long userId, CancellationToken cancellationToken = default)
     {
         return await _context.UserDevices
@@ -442,6 +459,13 @@ public sealed class AuthTokenRepository : IAuthTokenRepository
     {
         return await _context.AuthTokens
             .Where(t => t.UserId == userId && t.TokenType == tokenType && t.UsedAt == null && t.RevokedAt == null && t.ExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<AuthToken>> GetActiveTokensByStaffIdAsync(long staffId, string tokenType, CancellationToken cancellationToken = default)
+    {
+        return await _context.AuthTokens
+            .Where(t => t.StaffId == staffId && t.TokenType == tokenType && t.UsedAt == null && t.RevokedAt == null && t.ExpiresAt > DateTime.UtcNow)
             .ToListAsync(cancellationToken);
     }
 
@@ -500,6 +524,56 @@ public sealed class LoginAttemptRepository : ILoginAttemptRepository
     public async Task AddAsync(LoginAttempt attempt, CancellationToken cancellationToken = default)
     {
         await _context.LoginAttempts.AddAsync(attempt, cancellationToken);
+    }
+
+    public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+}
+
+public sealed class StaffRepository : IStaffRepository
+{
+    private readonly IdentityDbContext _context;
+
+    public StaffRepository(IdentityDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<Staff?> GetByIdAsync(long staffId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Staff
+            .Include(s => s.Role)
+            .FirstOrDefaultAsync(s => s.StaffId == staffId, cancellationToken);
+    }
+
+    public async Task<Staff?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var normalized = email.Trim().ToUpperInvariant();
+        return await _context.Staff
+            .Include(s => s.Role)
+            .FirstOrDefaultAsync(s => s.NormalizedEmail == normalized, cancellationToken);
+    }
+
+    public async Task<Staff?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
+    {
+        return await _context.Staff
+            .Include(s => s.Role)
+            .FirstOrDefaultAsync(s => s.NormalizedEmail == normalizedEmail, cancellationToken);
+    }
+
+    public async Task<string?> GetRoleCodeByStaffIdAsync(long staffId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Staff
+            .Where(s => s.StaffId == staffId && s.DeletedAt == null)
+            .Join(_context.Roles.Where(r => r.IsActive), s => s.RoleId, r => r.RoleId, (s, r) => r.RoleCode)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task AddAsync(Staff staff, CancellationToken cancellationToken = default)
+    {
+        await _context.Staff.AddAsync(staff, cancellationToken);
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)

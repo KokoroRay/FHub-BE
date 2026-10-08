@@ -12,6 +12,9 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
     public Task<ContentReport?> FindAsync(long id, CancellationToken ct = default)
         => db.ContentReports.AsNoTracking().FirstOrDefaultAsync(x => x.ContentReportId == id, ct);
 
+    public Task<ContentReport?> GetByIdAsync(long id, CancellationToken ct = default)
+        => db.ContentReports.FirstOrDefaultAsync(x => x.ContentReportId == id, ct);
+
     public async Task<ReportPage> ListAsync(GetReportsQuery query, CancellationToken ct = default)
     {
         var q = db.ContentReports.AsNoTracking();
@@ -29,4 +32,13 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
             
         return new ReportPage(items, total, query.PageNumber, query.PageSize);
     }
+
+    public Task UpdateAsync(ContentReport report, CancellationToken ct = default)
+    {
+        db.ContentReports.Update(report);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveChangesAsync(CancellationToken ct = default)
+        => db.SaveChangesAsync(ct);
 }

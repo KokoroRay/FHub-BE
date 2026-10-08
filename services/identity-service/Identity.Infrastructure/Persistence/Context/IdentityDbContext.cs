@@ -51,6 +51,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.FailedLoginCount).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.LockedUntil).HasColumnType("timestamp without time zone");
             entity.Property(e => e.AccountStatus).HasMaxLength(30).IsRequired().HasDefaultValue("PENDING");
+            entity.Property(e => e.UserType).HasMaxLength(30).IsRequired().HasDefaultValue("STUDENT");
             entity.Property(e => e.TokenVersion).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.PasswordChangedAt).HasColumnType("timestamp without time zone");
             entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone");
