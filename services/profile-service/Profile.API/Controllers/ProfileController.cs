@@ -37,6 +37,37 @@ public sealed class ProfilesController : ControllerBase
     }
 
     // ══════════════════════════════════════════════════════════════════════════
+    // GET /api/profiles/{userId}
+    // Lấy thông tin public của một user
+    // ══════════════════════════════════════════════════════════════════════════
+    [HttpGet("{userId:long}")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPublicProfile(long userId, CancellationToken cancellationToken)
+    {
+        var requesterId = User.Identity?.IsAuthenticated == true ? (long?)GetUserId() : null;
+        var query = new Profile.Application.Features.Queries.GetPublicProfileQuery(userId, requesterId);
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // GET /api/profiles/me/preferences
+    // Lấy thông tin cài đặt của user
+    // ══════════════════════════════════════════════════════════════════════════
+    [HttpGet("me/preferences")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUserPreferences(CancellationToken cancellationToken)
+    {
+        var query = new Profile.Application.Features.Queries.GetUserPreferencesQuery(GetUserId());
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
     // PUT /api/profiles/me/personal-info
     // Cập nhật thông tin cá nhân: DisplayName, Bio, AvatarUrl, Links
     // ══════════════════════════════════════════════════════════════════════════

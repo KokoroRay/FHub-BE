@@ -108,7 +108,7 @@ func (m *MockBadgeService) ListBadges(ctx context.Context, isActive ...*bool) ([
 }
 
 func TestRouter_HealthEndpoint(t *testing.T) {
-	router := handlers.SetupRouter(nil, nil, nil, nil)
+	router := handlers.SetupRouter(nil, nil, nil, nil, nil)
 	req := httptest.NewRequest("GET", "/health", nil)
 	w := httptest.NewRecorder()
 
@@ -129,7 +129,7 @@ func TestReputationHandler_ProcessEvent_Endpoint(t *testing.T) {
 			CreatedAt:     time.Now(),
 		},
 	}
-	router := handlers.SetupRouter(nil, nil, repMock, nil)
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
 
 	payload := domain.ProcessReputationEventRequest{
 		UserId:   1,
@@ -155,7 +155,7 @@ func TestReputationHandler_UC29_Endpoints(t *testing.T) {
 			RuleId: 1, RuleCode: "POST_UPVOTED", RuleName: "Post Upvoted", PointsDelta: 10, IsActive: true,
 		},
 	}
-	router := handlers.SetupRouter(nil, nil, repMock, nil)
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
 
 	// UC29.1: List Rules
 	reqList := httptest.NewRequest("GET", "/api/reputation/rules", nil)
@@ -187,7 +187,7 @@ func TestBadgeHandler_EvaluateAndUserBadges(t *testing.T) {
 			{UserBadgeId: 1, UserId: 5, BadgeCode: "KARMA_BRONZE"},
 		},
 	}
-	router := handlers.SetupRouter(nil, nil, nil, badgeMock)
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
 
 	// 19.8 Evaluate Badges
 	reqEval := httptest.NewRequest("POST", "/api/badges/evaluate/5", nil)
@@ -216,7 +216,7 @@ func TestReputationHandler_AdminManagement(t *testing.T) {
 			RuleId: 1, RuleCode: "UPVOTE", RuleName: "Upvote", PointsDelta: 10, IsActive: true,
 		},
 	}
-	router := handlers.SetupRouter(nil, nil, repMock, nil)
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
 
 	// 1. Create rule success (201)
 	createBody, _ := json.Marshal(domain.CreateReputationRuleRequest{
@@ -310,7 +310,7 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 			BadgeId: 1, BadgeCode: "BRONZE", BadgeName: "Bronze", CriteriaType: "KARMA", CriteriaValue: 50, IsActive: true,
 		},
 	}
-	router := handlers.SetupRouter(nil, nil, nil, badgeMock)
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
 
 	// 1. Create badge success (201)
 	createBody, _ := json.Marshal(domain.CreateBadgeRequest{

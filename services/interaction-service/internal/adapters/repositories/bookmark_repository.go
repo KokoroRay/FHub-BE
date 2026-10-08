@@ -21,7 +21,7 @@ func (r *bookmarkRepository) Create(ctx context.Context, bookmark *domain.Bookma
 }
 
 func (r *bookmarkRepository) Delete(ctx context.Context, bookmarkId int64, accountId int64) error {
-	// Hard delete or set RemovedAt? The entity has RemovedAt. Let's do a soft delete if RemovedAt exists, or hard delete. 
+	// Hard delete or set RemovedAt? The entity has RemovedAt. Let's do a soft delete if RemovedAt exists, or hard delete.
 	// The problem says "Remove Bookmark". Hard delete is simpler unless specified. We will hard delete for now.
 	result := r.db.WithContext(ctx).Where("BookmarkId = ? AND EngagementAccountId = ?", bookmarkId, accountId).Delete(&domain.Bookmark{})
 	if result.Error != nil {

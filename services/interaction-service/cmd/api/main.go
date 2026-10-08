@@ -68,7 +68,7 @@ func main() {
 	badgeWorker.Start(workerCtx)
 
 	// 4. Setup HTTP Router & Server
-	router := handlers.SetupRouter(db, bus, reputationService, badgeService)
+	router := handlers.SetupRouter(db, bus, reputationService, badgeService, nil)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
