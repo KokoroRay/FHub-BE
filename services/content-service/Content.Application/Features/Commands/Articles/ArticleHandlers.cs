@@ -60,7 +60,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
     private async Task<Article> Find(long id, CancellationToken ct)
     {
         var article = await repository.FindAsync(id, ct);
-        return article is null || article.DeletedAt.HasValue ? throw Missing() : article;
+        return article is null || article.DeletedAt.HasValue || article.ArticleType != "ARTICLE" ? throw Missing() : article;
     }
 
     private async Task<Article> Owned(long id, long userId, uint version, CancellationToken ct)
