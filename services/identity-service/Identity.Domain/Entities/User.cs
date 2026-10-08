@@ -36,7 +36,10 @@ public class User
     public virtual ICollection<AccountStatusHistory> AccountStatusHistories { get; set; } = new List<AccountStatusHistory>();
 
     // Backward compatibility aliases
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public virtual ICollection<AccountDevice> UserDevices => AccountDevices;
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public virtual ICollection<AccountSession> UserSessions => AccountSessions;
 
     public bool IsLockedOut() => LockedUntil.HasValue && LockedUntil.Value > DateTime.UtcNow;
@@ -62,7 +65,7 @@ public class User
 
     public bool IsAlumni() => string.Equals(UserType, "ALUMNI", StringComparison.OrdinalIgnoreCase);
 
-    public void DetermineAlumniStatus(int graduatedCohortThreshold = 16)
+    public void DetermineAlumniStatus(int graduatedCohortThreshold = 15)
     {
         var code = StudentCode;
         if (string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(Email))
@@ -73,20 +76,29 @@ public class User
 
         if (!string.IsNullOrWhiteSpace(code))
         {
-            var match = System.Text.RegularExpressions.Regex.Match(code, @"[A-Za-z]+(\d{2})\d*");
+            // Match standard FPT student code pattern (e.g., HE163421, SE140001)
+            var match = System.Text.RegularExpressions.Regex.Match(code, @"^[A-Za-z]{2}(\d{2})\d+$");
+            if (!match.Success)
+            {
+                // Fallback for email prefixes containing student codes (e.g., anhntkhe140001)
+                match = System.Text.RegularExpressions.Regex.Match(code, @"[A-Za-z]+(1[0-9]|2[0-9])\d{4}");
+            }
+
             if (match.Success && int.TryParse(match.Groups[1].Value, out var cohort))
             {
-                if (cohort <= graduatedCohortThreshold)
+                if (cohort >= 10 && cohort <= graduatedCohortThreshold)
                 {
                     UserType = "ALUMNI";
+                    return;
+                }
+                else
+                {
+                    UserType = "STUDENT";
                     return;
                 }
             }
         }
 
-        if (string.IsNullOrWhiteSpace(UserType))
-        {
-            UserType = "STUDENT";
-        }
+        UserType = "STUDENT";
     }
 }

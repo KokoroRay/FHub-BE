@@ -62,6 +62,9 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.NormalizedEmail)
                   .IsUnique()
                   .HasDatabaseName("uq_users_normalizedemail");
+
+            entity.Ignore(e => e.UserDevices);
+            entity.Ignore(e => e.UserSessions);
         });
 
         modelBuilder.Entity<Role>(entity =>
