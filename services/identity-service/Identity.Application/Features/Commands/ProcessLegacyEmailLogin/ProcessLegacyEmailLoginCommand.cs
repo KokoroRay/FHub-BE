@@ -22,6 +22,7 @@ public sealed record ProcessLegacyEmailLoginCommand(
 public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<ProcessLegacyEmailLoginCommand, LoginResponseDto>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IStaffRepository? _staffRepository;
     private readonly IUserSessionRepository _sessionRepository;
     private readonly IUserDeviceRepository _deviceRepository;
     private readonly IAuthTokenRepository _tokenRepository;
@@ -40,9 +41,11 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
         IPasswordHasher passwordHasher,
         IJwtTokenGenerator jwtTokenGenerator,
         ITwoFactorService twoFactorService,
-        IEmailService emailService)
+        IEmailService emailService,
+        IStaffRepository? staffRepository = null)
     {
         _userRepository = userRepository;
+        _staffRepository = staffRepository;
         _sessionRepository = sessionRepository;
         _deviceRepository = deviceRepository;
         _tokenRepository = tokenRepository;
@@ -56,17 +59,203 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
     public async Task<LoginResponseDto> Handle(ProcessLegacyEmailLoginCommand request, CancellationToken cancellationToken)
     {
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
-        var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
 
-        if (user == null || user.DeletedAt != null)
+        // 1. Try finding Staff first (Admin, Mod, SchoolRep)
+        if (_staffRepository != null)
         {
-            await RecordAttemptAsync(null, request.Email, false, "USER_NOT_FOUND", request, cancellationToken);
+            var staff = await _staffRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
+            if (staff != null)
+            {
+                return await HandleStaffLoginAsync(staff, request, cancellationToken);
+            }
+        }
+
+        // 2. Fallback to User (Student, Alumni)
+        var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
+        if (user != null)
+        {
+            return await HandleUserLoginAsync(user, request, cancellationToken);
+        }
+
+        // 3. User not found in either
+        await RecordAttemptAsync(null, null, request.Email, false, "USER_NOT_FOUND", request, cancellationToken);
+        throw new UnauthorizedException("Invalid email or password.");
+    }
+
+    private async Task<LoginResponseDto> HandleStaffLoginAsync(
+        Staff staff,
+        ProcessLegacyEmailLoginCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (staff.DeletedAt != null)
+        {
+            await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "STAFF_DELETED", request, cancellationToken);
+            throw new UnauthorizedException("Invalid email or password.");
+        }
+
+        if (staff.IsLockedOut())
+        {
+            await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "ACCOUNT_LOCKED", request, cancellationToken);
+            throw new AccountLockedException(staff.LockedUntil, $"Account is locked until {staff.LockedUntil:yyyy-MM-dd HH:mm:ss} UTC due to multiple failed login attempts.");
+        }
+
+        if (staff.LockedUntil.HasValue && staff.LockedUntil.Value <= DateTime.UtcNow)
+        {
+            staff.ResetFailedLogin();
+        }
+
+        if (!staff.IsActive())
+        {
+            await RecordAttemptAsync(null, staff.StaffId, request.Email, false, $"ACCOUNT_{staff.AccountStatus}", request, cancellationToken);
+            throw new ForbiddenException($"Account status is {staff.AccountStatus}. Please contact support.");
+        }
+
+        if (string.IsNullOrEmpty(staff.PasswordHash) || !_passwordHasher.VerifyPassword(request.Password, staff.PasswordHash))
+        {
+            staff.RecordFailedLogin(maxFailedAttempts: 5, lockoutMinutes: 15);
+            await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "INVALID_PASSWORD", request, cancellationToken);
+            await _staffRepository!.SaveChangesAsync(cancellationToken);
+
+            if (staff.IsLockedOut())
+            {
+                throw new AccountLockedException(staff.LockedUntil, $"Account has been locked until {staff.LockedUntil:yyyy-MM-dd HH:mm:ss} UTC due to 5 consecutive failed login attempts.");
+            }
+
+            throw new UnauthorizedException("Invalid email or password.");
+        }
+
+        staff.ResetFailedLogin();
+
+        var roleCode = staff.Role?.RoleCode
+            ?? await _staffRepository!.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken)
+            ?? RoleConstants.Staff;
+
+        var directRoles = new List<string> { roleCode };
+        var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
+
+        var userInfo = new UserInfoDto
+        {
+            UserId = staff.StaffId,
+            Email = staff.Email,
+            StudentCode = staff.StaffCode,
+            Roles = effectiveRoles,
+            AccountStatus = staff.AccountStatus,
+            EmailVerified = staff.EmailVerifiedAt.HasValue
+        };
+
+        if (staff.TwoFactorEnabled)
+        {
+            var (plainToken, tokenHash) = _twoFactorService.GenerateChallengeToken();
+
+            var challengeToken = new AuthToken
+            {
+                StaffId = staff.StaffId,
+                TokenType = AuthTokenTypes.TwoFactorChallenge,
+                TokenHash = tokenHash,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(5),
+                AttemptCount = 0,
+                RequestedIpAddress = request.IpAddress,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _tokenRepository.AddAsync(challengeToken, cancellationToken);
+
+            var method = string.IsNullOrWhiteSpace(staff.TwoFactorMethod) ? TwoFactorMethods.Totp : staff.TwoFactorMethod;
+            if (method.Equals(TwoFactorMethods.EmailOtp, StringComparison.OrdinalIgnoreCase))
+            {
+                var otp = _twoFactorService.GenerateEmailOtp();
+                staff.TwoFactorSecretEncrypted = _passwordHasher.HashPassword(otp);
+                await _emailService.SendTwoFactorOtpEmailAsync(staff.Email, otp, cancellationToken);
+            }
+
+            await RecordAttemptAsync(null, staff.StaffId, request.Email, true, "2FA_CHALLENGE_REQUIRED", request, cancellationToken);
+            await _staffRepository!.SaveChangesAsync(cancellationToken);
+
+            return new LoginResponseDto
+            {
+                RequiresTwoFactor = true,
+                TwoFactorToken = plainToken,
+                TwoFactorMethod = method,
+                User = userInfo
+            };
+        }
+
+        var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
+            ? request.DeviceFingerprint.Trim()
+            : "browser-default-" + (request.UserAgent?.GetHashCode() ?? 0);
+
+        var device = await _deviceRepository.GetByStaffAndFingerprintAsync(staff.StaffId, fingerprint, cancellationToken);
+        if (device == null)
+        {
+            device = new UserDevice
+            {
+                StaffId = staff.StaffId,
+                DeviceFingerprint = fingerprint,
+                DeviceName = request.DeviceName ?? "Standard Browser",
+                DeviceType = request.DeviceType ?? "Desktop",
+                OperatingSystem = request.OperatingSystem,
+                Browser = request.Browser,
+                IsTrusted = false,
+                FirstSeenAt = DateTime.UtcNow,
+                LastSeenAt = DateTime.UtcNow
+            };
+            await _deviceRepository.AddAsync(device, cancellationToken);
+            await _deviceRepository.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            device.Touch(request.DeviceName, request.DeviceType, request.OperatingSystem, request.Browser);
+            await _deviceRepository.SaveChangesAsync(cancellationToken);
+        }
+
+        var (refreshToken, refreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
+
+        var session = new UserSession
+        {
+            StaffId = staff.StaffId,
+            DeviceId = device.DeviceId,
+            RefreshTokenHash = refreshTokenHash,
+            RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7),
+            IpAddress = request.IpAddress,
+            UserAgent = request.UserAgent,
+            CreatedAt = DateTime.UtcNow,
+            LastActiveAt = DateTime.UtcNow
+        };
+
+        await _sessionRepository.AddAsync(session, cancellationToken);
+        await _sessionRepository.SaveChangesAsync(cancellationToken);
+
+        var accessToken = _jwtTokenGenerator.GenerateAccessTokenForStaff(staff, effectiveRoles, session.SessionId);
+        staff.LastLoginAt = DateTime.UtcNow;
+
+        await RecordAttemptAsync(null, staff.StaffId, request.Email, true, null, request, cancellationToken);
+        await _staffRepository!.SaveChangesAsync(cancellationToken);
+
+        return new LoginResponseDto
+        {
+            RequiresTwoFactor = false,
+            AccessToken = accessToken,
+            RefreshToken = refreshToken,
+            ExpiresInSeconds = _jwtTokenGenerator.AccessTokenExpirationSeconds,
+            SessionId = session.SessionId,
+            User = userInfo
+        };
+    }
+
+    private async Task<LoginResponseDto> HandleUserLoginAsync(
+        User user,
+        ProcessLegacyEmailLoginCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (user.DeletedAt != null)
+        {
+            await RecordAttemptAsync(user.UserId, null, request.Email, false, "USER_NOT_FOUND", request, cancellationToken);
             throw new UnauthorizedException("Invalid email or password.");
         }
 
         if (user.IsLockedOut())
         {
-            await RecordAttemptAsync(user.UserId, request.Email, false, "ACCOUNT_LOCKED", request, cancellationToken);
+            await RecordAttemptAsync(user.UserId, null, request.Email, false, "ACCOUNT_LOCKED", request, cancellationToken);
             throw new AccountLockedException(user.LockedUntil, $"Account is locked until {user.LockedUntil:yyyy-MM-dd HH:mm:ss} UTC due to multiple failed login attempts.");
         }
 
@@ -77,14 +266,14 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
 
         if (!user.IsActive())
         {
-            await RecordAttemptAsync(user.UserId, request.Email, false, $"ACCOUNT_{user.AccountStatus}", request, cancellationToken);
+            await RecordAttemptAsync(user.UserId, null, request.Email, false, $"ACCOUNT_{user.AccountStatus}", request, cancellationToken);
             throw new ForbiddenException($"Account status is {user.AccountStatus}. Please contact support.");
         }
 
         if (string.IsNullOrEmpty(user.PasswordHash) || !_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
         {
             user.RecordFailedLogin(maxFailedAttempts: 5, lockoutMinutes: 15);
-            await RecordAttemptAsync(user.UserId, request.Email, false, "INVALID_PASSWORD", request, cancellationToken);
+            await RecordAttemptAsync(user.UserId, null, request.Email, false, "INVALID_PASSWORD", request, cancellationToken);
             await _userRepository.SaveChangesAsync(cancellationToken);
 
             if (user.IsLockedOut())
@@ -95,8 +284,8 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             throw new UnauthorizedException("Invalid email or password.");
         }
 
-        // Credentials valid -> reset failure counters
         user.ResetFailedLogin();
+        user.DetermineAlumniStatus();
 
         var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
         var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
@@ -111,7 +300,6 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             EmailVerified = user.EmailVerifiedAt.HasValue
         };
 
-        // Branch 2FA
         if (user.TwoFactorEnabled)
         {
             var (plainToken, tokenHash) = _twoFactorService.GenerateChallengeToken();
@@ -130,7 +318,6 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             await _tokenRepository.AddAsync(challengeToken, cancellationToken);
 
             var method = string.IsNullOrWhiteSpace(user.TwoFactorMethod) ? TwoFactorMethods.Totp : user.TwoFactorMethod;
-
             if (method.Equals(TwoFactorMethods.EmailOtp, StringComparison.OrdinalIgnoreCase))
             {
                 var otp = _twoFactorService.GenerateEmailOtp();
@@ -138,7 +325,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
                 await _emailService.SendTwoFactorOtpEmailAsync(user.Email, otp, cancellationToken);
             }
 
-            await RecordAttemptAsync(user.UserId, request.Email, true, "2FA_CHALLENGE_REQUIRED", request, cancellationToken);
+            await RecordAttemptAsync(user.UserId, null, request.Email, true, "2FA_CHALLENGE_REQUIRED", request, cancellationToken);
             await _userRepository.SaveChangesAsync(cancellationToken);
 
             return new LoginResponseDto
@@ -150,7 +337,6 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             };
         }
 
-        // 2FA Not Enabled -> Issue Session & Tokens
         var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
             ? request.DeviceFingerprint.Trim()
             : "browser-default-" + (request.UserAgent?.GetHashCode() ?? 0);
@@ -199,7 +385,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
         var accessToken = _jwtTokenGenerator.GenerateAccessToken(user, effectiveRoles, session.SessionId);
         user.LastLoginAt = DateTime.UtcNow;
 
-        await RecordAttemptAsync(user.UserId, request.Email, true, null, request, cancellationToken);
+        await RecordAttemptAsync(user.UserId, null, request.Email, true, null, request, cancellationToken);
         await _userRepository.SaveChangesAsync(cancellationToken);
 
         return new LoginResponseDto
@@ -215,6 +401,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
 
     private async Task RecordAttemptAsync(
         long? userId,
+        long? staffId,
         string identifier,
         bool success,
         string? failureReason,
@@ -224,6 +411,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
         var attempt = new LoginAttempt
         {
             UserId = userId,
+            StaffId = staffId,
             AttemptedIdentifier = identifier,
             LoginMethod = LoginMethods.LegacyEmail,
             IpAddress = request.IpAddress,

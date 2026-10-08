@@ -21,6 +21,10 @@ public sealed class GovernanceAccountRepository : IGovernanceAccountRepository
         => await _context.GovernanceAccounts
             .FirstOrDefaultAsync(a => a.GovernanceAccountId == id, cancellationToken);
 
+    public async Task<GovernanceAccount?> GetByStaffIdAsync(long staffId, CancellationToken cancellationToken = default)
+        => await _context.GovernanceAccounts
+            .FirstOrDefaultAsync(a => a.StaffId == staffId, cancellationToken);
+
     public async Task<GovernanceAccount?> GetByIdWithDetailsAsync(long id, CancellationToken cancellationToken = default)
         => await _context.GovernanceAccounts
             .Include(a => a.PerformedGovernanceActions

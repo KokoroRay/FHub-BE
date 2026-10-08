@@ -1,0 +1,386 @@
+{
+  "info": {
+    "_postman_id": "governance-content-reports-moderation-collection",
+    "name": "FHub Governance Service — Content Reports & Community Moderation",
+    "description": "Production-grade Postman collection for testing Content Report Management & Community Content Moderation.\n\nRoles Supported:\n- Admin\n- Community Moderator\n\nFeatures Tested:\n1. View Content Reports List (Admin & Mod)\n2. View Content Report Detail (Admin & Mod)\n3. Process Content Report (Admin & Mod)\n4. Lock Discussion (Admin & Mod)\n5. Unlock Discussion (Admin & Mod)\n6. Hide Content (Admin & Mod)\n7. Unhide Content (Admin & Mod)\n8. Pin Discussion to Node (Admin & Mod)\n9. Unpin Discussion from Node (Admin & Mod)\n10. Issue Warning to User (Admin & Mod)\n11. View Community Content List (Admin & Mod)\n12. View Community Content Detail (Admin & Mod)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5249", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "report_id", "value": "1", "type": "string" },
+    { "key": "discussion_id", "value": "1", "type": "string" },
+    { "key": "target_user_id", "value": "2", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Content Report Management",
+      "item": [
+        {
+          "name": "1.1 View Content Reports List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Success is true', function () { pm.expect(jsonData.success).to.be.true; });",
+                  "if (jsonData.data && jsonData.data.items && jsonData.data.items.length > 0) {",
+                  "    pm.collectionVariables.set('report_id', jsonData.data.items[0].contentReportId.toString());",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports?status=PENDING&pageNumber=1&pageSize=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.2 View Content Report Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.3 Process Content Report (Resolve & Action)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolutionNote\": \"Report investigated and violation confirmed.\",\n  \"actionType\": \"HIDE_CONTENT\",\n  \"actionReason\": \"Violates community decency rules\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Community Content Moderation",
+      "item": [
+        {
+          "name": "2.1 View Community Content List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Returns items', function () { pm.expect(jsonData.data.items).to.be.an('array'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/content?pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "content"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.2 View Community Content Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/content/QUESTION/{{discussion_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "content", "QUESTION", "{{discussion_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Lock Discussion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Discussion derailed into off-topic arguments.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/discussions/{{discussion_id}}/lock",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "discussions", "{{discussion_id}}", "lock"]
+            }
+          }
+        },
+        {
+          "name": "2.4 Unlock Discussion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issue resolved; reopening for constructive feedback.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/discussions/{{discussion_id}}/unlock",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "discussions", "{{discussion_id}}", "unlock"]
+            }
+          }
+        },
+        {
+          "name": "2.5 Hide Content",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Inappropriate language in post body.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/content/QUESTION/{{discussion_id}}/hide",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "content", "QUESTION", "{{discussion_id}}", "hide"]
+            }
+          }
+        },
+        {
+          "name": "2.6 Unhide Content",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Author edited content to comply with guidelines.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/content/QUESTION/{{discussion_id}}/unhide",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "content", "QUESTION", "{{discussion_id}}", "unhide"]
+            }
+          }
+        },
+        {
+          "name": "2.7 Pin Discussion to Node",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Important syllabus clarification for PRN211.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/discussions/{{discussion_id}}/pin",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "discussions", "{{discussion_id}}", "pin"]
+            }
+          }
+        },
+        {
+          "name": "2.8 Unpin Discussion from Node",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 404', function () { pm.expect([200, 404]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Semester ended; unpinning course announcement.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/discussions/{{discussion_id}}/unpin",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "discussions", "{{discussion_id}}", "unpin"]
+            }
+          }
+        },
+        {
+          "name": "2.9 Issue Warning to User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Success is true', function () { pm.expect(jsonData.success).to.be.true; });",
+                  "pm.test('Action is WARN', function () { pm.expect(jsonData.data.actionType).to.eql('WARN'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetUserId\": {{target_user_id}},\n  \"reason\": \"Multiple reports received for spamming marketplace posts.\",\n  \"expiresAt\": \"2026-11-01T00:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/moderation/warn-user",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "moderation", "warn-user"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

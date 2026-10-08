@@ -8,6 +8,7 @@ namespace Governance.Application.Interfaces;
 public interface IGovernanceAccountRepository
 {
     Task<GovernanceAccount?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
+    Task<GovernanceAccount?> GetByStaffIdAsync(long staffId, CancellationToken cancellationToken = default);
     Task<GovernanceAccount?> GetByIdWithDetailsAsync(long id, CancellationToken cancellationToken = default);
     Task<(IReadOnlyList<GovernanceAccount> Items, int TotalCount)> GetPagedAsync(
         string? governanceRole,

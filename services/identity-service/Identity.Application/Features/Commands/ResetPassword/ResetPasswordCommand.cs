@@ -16,6 +16,7 @@ public sealed record ResetPasswordCommand(
 public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand, ApiResponse>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IStaffRepository? _staffRepository;
     private readonly IAuthTokenRepository _tokenRepository;
     private readonly IUserSessionRepository _sessionRepository;
     private readonly IPasswordHasher _passwordHasher;
@@ -26,9 +27,11 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
         IAuthTokenRepository tokenRepository,
         IUserSessionRepository sessionRepository,
         IPasswordHasher passwordHasher,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        IStaffRepository? staffRepository = null)
     {
         _userRepository = userRepository;
+        _staffRepository = staffRepository;
         _tokenRepository = tokenRepository;
         _sessionRepository = sessionRepository;
         _passwordHasher = passwordHasher;
@@ -38,6 +41,72 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
     public async Task<ApiResponse> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
     {
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
+
+        // 1. Check Staff first
+        if (_staffRepository != null)
+        {
+            var staff = await _staffRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
+            if (staff != null)
+            {
+                if (staff.DeletedAt != null)
+                {
+                    throw new NotFoundException("Staff", request.Email);
+                }
+
+                if (!staff.IsActive())
+                {
+                    throw new ForbiddenException($"Account status is {staff.AccountStatus}. Please contact support.");
+                }
+
+                var staffTokenHash = _jwtTokenGenerator.HashToken(request.ResetToken.Trim());
+                var staffToken = await _tokenRepository.GetByTokenHashAsync(staffTokenHash, AuthTokenTypes.PasswordReset, cancellationToken);
+
+                if (staffToken == null || !staffToken.IsValid() || staffToken.StaffId != staff.StaffId)
+                {
+                    throw new UnauthorizedException("Invalid or expired password reset token.");
+                }
+
+                if (staffToken.AttemptCount >= 5)
+                {
+                    staffToken.Revoke();
+                    await _tokenRepository.SaveChangesAsync(cancellationToken);
+                    throw new UnauthorizedException("Maximum verification attempts exceeded. Reset token revoked. Please request a new one.");
+                }
+
+                if (!string.IsNullOrEmpty(staff.PasswordHash) && _passwordHasher.VerifyPassword(request.NewPassword, staff.PasswordHash))
+                {
+                    throw new IdentityValidationException("NewPassword", "New password cannot be the same as your current password.");
+                }
+
+                staff.PasswordHash = _passwordHasher.HashPassword(request.NewPassword);
+                staff.PasswordChangedAt = DateTime.UtcNow;
+                staff.ResetFailedLogin();
+                staff.TokenVersion++;
+
+                if (!staff.EmailVerifiedAt.HasValue)
+                {
+                    staff.EmailVerifiedAt = DateTime.UtcNow;
+                    staff.VerificationStatus = "VERIFIED";
+                    staff.VerifiedAt = DateTime.UtcNow;
+                }
+
+                staffToken.MarkUsed();
+
+                var activeStaffSessions = await _sessionRepository.GetActiveSessionsByStaffIdAsync(staff.StaffId, cancellationToken);
+                foreach (var s in activeStaffSessions)
+                {
+                    s.Revoke(RevokeReasons.PasswordReset);
+                }
+
+                await _tokenRepository.SaveChangesAsync(cancellationToken);
+                await _sessionRepository.SaveChangesAsync(cancellationToken);
+                await _staffRepository.SaveChangesAsync(cancellationToken);
+
+                return ApiResponse.Ok("Password has been reset successfully. Please log in with your new password.");
+            }
+        }
+
+        // 2. Fallback to User
         var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
 
         if (user == null || user.DeletedAt != null)

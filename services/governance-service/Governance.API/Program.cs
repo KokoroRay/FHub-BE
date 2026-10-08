@@ -56,8 +56,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization(options => options.AddPolicy("Moderator", policy =>
-    policy.RequireAuthenticatedUser().RequireRole("CommunityModerator")));
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Moderator", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Admin"));
+    options.AddPolicy("ModeratorOrAdmin", policy =>
+        policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Admin"));
+});
 
 // ── Clean Architecture Layers ─────────────────────────────────────────────────
 builder.Services.AddApplicationServices();

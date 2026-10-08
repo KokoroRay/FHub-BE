@@ -11,6 +11,7 @@ public interface IPasswordHasher
 public interface IJwtTokenGenerator
 {
     string GenerateAccessToken(User user, IEnumerable<string> effectiveRoles, long sessionId);
+    string GenerateAccessTokenForStaff(Staff staff, IEnumerable<string> effectiveRoles, long sessionId);
     (string Token, string TokenHash) GenerateRefreshToken();
     string HashToken(string token);
     int AccessTokenExpirationSeconds { get; }
