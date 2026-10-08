@@ -25,4 +25,20 @@ public sealed class ReportsController(IMediator mediator) : ControllerBase
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id, CancellationToken ct)
         => Ok(ApiResponse<ContentReportDto>.Ok(await mediator.Send(new GetReportQuery(UserId, id), ct)));
+
+    [HttpPost("{id:long}/process")]
+    [HttpPut("{id:long}/process")]
+    public async Task<IActionResult> Process(long id, [FromBody] ProcessReportRequest request, CancellationToken ct)
+    {
+        var command = new Governance.Application.Features.Commands.Reports.ProcessContentReportCommand(
+            ReportId: id,
+            PerformedByStaffId: UserId,
+            Status: request.Status,
+            ResolutionNote: request.ResolutionNote,
+            ActionType: request.ActionType,
+            ActionReason: request.ActionReason
+        );
+        var result = await mediator.Send(command, ct);
+        return Ok(ApiResponse<ContentReportDto>.Ok(result, "Content report processed successfully."));
+    }
 }
