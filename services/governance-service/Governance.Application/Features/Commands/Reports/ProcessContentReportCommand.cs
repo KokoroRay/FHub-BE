@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Governance.Application.DTOs.Reports;
 using Governance.Application.Interfaces;
 using Governance.Domain.Entities;
@@ -12,7 +17,10 @@ public sealed record ProcessContentReportCommand(
     string Status,
     string? ResolutionNote = null,
     string? ActionType = null,
-    string? ActionReason = null
+    string? ActionReason = null,
+    DateTime? ActionExpiresAt = null,
+    string? IpAddress = null,
+    string? UserAgent = null
 ) : IRequest<ContentReportDto>;
 
 public sealed class ProcessContentReportCommandHandler(
@@ -26,6 +34,36 @@ public sealed class ProcessContentReportCommandHandler(
         if (report is null)
         {
             throw new NotFoundException(nameof(ContentReport), request.ReportId);
+        }
+
+        var rawStatus = request.Status?.Trim().ToUpperInvariant() ?? string.Empty;
+        string normalizedStatus;
+        if (rawStatus is "ACCEPTED" or "RESOLVED")
+        {
+            normalizedStatus = rawStatus;
+        }
+        else if (rawStatus is "REJECTED" or "DISMISSED")
+        {
+            normalizedStatus = "REJECTED";
+        }
+        else if (rawStatus is "ESCALATED")
+        {
+            normalizedStatus = "ESCALATED";
+        }
+        else
+        {
+            throw new GovernanceValidationException(new Dictionary<string, string[]>
+            {
+                { "Status", new[] { "Status must be ACCEPTED, RESOLVED, REJECTED, or ESCALATED." } }
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ResolutionNote))
+        {
+            throw new GovernanceValidationException(new Dictionary<string, string[]>
+            {
+                { "ResolutionNote", new[] { "Resolution note is mandatory when reviewing a content report." } }
+            });
         }
 
         // Resolve or create GovernanceAccount for the reviewer staff member
@@ -43,30 +81,42 @@ public sealed class ProcessContentReportCommandHandler(
             await accountRepository.SaveChangesAsync(ct);
         }
 
-        var normalizedStatus = request.Status.Trim().ToUpperInvariant();
-        if (normalizedStatus != "RESOLVED" && normalizedStatus != "DISMISSED" && normalizedStatus != "ACTION_TAKEN")
+        var oldValues = JsonSerializer.Serialize(new
         {
-            normalizedStatus = "RESOLVED";
-        }
+            status = report.Status,
+            reviewerGovernanceAccountId = report.ReviewerGovernanceAccountId,
+            resolutionNote = report.ResolutionNote,
+            reviewedAt = report.ReviewedAt
+        });
 
         report.Status = normalizedStatus;
-        report.ResolutionNote = request.ResolutionNote;
+        report.ResolutionNote = request.ResolutionNote.Trim();
         report.ReviewedAt = DateTime.UtcNow;
         report.ReviewerGovernanceAccountId = reviewer.GovernanceAccountId;
 
         // Apply governance action if specified
+        string? normalizedAction = null;
         if (!string.IsNullOrWhiteSpace(request.ActionType) &&
             !request.ActionType.Equals("NONE", StringComparison.OrdinalIgnoreCase))
         {
+            normalizedAction = request.ActionType.Trim().ToUpperInvariant();
+
+            await reportRepository.ApplyContentModerationActionAsync(
+                report.TargetType,
+                report.TargetId,
+                normalizedAction,
+                ct);
+
             var action = new GovernanceAction
             {
                 ContentReportId = report.ContentReportId,
                 PerformedByGovernanceAccountId = reviewer.GovernanceAccountId,
-                TargetType = report.TargetType,
+                TargetType = report.TargetType.ToUpperInvariant(),
                 TargetId = report.TargetId,
-                ActionType = request.ActionType.Trim().ToUpperInvariant(),
+                ActionType = normalizedAction,
                 Reason = request.ActionReason ?? request.ResolutionNote ?? "Resolved report",
                 StartsAt = DateTime.UtcNow,
+                ExpiresAt = request.ActionExpiresAt,
                 CreatedAt = DateTime.UtcNow
             };
             report.GovernanceActions.Add(action);
@@ -75,6 +125,17 @@ public sealed class ProcessContentReportCommandHandler(
         await reportRepository.UpdateAsync(report, ct);
         await reportRepository.SaveChangesAsync(ct);
 
+        var newValues = JsonSerializer.Serialize(new
+        {
+            status = report.Status,
+            reviewerGovernanceAccountId = report.ReviewerGovernanceAccountId,
+            resolutionNote = report.ResolutionNote,
+            actionType = normalizedAction,
+            actionReason = request.ActionReason,
+            actionExpiresAt = request.ActionExpiresAt,
+            reviewedAt = report.ReviewedAt
+        });
+
         // Record Audit Log
         await auditLogRepository.AddAsync(new AuditLog
         {
@@ -82,13 +143,10 @@ public sealed class ProcessContentReportCommandHandler(
             ActionType = "PROCESS_REPORT",
             EntityType = "ContentReport",
             EntityId = report.ContentReportId,
-            OldValues = null,
-            NewValues = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                status = report.Status,
-                resolutionNote = report.ResolutionNote,
-                actionType = request.ActionType
-            }),
+            OldValues = oldValues,
+            NewValues = newValues,
+            IpAddress = request.IpAddress,
+            UserAgent = request.UserAgent,
             CreatedAt = DateTime.UtcNow
         }, ct);
 
