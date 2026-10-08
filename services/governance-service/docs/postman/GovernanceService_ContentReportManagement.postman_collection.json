@@ -7,7 +7,7 @@
   },
   "variable": [
     { "key": "base_url", "value": "http://localhost:5249", "type": "string" },
-    { "key": "token", "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJGSHViLkNsaWVudHMiLCJleHAiOjE5NDkyMTI1NjcsInN1YiI6IjEiLCJlbWFpbCI6Im1vZGVyYXRvckBmaHViLmVkdS52biIsInJvbGUiOiJDb21tdW5pdHlNb2RlcmF0b3IiLCJpc3MiOiJGSHViLklkZW50aXR5U2VydmljZSIsImlhdCI6MTc5MTQ0NjE2N30.4rWEg9NL7mKdQLP3jO_auN_YytykS6loCAEun-nskgU", "type": "string" },
+    { "key": "token", "value": "YOUR_JWT_TOKEN_HERE", "type": "string" },
     { "key": "report_id", "value": "1", "type": "string" }
   ],
   "item": [
