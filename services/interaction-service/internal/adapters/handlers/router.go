@@ -15,6 +15,7 @@ func SetupRouter(
 	bus ports.IEventBus,
 	reputationService ports.IReputationService,
 	badgeService ports.IBadgeService,
+	voteService ports.IVoteService,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -40,6 +41,7 @@ func SetupRouter(
 		txRepo := repositories.NewReputationTransactionRepository(db)
 		badgeRepo := repositories.NewBadgeRepository(db)
 		userBadgeRepo := repositories.NewUserBadgeRepository(db)
+		voteRepo := repositories.NewVoteRepository(db)
 
 		bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
 
@@ -48,6 +50,9 @@ func SetupRouter(
 		}
 		if reputationService == nil {
 			reputationService = services.NewReputationService(ruleRepo, txRepo, accountRepo, badgeService, bus)
+		}
+		if voteService == nil {
+			voteService = services.NewVoteService(voteRepo, accountRepo)
 		}
 	}
 
@@ -60,16 +65,23 @@ func SetupRouter(
 		mux.HandleFunc("GET /api/bookmarks", bookmarkHandler.ViewOrFilterBookmarks)
 	}
 
+	// 1.5 Votes routes
+	if voteService != nil {
+		voteHandler := NewVoteHandler(voteService)
+		mux.HandleFunc("GET /api/interactions/me/votes", voteHandler.GetMyVotes)
+	}
+
 	// 2. Badges routes (19.8 & Reputation Rule Management)
 	if badgeService != nil {
 		badgeHandler := NewBadgeHandler(badgeService)
+		mux.HandleFunc("GET /api/interactions/me/badges", badgeHandler.GetMyBadges)
 		mux.HandleFunc("POST /api/badges/evaluate/{userId}", badgeHandler.EvaluateBadges)
 		mux.HandleFunc("GET /api/users/{userId}/badges", badgeHandler.GetUserBadges)
 		mux.HandleFunc("POST /api/admin/badges/award", badgeHandler.AwardManual)
 		mux.HandleFunc("POST /api/badges/award", badgeHandler.AwardManual)
 		mux.HandleFunc("POST /api/admin/badges/revoke/{userBadgeId}", badgeHandler.RevokeBadge)
 		mux.HandleFunc("POST /api/badges/revoke/{userBadgeId}", badgeHandler.RevokeBadge)
-		
+
 		mux.HandleFunc("POST /api/admin/badges", badgeHandler.CreateBadge)
 		mux.HandleFunc("POST /api/badges", badgeHandler.CreateBadge)
 		mux.HandleFunc("GET /api/admin/badges", badgeHandler.ListBadges)
@@ -88,7 +100,7 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/reputation/events", reputationHandler.ProcessEvent)
 		mux.HandleFunc("GET /api/reputation/accounts/{userId}", reputationHandler.GetAccount)
 		mux.HandleFunc("GET /api/reputation/history/{userId}", reputationHandler.GetHistory)
-		
+
 		mux.HandleFunc("GET /api/reputation/rules", reputationHandler.ListRules)
 		mux.HandleFunc("GET /api/admin/reputation/rules", reputationHandler.ListRules)
 		mux.HandleFunc("GET /api/reputation/rules/{id}", reputationHandler.GetRuleDetail)

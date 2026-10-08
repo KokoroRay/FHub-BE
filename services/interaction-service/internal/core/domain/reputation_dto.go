@@ -6,7 +6,7 @@ import "time"
 type ProcessReputationEventRequest struct {
 	UserId              int64   `json:"user_id"`
 	RuleCode            string  `json:"rule_code"`
-	VoteId              *int64  `json:"vote_id,omitempty"`   // Foreign key to Interaction.Votes
+	VoteId              *int64  `json:"vote_id,omitempty"`     // Foreign key to Interaction.Votes
 	SourceType          *string `json:"source_type,omitempty"` // e.g. "Article", "Comment", "Vote", "System"
 	SourceId            *int64  `json:"source_id,omitempty"`
 	PointsDeltaOverride *int    `json:"points_delta_override,omitempty"`
@@ -15,19 +15,19 @@ type ProcessReputationEventRequest struct {
 
 // ReputationTransactionResponse represents the output of a recorded transaction
 type ReputationTransactionResponse struct {
-	TransactionId   int64      `json:"transaction_id"`
-	UserId          int64      `json:"user_id"`
-	AccountId       int64      `json:"account_id"`
-	RuleCode        string     `json:"rule_code"`
-	RuleName        string     `json:"rule_name"`
-	VoteId          *int64     `json:"vote_id,omitempty"`
-	SourceType      *string    `json:"source_type,omitempty"`
-	SourceId        *int64     `json:"source_id,omitempty"`
-	PointsDelta     int        `json:"points_delta"`
-	NewReputation   int        `json:"new_reputation"`
-	Description     *string    `json:"description,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
-	ReversedAt      *time.Time `json:"reversed_at,omitempty"`
+	TransactionId int64      `json:"transaction_id"`
+	UserId        int64      `json:"user_id"`
+	AccountId     int64      `json:"account_id"`
+	RuleCode      string     `json:"rule_code"`
+	RuleName      string     `json:"rule_name"`
+	VoteId        *int64     `json:"vote_id,omitempty"`
+	SourceType    *string    `json:"source_type,omitempty"`
+	SourceId      *int64     `json:"source_id,omitempty"`
+	PointsDelta   int        `json:"points_delta"`
+	NewReputation int        `json:"new_reputation"`
+	Description   *string    `json:"description,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	ReversedAt    *time.Time `json:"reversed_at,omitempty"`
 }
 
 // ReputationRuleResponse represents rule details (for UC29.1 and UC29.2)

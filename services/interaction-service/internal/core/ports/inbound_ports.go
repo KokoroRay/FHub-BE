@@ -14,6 +14,11 @@ type IBookmarkService interface {
 	FilterBookmarksByType(ctx context.Context, userId int64, targetType string) ([]domain.BookmarkResponse, error)
 }
 
+// IVoteService defines the use cases for votes
+type IVoteService interface {
+	GetUserVoteHistory(ctx context.Context, userId int64) ([]domain.Vote, error)
+}
+
 // IReputationService defines the use cases for reputation management (19.7, UC29.1, UC29.2)
 type IReputationService interface {
 	// 19.7 Process Reputation Event & Update Karma

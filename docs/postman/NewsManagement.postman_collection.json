@@ -1,0 +1,162 @@
+{
+  "info": {
+    "_postman_id": "8d3e9114-11e2-45e3-82b5-e6f7df2b6b55",
+    "name": "FHub - News Management Service Test",
+    "description": "Test CRUD endpoints for News Management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Create News",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Thông báo nghỉ lễ\",\n  \"summary\": \"Lịch nghỉ lễ sắp tới\",\n  \"content\": \"<p>Trường thông báo cho sinh viên nghỉ lễ từ...</p>\",\n  \"coverImageUrl\": \"https://example.com/cover.jpg\",\n  \"status\": \"PUBLISHED\",\n  \"semanticTagIds\": [101]\n}"
+        },
+        "url": {
+          "raw": "{{content_service_url}}/api/content/news",
+          "host": [
+            "{{content_service_url}}"
+          ],
+          "path": [
+            "api",
+            "content",
+            "news"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Update News",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "If-Match",
+            "value": "\"1\""
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Thông báo nghỉ lễ (Đã cập nhật)\",\n  \"summary\": \"Cập nhật lịch nghỉ lễ\",\n  \"content\": \"<p>Trường thông báo cho sinh viên nghỉ lễ từ... kéo dài thêm 1 ngày.</p>\",\n  \"coverImageUrl\": \"https://example.com/cover_new.jpg\",\n  \"status\": \"PUBLISHED\",\n  \"semanticTagIds\": [101, 102]\n}"
+        },
+        "url": {
+          "raw": "{{content_service_url}}/api/content/news/1",
+          "host": [
+            "{{content_service_url}}"
+          ],
+          "path": [
+            "api",
+            "content",
+            "news",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Get News Detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{content_service_url}}/api/content/news/1",
+          "host": [
+            "{{content_service_url}}"
+          ],
+          "path": [
+            "api",
+            "content",
+            "news",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Get News List",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{content_service_url}}/api/content/news?pageSize=10&pageNumber=1",
+          "host": [
+            "{{content_service_url}}"
+          ],
+          "path": [
+            "api",
+            "content",
+            "news"
+          ],
+          "query": [
+            {
+              "key": "pageSize",
+              "value": "10"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Delete News",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "If-Match",
+            "value": "\"2\""
+          }
+        ],
+        "url": {
+          "raw": "{{content_service_url}}/api/content/news/1",
+          "host": [
+            "{{content_service_url}}"
+          ],
+          "path": [
+            "api",
+            "content",
+            "news",
+            "1"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "content_service_url",
+      "value": "http://localhost:5121"
+    },
+    {
+      "key": "access_token",
+      "value": "YOUR_SCHOOL_REP_TOKEN_HERE"
+    }
+  ]
+}
