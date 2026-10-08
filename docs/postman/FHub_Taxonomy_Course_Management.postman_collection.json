@@ -1,0 +1,170 @@
+{
+    "info": {
+        "name": "FHub Taxonomy - Course Management",
+        "description": "Endpoints for Admin to manage Courses in Taxonomy Service",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Get Course List",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{baseUrl}}/api/courses?pageNumber=1&pageSize=10",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "api",
+                        "courses"
+                    ],
+                    "query": [
+                        {
+                            "key": "pageNumber",
+                            "value": "1"
+                        },
+                        {
+                            "key": "pageSize",
+                            "value": "10"
+                        },
+                        {
+                            "key": "search",
+                            "value": "SSL",
+                            "disabled": true
+                        },
+                        {
+                            "key": "isActive",
+                            "value": "true",
+                            "disabled": true
+                        }
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "Get Course By ID",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{baseUrl}}/api/courses/1",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "api",
+                        "courses",
+                        "1"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "Create Course",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"courseCode\": \"SSL101c\",\n  \"courseName\": \"Academic Skills for University Success\",\n  \"description\": \"Basic skills required for new university students.\",\n  \"creditCount\": 3\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/api/courses",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "api",
+                        "courses"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "Update Course",
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"courseCode\": \"SSL101C\",\n  \"courseName\": \"Academic Skills for University Success (Updated)\",\n  \"description\": \"Updated description.\",\n  \"creditCount\": 3,\n  \"isActive\": true\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/api/courses/1",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "api",
+                        "courses",
+                        "1"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "Delete (Deactivate) Course",
+            "request": {
+                "method": "DELETE",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminToken}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{baseUrl}}/api/courses/1",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "api",
+                        "courses",
+                        "1"
+                    ]
+                }
+            },
+            "response": []
+        }
+    ],
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:5000",
+            "type": "string"
+        },
+        {
+            "key": "adminToken",
+            "value": "YOUR_ADMIN_JWT_TOKEN",
+            "type": "string"
+        }
+    ]
+}
