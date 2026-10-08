@@ -125,6 +125,6 @@ public class AdminUserManagementTests
 
         // Act & Assert
         var ex = await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(command, CancellationToken.None));
-        Assert.Contains("last remaining active Administrator", ex.Message);
+        Assert.Contains("Quản trị viên", ex.Message);
     }
 }
