@@ -46,5 +46,5 @@ type IBadgeService interface {
 	UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error)
 	DeleteBadge(ctx context.Context, badgeId int64) error
 	GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error)
-	ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error)
+	ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error)
 }

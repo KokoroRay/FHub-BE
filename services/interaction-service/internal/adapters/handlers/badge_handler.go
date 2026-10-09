@@ -133,22 +133,58 @@ func (h *BadgeHandler) CreateBadge(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, badge)
 }
 
-// ListBadges handles retrieving achievement badges with optional is_active filter
+// ListBadges handles retrieving achievement badges with filters, pagination, and sorting
+// Query params: is_active (bool), criteria_type (string), keyword (string),
+// page (int, default 1), page_size (int, default 20, max 100),
+// sort_by (badge_id|badge_code|badge_name|criteria_type|criteria_value|created_at|updated_at),
+// sort_dir (asc|desc)
 func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
-	var isActive *bool
-	if activeStr := r.URL.Query().Get("is_active"); activeStr != "" {
+	q := r.URL.Query()
+
+	params := domain.BadgeListParams{
+		CriteriaType: strings.TrimSpace(q.Get("criteria_type")),
+		Keyword:      strings.TrimSpace(q.Get("keyword")),
+		SortBy:       strings.TrimSpace(q.Get("sort_by")),
+		SortDir:      strings.TrimSpace(q.Get("sort_dir")),
+	}
+
+	// is_active filter
+	if activeStr := q.Get("is_active"); activeStr != "" {
 		if b, err := strconv.ParseBool(activeStr); err == nil {
-			isActive = &b
+			params.IsActive = &b
+		} else {
+			respondWithError(w, http.StatusBadRequest, "Invalid value for is_active: must be true or false")
+			return
 		}
 	}
 
-	badges, err := h.badgeService.ListBadges(r.Context(), isActive)
+	// page
+	if pageStr := q.Get("page"); pageStr != "" {
+		if v, err := strconv.Atoi(pageStr); err == nil && v > 0 {
+			params.Page = v
+		} else {
+			respondWithError(w, http.StatusBadRequest, "Invalid value for page: must be a positive integer")
+			return
+		}
+	}
+
+	// page_size
+	if sizeStr := q.Get("page_size"); sizeStr != "" {
+		if v, err := strconv.Atoi(sizeStr); err == nil && v > 0 {
+			params.PageSize = v
+		} else {
+			respondWithError(w, http.StatusBadRequest, "Invalid value for page_size: must be a positive integer")
+			return
+		}
+	}
+
+	result, err := h.badgeService.ListBadges(r.Context(), params)
 	if err != nil {
 		handleReputationDomainError(w, err)
 		return
 	}
 
-	respondWithJSON(w, http.StatusOK, badges)
+	respondWithJSON(w, http.StatusOK, result)
 }
 
 // GetBadgeDetail handles viewing details of a specific badge rule

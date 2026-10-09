@@ -4,16 +4,40 @@ import "time"
 
 // BadgeResponse represents badge information
 type BadgeResponse struct {
-	BadgeId       int64     `json:"badge_id"`
-	BadgeCode     string    `json:"badge_code"`
-	BadgeName     string    `json:"badge_name"`
-	Description   *string   `json:"description,omitempty"`
-	IconUrl       *string   `json:"icon_url,omitempty"`
-	CriteriaType  string    `json:"criteria_type"`
-	CriteriaValue int       `json:"criteria_value"`
-	IsActive      bool      `json:"is_active"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	BadgeId          int64     `json:"badge_id"`
+	BadgeCode        string    `json:"badge_code"`
+	BadgeName        string    `json:"badge_name"`
+	Description      *string   `json:"description,omitempty"`
+	IconUrl          *string   `json:"icon_url,omitempty"`
+	CriteriaType     string    `json:"criteria_type"`
+	CriteriaValue    int       `json:"criteria_value"`
+	IsActive         bool      `json:"is_active"`
+	CreatedByStaffId *int64    `json:"created_by_staff_id,omitempty"`
+	UpdatedByStaffId *int64    `json:"updated_by_staff_id,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// BadgeListParams holds query parameters for listing badges
+type BadgeListParams struct {
+	// Filters
+	IsActive     *bool  // nil = all, true = active only, false = inactive only
+	CriteriaType string // exact match, empty = no filter
+	Keyword      string // ILIKE search on BadgeCode OR BadgeName, empty = no filter
+	// Pagination
+	Page     int // 1-based, default 1
+	PageSize int // default 20, max 100
+	// Sort
+	SortBy  string // badge_id | badge_code | badge_name | criteria_type | criteria_value | created_at | updated_at
+	SortDir string // "asc" | "desc", default "asc"
+}
+
+// PagedBadgesResult wraps a paginated list of badges
+type PagedBadgesResult struct {
+	Data     []BadgeResponse `json:"data"`
+	Total    int64           `json:"total"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"page_size"`
 }
 
 // UserBadgeResponse represents an awarded badge to a user

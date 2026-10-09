@@ -448,26 +448,45 @@ func (s *badgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain
 	}, nil
 }
 
-func (s *badgeService) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
-	badges, err := s.badgeRepo.List(ctx, isActive...)
+func (s *badgeService) ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error) {
+	// Normalize pagination defaults
+	if params.Page < 1 {
+		params.Page = 1
+	}
+	if params.PageSize < 1 {
+		params.PageSize = 20
+	}
+	if params.PageSize > 100 {
+		params.PageSize = 100
+	}
+
+	badges, total, err := s.badgeRepo.List(ctx, params)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
 
-	res := make([]domain.BadgeResponse, 0, len(badges))
+	data := make([]domain.BadgeResponse, 0, len(badges))
 	for _, b := range badges {
-		res = append(res, domain.BadgeResponse{
-			BadgeId:       b.BadgeId,
-			BadgeCode:     b.BadgeCode,
-			BadgeName:     b.BadgeName,
-			Description:   b.Description,
-			IconUrl:       b.IconUrl,
-			CriteriaType:  b.CriteriaType,
-			CriteriaValue: b.CriteriaValue,
-			IsActive:      b.IsActive,
-			CreatedAt:     b.CreatedAt,
-			UpdatedAt:     b.UpdatedAt,
+		data = append(data, domain.BadgeResponse{
+			BadgeId:          b.BadgeId,
+			BadgeCode:        b.BadgeCode,
+			BadgeName:        b.BadgeName,
+			Description:      b.Description,
+			IconUrl:          b.IconUrl,
+			CriteriaType:     b.CriteriaType,
+			CriteriaValue:    b.CriteriaValue,
+			IsActive:         b.IsActive,
+			CreatedByStaffId: b.CreatedByStaffId,
+			UpdatedByStaffId: b.UpdatedByStaffId,
+			CreatedAt:        b.CreatedAt,
+			UpdatedAt:        b.UpdatedAt,
 		})
 	}
-	return res, nil
+
+	return &domain.PagedBadgesResult{
+		Data:     data,
+		Total:    total,
+		Page:     params.Page,
+		PageSize: params.PageSize,
+	}, nil
 }

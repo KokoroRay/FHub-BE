@@ -116,8 +116,21 @@ func (m *MockBadgeService) GetBadgeById(ctx context.Context, badgeId int64) (*do
 	}
 	return &domain.BadgeResponse{BadgeId: badgeId, BadgeCode: "TOP_CONTRIBUTOR", BadgeName: "Top Contributor"}, nil
 }
-func (m *MockBadgeService) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
-	return m.badgesResult, nil
+func (m *MockBadgeService) ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error) {
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	return &domain.PagedBadgesResult{
+		Data:     m.badgesResult,
+		Total:    int64(len(m.badgesResult)),
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
 }
 
 func TestRouter_HealthEndpoint(t *testing.T) {
@@ -716,3 +729,109 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 		t.Errorf("expected 200 OK, got %d", wPublic.Code)
 	}
 }
+
+func TestBadgeHandler_ListBadges_QueryParams(t *testing.T) {
+	badgeMock := &MockBadgeService{
+		badgesResult: []domain.BadgeResponse{
+			{BadgeId: 1, BadgeCode: "BRONZE", BadgeName: "Bronze Contributor", CriteriaType: "KARMA_THRESHOLD", CriteriaValue: 50, IsActive: true},
+			{BadgeId: 2, BadgeCode: "SILVER", BadgeName: "Silver Contributor", CriteriaType: "KARMA_THRESHOLD", CriteriaValue: 200, IsActive: true},
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
+
+	tests := []struct {
+		name           string
+		url            string
+		expectedStatus int
+		checkBody      func(t *testing.T, body []byte)
+	}{
+		{
+			name:           "NoParams_Returns200WithPagedResult",
+			url:            "/api/admin/badges",
+			expectedStatus: http.StatusOK,
+			checkBody: func(t *testing.T, body []byte) {
+				var result map[string]interface{}
+				if err := json.Unmarshal(body, &result); err != nil {
+					t.Fatalf("expected JSON object, got: %s", body)
+				}
+				if _, ok := result["data"]; !ok {
+					t.Error("expected 'data' in response")
+				}
+				if _, ok := result["total"]; !ok {
+					t.Error("expected 'total' in response")
+				}
+				if _, ok := result["page"]; !ok {
+					t.Error("expected 'page' in response")
+				}
+				if _, ok := result["page_size"]; !ok {
+					t.Error("expected 'page_size' in response")
+				}
+			},
+		},
+		{
+			name:           "FilterIsActive_True_Returns200",
+			url:            "/api/admin/badges?is_active=true",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterIsActive_False_Returns200",
+			url:            "/api/admin/badges?is_active=false",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterIsActive_Invalid_Returns400",
+			url:            "/api/admin/badges?is_active=invalid_bool",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "FilterCriteriaType_Returns200",
+			url:            "/api/admin/badges?criteria_type=KARMA_THRESHOLD",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterKeyword_Returns200",
+			url:            "/api/admin/badges?keyword=contributor",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Pagination_ValidPageAndSize_Returns200",
+			url:            "/api/admin/badges?page=1&page_size=10",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Pagination_InvalidPage_Returns400",
+			url:            "/api/admin/badges?page=-1",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Pagination_InvalidPageSize_Returns400",
+			url:            "/api/admin/badges?page_size=abc",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Sort_ByCriteriaValue_Desc_Returns200",
+			url:            "/api/admin/badges?sort_by=criteria_value&sort_dir=desc",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "CombinedParams_Returns200",
+			url:            "/api/admin/badges?is_active=true&criteria_type=KARMA_THRESHOLD&keyword=contributor&page=1&page_size=5&sort_by=badge_code&sort_dir=asc",
+			expectedStatus: http.StatusOK,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", tc.url, nil)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if w.Code != tc.expectedStatus {
+				t.Errorf("expected %d, got %d — body: %s", tc.expectedStatus, w.Code, w.Body.String())
+			}
+			if tc.checkBody != nil && w.Code == http.StatusOK {
+				tc.checkBody(t, w.Body.Bytes())
+			}
+		})
+	}
+}
+

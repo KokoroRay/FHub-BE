@@ -1,0 +1,152 @@
+{
+	"info": {
+		"_postman_id": "9a3b22c5-5c6d-4e90-82b3-222233334444",
+		"name": "Interaction Service - Achievement Badge Rule Management (Phase 1: View List)",
+		"description": "Collection for testing View Achievement Badge Rules List in Interaction Service.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. View Badge Rules List (No Filters / Default Pagination)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. View Badge Rules List (Filtered by is_active)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges?is_active=true",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					],
+					"query": [
+						{
+							"key": "is_active",
+							"value": "true"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "3. View Badge Rules List (Filtered by criteria_type)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges?criteria_type=KARMA_THRESHOLD",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					],
+					"query": [
+						{
+							"key": "criteria_type",
+							"value": "KARMA_THRESHOLD"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "4. View Badge Rules List (Search by Keyword & Sort)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges?keyword=contributor&page=1&page_size=10&sort_by=criteria_value&sort_dir=asc",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					],
+					"query": [
+						{
+							"key": "keyword",
+							"value": "contributor"
+						},
+						{
+							"key": "page",
+							"value": "1"
+						},
+						{
+							"key": "page_size",
+							"value": "10"
+						},
+						{
+							"key": "sort_by",
+							"value": "criteria_value"
+						},
+						{
+							"key": "sort_dir",
+							"value": "asc"
+						}
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}

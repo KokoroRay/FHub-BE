@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,29 +33,57 @@ func (m *MockBadgeRepo) GetByCode(ctx context.Context, badgeCode string) (*domai
 	return nil, nil
 }
 
-func (m *MockBadgeRepo) List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error) {
-	if len(isActive) > 0 && isActive[0] != nil {
-		var filtered []domain.Badge
-		for _, b := range m.allBadges {
-			if b.IsActive == *isActive[0] {
-				filtered = append(filtered, b)
+func (m *MockBadgeRepo) List(ctx context.Context, params domain.BadgeListParams) ([]domain.Badge, int64, error) {
+	var result []domain.Badge
+	for _, b := range m.allBadges {
+		if params.IsActive != nil && b.IsActive != *params.IsActive {
+			continue
+		}
+		if params.CriteriaType != "" && strings.ToUpper(b.CriteriaType) != strings.ToUpper(params.CriteriaType) {
+			continue
+		}
+		if params.Keyword != "" {
+			kw := strings.ToLower(params.Keyword)
+			if !strings.Contains(strings.ToLower(b.BadgeCode), kw) &&
+				!strings.Contains(strings.ToLower(b.BadgeName), kw) {
+				continue
 			}
 		}
-		return filtered, nil
+		result = append(result, b)
 	}
-	return m.allBadges, nil
+	total := int64(len(result))
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	start := (page - 1) * pageSize
+	if start > len(result) {
+		return []domain.Badge{}, total, nil
+	}
+	end := start + pageSize
+	if end > len(result) {
+		end = len(result)
+	}
+	return result[start:end], total, nil
 }
 
 func (m *MockBadgeRepo) ListActive(ctx context.Context) ([]domain.Badge, error) {
 	active := true
-	return m.List(ctx, &active)
+	badges, _, err := m.List(ctx, domain.BadgeListParams{IsActive: &active})
+	return badges, err
 }
 
 func (m *MockBadgeRepo) Create(ctx context.Context, badge *domain.Badge) error {
 	if m.createErr != nil {
 		return m.createErr
 	}
-	badge.BadgeId = int64(len(m.allBadges) + 1)
+	if badge.BadgeId <= 0 {
+		badge.BadgeId = int64(len(m.allBadges) + 1)
+	}
 	m.allBadges = append(m.allBadges, *badge)
 	m.badgesByCode[badge.BadgeCode] = badge
 	m.badgesById[badge.BadgeId] = badge
@@ -483,12 +512,12 @@ func TestCreateAndListBadges(t *testing.T) {
 		t.Errorf("expected MENTOR_BADGE, got %s", newBadge.BadgeCode)
 	}
 
-	badges, err := service.ListBadges(ctx)
+	result, err := service.ListBadges(ctx, domain.BadgeListParams{})
 	if err != nil {
 		t.Fatalf("expected success listing badges, got: %v", err)
 	}
-	if len(badges) != 4 { // 2 seeded active + 1 seeded inactive + 1 newly created
-		t.Errorf("expected 4 total badges, got %d", len(badges))
+	if result.Total != 4 { // 2 seeded active + 1 seeded inactive + 1 newly created
+		t.Errorf("expected 4 total badges, got %d", result.Total)
 	}
 }
 
@@ -670,7 +699,7 @@ func TestListBadges_Filters(t *testing.T) {
 	badgeRepo, _, _, service := setupBadgeTest()
 	ctx := context.Background()
 
-	// Seed an inactive badge
+	// Seed additional badges for filtering
 	inactiveBadge := &domain.Badge{
 		BadgeId:       30,
 		BadgeCode:     "OLD_BADGE",
@@ -679,36 +708,134 @@ func TestListBadges_Filters(t *testing.T) {
 		CriteriaValue: 0,
 		IsActive:      false,
 	}
+	answersBadge := &domain.Badge{
+		BadgeId:       31,
+		BadgeCode:     "BEST_ANSWERS_MASTER",
+		BadgeName:     "Best Answers Master",
+		CriteriaType:  "BEST_ANSWERS_COUNT",
+		CriteriaValue: 20,
+		IsActive:      true,
+	}
 	_ = badgeRepo.Create(ctx, inactiveBadge)
+	_ = badgeRepo.Create(ctx, answersBadge)
 
-	// List all without filter (includes both active and inactive)
-	all, err := service.ListBadges(ctx)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	if len(all) < 3 {
-		t.Errorf("expected at least 3 badges, got %d", len(all))
-	}
-
-	// Filter active only
-	trueVal := true
-	activeOnly, err := service.ListBadges(ctx, &trueVal)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	for _, b := range activeOnly {
-		if !b.IsActive {
-			t.Errorf("expected all active badges, found inactive badge %s", b.BadgeCode)
+	t.Run("NoFilter_ReturnsAllWithDefaultPagination", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
-	}
+		if result.Total < 4 {
+			t.Errorf("expected at least 4 badges, got total=%d", result.Total)
+		}
+		if result.Page != 1 {
+			t.Errorf("expected default page=1, got %d", result.Page)
+		}
+		if result.PageSize != 20 {
+			t.Errorf("expected default page_size=20, got %d", result.PageSize)
+		}
+	})
 
-	// Filter inactive only
-	falseVal := false
-	inactiveOnly, err := service.ListBadges(ctx, &falseVal)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	if len(inactiveOnly) != 2 {
-		t.Errorf("expected 2 inactive badges, got %d", len(inactiveOnly))
-	}
+	t.Run("FilterByIsActive_True", func(t *testing.T) {
+		isActive := true
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{IsActive: &isActive})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, b := range result.Data {
+			if !b.IsActive {
+				t.Errorf("expected only active badges, found inactive: %s", b.BadgeCode)
+			}
+		}
+	})
+
+	t.Run("FilterByIsActive_False", func(t *testing.T) {
+		isActive := false
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{IsActive: &isActive})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, b := range result.Data {
+			if b.IsActive {
+				t.Errorf("expected only inactive badges, found active: %s", b.BadgeCode)
+			}
+		}
+		if result.Total < 1 {
+			t.Errorf("expected at least 1 inactive badge, got 0")
+		}
+	})
+
+	t.Run("FilterByCriteriaType", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{CriteriaType: "BEST_ANSWERS_COUNT"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, b := range result.Data {
+			if b.CriteriaType != "BEST_ANSWERS_COUNT" {
+				t.Errorf("expected BEST_ANSWERS_COUNT, got %s", b.CriteriaType)
+			}
+		}
+		if result.Total != 1 {
+			t.Errorf("expected 1 badge, got %d", result.Total)
+		}
+	})
+
+	t.Run("FilterByKeyword_MatchesCodeOrName", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Keyword: "master"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Total < 1 {
+			t.Errorf("expected at least 1 badge for keyword 'master', got 0")
+		}
+		for _, b := range result.Data {
+			found := strings.Contains(strings.ToLower(b.BadgeCode), "master") ||
+				strings.Contains(strings.ToLower(b.BadgeName), "master")
+			if !found {
+				t.Errorf("badge %s does not match keyword 'master'", b.BadgeCode)
+			}
+		}
+	})
+
+	t.Run("FilterByKeyword_NoMatch", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Keyword: "NON_EXISTENT_KEYWORD_XYZ"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Total != 0 {
+			t.Errorf("expected 0 badges for non-existent keyword, got %d", result.Total)
+		}
+	})
+
+	t.Run("Pagination_PageSize2", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Page: 1, PageSize: 2})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(result.Data) != 2 {
+			t.Errorf("expected 2 items, got %d", len(result.Data))
+		}
+		if result.PageSize != 2 {
+			t.Errorf("expected page_size=2, got %d", result.PageSize)
+		}
+	})
+
+	t.Run("Pagination_OutOfRangePage", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Page: 9999, PageSize: 20})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(result.Data) != 0 {
+			t.Errorf("expected 0 items for out of range page, got %d", len(result.Data))
+		}
+	})
+
+	t.Run("PageSizeAboveMax_ClampedTo100", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{PageSize: 999})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.PageSize != 100 {
+			t.Errorf("expected page_size clamped to 100, got %d", result.PageSize)
+		}
+	})
 }
