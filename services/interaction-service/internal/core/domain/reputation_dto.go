@@ -30,18 +30,20 @@ type ReputationTransactionResponse struct {
 	ReversedAt    *time.Time `json:"reversed_at,omitempty"`
 }
 
-// ReputationRuleResponse represents rule details (for UC29.1 and UC29.2)
+// ReputationRuleResponse represents rule details (for List and Detail endpoints)
 type ReputationRuleResponse struct {
-	RuleId      int64     `json:"rule_id"`
-	RuleCode    string    `json:"rule_code"`
-	RuleName    string    `json:"rule_name"`
-	EventType   string    `json:"event_type"`
-	PointsDelta int       `json:"points_delta"`
-	DailyLimit  *int      `json:"daily_limit,omitempty"`
-	Description *string   `json:"description,omitempty"`
-	IsActive    bool      `json:"is_active"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	RuleId           int64      `json:"rule_id"`
+	RuleCode         string     `json:"rule_code"`
+	RuleName         string     `json:"rule_name"`
+	EventType        string     `json:"event_type"`
+	PointsDelta      int        `json:"points_delta"`
+	DailyLimit       *int       `json:"daily_limit,omitempty"`
+	Description      *string    `json:"description,omitempty"`
+	IsActive         bool       `json:"is_active"`
+	CreatedByStaffId *int64     `json:"created_by_staff_id,omitempty"`
+	UpdatedByStaffId *int64     `json:"updated_by_staff_id,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
 // ReputationRulesListParams holds all query parameters for listing reputation rules

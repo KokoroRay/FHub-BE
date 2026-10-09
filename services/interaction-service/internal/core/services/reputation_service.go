@@ -312,16 +312,18 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 	}
 
 	return &domain.ReputationRuleResponse{
-		RuleId:      rule.ReputationRuleId,
-		RuleCode:    rule.RuleCode,
-		RuleName:    rule.RuleName,
-		EventType:   rule.EventType,
-		PointsDelta: rule.PointsDelta,
-		DailyLimit:  rule.DailyLimit,
-		Description: rule.Description,
-		IsActive:    rule.IsActive,
-		CreatedAt:   rule.CreatedAt,
-		UpdatedAt:   rule.UpdatedAt,
+		RuleId:           rule.ReputationRuleId,
+		RuleCode:         rule.RuleCode,
+		RuleName:         rule.RuleName,
+		EventType:        rule.EventType,
+		PointsDelta:      rule.PointsDelta,
+		DailyLimit:       rule.DailyLimit,
+		Description:      rule.Description,
+		IsActive:         rule.IsActive,
+		CreatedByStaffId: rule.CreatedByStaffId,
+		UpdatedByStaffId: rule.UpdatedByStaffId,
+		CreatedAt:        rule.CreatedAt,
+		UpdatedAt:        rule.UpdatedAt,
 	}, nil
 }
 
@@ -366,16 +368,18 @@ func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req do
 	}
 
 	return &domain.ReputationRuleResponse{
-		RuleId:      rule.ReputationRuleId,
-		RuleCode:    rule.RuleCode,
-		RuleName:    rule.RuleName,
-		EventType:   rule.EventType,
-		PointsDelta: rule.PointsDelta,
-		DailyLimit:  rule.DailyLimit,
-		Description: rule.Description,
-		IsActive:    rule.IsActive,
-		CreatedAt:   rule.CreatedAt,
-		UpdatedAt:   rule.UpdatedAt,
+		RuleId:           rule.ReputationRuleId,
+		RuleCode:         rule.RuleCode,
+		RuleName:         rule.RuleName,
+		EventType:        rule.EventType,
+		PointsDelta:      rule.PointsDelta,
+		DailyLimit:       rule.DailyLimit,
+		Description:      rule.Description,
+		IsActive:         rule.IsActive,
+		CreatedByStaffId: rule.CreatedByStaffId,
+		UpdatedByStaffId: rule.UpdatedByStaffId,
+		CreatedAt:        rule.CreatedAt,
+		UpdatedAt:        rule.UpdatedAt,
 	}, nil
 }
 
@@ -399,16 +403,18 @@ func (s *reputationService) ListRules(ctx context.Context, params domain.Reputat
 	data := make([]domain.ReputationRuleResponse, 0, len(rules))
 	for _, r := range rules {
 		data = append(data, domain.ReputationRuleResponse{
-			RuleId:      r.ReputationRuleId,
-			RuleCode:    r.RuleCode,
-			RuleName:    r.RuleName,
-			EventType:   r.EventType,
-			PointsDelta: r.PointsDelta,
-			DailyLimit:  r.DailyLimit,
-			Description: r.Description,
-			IsActive:    r.IsActive,
-			CreatedAt:   r.CreatedAt,
-			UpdatedAt:   r.UpdatedAt,
+			RuleId:           r.ReputationRuleId,
+			RuleCode:         r.RuleCode,
+			RuleName:         r.RuleName,
+			EventType:        r.EventType,
+			PointsDelta:      r.PointsDelta,
+			DailyLimit:       r.DailyLimit,
+			Description:      r.Description,
+			IsActive:         r.IsActive,
+			CreatedByStaffId: r.CreatedByStaffId,
+			UpdatedByStaffId: r.UpdatedByStaffId,
+			CreatedAt:        r.CreatedAt,
+			UpdatedAt:        r.UpdatedAt,
 		})
 	}
 
@@ -432,15 +438,17 @@ func (s *reputationService) GetRuleById(ctx context.Context, id int64) (*domain.
 		return nil, domain.ErrRuleNotFound
 	}
 	return &domain.ReputationRuleResponse{
-		RuleId:      r.ReputationRuleId,
-		RuleCode:    r.RuleCode,
-		RuleName:    r.RuleName,
-		EventType:   r.EventType,
-		PointsDelta: r.PointsDelta,
-		DailyLimit:  r.DailyLimit,
-		Description: r.Description,
-		IsActive:    r.IsActive,
-		CreatedAt:   r.CreatedAt,
-		UpdatedAt:   r.UpdatedAt,
+		RuleId:           r.ReputationRuleId,
+		RuleCode:         r.RuleCode,
+		RuleName:         r.RuleName,
+		EventType:        r.EventType,
+		PointsDelta:      r.PointsDelta,
+		DailyLimit:       r.DailyLimit,
+		Description:      r.Description,
+		IsActive:         r.IsActive,
+		CreatedByStaffId: r.CreatedByStaffId,
+		UpdatedByStaffId: r.UpdatedByStaffId,
+		CreatedAt:        r.CreatedAt,
+		UpdatedAt:        r.UpdatedAt,
 	}, nil
 }

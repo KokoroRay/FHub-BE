@@ -297,6 +297,83 @@ func TestReputationHandler_ListRules_QueryParams(t *testing.T) {
 	}
 }
 
+func TestReputationHandler_GetRuleDetail(t *testing.T) {
+	staffId := int64(10)
+	repMock := &MockReputationService{
+		ruleResult: &domain.ReputationRuleResponse{
+			RuleId:           1,
+			RuleCode:         "POST_UPVOTED",
+			RuleName:         "Post Upvoted",
+			EventType:        "VOTE",
+			PointsDelta:      10,
+			IsActive:         true,
+			CreatedByStaffId: &staffId,
+			UpdatedByStaffId: &staffId,
+			CreatedAt:        time.Now(),
+			UpdatedAt:        time.Now(),
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
+
+	t.Run("ValidID_Returns200WithFullFields", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/reputation/rules/1", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+
+		var resp domain.ReputationRuleResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if resp.RuleId != 1 || resp.RuleCode != "POST_UPVOTED" {
+			t.Errorf("unexpected response content: %+v", resp)
+		}
+		if resp.CreatedByStaffId == nil || *resp.CreatedByStaffId != staffId {
+			t.Errorf("expected CreatedByStaffId=%d, got %v", staffId, resp.CreatedByStaffId)
+		}
+	})
+
+	t.Run("PublicRoute_ValidID_Returns200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules/1", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidID_NonNumeric_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/reputation/rules/abc", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for non-numeric ID, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidID_ZeroOrNegative_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/reputation/rules/0", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for 0 ID, got %d", w.Code)
+		}
+	})
+
+	t.Run("NonExistentID_Returns404", func(t *testing.T) {
+		repMock.ruleErr = domain.ErrRuleNotFound
+		req := httptest.NewRequest("GET", "/api/admin/reputation/rules/999", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected 404 for not found, got %d", w.Code)
+		}
+		repMock.ruleErr = nil
+	})
+}
+
 func TestBadgeHandler_EvaluateAndUserBadges(t *testing.T) {
 	badgeMock := &MockBadgeService{
 		evalResult: &domain.BadgeEvaluationResult{

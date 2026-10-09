@@ -681,29 +681,86 @@ func TestUpdateRule(t *testing.T) {
 }
 
 func TestGetRuleById(t *testing.T) {
-	_, _, _, _, service := setupReputationTest()
+	ruleRepo, _, _, _, service := setupReputationTest()
 	ctx := context.Background()
 
-	// Invalid ID
-	_, err := service.GetRuleById(ctx, 0)
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput, got %v", err)
-	}
+	t.Run("InvalidID_ReturnsErrInvalidInput", func(t *testing.T) {
+		_, err := service.GetRuleById(ctx, 0)
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput, got %v", err)
+		}
 
-	// Non-existent ID
-	_, err = service.GetRuleById(ctx, 7777)
-	if err != domain.ErrRuleNotFound {
-		t.Errorf("expected ErrRuleNotFound, got %v", err)
-	}
+		_, err = service.GetRuleById(ctx, -5)
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput for negative id, got %v", err)
+		}
+	})
 
-	// Existing rule (ID 1 seeded in setupReputationTest)
-	rule, err := service.GetRuleById(ctx, 1)
-	if err != nil {
-		t.Fatalf("expected success getting rule, got %v", err)
-	}
-	if rule.RuleCode != "POST_UPVOTED" {
-		t.Errorf("expected POST_UPVOTED, got %s", rule.RuleCode)
-	}
+	t.Run("NonExistentID_ReturnsErrRuleNotFound", func(t *testing.T) {
+		_, err := service.GetRuleById(ctx, 7777)
+		if err != domain.ErrRuleNotFound {
+			t.Errorf("expected ErrRuleNotFound, got %v", err)
+		}
+	})
+
+	t.Run("ExistingRule_ReturnsAllDetailFields", func(t *testing.T) {
+		createdBy := int64(1001)
+		updatedBy := int64(1002)
+		dailyLimit := 150
+		desc := "Earn karma when question is upvoted"
+		now := time.Now().UTC()
+
+		detailRule := &domain.ReputationRule{
+			ReputationRuleId: 50,
+			RuleCode:         "QUESTION_UPVOTED",
+			RuleName:         "Question Upvoted",
+			EventType:        "VOTE",
+			PointsDelta:      15,
+			DailyLimit:       &dailyLimit,
+			Description:      &desc,
+			IsActive:         true,
+			CreatedByStaffId: &createdBy,
+			UpdatedByStaffId: &updatedBy,
+			CreatedAt:        now,
+			UpdatedAt:        now,
+		}
+		_ = ruleRepo.Create(ctx, detailRule)
+
+		rule, err := service.GetRuleById(ctx, 50)
+		if err != nil {
+			t.Fatalf("expected success getting rule, got %v", err)
+		}
+		if rule.RuleId != 50 {
+			t.Errorf("expected RuleId=50, got %d", rule.RuleId)
+		}
+		if rule.RuleCode != "QUESTION_UPVOTED" {
+			t.Errorf("expected RuleCode=QUESTION_UPVOTED, got %s", rule.RuleCode)
+		}
+		if rule.RuleName != "Question Upvoted" {
+			t.Errorf("expected RuleName='Question Upvoted', got %s", rule.RuleName)
+		}
+		if rule.EventType != "VOTE" {
+			t.Errorf("expected EventType=VOTE, got %s", rule.EventType)
+		}
+		if rule.PointsDelta != 15 {
+			t.Errorf("expected PointsDelta=15, got %d", rule.PointsDelta)
+		}
+		if rule.DailyLimit == nil || *rule.DailyLimit != 150 {
+			t.Errorf("expected DailyLimit=150, got %v", rule.DailyLimit)
+		}
+		if rule.Description == nil || *rule.Description != desc {
+			t.Errorf("expected Description='%s', got %v", desc, rule.Description)
+		}
+		if !rule.IsActive {
+			t.Errorf("expected IsActive=true, got false")
+		}
+		if rule.CreatedByStaffId == nil || *rule.CreatedByStaffId != createdBy {
+			t.Errorf("expected CreatedByStaffId=%d, got %v", createdBy, rule.CreatedByStaffId)
+		}
+		if rule.UpdatedByStaffId == nil || *rule.UpdatedByStaffId != updatedBy {
+			t.Errorf("expected UpdatedByStaffId=%d, got %v", updatedBy, rule.UpdatedByStaffId)
+		}
+	})
 }
 
 func TestListRules_Filters(t *testing.T) {

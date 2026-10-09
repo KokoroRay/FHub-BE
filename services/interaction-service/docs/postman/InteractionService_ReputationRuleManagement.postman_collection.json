@@ -1,8 +1,8 @@
 {
 	"info": {
 		"_postman_id": "8f2a11b4-4b5c-4d89-91a2-111122223333",
-		"name": "Interaction Service - Reputation Rule Management (Phase 1: View List)",
-		"description": "Collection for testing View Reputation Rules List functionality in Interaction Service.",
+		"name": "Interaction Service - Reputation Rule Management (Phase 1 & Phase 2)",
+		"description": "Collection for testing View Reputation Rules List & Detail in Interaction Service.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -147,6 +147,93 @@
 							"key": "sort_dir",
 							"value": "desc"
 						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "5. View Reputation Rule Detail (Success)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "6. View Reputation Rule Detail - Not Found (404)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/9999",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"9999"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "7. View Reputation Rule Detail - Invalid ID (400)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/invalid",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"invalid"
 					]
 				}
 			},
