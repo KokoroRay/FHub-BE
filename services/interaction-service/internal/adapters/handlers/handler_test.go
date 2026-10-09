@@ -835,3 +835,80 @@ func TestBadgeHandler_ListBadges_QueryParams(t *testing.T) {
 	}
 }
 
+func TestBadgeHandler_GetBadgeDetail(t *testing.T) {
+	staffId := int64(100)
+	badgeMock := &MockBadgeService{
+		badgeResult: &domain.BadgeResponse{
+			BadgeId:          1,
+			BadgeCode:        "TOP_CONTRIBUTOR",
+			BadgeName:        "Top Contributor",
+			CriteriaType:     "KARMA_THRESHOLD",
+			CriteriaValue:    100,
+			IsActive:         true,
+			CreatedByStaffId: &staffId,
+			UpdatedByStaffId: &staffId,
+			CreatedAt:        time.Now(),
+			UpdatedAt:        time.Now(),
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
+
+	t.Run("ValidID_Returns200WithFullDetail", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/badges/1", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+
+		var resp domain.BadgeResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if resp.BadgeId != 1 || resp.BadgeCode != "TOP_CONTRIBUTOR" {
+			t.Errorf("unexpected badge response: %+v", resp)
+		}
+		if resp.CreatedByStaffId == nil || *resp.CreatedByStaffId != staffId {
+			t.Errorf("expected CreatedByStaffId=%d, got %v", staffId, resp.CreatedByStaffId)
+		}
+	})
+
+	t.Run("PublicRoute_ValidID_Returns200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/badges/1", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidID_NonNumeric_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/badges/invalid-id", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for non-numeric ID, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidID_ZeroOrNegative_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/badges/0", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for 0 ID, got %d", w.Code)
+		}
+	})
+
+	t.Run("NonExistentID_Returns404", func(t *testing.T) {
+		badgeMock.badgeErr = domain.ErrBadgeNotFound
+		req := httptest.NewRequest("GET", "/api/admin/badges/999", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected 404 for not found, got %d", w.Code)
+		}
+		badgeMock.badgeErr = nil
+	})
+}
+

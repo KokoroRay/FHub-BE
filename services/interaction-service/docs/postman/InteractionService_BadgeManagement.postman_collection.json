@@ -1,8 +1,8 @@
 {
 	"info": {
 		"_postman_id": "9a3b22c5-5c6d-4e90-82b3-222233334444",
-		"name": "Interaction Service - Achievement Badge Rule Management (Phase 1: View List)",
-		"description": "Collection for testing View Achievement Badge Rules List in Interaction Service.",
+		"name": "Interaction Service - Achievement Badge Rule Management (Phase 1 & Phase 2)",
+		"description": "Collection for testing View Achievement Badge Rules List and Detail in Interaction Service.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -143,6 +143,90 @@
 							"key": "sort_dir",
 							"value": "asc"
 						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "5. View Badge Rule Detail (Success)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "6. View Badge Rule Detail - Not Found (404)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/9999",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"9999"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "7. View Badge Rule Detail - Invalid ID (400)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/invalid",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"invalid"
 					]
 				}
 			},

@@ -325,16 +325,18 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 	}
 
 	return &domain.BadgeResponse{
-		BadgeId:       badge.BadgeId,
-		BadgeCode:     badge.BadgeCode,
-		BadgeName:     badge.BadgeName,
-		Description:   badge.Description,
-		IconUrl:       badge.IconUrl,
-		CriteriaType:  badge.CriteriaType,
-		CriteriaValue: badge.CriteriaValue,
-		IsActive:      badge.IsActive,
-		CreatedAt:     badge.CreatedAt,
-		UpdatedAt:     badge.UpdatedAt,
+		BadgeId:          badge.BadgeId,
+		BadgeCode:        badge.BadgeCode,
+		BadgeName:        badge.BadgeName,
+		Description:      badge.Description,
+		IconUrl:          badge.IconUrl,
+		CriteriaType:     badge.CriteriaType,
+		CriteriaValue:    badge.CriteriaValue,
+		IsActive:         badge.IsActive,
+		CreatedByStaffId: badge.CreatedByStaffId,
+		UpdatedByStaffId: badge.UpdatedByStaffId,
+		CreatedAt:        badge.CreatedAt,
+		UpdatedAt:        badge.UpdatedAt,
 	}, nil
 }
 
@@ -383,16 +385,18 @@ func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domai
 	}
 
 	return &domain.BadgeResponse{
-		BadgeId:       badge.BadgeId,
-		BadgeCode:     badge.BadgeCode,
-		BadgeName:     badge.BadgeName,
-		Description:   badge.Description,
-		IconUrl:       badge.IconUrl,
-		CriteriaType:  badge.CriteriaType,
-		CriteriaValue: badge.CriteriaValue,
-		IsActive:      badge.IsActive,
-		CreatedAt:     badge.CreatedAt,
-		UpdatedAt:     badge.UpdatedAt,
+		BadgeId:          badge.BadgeId,
+		BadgeCode:        badge.BadgeCode,
+		BadgeName:        badge.BadgeName,
+		Description:      badge.Description,
+		IconUrl:          badge.IconUrl,
+		CriteriaType:     badge.CriteriaType,
+		CriteriaValue:    badge.CriteriaValue,
+		IsActive:         badge.IsActive,
+		CreatedByStaffId: badge.CreatedByStaffId,
+		UpdatedByStaffId: badge.UpdatedByStaffId,
+		CreatedAt:        badge.CreatedAt,
+		UpdatedAt:        badge.UpdatedAt,
 	}, nil
 }
 
@@ -435,16 +439,18 @@ func (s *badgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain
 	}
 
 	return &domain.BadgeResponse{
-		BadgeId:       b.BadgeId,
-		BadgeCode:     b.BadgeCode,
-		BadgeName:     b.BadgeName,
-		Description:   b.Description,
-		IconUrl:       b.IconUrl,
-		CriteriaType:  b.CriteriaType,
-		CriteriaValue: b.CriteriaValue,
-		IsActive:      b.IsActive,
-		CreatedAt:     b.CreatedAt,
-		UpdatedAt:     b.UpdatedAt,
+		BadgeId:          b.BadgeId,
+		BadgeCode:        b.BadgeCode,
+		BadgeName:        b.BadgeName,
+		Description:      b.Description,
+		IconUrl:          b.IconUrl,
+		CriteriaType:     b.CriteriaType,
+		CriteriaValue:    b.CriteriaValue,
+		IsActive:         b.IsActive,
+		CreatedByStaffId: b.CreatedByStaffId,
+		UpdatedByStaffId: b.UpdatedByStaffId,
+		CreatedAt:        b.CreatedAt,
+		UpdatedAt:        b.UpdatedAt,
 	}, nil
 }
 

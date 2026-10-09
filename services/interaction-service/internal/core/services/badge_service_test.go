@@ -670,29 +670,86 @@ func TestDeleteBadge_SuccessAndReferentialConflict(t *testing.T) {
 }
 
 func TestGetBadgeById(t *testing.T) {
-	_, _, _, service := setupBadgeTest()
+	badgeRepo, _, _, service := setupBadgeTest()
 	ctx := context.Background()
 
-	// Invalid ID
-	_, err := service.GetBadgeById(ctx, 0)
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput, got %v", err)
-	}
+	t.Run("InvalidID_ReturnsErrInvalidInput", func(t *testing.T) {
+		_, err := service.GetBadgeById(ctx, 0)
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput for 0, got %v", err)
+		}
 
-	// Non-existent ID
-	_, err = service.GetBadgeById(ctx, 8888)
-	if err != domain.ErrBadgeNotFound {
-		t.Errorf("expected ErrBadgeNotFound, got %v", err)
-	}
+		_, err = service.GetBadgeById(ctx, -10)
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput for negative, got %v", err)
+		}
+	})
 
-	// Existing ID (1 was seeded in setupBadgeTest)
-	badge, err := service.GetBadgeById(ctx, 1)
-	if err != nil {
-		t.Fatalf("expected success getting badge, got %v", err)
-	}
-	if badge.BadgeCode != "KARMA_BRONZE" {
-		t.Errorf("expected KARMA_BRONZE, got %s", badge.BadgeCode)
-	}
+	t.Run("NonExistentID_ReturnsErrBadgeNotFound", func(t *testing.T) {
+		_, err := service.GetBadgeById(ctx, 8888)
+		if err != domain.ErrBadgeNotFound {
+			t.Errorf("expected ErrBadgeNotFound, got %v", err)
+		}
+	})
+
+	t.Run("ExistingBadge_ReturnsFullDetailFields", func(t *testing.T) {
+		createdBy := int64(1001)
+		updatedBy := int64(1002)
+		desc := "Awarded for being top community member"
+		icon := "https://example.com/top.png"
+		now := time.Now().UTC()
+
+		detailBadge := &domain.Badge{
+			BadgeId:          55,
+			BadgeCode:        "COMMUNITY_PILLAR",
+			BadgeName:        "Community Pillar",
+			Description:      &desc,
+			IconUrl:          &icon,
+			CriteriaType:     "KARMA_THRESHOLD",
+			CriteriaValue:    500,
+			IsActive:         true,
+			CreatedByStaffId: &createdBy,
+			UpdatedByStaffId: &updatedBy,
+			CreatedAt:        now,
+			UpdatedAt:        now,
+		}
+		_ = badgeRepo.Create(ctx, detailBadge)
+
+		b, err := service.GetBadgeById(ctx, 55)
+		if err != nil {
+			t.Fatalf("expected success getting badge, got %v", err)
+		}
+		if b.BadgeId != 55 {
+			t.Errorf("expected BadgeId=55, got %d", b.BadgeId)
+		}
+		if b.BadgeCode != "COMMUNITY_PILLAR" {
+			t.Errorf("expected BadgeCode=COMMUNITY_PILLAR, got %s", b.BadgeCode)
+		}
+		if b.BadgeName != "Community Pillar" {
+			t.Errorf("expected BadgeName='Community Pillar', got %s", b.BadgeName)
+		}
+		if b.Description == nil || *b.Description != desc {
+			t.Errorf("expected Description='%s', got %v", desc, b.Description)
+		}
+		if b.IconUrl == nil || *b.IconUrl != icon {
+			t.Errorf("expected IconUrl='%s', got %v", icon, b.IconUrl)
+		}
+		if b.CriteriaType != "KARMA_THRESHOLD" {
+			t.Errorf("expected CriteriaType=KARMA_THRESHOLD, got %s", b.CriteriaType)
+		}
+		if b.CriteriaValue != 500 {
+			t.Errorf("expected CriteriaValue=500, got %d", b.CriteriaValue)
+		}
+		if !b.IsActive {
+			t.Errorf("expected IsActive=true, got false")
+		}
+		if b.CreatedByStaffId == nil || *b.CreatedByStaffId != createdBy {
+			t.Errorf("expected CreatedByStaffId=%d, got %v", createdBy, b.CreatedByStaffId)
+		}
+		if b.UpdatedByStaffId == nil || *b.UpdatedByStaffId != updatedBy {
+			t.Errorf("expected UpdatedByStaffId=%d, got %v", updatedBy, b.UpdatedByStaffId)
+		}
+	})
 }
 
 func TestListBadges_Filters(t *testing.T) {
