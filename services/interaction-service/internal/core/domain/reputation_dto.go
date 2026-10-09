@@ -44,6 +44,28 @@ type ReputationRuleResponse struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+// ReputationRulesListParams holds all query parameters for listing reputation rules
+type ReputationRulesListParams struct {
+	// Filters
+	IsActive  *bool  // nil = all, true = active only, false = inactive only
+	EventType string // exact match, empty = no filter
+	Keyword   string // ILIKE search on RuleCode OR RuleName, empty = no filter
+	// Pagination
+	Page     int // 1-based, default 1
+	PageSize int // default 20, max 100
+	// Sort
+	SortBy  string // rule_id | rule_code | rule_name | event_type | points_delta | created_at | updated_at
+	SortDir string // "asc" | "desc", default "asc"
+}
+
+// PagedReputationRulesResult wraps a paginated list of rules
+type PagedReputationRulesResult struct {
+	Data     []ReputationRuleResponse `json:"data"`
+	Total    int64                    `json:"total"`
+	Page     int                      `json:"page"`
+	PageSize int                      `json:"page_size"`
+}
+
 // CreateReputationRuleRequest represents admin payload to configure a new rule
 type CreateReputationRuleRequest struct {
 	RuleCode    string  `json:"rule_code"`

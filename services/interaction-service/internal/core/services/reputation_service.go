@@ -379,15 +379,26 @@ func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req do
 	}, nil
 }
 
-func (s *reputationService) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
-	rules, err := s.ruleRepo.List(ctx, isActive...)
+func (s *reputationService) ListRules(ctx context.Context, params domain.ReputationRulesListParams) (*domain.PagedReputationRulesResult, error) {
+	// Normalize pagination defaults
+	if params.Page < 1 {
+		params.Page = 1
+	}
+	if params.PageSize < 1 {
+		params.PageSize = 20
+	}
+	if params.PageSize > 100 {
+		params.PageSize = 100
+	}
+
+	rules, total, err := s.ruleRepo.List(ctx, params)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
 
-	res := make([]domain.ReputationRuleResponse, 0, len(rules))
+	data := make([]domain.ReputationRuleResponse, 0, len(rules))
 	for _, r := range rules {
-		res = append(res, domain.ReputationRuleResponse{
+		data = append(data, domain.ReputationRuleResponse{
 			RuleId:      r.ReputationRuleId,
 			RuleCode:    r.RuleCode,
 			RuleName:    r.RuleName,
@@ -400,7 +411,13 @@ func (s *reputationService) ListRules(ctx context.Context, isActive ...*bool) ([
 			UpdatedAt:   r.UpdatedAt,
 		})
 	}
-	return res, nil
+
+	return &domain.PagedReputationRulesResult{
+		Data:     data,
+		Total:    total,
+		Page:     params.Page,
+		PageSize: params.PageSize,
+	}, nil
 }
 
 func (s *reputationService) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {

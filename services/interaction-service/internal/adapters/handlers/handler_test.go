@@ -47,8 +47,21 @@ func (m *MockReputationService) UpdateRule(ctx context.Context, ruleId int64, re
 	}
 	return &domain.ReputationRuleResponse{RuleId: ruleId, RuleName: req.RuleName, PointsDelta: req.PointsDelta}, nil
 }
-func (m *MockReputationService) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
-	return m.rulesResult, nil
+func (m *MockReputationService) ListRules(ctx context.Context, params domain.ReputationRulesListParams) (*domain.PagedReputationRulesResult, error) {
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	return &domain.PagedReputationRulesResult{
+		Data:     m.rulesResult,
+		Total:    int64(len(m.rulesResult)),
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
 }
 func (m *MockReputationService) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {
 	return m.ruleResult, m.ruleErr
@@ -171,6 +184,116 @@ func TestReputationHandler_UC29_Endpoints(t *testing.T) {
 	router.ServeHTTP(wDetail, reqDetail)
 	if wDetail.Code != http.StatusOK {
 		t.Errorf("expected 200, got %d", wDetail.Code)
+	}
+}
+
+func TestReputationHandler_ListRules_QueryParams(t *testing.T) {
+	repMock := &MockReputationService{
+		rulesResult: []domain.ReputationRuleResponse{
+			{RuleId: 1, RuleCode: "UPVOTE", RuleName: "Upvote", EventType: "VOTE", PointsDelta: 10, IsActive: true},
+			{RuleId: 2, RuleCode: "DOWNVOTE", RuleName: "Downvote", EventType: "VOTE", PointsDelta: -5, IsActive: true},
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
+
+	tests := []struct {
+		name           string
+		url            string
+		expectedStatus int
+		checkBody      func(t *testing.T, body []byte)
+	}{
+		{
+			name:           "NoParams_Returns200WithPagedResult",
+			url:            "/api/admin/reputation/rules",
+			expectedStatus: http.StatusOK,
+			checkBody: func(t *testing.T, body []byte) {
+				var result map[string]interface{}
+				if err := json.Unmarshal(body, &result); err != nil {
+					t.Fatalf("expected JSON object, got: %s", body)
+				}
+				if _, ok := result["data"]; !ok {
+					t.Error("expected 'data' field in paged response")
+				}
+				if _, ok := result["total"]; !ok {
+					t.Error("expected 'total' field in paged response")
+				}
+				if _, ok := result["page"]; !ok {
+					t.Error("expected 'page' field in paged response")
+				}
+				if _, ok := result["page_size"]; !ok {
+					t.Error("expected 'page_size' field in paged response")
+				}
+			},
+		},
+		{
+			name:           "FilterIsActive_True_Returns200",
+			url:            "/api/admin/reputation/rules?is_active=true",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterIsActive_False_Returns200",
+			url:            "/api/admin/reputation/rules?is_active=false",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterIsActive_Invalid_Returns400",
+			url:            "/api/admin/reputation/rules?is_active=maybe",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "FilterEventType_Returns200",
+			url:            "/api/admin/reputation/rules?event_type=VOTE",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterKeyword_Returns200",
+			url:            "/api/admin/reputation/rules?keyword=upvote",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Pagination_ValidPageAndSize_Returns200",
+			url:            "/api/admin/reputation/rules?page=1&page_size=10",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Pagination_InvalidPage_Returns400",
+			url:            "/api/admin/reputation/rules?page=abc",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Pagination_NegativePageSize_Returns400",
+			url:            "/api/admin/reputation/rules?page_size=-1",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Sort_ByRuleCode_Returns200",
+			url:            "/api/admin/reputation/rules?sort_by=rule_code&sort_dir=asc",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Sort_DescDir_Returns200",
+			url:            "/api/admin/reputation/rules?sort_by=created_at&sort_dir=desc",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "CombinedParams_Returns200",
+			url:            "/api/admin/reputation/rules?is_active=true&event_type=VOTE&keyword=upvote&page=1&page_size=5&sort_by=rule_code&sort_dir=asc",
+			expectedStatus: http.StatusOK,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", tc.url, nil)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if w.Code != tc.expectedStatus {
+				t.Errorf("expected %d, got %d — body: %s", tc.expectedStatus, w.Code, w.Body.String())
+			}
+			if tc.checkBody != nil && w.Code == http.StatusOK {
+				tc.checkBody(t, w.Body.Bytes())
+			}
+		})
 	}
 }
 

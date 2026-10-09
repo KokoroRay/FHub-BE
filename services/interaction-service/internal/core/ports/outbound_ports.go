@@ -41,7 +41,7 @@ type IEngagementAccountRepository interface {
 type IReputationRuleRepository interface {
 	GetById(ctx context.Context, id int64) (*domain.ReputationRule, error)
 	GetByCode(ctx context.Context, code string) (*domain.ReputationRule, error)
-	List(ctx context.Context, isActive ...*bool) ([]domain.ReputationRule, error)
+	List(ctx context.Context, params domain.ReputationRulesListParams) ([]domain.ReputationRule, int64, error)
 	ListActive(ctx context.Context) ([]domain.ReputationRule, error)
 	Create(ctx context.Context, rule *domain.ReputationRule) error
 	Update(ctx context.Context, rule *domain.ReputationRule) error

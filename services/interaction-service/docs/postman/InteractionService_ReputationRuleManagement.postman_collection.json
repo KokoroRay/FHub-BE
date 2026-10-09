@@ -1,0 +1,156 @@
+{
+	"info": {
+		"_postman_id": "8f2a11b4-4b5c-4d89-91a2-111122223333",
+		"name": "Interaction Service - Reputation Rule Management (Phase 1: View List)",
+		"description": "Collection for testing View Reputation Rules List functionality in Interaction Service.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. View Reputation Rules List (No Filters / Default Pagination)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. View Reputation Rules List (Filtered by is_active)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules?is_active=true",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules"
+					],
+					"query": [
+						{
+							"key": "is_active",
+							"value": "true"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "3. View Reputation Rules List (Filtered by event_type)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules?event_type=VOTE",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules"
+					],
+					"query": [
+						{
+							"key": "event_type",
+							"value": "VOTE"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "4. View Reputation Rules List (Search by Keyword & Sort)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules?keyword=upvote&page=1&page_size=10&sort_by=points_delta&sort_dir=desc",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules"
+					],
+					"query": [
+						{
+							"key": "keyword",
+							"value": "upvote"
+						},
+						{
+							"key": "page",
+							"value": "1"
+						},
+						{
+							"key": "page_size",
+							"value": "10"
+						},
+						{
+							"key": "sort_by",
+							"value": "points_delta"
+						},
+						{
+							"key": "sort_dir",
+							"value": "desc"
+						}
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}

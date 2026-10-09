@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,17 +34,43 @@ func (m *MockReputationRuleRepo) GetByCode(ctx context.Context, code string) (*d
 	return nil, nil
 }
 
-func (m *MockReputationRuleRepo) List(ctx context.Context, isActive ...*bool) ([]domain.ReputationRule, error) {
-	if len(isActive) > 0 && isActive[0] != nil {
-		var filtered []domain.ReputationRule
-		for _, r := range m.allRules {
-			if r.IsActive == *isActive[0] {
-				filtered = append(filtered, r)
+func (m *MockReputationRuleRepo) List(ctx context.Context, params domain.ReputationRulesListParams) ([]domain.ReputationRule, int64, error) {
+	var result []domain.ReputationRule
+	for _, r := range m.allRules {
+		if params.IsActive != nil && r.IsActive != *params.IsActive {
+			continue
+		}
+		if params.EventType != "" && r.EventType != params.EventType {
+			continue
+		}
+		if params.Keyword != "" {
+			kw := strings.ToLower(params.Keyword)
+			if !strings.Contains(strings.ToLower(r.RuleCode), kw) &&
+				!strings.Contains(strings.ToLower(r.RuleName), kw) {
+				continue
 			}
 		}
-		return filtered, nil
+		result = append(result, r)
 	}
-	return m.allRules, nil
+	total := int64(len(result))
+	// Apply pagination in mock
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	start := (page - 1) * pageSize
+	if start > len(result) {
+		return []domain.ReputationRule{}, total, nil
+	}
+	end := start + pageSize
+	if end > len(result) {
+		end = len(result)
+	}
+	return result[start:end], total, nil
 }
 
 func (m *MockReputationRuleRepo) ListActive(ctx context.Context) ([]domain.ReputationRule, error) {
@@ -442,23 +469,26 @@ func TestUC29_ViewRulesAndDetail(t *testing.T) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
 	}
 
-	// UC29.1: ListRules (all rules)
-	rules, err := service.ListRules(ctx)
+	// UC29.1: ListRules (all rules, no filter)
+	result, err := service.ListRules(ctx, domain.ReputationRulesListParams{})
 	if err != nil {
 		t.Fatalf("expected success, got error: %v", err)
 	}
-	if len(rules) != 2 {
-		t.Errorf("expected 2 rules, got %d", len(rules))
+	if len(result.Data) != 2 {
+		t.Errorf("expected 2 rules, got %d", len(result.Data))
+	}
+	if result.Total != 2 {
+		t.Errorf("expected total=2, got %d", result.Total)
 	}
 
 	// Active only filter
 	trueVal := true
-	activeRules, err := service.ListRules(ctx, &trueVal)
+	activeResult, err := service.ListRules(ctx, domain.ReputationRulesListParams{IsActive: &trueVal})
 	if err != nil {
 		t.Fatalf("expected success, got error: %v", err)
 	}
-	if len(activeRules) != 1 {
-		t.Errorf("expected 1 active rule, got %d", len(activeRules))
+	if len(activeResult.Data) != 1 {
+		t.Errorf("expected 1 active rule, got %d", len(activeResult.Data))
 	}
 
 	// UC29.2: GetRuleById
@@ -680,7 +710,7 @@ func TestListRules_Filters(t *testing.T) {
 	ruleRepo, _, _, _, service := setupReputationTest()
 	ctx := context.Background()
 
-	// Seed inactive rule
+	// Seed additional rules for filter testing
 	inactiveRule := &domain.ReputationRule{
 		ReputationRuleId: 99,
 		RuleCode:         "DEPRECATED_ACTION",
@@ -689,36 +719,157 @@ func TestListRules_Filters(t *testing.T) {
 		PointsDelta:      1,
 		IsActive:         false,
 	}
+	voteRule := &domain.ReputationRule{
+		ReputationRuleId: 100,
+		RuleCode:         "COMMENT_UPVOTE",
+		RuleName:         "Comment Upvoted",
+		EventType:        "VOTE",
+		PointsDelta:      3,
+		IsActive:         true,
+	}
 	_ = ruleRepo.Create(ctx, inactiveRule)
+	_ = ruleRepo.Create(ctx, voteRule)
+	// Now we have 4 rules: POST_UPVOTED(active,VOTE), inactive(active,VOTE), DEPRECATED_ACTION(inactive), COMMENT_UPVOTE(active,VOTE)
 
-	// List all without filter (returns active + inactive)
-	all, err := service.ListRules(ctx)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	if len(all) < 2 {
-		t.Errorf("expected at least 2 rules, got %d", len(all))
-	}
-
-	// Filter active only
-	trueVal := true
-	activeOnly, err := service.ListRules(ctx, &trueVal)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	for _, r := range activeOnly {
-		if !r.IsActive {
-			t.Errorf("expected active rules only, found inactive rule %s", r.RuleCode)
+	t.Run("NoFilter_ReturnsAll", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
-	}
+		if result.Total < 3 {
+			t.Errorf("expected at least 3 rules, got total=%d", result.Total)
+		}
+		if result.Page != 1 {
+			t.Errorf("expected default page=1, got %d", result.Page)
+		}
+		if result.PageSize != 20 {
+			t.Errorf("expected default page_size=20, got %d", result.PageSize)
+		}
+	})
 
-	// Filter inactive only
-	falseVal := false
-	inactiveOnly, err := service.ListRules(ctx, &falseVal)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	if len(inactiveOnly) != 2 {
-		t.Errorf("expected 2 inactive rules, got %d", len(inactiveOnly))
-	}
+	t.Run("FilterByIsActive_True", func(t *testing.T) {
+		isActive := true
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{IsActive: &isActive})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, r := range result.Data {
+			if !r.IsActive {
+				t.Errorf("expected only active rules, found inactive: %s", r.RuleCode)
+			}
+		}
+	})
+
+	t.Run("FilterByIsActive_False", func(t *testing.T) {
+		isActive := false
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{IsActive: &isActive})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, r := range result.Data {
+			if r.IsActive {
+				t.Errorf("expected only inactive rules, found active: %s", r.RuleCode)
+			}
+		}
+		if result.Total < 1 {
+			t.Errorf("expected at least 1 inactive rule, got 0")
+		}
+	})
+
+	t.Run("FilterByEventType", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{EventType: "CUSTOM"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, r := range result.Data {
+			if r.EventType != "CUSTOM" {
+				t.Errorf("expected CUSTOM event_type, got %s", r.EventType)
+			}
+		}
+		if result.Total != 1 {
+			t.Errorf("expected 1 CUSTOM rule, got %d", result.Total)
+		}
+	})
+
+	t.Run("FilterByKeyword_MatchesRuleCode", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{Keyword: "COMMENT"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Total < 1 {
+			t.Errorf("expected at least 1 result for keyword COMMENT, got 0")
+		}
+		for _, r := range result.Data {
+			found := strings.Contains(strings.ToLower(r.RuleCode), "comment") ||
+				strings.Contains(strings.ToLower(r.RuleName), "comment")
+			if !found {
+				t.Errorf("rule %s does not match keyword COMMENT", r.RuleCode)
+			}
+		}
+	})
+
+	t.Run("FilterByKeyword_NoMatch", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{Keyword: "XYZNOTEXIST"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Total != 0 {
+			t.Errorf("expected 0 results for unknown keyword, got %d", result.Total)
+		}
+	})
+
+	t.Run("Pagination_PageSize1", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{Page: 1, PageSize: 1})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(result.Data) != 1 {
+			t.Errorf("expected 1 item per page, got %d", len(result.Data))
+		}
+		if result.PageSize != 1 {
+			t.Errorf("expected page_size=1 in response, got %d", result.PageSize)
+		}
+	})
+
+	t.Run("Pagination_PageOutOfRange", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{Page: 9999, PageSize: 20})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(result.Data) != 0 {
+			t.Errorf("expected 0 items for out-of-range page, got %d", len(result.Data))
+		}
+	})
+
+	t.Run("PageSizeAboveMax_ClampedTo100", func(t *testing.T) {
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{PageSize: 9999})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.PageSize != 100 {
+			t.Errorf("expected page_size clamped to 100, got %d", result.PageSize)
+		}
+	})
+
+	t.Run("CombinedFilter_ActiveAndKeyword", func(t *testing.T) {
+		isActive := true
+		result, err := service.ListRules(ctx, domain.ReputationRulesListParams{
+			IsActive: &isActive,
+			Keyword:  "upvot",
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, r := range result.Data {
+			if !r.IsActive {
+				t.Errorf("expected only active rules, got inactive: %s", r.RuleCode)
+			}
+			found := strings.Contains(strings.ToLower(r.RuleCode), "upvot") ||
+				strings.Contains(strings.ToLower(r.RuleName), "upvot")
+			if !found {
+				t.Errorf("rule %s does not match keyword upvot", r.RuleCode)
+			}
+		}
+	})
 }
+
