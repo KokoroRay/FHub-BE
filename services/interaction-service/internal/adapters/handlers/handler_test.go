@@ -374,6 +374,75 @@ func TestReputationHandler_GetRuleDetail(t *testing.T) {
 	})
 }
 
+func TestReputationHandler_UpdateRule(t *testing.T) {
+	repMock := &MockReputationService{}
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
+
+	t.Run("ValidUpdate_Returns200WithUpdatedRule", func(t *testing.T) {
+		dailyLimit := 30
+		activeVal := true
+		payload := domain.UpdateReputationRuleRequest{
+			RuleName:    "Updated Question Upvoted",
+			PointsDelta: 20,
+			DailyLimit:  &dailyLimit,
+			IsActive:    &activeVal,
+		}
+		body, _ := json.Marshal(payload)
+		req := httptest.NewRequest("PUT", "/api/admin/reputation/rules/5", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-User-Id", "900")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d — body: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("InvalidID_Format_Returns400", func(t *testing.T) {
+		body, _ := json.Marshal(domain.UpdateReputationRuleRequest{RuleName: "Valid Name"})
+		req := httptest.NewRequest("PUT", "/api/admin/reputation/rules/not-an-id", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for bad id format, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidPayload_BadJSON_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("PUT", "/api/admin/reputation/rules/1", bytes.NewReader([]byte("{invalid-json}")))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for bad json payload, got %d", w.Code)
+		}
+	})
+
+	t.Run("Validation_InvalidInputFromService_Returns400", func(t *testing.T) {
+		repMock.updateRuleErr = domain.ErrInvalidInput
+		body, _ := json.Marshal(domain.UpdateReputationRuleRequest{RuleName: ""})
+		req := httptest.NewRequest("PUT", "/api/admin/reputation/rules/1", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for validation error, got %d", w.Code)
+		}
+		repMock.updateRuleErr = nil
+	})
+
+	t.Run("NotFoundFromService_Returns404", func(t *testing.T) {
+		repMock.updateRuleErr = domain.ErrRuleNotFound
+		body, _ := json.Marshal(domain.UpdateReputationRuleRequest{RuleName: "Valid Name"})
+		req := httptest.NewRequest("PUT", "/api/admin/reputation/rules/9999", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected 404 for rule not found, got %d", w.Code)
+		}
+		repMock.updateRuleErr = nil
+	})
+}
+
 func TestBadgeHandler_EvaluateAndUserBadges(t *testing.T) {
 	badgeMock := &MockBadgeService{
 		evalResult: &domain.BadgeEvaluationResult{
@@ -427,6 +496,7 @@ func TestReputationHandler_AdminManagement(t *testing.T) {
 	})
 	reqCreate := httptest.NewRequest("POST", "/api/admin/reputation/rules", bytes.NewReader(createBody))
 	reqCreate.Header.Set("Content-Type", "application/json")
+	reqCreate.Header.Set("X-User-Id", "99")
 	wCreate := httptest.NewRecorder()
 	router.ServeHTTP(wCreate, reqCreate)
 	if wCreate.Code != http.StatusCreated {
@@ -443,17 +513,33 @@ func TestReputationHandler_AdminManagement(t *testing.T) {
 	}
 	repMock.createRuleErr = nil
 
-	// 3. Update rule success (200)
+	// 3. Update rule success (200) with X-User-Id header
+	activeVal := false
+	dailyLimit := 100
+	desc := "Updated description"
 	updateBody, _ := json.Marshal(domain.UpdateReputationRuleRequest{
 		RuleName:    "Updated Rule Name",
-		EventType:   "UPVOTE",
 		PointsDelta: 15,
+		DailyLimit:  &dailyLimit,
+		Description: &desc,
+		IsActive:    &activeVal,
 	})
 	reqUpdate := httptest.NewRequest("PUT", "/api/admin/reputation/rules/1", bytes.NewReader(updateBody))
+	reqUpdate.Header.Set("Content-Type", "application/json")
+	reqUpdate.Header.Set("X-User-Id", "777")
 	wUpdate := httptest.NewRecorder()
 	router.ServeHTTP(wUpdate, reqUpdate)
 	if wUpdate.Code != http.StatusOK {
 		t.Errorf("expected 200 OK, got %d", wUpdate.Code)
+	}
+
+	// 3.5 Update rule public route success (200)
+	reqUpdatePublic := httptest.NewRequest("PUT", "/api/reputation/rules/1", bytes.NewReader(updateBody))
+	reqUpdatePublic.Header.Set("Content-Type", "application/json")
+	wUpdatePublic := httptest.NewRecorder()
+	router.ServeHTTP(wUpdatePublic, reqUpdatePublic)
+	if wUpdatePublic.Code != http.StatusOK {
+		t.Errorf("expected 200 OK for public route, got %d", wUpdatePublic.Code)
 	}
 
 	// 4. Update rule not found (404)
@@ -472,6 +558,14 @@ func TestReputationHandler_AdminManagement(t *testing.T) {
 	router.ServeHTTP(wUpdateBadId, reqUpdateBadId)
 	if wUpdateBadId.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 Bad Request, got %d", wUpdateBadId.Code)
+	}
+
+	// 5.5 Update rule invalid body (400)
+	reqUpdateBadBody := httptest.NewRequest("PUT", "/api/admin/reputation/rules/1", bytes.NewReader([]byte("invalid json")))
+	wUpdateBadBody := httptest.NewRecorder()
+	router.ServeHTTP(wUpdateBadBody, reqUpdateBadBody)
+	if wUpdateBadBody.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 Bad Request for bad JSON, got %d", wUpdateBadBody.Code)
 	}
 
 	// 6. List admin rules with ?is_active=true (200)

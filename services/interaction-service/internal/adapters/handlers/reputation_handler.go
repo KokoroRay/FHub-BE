@@ -208,6 +208,12 @@ func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.CreatedByStaffId == nil {
+		if staffId, err := extractUserId(r); err == nil && staffId > 0 {
+			req.CreatedByStaffId = &staffId
+		}
+	}
+
 	rule, err := h.reputationService.CreateRule(r.Context(), req)
 	if err != nil {
 		handleReputationDomainError(w, err)
@@ -235,6 +241,12 @@ func (h *ReputationHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
+	}
+
+	if req.UpdatedByStaffId == nil {
+		if staffId, err := extractUserId(r); err == nil && staffId > 0 {
+			req.UpdatedByStaffId = &staffId
+		}
 	}
 
 	rule, err := h.reputationService.UpdateRule(r.Context(), ruleId, req)

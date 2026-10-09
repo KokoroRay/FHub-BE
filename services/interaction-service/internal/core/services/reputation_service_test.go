@@ -607,77 +607,110 @@ func TestUpdateRule(t *testing.T) {
 	}
 	_ = ruleRepo.Create(ctx, rule)
 
-	// Invalid input: ruleId <= 0
-	_, err := service.UpdateRule(ctx, 0, domain.UpdateReputationRuleRequest{
-		RuleName:  "Test",
-		EventType: "POST_VOTE",
+	t.Run("InvalidID_ReturnsErrInvalidInput", func(t *testing.T) {
+		_, err := service.UpdateRule(ctx, 0, domain.UpdateReputationRuleRequest{
+			RuleName: "Test",
+		})
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput, got %v", err)
+		}
 	})
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput, got %v", err)
-	}
 
-	// Invalid input: empty RuleName
-	_, err = service.UpdateRule(ctx, 10, domain.UpdateReputationRuleRequest{
-		RuleName:  "",
-		EventType: "POST_VOTE",
+	t.Run("EmptyRuleName_ReturnsErrInvalidInput", func(t *testing.T) {
+		_, err := service.UpdateRule(ctx, 10, domain.UpdateReputationRuleRequest{
+			RuleName: "   ",
+		})
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput, got %v", err)
+		}
 	})
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput, got %v", err)
-	}
 
-	// Invalid input: empty EventType
-	_, err = service.UpdateRule(ctx, 10, domain.UpdateReputationRuleRequest{
-		RuleName:  "Post Upvoted",
-		EventType: "",
+	t.Run("NegativeDailyLimit_ReturnsErrInvalidInput", func(t *testing.T) {
+		negLimit := -10
+		_, err := service.UpdateRule(ctx, 10, domain.UpdateReputationRuleRequest{
+			RuleName:   "Post Upvoted",
+			DailyLimit: &negLimit,
+		})
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput for negative daily limit, got %v", err)
+		}
 	})
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput, got %v", err)
-	}
 
-	// Non-existent rule
-	_, err = service.UpdateRule(ctx, 9999, domain.UpdateReputationRuleRequest{
-		RuleName:  "Non Existent",
-		EventType: "POST_VOTE",
+	t.Run("NonExistentRule_ReturnsErrRuleNotFound", func(t *testing.T) {
+		_, err := service.UpdateRule(ctx, 9999, domain.UpdateReputationRuleRequest{
+			RuleName: "Non Existent",
+		})
+		if err != domain.ErrRuleNotFound {
+			t.Errorf("expected ErrRuleNotFound, got %v", err)
+		}
 	})
-	if err != domain.ErrRuleNotFound {
-		t.Errorf("expected ErrRuleNotFound, got %v", err)
-	}
 
-	// Successful update
-	desc := "Updated description for post upvote"
-	dailyLimit := 50
-	activeFalse := false
-	updated, err := service.UpdateRule(ctx, rule.ReputationRuleId, domain.UpdateReputationRuleRequest{
-		RuleName:    "Post Upvoted Deluxe",
-		EventType:   "post_vote", // should be converted to uppercase
-		PointsDelta: 10,
-		DailyLimit:  &dailyLimit,
-		Description: &desc,
-		IsActive:    &activeFalse,
+	t.Run("SuccessfulUpdate_AllFieldsAndStaffTracking", func(t *testing.T) {
+		desc := "Updated description for post upvote"
+		dailyLimit := 50
+		activeFalse := false
+		staffId := int64(888)
+
+		updated, err := service.UpdateRule(ctx, rule.ReputationRuleId, domain.UpdateReputationRuleRequest{
+			RuleName:         "Post Upvoted Deluxe",
+			PointsDelta:      10,
+			DailyLimit:       &dailyLimit,
+			Description:      &desc,
+			IsActive:         &activeFalse,
+			UpdatedByStaffId: &staffId,
+		})
+		if err != nil {
+			t.Fatalf("expected success updating rule, got %v", err)
+		}
+
+		if updated.RuleName != "Post Upvoted Deluxe" {
+			t.Errorf("expected updated name, got %s", updated.RuleName)
+		}
+		if updated.PointsDelta != 10 {
+			t.Errorf("expected points delta 10, got %d", updated.PointsDelta)
+		}
+		if updated.DailyLimit == nil || *updated.DailyLimit != 50 {
+			t.Errorf("expected daily limit 50, got %v", updated.DailyLimit)
+		}
+		if updated.Description == nil || *updated.Description != desc {
+			t.Errorf("expected updated description, got %v", updated.Description)
+		}
+		if updated.IsActive != false {
+			t.Errorf("expected isActive false, got true")
+		}
+		if updated.UpdatedByStaffId == nil || *updated.UpdatedByStaffId != staffId {
+			t.Errorf("expected UpdatedByStaffId=%d, got %v", staffId, updated.UpdatedByStaffId)
+		}
+		// Verify rule code and event type remain immutable
+		if updated.RuleCode != "POST_UPVOTE" {
+			t.Errorf("expected rule code to remain POST_UPVOTE, got %s", updated.RuleCode)
+		}
+		if updated.EventType != "POST_VOTE" {
+			t.Errorf("expected event type to remain POST_VOTE, got %s", updated.EventType)
+		}
 	})
-	if err != nil {
-		t.Fatalf("expected success updating rule, got %v", err)
-	}
 
-	if updated.RuleName != "Post Upvoted Deluxe" {
-		t.Errorf("expected updated name, got %s", updated.RuleName)
-	}
-	if updated.EventType != "POST_VOTE" {
-		t.Errorf("expected uppercase POST_VOTE, got %s", updated.EventType)
-	}
-	if updated.PointsDelta != 10 {
-		t.Errorf("expected points delta 10, got %d", updated.PointsDelta)
-	}
-	if updated.DailyLimit == nil || *updated.DailyLimit != 50 {
-		t.Errorf("expected daily limit 50, got %v", updated.DailyLimit)
-	}
-	if updated.IsActive != false {
-		t.Errorf("expected isActive false, got true")
-	}
-	// Verify rule code is immutable
-	if updated.RuleCode != "POST_UPVOTE" {
-		t.Errorf("expected rule code to remain POST_UPVOTE, got %s", updated.RuleCode)
-	}
+	t.Run("SuccessfulUpdate_PenaltyDeltaAndNullDailyLimit", func(t *testing.T) {
+		activeTrue := true
+		updated, err := service.UpdateRule(ctx, rule.ReputationRuleId, domain.UpdateReputationRuleRequest{
+			RuleName:    "Post Penalty",
+			PointsDelta: -15,
+			DailyLimit:  nil,
+			IsActive:    &activeTrue,
+		})
+		if err != nil {
+			t.Fatalf("expected success updating rule, got %v", err)
+		}
+		if updated.PointsDelta != -15 {
+			t.Errorf("expected points delta -15, got %d", updated.PointsDelta)
+		}
+		if updated.DailyLimit != nil {
+			t.Errorf("expected nil daily limit, got %v", updated.DailyLimit)
+		}
+		if !updated.IsActive {
+			t.Errorf("expected isActive true, got false")
+		}
+	})
 }
 
 func TestGetRuleById(t *testing.T) {

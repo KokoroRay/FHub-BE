@@ -1,8 +1,8 @@
 {
 	"info": {
 		"_postman_id": "8f2a11b4-4b5c-4d89-91a2-111122223333",
-		"name": "Interaction Service - Reputation Rule Management (Phase 1 & Phase 2)",
-		"description": "Collection for testing View Reputation Rules List & Detail in Interaction Service.",
+		"name": "Interaction Service - Reputation Rule Management (Full)",
+		"description": "Complete Postman Collection for Reputation Rule Management in Interaction Service: View List, View Detail, and Update Rule.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -234,6 +234,206 @@
 						"reputation",
 						"rules",
 						"invalid"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "8. Update Reputation Rule - Full Update (Success)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "X-User-Id",
+						"value": "1",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"rule_name\": \"Post Upvoted (Updated)\",\n  \"points_delta\": 15,\n  \"daily_limit\": 100,\n  \"description\": \"Points awarded when user's post receives an upvote\",\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "9. Update Reputation Rule - Toggle IsActive (Deactivate)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "X-User-Id",
+						"value": "1",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"rule_name\": \"Post Upvoted\",\n  \"points_delta\": 10,\n  \"is_active\": false\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "10. Update Reputation Rule - Empty RuleName (Validation 400)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"rule_name\": \"\",\n  \"points_delta\": 10\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "11. Update Reputation Rule - Negative DailyLimit (Validation 400)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"rule_name\": \"Post Upvoted\",\n  \"points_delta\": 10,\n  \"daily_limit\": -5\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "12. Update Reputation Rule - Not Found (404)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"rule_name\": \"Non Existent Rule\",\n  \"points_delta\": 10\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/reputation/rules/9999",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"reputation",
+						"rules",
+						"9999"
 					]
 				}
 			},
