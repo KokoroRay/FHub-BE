@@ -470,10 +470,21 @@ func TestCreateAndListBadges(t *testing.T) {
 	_, _, _, service := setupBadgeTest()
 	ctx := context.Background()
 
-	// Invalid input
+	// Invalid input: empty
 	_, err := service.CreateBadge(ctx, domain.CreateBadgeRequest{})
 	if err != domain.ErrInvalidInput {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Invalid input: zero criteria value
+	_, err = service.CreateBadge(ctx, domain.CreateBadgeRequest{
+		BadgeCode:     "TEST",
+		BadgeName:     "Test",
+		CriteriaType:  "KARMA_THRESHOLD",
+		CriteriaValue: 0,
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for zero criteria value, got %v", err)
 	}
 
 	// Negative criteria value
@@ -489,27 +500,33 @@ func TestCreateAndListBadges(t *testing.T) {
 
 	// Duplicate code -> ErrBadgeAlreadyExists
 	_, err = service.CreateBadge(ctx, domain.CreateBadgeRequest{
-		BadgeCode:    "KARMA_BRONZE",
-		BadgeName:    "Duplicate",
-		CriteriaType: "KARMA_THRESHOLD",
+		BadgeCode:     "KARMA_BRONZE",
+		BadgeName:     "Duplicate",
+		CriteriaType:  "KARMA_THRESHOLD",
+		CriteriaValue: 50,
 	})
 	if err != domain.ErrBadgeAlreadyExists {
 		t.Errorf("expected ErrBadgeAlreadyExists for duplicate badge, got %v", err)
 	}
 
 	desc := "Awarded to verified FPT mentors"
+	staffId := int64(999)
 	newBadge, err := service.CreateBadge(ctx, domain.CreateBadgeRequest{
-		BadgeCode:     "MENTOR_BADGE",
-		BadgeName:     "FPT Mentor",
-		Description:   &desc,
-		CriteriaType:  "MANUAL_AWARD",
-		CriteriaValue: 0,
+		BadgeCode:        "MENTOR_BADGE",
+		BadgeName:        "FPT Mentor",
+		Description:      &desc,
+		CriteriaType:     "MANUAL_AWARD",
+		CriteriaValue:    1,
+		CreatedByStaffId: &staffId,
 	})
 	if err != nil {
 		t.Fatalf("expected success creating badge, got: %v", err)
 	}
 	if newBadge.BadgeCode != "MENTOR_BADGE" {
 		t.Errorf("expected MENTOR_BADGE, got %s", newBadge.BadgeCode)
+	}
+	if newBadge.CreatedByStaffId == nil || *newBadge.CreatedByStaffId != staffId {
+		t.Errorf("expected CreatedByStaffId=%d, got %v", staffId, newBadge.CreatedByStaffId)
 	}
 
 	result, err := service.ListBadges(ctx, domain.BadgeListParams{})
@@ -538,8 +555,9 @@ func TestUpdateBadge(t *testing.T) {
 
 	// Invalid input: badgeId <= 0
 	_, err := service.UpdateBadge(ctx, 0, domain.UpdateBadgeRequest{
-		BadgeName:    "Valid",
-		CriteriaType: "ACCEPTED_ANSWERS",
+		BadgeName:     "Valid",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
 	})
 	if err != domain.ErrInvalidInput {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
@@ -547,11 +565,22 @@ func TestUpdateBadge(t *testing.T) {
 
 	// Invalid input: empty badge name
 	_, err = service.UpdateBadge(ctx, 10, domain.UpdateBadgeRequest{
-		BadgeName:    "",
-		CriteriaType: "ACCEPTED_ANSWERS",
+		BadgeName:     "",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
 	})
 	if err != domain.ErrInvalidInput {
 		t.Errorf("expected ErrInvalidInput for empty name, got %v", err)
+	}
+
+	// Invalid input: zero criteria value
+	_, err = service.UpdateBadge(ctx, 10, domain.UpdateBadgeRequest{
+		BadgeName:     "Valid Name",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 0,
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for zero criteria value, got %v", err)
 	}
 
 	// Invalid input: negative criteria value
@@ -566,8 +595,9 @@ func TestUpdateBadge(t *testing.T) {
 
 	// Non-existent badge
 	_, err = service.UpdateBadge(ctx, 9999, domain.UpdateBadgeRequest{
-		BadgeName:    "Non Existent",
-		CriteriaType: "ACCEPTED_ANSWERS",
+		BadgeName:     "Non Existent",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
 	})
 	if err != domain.ErrBadgeNotFound {
 		t.Errorf("expected ErrBadgeNotFound, got %v", err)
@@ -577,13 +607,15 @@ func TestUpdateBadge(t *testing.T) {
 	newDesc := "Updated top writer description"
 	newIcon := "https://cdn.example.com/top-writer.png"
 	activeFalse := false
+	staffId := int64(777)
 	updated, err := service.UpdateBadge(ctx, badge.BadgeId, domain.UpdateBadgeRequest{
-		BadgeName:     "Top Contributor 2026",
-		Description:   &newDesc,
-		IconUrl:       &newIcon,
-		CriteriaType:  "ACCEPTED_ANSWERS",
-		CriteriaValue: 20,
-		IsActive:      &activeFalse,
+		BadgeName:        "Top Contributor 2026",
+		Description:      &newDesc,
+		IconUrl:          &newIcon,
+		CriteriaType:     "ACCEPTED_ANSWERS",
+		CriteriaValue:    20,
+		IsActive:         &activeFalse,
+		UpdatedByStaffId: &staffId,
 	})
 	if err != nil {
 		t.Fatalf("expected success updating badge, got %v", err)
@@ -597,6 +629,9 @@ func TestUpdateBadge(t *testing.T) {
 	}
 	if updated.IsActive != false {
 		t.Errorf("expected isActive to be false, got true")
+	}
+	if updated.UpdatedByStaffId == nil || *updated.UpdatedByStaffId != staffId {
+		t.Errorf("expected UpdatedByStaffId=%d, got %v", staffId, updated.UpdatedByStaffId)
 	}
 	// Verify badge code is immutable
 	if updated.BadgeCode != "TOP_WRITER" {

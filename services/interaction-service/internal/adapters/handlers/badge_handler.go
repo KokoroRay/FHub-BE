@@ -124,6 +124,12 @@ func (h *BadgeHandler) CreateBadge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.CreatedByStaffId == nil {
+		if staffId, err := extractUserId(r); err == nil && staffId > 0 {
+			req.CreatedByStaffId = &staffId
+		}
+	}
+
 	badge, err := h.badgeService.CreateBadge(r.Context(), req)
 	if err != nil {
 		handleReputationDomainError(w, err)
@@ -226,6 +232,12 @@ func (h *BadgeHandler) UpdateBadge(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
+	}
+
+	if req.UpdatedByStaffId == nil {
+		if staffId, err := extractUserId(r); err == nil && staffId > 0 {
+			req.UpdatedByStaffId = &staffId
+		}
 	}
 
 	badge, err := h.badgeService.UpdateBadge(r.Context(), badgeId, req)

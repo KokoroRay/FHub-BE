@@ -1,8 +1,8 @@
 {
 	"info": {
 		"_postman_id": "9a3b22c5-5c6d-4e90-82b3-222233334444",
-		"name": "Interaction Service - Achievement Badge Rule Management (Phase 1 & Phase 2)",
-		"description": "Collection for testing View Achievement Badge Rules List and Detail in Interaction Service.",
+		"name": "Interaction Service - Achievement Badge Rule Management (Full Suite)",
+		"description": "Collection for testing View List, View Detail, Create, Update, and Delete Achievement Badge Rules in Interaction Service.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -227,6 +227,309 @@
 						"admin",
 						"badges",
 						"invalid"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "8. Create Achievement Badge Rule (Success 201)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_code\": \"TOP_HELPER_2026\",\n  \"badge_name\": \"Top Helper 2026\",\n  \"description\": \"Awarded to students with 50+ accepted answers in 2026.\",\n  \"icon_url\": \"https://assets.fhub.edu.vn/badges/top_helper.png\",\n  \"criteria_type\": \"BEST_ANSWERS_COUNT\",\n  \"criteria_value\": 50,\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "9. Create Achievement Badge Rule - Duplicate Code (409 Conflict)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_code\": \"TOP_HELPER_2026\",\n  \"badge_name\": \"Duplicate Helper\",\n  \"description\": \"Should fail with conflict\",\n  \"icon_url\": \"https://assets.fhub.edu.vn/badges/dup.png\",\n  \"criteria_type\": \"BEST_ANSWERS_COUNT\",\n  \"criteria_value\": 50,\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "10. Create Achievement Badge Rule - Zero CriteriaValue (Validation 400)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_code\": \"INVALID_VAL\",\n  \"badge_name\": \"Invalid Value Badge\",\n  \"description\": \"CriteriaValue is 0\",\n  \"icon_url\": \"https://assets.fhub.edu.vn/badges/invalid.png\",\n  \"criteria_type\": \"BEST_ANSWERS_COUNT\",\n  \"criteria_value\": 0,\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "11. Update Achievement Badge Rule - Full Update (Success 200)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_name\": \"Top Helper 2026 - Gold Edition\",\n  \"description\": \"Updated: Awarded to students with 60+ accepted answers in 2026.\",\n  \"icon_url\": \"https://assets.fhub.edu.vn/badges/top_helper_gold.png\",\n  \"criteria_type\": \"BEST_ANSWERS_COUNT\",\n  \"criteria_value\": 60,\n  \"is_active\": true\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "12. Update Achievement Badge Rule - Zero CriteriaValue (Validation 400)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_name\": \"Top Helper\",\n  \"criteria_value\": -5\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "13. Update Achievement Badge Rule - Not Found (404)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"badge_name\": \"Non-existent Badge\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/9999",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"9999"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "14. Delete Achievement Badge Rule - Success (200)",
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/100",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"100"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "15. Delete Achievement Badge Rule - In Use (409 Conflict)",
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/1",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"1"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "16. Delete Achievement Badge Rule - Not Found (404)",
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer YOUR_JWT_TOKEN_HERE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:8080/api/admin/badges/9999",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "8080",
+					"path": [
+						"api",
+						"admin",
+						"badges",
+						"9999"
 					]
 				}
 			},

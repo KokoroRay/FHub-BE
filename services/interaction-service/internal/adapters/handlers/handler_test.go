@@ -619,15 +619,16 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 	}
 	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
 
-	// 1. Create badge success (201)
+	// 1. Create badge success (201) with header
 	createBody, _ := json.Marshal(domain.CreateBadgeRequest{
 		BadgeCode:     "SILVER",
 		BadgeName:     "Silver",
-		CriteriaType:  "KARMA",
+		CriteriaType:  "KARMA_THRESHOLD",
 		CriteriaValue: 200,
 	})
 	reqCreate := httptest.NewRequest("POST", "/api/admin/badges", bytes.NewReader(createBody))
 	reqCreate.Header.Set("Content-Type", "application/json")
+	reqCreate.Header.Set("X-User-Id", "888")
 	wCreate := httptest.NewRecorder()
 	router.ServeHTTP(wCreate, reqCreate)
 	if wCreate.Code != http.StatusCreated {
@@ -644,13 +645,15 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 	}
 	badgeMock.createBadgeErr = nil
 
-	// 3. Update badge success (200)
+	// 3. Update badge success (200) with header
 	updateBody, _ := json.Marshal(domain.UpdateBadgeRequest{
 		BadgeName:     "Silver Updated",
-		CriteriaType:  "KARMA",
+		CriteriaType:  "KARMA_THRESHOLD",
 		CriteriaValue: 250,
 	})
 	reqUpdate := httptest.NewRequest("PUT", "/api/admin/badges/1", bytes.NewReader(updateBody))
+	reqUpdate.Header.Set("Content-Type", "application/json")
+	reqUpdate.Header.Set("X-User-Id", "999")
 	wUpdate := httptest.NewRecorder()
 	router.ServeHTTP(wUpdate, reqUpdate)
 	if wUpdate.Code != http.StatusOK {
@@ -728,6 +731,86 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 	if wPublic.Code != http.StatusOK {
 		t.Errorf("expected 200 OK, got %d", wPublic.Code)
 	}
+}
+
+func TestBadgeHandler_CreateUpdateDelete_Endpoints(t *testing.T) {
+	badgeMock := &MockBadgeService{}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
+
+	t.Run("CreateBadge_BadJSON_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("POST", "/api/admin/badges", bytes.NewReader([]byte("invalid json")))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("CreateBadge_PublicRoute_Returns201", func(t *testing.T) {
+		body, _ := json.Marshal(domain.CreateBadgeRequest{
+			BadgeCode:     "PUBLIC_BADGE",
+			BadgeName:     "Public Badge",
+			CriteriaType:  "KARMA_THRESHOLD",
+			CriteriaValue: 50,
+		})
+		req := httptest.NewRequest("POST", "/api/badges", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusCreated {
+			t.Errorf("expected 201, got %d", w.Code)
+		}
+	})
+
+	t.Run("UpdateBadge_InvalidID_Returns400", func(t *testing.T) {
+		body, _ := json.Marshal(domain.UpdateBadgeRequest{BadgeName: "Name"})
+		req := httptest.NewRequest("PUT", "/api/admin/badges/invalid", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("UpdateBadge_BadJSON_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("PUT", "/api/admin/badges/1", bytes.NewReader([]byte("bad json")))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("UpdateBadge_PublicRoute_Returns200", func(t *testing.T) {
+		body, _ := json.Marshal(domain.UpdateBadgeRequest{
+			BadgeName:     "Updated Public Badge",
+			CriteriaType:  "KARMA_THRESHOLD",
+			CriteriaValue: 100,
+		})
+		req := httptest.NewRequest("PUT", "/api/badges/1", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("DeleteBadge_InvalidID_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("DELETE", "/api/admin/badges/bad-id", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("DeleteBadge_PublicRoute_Returns200", func(t *testing.T) {
+		req := httptest.NewRequest("DELETE", "/api/badges/2", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
 }
 
 func TestBadgeHandler_ListBadges_QueryParams(t *testing.T) {

@@ -270,27 +270,7 @@ func (s *badgeService) GetUserBadges(ctx context.Context, userId int64) ([]domai
 }
 
 func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
-	if strings.TrimSpace(req.BadgeCode) == "" && strings.TrimSpace(req.Code) != "" {
-		req.BadgeCode = req.Code
-	}
-	if strings.TrimSpace(req.BadgeName) == "" && strings.TrimSpace(req.Name) != "" {
-		req.BadgeName = req.Name
-	}
-	if req.IconUrl == nil && req.Icon != nil {
-		req.IconUrl = req.Icon
-	}
-	if strings.TrimSpace(req.CriteriaType) == "" {
-		if strings.TrimSpace(req.TriggerCriteria) != "" {
-			req.CriteriaType = req.TriggerCriteria
-		} else if strings.TrimSpace(req.Category) != "" {
-			req.CriteriaType = req.Category
-		}
-	}
-	if req.CriteriaValue == 0 && req.PointValue != 0 {
-		req.CriteriaValue = req.PointValue
-	}
-
-	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
+	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue <= 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -309,15 +289,17 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 
 	now := time.Now().UTC()
 	badge := &domain.Badge{
-		BadgeCode:     strings.ToUpper(strings.TrimSpace(req.BadgeCode)),
-		BadgeName:     strings.TrimSpace(req.BadgeName),
-		Description:   req.Description,
-		IconUrl:       req.IconUrl,
-		CriteriaType:  strings.ToUpper(strings.TrimSpace(req.CriteriaType)),
-		CriteriaValue: req.CriteriaValue,
-		IsActive:      isActive,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		BadgeCode:        strings.ToUpper(strings.TrimSpace(req.BadgeCode)),
+		BadgeName:        strings.TrimSpace(req.BadgeName),
+		Description:      req.Description,
+		IconUrl:          req.IconUrl,
+		CriteriaType:     strings.ToUpper(strings.TrimSpace(req.CriteriaType)),
+		CriteriaValue:    req.CriteriaValue,
+		IsActive:         isActive,
+		CreatedByStaffId: req.CreatedByStaffId,
+		UpdatedByStaffId: req.CreatedByStaffId,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 
 	if err := s.badgeRepo.Create(ctx, badge); err != nil {
@@ -341,24 +323,7 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 }
 
 func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
-	if strings.TrimSpace(req.BadgeName) == "" && strings.TrimSpace(req.Name) != "" {
-		req.BadgeName = req.Name
-	}
-	if req.IconUrl == nil && req.Icon != nil {
-		req.IconUrl = req.Icon
-	}
-	if strings.TrimSpace(req.CriteriaType) == "" {
-		if strings.TrimSpace(req.TriggerCriteria) != "" {
-			req.CriteriaType = req.TriggerCriteria
-		} else if strings.TrimSpace(req.Category) != "" {
-			req.CriteriaType = req.Category
-		}
-	}
-	if req.CriteriaValue == 0 && req.PointValue != 0 {
-		req.CriteriaValue = req.PointValue
-	}
-
-	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
+	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue <= 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -377,6 +342,9 @@ func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domai
 	badge.CriteriaValue = req.CriteriaValue
 	if req.IsActive != nil {
 		badge.IsActive = *req.IsActive
+	}
+	if req.UpdatedByStaffId != nil && *req.UpdatedByStaffId > 0 {
+		badge.UpdatedByStaffId = req.UpdatedByStaffId
 	}
 	badge.UpdatedAt = time.Now().UTC()
 
