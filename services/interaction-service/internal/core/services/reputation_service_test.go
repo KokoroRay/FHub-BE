@@ -83,7 +83,9 @@ func (m *MockReputationRuleRepo) Create(ctx context.Context, rule *domain.Reputa
 	if m.createErr != nil {
 		return m.createErr
 	}
-	rule.ReputationRuleId = int64(len(m.allRules) + 1)
+	if rule.ReputationRuleId <= 0 {
+		rule.ReputationRuleId = int64(len(m.allRules) + 1)
+	}
 	m.allRules = append(m.allRules, *rule)
 	m.rulesByCode[rule.RuleCode] = rule
 	m.rulesById[rule.ReputationRuleId] = rule
