@@ -45,7 +45,7 @@ func (m *MockRepServiceForWorker) CreateRule(ctx context.Context, req domain.Cre
 func (m *MockRepServiceForWorker) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
 	return nil, nil
 }
-func (m *MockRepServiceForWorker) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
+func (m *MockRepServiceForWorker) ListRules(ctx context.Context, params domain.ReputationRulesListParams) (*domain.PagedReputationRulesResult, error) {
 	return nil, nil
 }
 func (m *MockRepServiceForWorker) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {

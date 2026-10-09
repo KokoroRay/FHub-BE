@@ -75,7 +75,8 @@ func (m *MockReputationRuleRepo) List(ctx context.Context, params domain.Reputat
 
 func (m *MockReputationRuleRepo) ListActive(ctx context.Context) ([]domain.ReputationRule, error) {
 	active := true
-	return m.List(ctx, &active)
+	rules, _, err := m.List(ctx, domain.ReputationRulesListParams{IsActive: &active})
+	return rules, err
 }
 
 func (m *MockReputationRuleRepo) Create(ctx context.Context, rule *domain.ReputationRule) error {
