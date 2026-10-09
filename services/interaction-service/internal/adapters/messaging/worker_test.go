@@ -95,7 +95,7 @@ func (m *MockBadgeServiceForWorker) DeleteBadge(ctx context.Context, badgeId int
 func (m *MockBadgeServiceForWorker) GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error) {
 	return nil, nil
 }
-func (m *MockBadgeServiceForWorker) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
+func (m *MockBadgeServiceForWorker) ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error) {
 	return nil, nil
 }
 

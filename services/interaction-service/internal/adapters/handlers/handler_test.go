@@ -116,8 +116,21 @@ func (m *MockBadgeService) GetBadgeById(ctx context.Context, badgeId int64) (*do
 	}
 	return &domain.BadgeResponse{BadgeId: badgeId, BadgeCode: "TOP_CONTRIBUTOR", BadgeName: "Top Contributor"}, nil
 }
-func (m *MockBadgeService) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
-	return m.badgesResult, nil
+func (m *MockBadgeService) ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error) {
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	return &domain.PagedBadgesResult{
+		Data:     m.badgesResult,
+		Total:    int64(len(m.badgesResult)),
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
 }
 
 func TestRouter_HealthEndpoint(t *testing.T) {
@@ -606,15 +619,16 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 	}
 	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
 
-	// 1. Create badge success (201)
+	// 1. Create badge success (201) with header
 	createBody, _ := json.Marshal(domain.CreateBadgeRequest{
 		BadgeCode:     "SILVER",
 		BadgeName:     "Silver",
-		CriteriaType:  "KARMA",
+		CriteriaType:  "KARMA_THRESHOLD",
 		CriteriaValue: 200,
 	})
 	reqCreate := httptest.NewRequest("POST", "/api/admin/badges", bytes.NewReader(createBody))
 	reqCreate.Header.Set("Content-Type", "application/json")
+	reqCreate.Header.Set("X-User-Id", "888")
 	wCreate := httptest.NewRecorder()
 	router.ServeHTTP(wCreate, reqCreate)
 	if wCreate.Code != http.StatusCreated {
@@ -631,13 +645,15 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 	}
 	badgeMock.createBadgeErr = nil
 
-	// 3. Update badge success (200)
+	// 3. Update badge success (200) with header
 	updateBody, _ := json.Marshal(domain.UpdateBadgeRequest{
 		BadgeName:     "Silver Updated",
-		CriteriaType:  "KARMA",
+		CriteriaType:  "KARMA_THRESHOLD",
 		CriteriaValue: 250,
 	})
 	reqUpdate := httptest.NewRequest("PUT", "/api/admin/badges/1", bytes.NewReader(updateBody))
+	reqUpdate.Header.Set("Content-Type", "application/json")
+	reqUpdate.Header.Set("X-User-Id", "999")
 	wUpdate := httptest.NewRecorder()
 	router.ServeHTTP(wUpdate, reqUpdate)
 	if wUpdate.Code != http.StatusOK {
@@ -716,3 +732,266 @@ func TestBadgeHandler_AdminManagement(t *testing.T) {
 		t.Errorf("expected 200 OK, got %d", wPublic.Code)
 	}
 }
+
+func TestBadgeHandler_CreateUpdateDelete_Endpoints(t *testing.T) {
+	badgeMock := &MockBadgeService{}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
+
+	t.Run("CreateBadge_BadJSON_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("POST", "/api/admin/badges", bytes.NewReader([]byte("invalid json")))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("CreateBadge_PublicRoute_Returns201", func(t *testing.T) {
+		body, _ := json.Marshal(domain.CreateBadgeRequest{
+			BadgeCode:     "PUBLIC_BADGE",
+			BadgeName:     "Public Badge",
+			CriteriaType:  "KARMA_THRESHOLD",
+			CriteriaValue: 50,
+		})
+		req := httptest.NewRequest("POST", "/api/badges", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusCreated {
+			t.Errorf("expected 201, got %d", w.Code)
+		}
+	})
+
+	t.Run("UpdateBadge_InvalidID_Returns400", func(t *testing.T) {
+		body, _ := json.Marshal(domain.UpdateBadgeRequest{BadgeName: "Name"})
+		req := httptest.NewRequest("PUT", "/api/admin/badges/invalid", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("UpdateBadge_BadJSON_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("PUT", "/api/admin/badges/1", bytes.NewReader([]byte("bad json")))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("UpdateBadge_PublicRoute_Returns200", func(t *testing.T) {
+		body, _ := json.Marshal(domain.UpdateBadgeRequest{
+			BadgeName:     "Updated Public Badge",
+			CriteriaType:  "KARMA_THRESHOLD",
+			CriteriaValue: 100,
+		})
+		req := httptest.NewRequest("PUT", "/api/badges/1", bytes.NewReader(body))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("DeleteBadge_InvalidID_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("DELETE", "/api/admin/badges/bad-id", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400, got %d", w.Code)
+		}
+	})
+
+	t.Run("DeleteBadge_PublicRoute_Returns200", func(t *testing.T) {
+		req := httptest.NewRequest("DELETE", "/api/badges/2", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
+}
+
+func TestBadgeHandler_ListBadges_QueryParams(t *testing.T) {
+	badgeMock := &MockBadgeService{
+		badgesResult: []domain.BadgeResponse{
+			{BadgeId: 1, BadgeCode: "BRONZE", BadgeName: "Bronze Contributor", CriteriaType: "KARMA_THRESHOLD", CriteriaValue: 50, IsActive: true},
+			{BadgeId: 2, BadgeCode: "SILVER", BadgeName: "Silver Contributor", CriteriaType: "KARMA_THRESHOLD", CriteriaValue: 200, IsActive: true},
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
+
+	tests := []struct {
+		name           string
+		url            string
+		expectedStatus int
+		checkBody      func(t *testing.T, body []byte)
+	}{
+		{
+			name:           "NoParams_Returns200WithPagedResult",
+			url:            "/api/admin/badges",
+			expectedStatus: http.StatusOK,
+			checkBody: func(t *testing.T, body []byte) {
+				var result map[string]interface{}
+				if err := json.Unmarshal(body, &result); err != nil {
+					t.Fatalf("expected JSON object, got: %s", body)
+				}
+				if _, ok := result["data"]; !ok {
+					t.Error("expected 'data' in response")
+				}
+				if _, ok := result["total"]; !ok {
+					t.Error("expected 'total' in response")
+				}
+				if _, ok := result["page"]; !ok {
+					t.Error("expected 'page' in response")
+				}
+				if _, ok := result["page_size"]; !ok {
+					t.Error("expected 'page_size' in response")
+				}
+			},
+		},
+		{
+			name:           "FilterIsActive_True_Returns200",
+			url:            "/api/admin/badges?is_active=true",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterIsActive_False_Returns200",
+			url:            "/api/admin/badges?is_active=false",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterIsActive_Invalid_Returns400",
+			url:            "/api/admin/badges?is_active=invalid_bool",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "FilterCriteriaType_Returns200",
+			url:            "/api/admin/badges?criteria_type=KARMA_THRESHOLD",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "FilterKeyword_Returns200",
+			url:            "/api/admin/badges?keyword=contributor",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Pagination_ValidPageAndSize_Returns200",
+			url:            "/api/admin/badges?page=1&page_size=10",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Pagination_InvalidPage_Returns400",
+			url:            "/api/admin/badges?page=-1",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Pagination_InvalidPageSize_Returns400",
+			url:            "/api/admin/badges?page_size=abc",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Sort_ByCriteriaValue_Desc_Returns200",
+			url:            "/api/admin/badges?sort_by=criteria_value&sort_dir=desc",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "CombinedParams_Returns200",
+			url:            "/api/admin/badges?is_active=true&criteria_type=KARMA_THRESHOLD&keyword=contributor&page=1&page_size=5&sort_by=badge_code&sort_dir=asc",
+			expectedStatus: http.StatusOK,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", tc.url, nil)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if w.Code != tc.expectedStatus {
+				t.Errorf("expected %d, got %d — body: %s", tc.expectedStatus, w.Code, w.Body.String())
+			}
+			if tc.checkBody != nil && w.Code == http.StatusOK {
+				tc.checkBody(t, w.Body.Bytes())
+			}
+		})
+	}
+}
+
+func TestBadgeHandler_GetBadgeDetail(t *testing.T) {
+	staffId := int64(100)
+	badgeMock := &MockBadgeService{
+		badgeResult: &domain.BadgeResponse{
+			BadgeId:          1,
+			BadgeCode:        "TOP_CONTRIBUTOR",
+			BadgeName:        "Top Contributor",
+			CriteriaType:     "KARMA_THRESHOLD",
+			CriteriaValue:    100,
+			IsActive:         true,
+			CreatedByStaffId: &staffId,
+			UpdatedByStaffId: &staffId,
+			CreatedAt:        time.Now(),
+			UpdatedAt:        time.Now(),
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, nil, badgeMock, nil)
+
+	t.Run("ValidID_Returns200WithFullDetail", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/badges/1", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+
+		var resp domain.BadgeResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if resp.BadgeId != 1 || resp.BadgeCode != "TOP_CONTRIBUTOR" {
+			t.Errorf("unexpected badge response: %+v", resp)
+		}
+		if resp.CreatedByStaffId == nil || *resp.CreatedByStaffId != staffId {
+			t.Errorf("expected CreatedByStaffId=%d, got %v", staffId, resp.CreatedByStaffId)
+		}
+	})
+
+	t.Run("PublicRoute_ValidID_Returns200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/badges/1", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidID_NonNumeric_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/badges/invalid-id", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for non-numeric ID, got %d", w.Code)
+		}
+	})
+
+	t.Run("InvalidID_ZeroOrNegative_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/admin/badges/0", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for 0 ID, got %d", w.Code)
+		}
+	})
+
+	t.Run("NonExistentID_Returns404", func(t *testing.T) {
+		badgeMock.badgeErr = domain.ErrBadgeNotFound
+		req := httptest.NewRequest("GET", "/api/admin/badges/999", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected 404 for not found, got %d", w.Code)
+		}
+		badgeMock.badgeErr = nil
+	})
+}
+

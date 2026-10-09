@@ -60,7 +60,7 @@ type IReputationTransactionRepository interface {
 type IBadgeRepository interface {
 	GetById(ctx context.Context, badgeId int64) (*domain.Badge, error)
 	GetByCode(ctx context.Context, badgeCode string) (*domain.Badge, error)
-	List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error)
+	List(ctx context.Context, params domain.BadgeListParams) ([]domain.Badge, int64, error)
 	ListActive(ctx context.Context) ([]domain.Badge, error)
 	Create(ctx context.Context, badge *domain.Badge) error
 	Update(ctx context.Context, badge *domain.Badge) error
