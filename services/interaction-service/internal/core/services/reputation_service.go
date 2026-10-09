@@ -261,23 +261,10 @@ func (s *reputationService) GetHistory(ctx context.Context, userId int64, limit 
 }
 
 func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
-	if strings.TrimSpace(req.RuleCode) == "" && strings.TrimSpace(req.ActionCode) != "" {
-		req.RuleCode = req.ActionCode
-	}
-	if strings.TrimSpace(req.RuleName) == "" && strings.TrimSpace(req.ActionName) != "" {
-		req.RuleName = req.ActionName
-	}
-	if strings.TrimSpace(req.EventType) == "" && strings.TrimSpace(req.Category) != "" {
-		req.EventType = req.Category
-	}
-	if req.PointsDelta == 0 && req.PointDelta != 0 {
-		req.PointsDelta = req.PointDelta
-	}
-	if req.DailyLimit == nil && req.DailyCap != nil {
-		req.DailyLimit = req.DailyCap
-	}
-
 	if strings.TrimSpace(req.RuleCode) == "" || strings.TrimSpace(req.RuleName) == "" || strings.TrimSpace(req.EventType) == "" {
+		return nil, domain.ErrInvalidInput
+	}
+	if req.DailyLimit != nil && *req.DailyLimit < 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -296,15 +283,17 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 
 	now := time.Now().UTC()
 	rule := &domain.ReputationRule{
-		RuleCode:    strings.ToUpper(strings.TrimSpace(req.RuleCode)),
-		RuleName:    strings.TrimSpace(req.RuleName),
-		EventType:   strings.ToUpper(strings.TrimSpace(req.EventType)),
-		PointsDelta: req.PointsDelta,
-		DailyLimit:  req.DailyLimit,
-		Description: req.Description,
-		IsActive:    isActive,
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		RuleCode:         strings.ToUpper(strings.TrimSpace(req.RuleCode)),
+		RuleName:         strings.TrimSpace(req.RuleName),
+		EventType:        strings.ToUpper(strings.TrimSpace(req.EventType)),
+		PointsDelta:      req.PointsDelta,
+		DailyLimit:       req.DailyLimit,
+		Description:      req.Description,
+		IsActive:         isActive,
+		CreatedByStaffId: req.CreatedByStaffId,
+		UpdatedByStaffId: req.CreatedByStaffId,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 
 	if err := s.ruleRepo.Create(ctx, rule); err != nil {
@@ -312,34 +301,26 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 	}
 
 	return &domain.ReputationRuleResponse{
-		RuleId:      rule.ReputationRuleId,
-		RuleCode:    rule.RuleCode,
-		RuleName:    rule.RuleName,
-		EventType:   rule.EventType,
-		PointsDelta: rule.PointsDelta,
-		DailyLimit:  rule.DailyLimit,
-		Description: rule.Description,
-		IsActive:    rule.IsActive,
-		CreatedAt:   rule.CreatedAt,
-		UpdatedAt:   rule.UpdatedAt,
+		RuleId:           rule.ReputationRuleId,
+		RuleCode:         rule.RuleCode,
+		RuleName:         rule.RuleName,
+		EventType:        rule.EventType,
+		PointsDelta:      rule.PointsDelta,
+		DailyLimit:       rule.DailyLimit,
+		Description:      rule.Description,
+		IsActive:         rule.IsActive,
+		CreatedByStaffId: rule.CreatedByStaffId,
+		UpdatedByStaffId: rule.UpdatedByStaffId,
+		CreatedAt:        rule.CreatedAt,
+		UpdatedAt:        rule.UpdatedAt,
 	}, nil
 }
 
 func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
-	if strings.TrimSpace(req.RuleName) == "" && strings.TrimSpace(req.ActionName) != "" {
-		req.RuleName = req.ActionName
+	if ruleId <= 0 || strings.TrimSpace(req.RuleName) == "" {
+		return nil, domain.ErrInvalidInput
 	}
-	if strings.TrimSpace(req.EventType) == "" && strings.TrimSpace(req.Category) != "" {
-		req.EventType = req.Category
-	}
-	if req.PointsDelta == 0 && req.PointDelta != 0 {
-		req.PointsDelta = req.PointDelta
-	}
-	if req.DailyLimit == nil && req.DailyCap != nil {
-		req.DailyLimit = req.DailyCap
-	}
-
-	if ruleId <= 0 || strings.TrimSpace(req.RuleName) == "" || strings.TrimSpace(req.EventType) == "" {
+	if req.DailyLimit != nil && *req.DailyLimit < 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -352,12 +333,14 @@ func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req do
 	}
 
 	rule.RuleName = strings.TrimSpace(req.RuleName)
-	rule.EventType = strings.ToUpper(strings.TrimSpace(req.EventType))
 	rule.PointsDelta = req.PointsDelta
 	rule.DailyLimit = req.DailyLimit
 	rule.Description = req.Description
 	if req.IsActive != nil {
 		rule.IsActive = *req.IsActive
+	}
+	if req.UpdatedByStaffId != nil && *req.UpdatedByStaffId > 0 {
+		rule.UpdatedByStaffId = req.UpdatedByStaffId
 	}
 	rule.UpdatedAt = time.Now().UTC()
 
@@ -366,41 +349,62 @@ func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req do
 	}
 
 	return &domain.ReputationRuleResponse{
-		RuleId:      rule.ReputationRuleId,
-		RuleCode:    rule.RuleCode,
-		RuleName:    rule.RuleName,
-		EventType:   rule.EventType,
-		PointsDelta: rule.PointsDelta,
-		DailyLimit:  rule.DailyLimit,
-		Description: rule.Description,
-		IsActive:    rule.IsActive,
-		CreatedAt:   rule.CreatedAt,
-		UpdatedAt:   rule.UpdatedAt,
+		RuleId:           rule.ReputationRuleId,
+		RuleCode:         rule.RuleCode,
+		RuleName:         rule.RuleName,
+		EventType:        rule.EventType,
+		PointsDelta:      rule.PointsDelta,
+		DailyLimit:       rule.DailyLimit,
+		Description:      rule.Description,
+		IsActive:         rule.IsActive,
+		CreatedByStaffId: rule.CreatedByStaffId,
+		UpdatedByStaffId: rule.UpdatedByStaffId,
+		CreatedAt:        rule.CreatedAt,
+		UpdatedAt:        rule.UpdatedAt,
 	}, nil
 }
 
-func (s *reputationService) ListRules(ctx context.Context, isActive ...*bool) ([]domain.ReputationRuleResponse, error) {
-	rules, err := s.ruleRepo.List(ctx, isActive...)
+func (s *reputationService) ListRules(ctx context.Context, params domain.ReputationRulesListParams) (*domain.PagedReputationRulesResult, error) {
+	// Normalize pagination defaults
+	if params.Page < 1 {
+		params.Page = 1
+	}
+	if params.PageSize < 1 {
+		params.PageSize = 20
+	}
+	if params.PageSize > 100 {
+		params.PageSize = 100
+	}
+
+	rules, total, err := s.ruleRepo.List(ctx, params)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
 
-	res := make([]domain.ReputationRuleResponse, 0, len(rules))
+	data := make([]domain.ReputationRuleResponse, 0, len(rules))
 	for _, r := range rules {
-		res = append(res, domain.ReputationRuleResponse{
-			RuleId:      r.ReputationRuleId,
-			RuleCode:    r.RuleCode,
-			RuleName:    r.RuleName,
-			EventType:   r.EventType,
-			PointsDelta: r.PointsDelta,
-			DailyLimit:  r.DailyLimit,
-			Description: r.Description,
-			IsActive:    r.IsActive,
-			CreatedAt:   r.CreatedAt,
-			UpdatedAt:   r.UpdatedAt,
+		data = append(data, domain.ReputationRuleResponse{
+			RuleId:           r.ReputationRuleId,
+			RuleCode:         r.RuleCode,
+			RuleName:         r.RuleName,
+			EventType:        r.EventType,
+			PointsDelta:      r.PointsDelta,
+			DailyLimit:       r.DailyLimit,
+			Description:      r.Description,
+			IsActive:         r.IsActive,
+			CreatedByStaffId: r.CreatedByStaffId,
+			UpdatedByStaffId: r.UpdatedByStaffId,
+			CreatedAt:        r.CreatedAt,
+			UpdatedAt:        r.UpdatedAt,
 		})
 	}
-	return res, nil
+
+	return &domain.PagedReputationRulesResult{
+		Data:     data,
+		Total:    total,
+		Page:     params.Page,
+		PageSize: params.PageSize,
+	}, nil
 }
 
 func (s *reputationService) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {
@@ -415,15 +419,17 @@ func (s *reputationService) GetRuleById(ctx context.Context, id int64) (*domain.
 		return nil, domain.ErrRuleNotFound
 	}
 	return &domain.ReputationRuleResponse{
-		RuleId:      r.ReputationRuleId,
-		RuleCode:    r.RuleCode,
-		RuleName:    r.RuleName,
-		EventType:   r.EventType,
-		PointsDelta: r.PointsDelta,
-		DailyLimit:  r.DailyLimit,
-		Description: r.Description,
-		IsActive:    r.IsActive,
-		CreatedAt:   r.CreatedAt,
-		UpdatedAt:   r.UpdatedAt,
+		RuleId:           r.ReputationRuleId,
+		RuleCode:         r.RuleCode,
+		RuleName:         r.RuleName,
+		EventType:        r.EventType,
+		PointsDelta:      r.PointsDelta,
+		DailyLimit:       r.DailyLimit,
+		Description:      r.Description,
+		IsActive:         r.IsActive,
+		CreatedByStaffId: r.CreatedByStaffId,
+		UpdatedByStaffId: r.UpdatedByStaffId,
+		CreatedAt:        r.CreatedAt,
+		UpdatedAt:        r.UpdatedAt,
 	}, nil
 }
