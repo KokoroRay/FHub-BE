@@ -125,20 +125,56 @@ func (h *ReputationHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListRules handles UC29.1: View Reputation Rules List
+// Query params: is_active (bool), event_type (string), keyword (string),
+// page (int, default 1), page_size (int, default 20, max 100),
+// sort_by (rule_id|rule_code|rule_name|event_type|points_delta|created_at|updated_at),
+// sort_dir (asc|desc)
 func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
-	var isActive *bool
-	if activeStr := r.URL.Query().Get("is_active"); activeStr != "" {
+	q := r.URL.Query()
+
+	params := domain.ReputationRulesListParams{
+		EventType: strings.TrimSpace(q.Get("event_type")),
+		Keyword:   strings.TrimSpace(q.Get("keyword")),
+		SortBy:    strings.TrimSpace(q.Get("sort_by")),
+		SortDir:   strings.TrimSpace(q.Get("sort_dir")),
+	}
+
+	// is_active filter
+	if activeStr := q.Get("is_active"); activeStr != "" {
 		if b, err := strconv.ParseBool(activeStr); err == nil {
-			isActive = &b
+			params.IsActive = &b
+		} else {
+			respondWithError(w, http.StatusBadRequest, "Invalid value for is_active: must be true or false")
+			return
 		}
 	}
 
-	rules, err := h.reputationService.ListRules(r.Context(), isActive)
+	// page
+	if pageStr := q.Get("page"); pageStr != "" {
+		if v, err := strconv.Atoi(pageStr); err == nil && v > 0 {
+			params.Page = v
+		} else {
+			respondWithError(w, http.StatusBadRequest, "Invalid value for page: must be a positive integer")
+			return
+		}
+	}
+
+	// page_size
+	if sizeStr := q.Get("page_size"); sizeStr != "" {
+		if v, err := strconv.Atoi(sizeStr); err == nil && v > 0 {
+			params.PageSize = v
+		} else {
+			respondWithError(w, http.StatusBadRequest, "Invalid value for page_size: must be a positive integer")
+			return
+		}
+	}
+
+	result, err := h.reputationService.ListRules(r.Context(), params)
 	if err != nil {
 		handleReputationDomainError(w, err)
 		return
 	}
-	respondWithJSON(w, http.StatusOK, rules)
+	respondWithJSON(w, http.StatusOK, result)
 }
 
 // GetRuleDetail handles UC29.2: View Rule Detail
@@ -172,6 +208,12 @@ func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.CreatedByStaffId == nil {
+		if staffId, err := extractUserId(r); err == nil && staffId > 0 {
+			req.CreatedByStaffId = &staffId
+		}
+	}
+
 	rule, err := h.reputationService.CreateRule(r.Context(), req)
 	if err != nil {
 		handleReputationDomainError(w, err)
@@ -199,6 +241,12 @@ func (h *ReputationHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
+	}
+
+	if req.UpdatedByStaffId == nil {
+		if staffId, err := extractUserId(r); err == nil && staffId > 0 {
+			req.UpdatedByStaffId = &staffId
+		}
 	}
 
 	rule, err := h.reputationService.UpdateRule(r.Context(), ruleId, req)

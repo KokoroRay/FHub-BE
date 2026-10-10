@@ -25,7 +25,7 @@ public class AddSupportTicketReplyCommandHandlerTests
         _repoMock.Setup(r => r.GetByIdAsync(99, It.IsAny<CancellationToken>()))
             .ReturnsAsync((SupportTicket?)null);
 
-        await Assert.ThrowsAsync<Exception>(
+        await Assert.ThrowsAsync<Governance.Domain.Exceptions.NotFoundException>(
             () => CreateHandler().Handle(
                 new AddSupportTicketReplyCommand { SupportTicketId = 99 },
                 CancellationToken.None));

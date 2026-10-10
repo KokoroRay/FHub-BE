@@ -146,7 +146,7 @@ public class GovernanceDbContext : DbContext
             entity.HasOne(e => e.ActorAccount)
                   .WithMany(a => a.AuditLogs)
                   .HasForeignKey(e => e.GovernanceAccountId)
-                  .HasConstraintName("fk_auditlogs_governanceaccount");
+                  .HasConstraintName("fk_auditlogs_actor");
         });
 
         modelBuilder.Entity<GovernanceAction>(entity =>
@@ -168,13 +168,13 @@ public class GovernanceDbContext : DbContext
             entity.HasOne(e => e.ContentReport)
                   .WithMany(r => r.GovernanceActions)
                   .HasForeignKey(e => e.ContentReportId)
-                  .HasConstraintName("fk_governanceactions_reports");
+                  .HasConstraintName("fk_governanceactions_report");
 
             entity.HasOne(e => e.PerformedByAccount)
                   .WithMany(a => a.PerformedGovernanceActions)
                   .HasForeignKey(e => e.PerformedByGovernanceAccountId)
                   .OnDelete(DeleteBehavior.Restrict)
-                  .HasConstraintName("fk_governanceactions_performedby");
+                  .HasConstraintName("fk_governanceactions_performer");
         });
     }
 }

@@ -48,7 +48,7 @@ public class GetSupportTicketDetailQueryHandlerTests
         _repoMock.Setup(r => r.GetByIdWithDetailsAsync(99, It.IsAny<CancellationToken>()))
             .ReturnsAsync((SupportTicket?)null);
 
-        await Assert.ThrowsAsync<Exception>(
+        await Assert.ThrowsAsync<Governance.Domain.Exceptions.NotFoundException>(
             () => CreateHandler().Handle(
                 new GetSupportTicketDetailQuery { SupportTicketId = 99 },
                 CancellationToken.None));

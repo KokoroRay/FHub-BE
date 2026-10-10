@@ -28,7 +28,7 @@ public class GetSupportTicketDetailQueryHandler : IRequestHandler<GetSupportTick
         var ticket = await _supportTicketRepository.GetByIdWithDetailsAsync(request.SupportTicketId, cancellationToken);
         if (ticket == null)
         {
-            throw new Exception("Support ticket not found.");
+            throw new Governance.Domain.Exceptions.NotFoundException("SupportTicket", request.SupportTicketId);
         }
 
         return _mapper.Map<SupportTicketDetailDto>(ticket);
