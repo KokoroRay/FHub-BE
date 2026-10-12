@@ -25,12 +25,14 @@ public sealed class SupportTicketsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SupportTicketDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetList(
         [FromQuery] string? status,
         [FromQuery] string? priority,
         [FromQuery] string? category,
+        [FromQuery] string? searchTerm,
         [FromQuery] long? submitterAccountId,
         [FromQuery] long? handlerAccountId,
         [FromQuery] int pageNumber = 1,
@@ -43,6 +45,7 @@ public sealed class SupportTicketsController : ControllerBase
                 Status = status,
                 Priority = priority,
                 Category = category,
+                SearchTerm = searchTerm,
                 SubmitterAccountId = submitterAccountId,
                 HandlerAccountId = handlerAccountId,
                 PageNumber = pageNumber,
@@ -64,6 +67,7 @@ public sealed class SupportTicketsController : ControllerBase
 
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -79,6 +83,7 @@ public sealed class SupportTicketsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<SupportTicketMessageDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AddReply(
@@ -86,10 +91,9 @@ public sealed class SupportTicketsController : ControllerBase
         [FromBody] AddSupportTicketReplyRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            || !long.TryParse(adminIdHeader, out var senderAccountId))
+        if (!TryGetActorAccountId(out var senderAccountId))
         {
-            return BadRequest(new { type = "BadRequest", title = "Missing X-Governance-Account-Id header.", status = 400 });
+            return BadRequest(new { type = "BadRequest", title = "Unable to determine governance account identity. Provide a valid JWT token with sub claim or X-Governance-Account-Id header.", status = 400 });
         }
 
         var command = new AddSupportTicketReplyCommand
@@ -113,6 +117,7 @@ public sealed class SupportTicketsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateStatus(
@@ -120,10 +125,9 @@ public sealed class SupportTicketsController : ControllerBase
         [FromBody] UpdateSupportTicketStatusRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            || !long.TryParse(adminIdHeader, out var handlerAccountId))
+        if (!TryGetActorAccountId(out var handlerAccountId))
         {
-            return BadRequest(new { type = "BadRequest", title = "Missing X-Governance-Account-Id header.", status = 400 });
+            return BadRequest(new { type = "BadRequest", title = "Unable to determine governance account identity. Provide a valid JWT token with sub claim or X-Governance-Account-Id header.", status = 400 });
         }
 
         var command = new UpdateSupportTicketStatusCommand
@@ -136,6 +140,27 @@ public sealed class SupportTicketsController : ControllerBase
         var result = await _mediator.Send(command, cancellationToken);
 
         return Ok(ApiResponse<SupportTicketDto>.Ok(result, "Support ticket status updated successfully."));
+    }
+
+    private bool TryGetActorAccountId(out long accountId)
+    {
+        accountId = 0;
+        var subClaim = User.FindFirst("sub")?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (long.TryParse(subClaim, out var parsedSub) && parsedSub > 0)
+        {
+            accountId = parsedSub;
+            return true;
+        }
+
+        if (HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
+            && long.TryParse(adminIdHeader, out var parsedHeader) && parsedHeader > 0)
+        {
+            accountId = parsedHeader;
+            return true;
+        }
+
+        return false;
     }
 }
 

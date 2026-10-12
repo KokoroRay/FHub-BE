@@ -24,8 +24,21 @@ public class SupportTicketRepository : ISupportTicketRepository
     {
         return await _dbContext.SupportTickets
             .Include(x => x.HandlerAccount)
-            .Include(x => x.Messages)
+            .Include(x => x.Messages.OrderBy(m => m.SentAt))
             .FirstOrDefaultAsync(x => x.SupportTicketId == id, cancellationToken);
+    }
+
+    public Task<(IReadOnlyList<SupportTicket> Items, int TotalCount)> GetPagedAsync(
+        string? status,
+        string? priority,
+        string? category,
+        long? submitterAccountId,
+        long? handlerAccountId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        return GetPagedAsync(status, priority, category, submitterAccountId, handlerAccountId, pageNumber, pageSize, null, cancellationToken);
     }
 
     public async Task<(IReadOnlyList<SupportTicket> Items, int TotalCount)> GetPagedAsync(
@@ -36,23 +49,34 @@ public class SupportTicketRepository : ISupportTicketRepository
         long? handlerAccountId,
         int pageNumber,
         int pageSize,
+        string? searchTerm,
         CancellationToken cancellationToken = default)
     {
         var query = _dbContext.SupportTickets.AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(status))
         {
-            query = query.Where(x => x.Status == status);
+            var normalizedStatus = status.Trim().ToUpper();
+            query = query.Where(x => x.Status.ToUpper() == normalizedStatus);
         }
 
         if (!string.IsNullOrWhiteSpace(priority))
         {
-            query = query.Where(x => x.Priority == priority);
+            var normalizedPriority = priority.Trim().ToUpper();
+            query = query.Where(x => x.Priority.ToUpper() == normalizedPriority);
         }
 
         if (!string.IsNullOrWhiteSpace(category))
         {
-            query = query.Where(x => x.Category == category);
+            var normalizedCategory = category.Trim().ToUpper();
+            query = query.Where(x => x.Category.ToUpper() == normalizedCategory);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var trimmedSearch = searchTerm.Trim();
+            query = query.Where(x => EF.Functions.ILike(x.TicketNumber, $"%{trimmedSearch}%") ||
+                                     EF.Functions.ILike(x.Subject, $"%{trimmedSearch}%"));
         }
 
         if (submitterAccountId.HasValue)
@@ -75,6 +99,25 @@ public class SupportTicketRepository : ISupportTicketRepository
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task<bool> HasDuplicateRecentReplyAsync(
+        long ticketId,
+        long senderAccountId,
+        string body,
+        TimeSpan window,
+        CancellationToken cancellationToken = default)
+    {
+        var threshold = DateTime.UtcNow.Subtract(window);
+        var trimmedBody = body.Trim();
+
+        return await _dbContext.SupportTicketMessages
+            .AnyAsync(m => m.SupportTicketId == ticketId &&
+                           m.SenderId == senderAccountId &&
+                           m.SentAt >= threshold &&
+                           m.Body.Trim() == trimmedBody &&
+                           m.DeletedAt == null,
+                      cancellationToken);
     }
 
     public async Task AddAsync(SupportTicket ticket, CancellationToken cancellationToken = default)
