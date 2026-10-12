@@ -21,7 +21,7 @@ namespace Identity.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Route("api/identity/users")]
-[Authorize(Roles = "Admin,CommunityModerator")]
+[Authorize(Roles = "Admin,CommunityModerator,Moderator")]
 [Produces("application/json")]
 public class UsersController : ControllerBase
 {
@@ -210,7 +210,9 @@ public class UsersController : ControllerBase
     {
         // Lấy AdminActorId (ID của Admin thực hiện) từ token (claim "sub")
         long? adminId = null;
-        if (long.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var parsedAdminId))
+        var subClaim = User.FindFirst("sub")?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (long.TryParse(subClaim, out var parsedAdminId))
         {
             adminId = parsedAdminId;
         }
@@ -243,7 +245,9 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         long? adminId = null;
-        if (long.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var parsedAdminId))
+        var subClaim = User.FindFirst("sub")?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (long.TryParse(subClaim, out var parsedAdminId))
         {
             adminId = parsedAdminId;
         }

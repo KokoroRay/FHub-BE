@@ -1,0 +1,533 @@
+{
+  "info": {
+    "_postman_id": "fhub-admin-dashboard-major-roles-2026",
+    "name": "FHub Admin Dashboard, Major Matrix & User Roles",
+    "description": "Comprehensive Postman test collection for:\n1. Admin Dashboard Aggregator API (/api/dashboard/stats)\n2. Major Curriculum 9-Semester Matrix & Prerequisite Management (/api/majors/:code, /api/majors/:id)\n3. User Role Assignment & Revocation API (/api/users/:id/roles, /api/governance-accounts/:id/role)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrlGovernance",
+      "value": "http://localhost:5249",
+      "type": "string"
+    },
+    {
+      "key": "baseUrlTaxonomy",
+      "value": "http://localhost:5255",
+      "type": "string"
+    },
+    {
+      "key": "baseUrlIdentity",
+      "value": "http://localhost:5111",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "Bearer mock-admin-token",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "targetMajorId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "targetMajorCode",
+      "value": "SE",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Admin Dashboard Aggregator",
+      "item": [
+        {
+          "name": "GET Admin Dashboard Stats (Today)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "X-Governance-Account-Id",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlGovernance}}/api/dashboard/stats?timeframe=Today",
+              "host": ["{{baseUrlGovernance}}"],
+              "path": ["api", "dashboard", "stats"],
+              "query": [
+                {
+                  "key": "timeframe",
+                  "value": "Today"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Dashboard contains topStats, academicOverview, ticketsQueue, and systemStatus', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.topStats).to.be.an('object');",
+                  "    pm.expect(json.data.academicOverview).to.be.an('object');",
+                  "    pm.expect(json.data.campusDistribution).to.be.an('array');",
+                  "    pm.expect(json.data.systemStatus.isHealthy).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Governance Dashboard (Alias Route)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "X-Governance-Account-Id",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlGovernance}}/api/governance/dashboard?timeframe=7 Days",
+              "host": ["{{baseUrlGovernance}}"],
+              "path": ["api", "governance", "dashboard"],
+              "query": [
+                {
+                  "key": "timeframe",
+                  "value": "7 Days"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Contains recent audit logs and ticket queues', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.recentAuditLogs).to.be.an('array');",
+                  "    pm.expect(json.data.ticketsQueue.recentTickets).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Major Curriculum 9-Semester Matrix",
+      "item": [
+        {
+          "name": "GET Major Detail by Code (/api/majors/SE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlTaxonomy}}/api/majors/{{targetMajorCode}}",
+              "host": ["{{baseUrlTaxonomy}}"],
+              "path": ["api", "majors", "{{targetMajorCode}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns 9-Semester Curriculum Roadmap with Prerequisites', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.majorCode).to.eql('SE');",
+                  "    pm.expect(json.data.durationSemesters).to.eql(9);",
+                  "    pm.expect(json.data.curriculumRoadmap).to.be.an('array').with.lengthOf(9);",
+                  "    var sem5 = json.data.curriculumRoadmap.find(s => s.semester === 5);",
+                  "    pm.expect(sem5).to.exist;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Major Detail by ID (/api/majors/1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlTaxonomy}}/api/majors/{{targetMajorId}}",
+              "host": ["{{baseUrlTaxonomy}}"],
+              "path": ["api", "majors", "{{targetMajorId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Major contains campuses, curricula, and roadmap', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.curriculumRoadmap).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Add Course to Semester (/api/majors/1/curriculum-courses)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"semesterNumber\": 5,\n  \"courseCode\": \"PRN231\",\n  \"courseTitle\": \"Building Cross-Platform Web API with .NET\",\n  \"credits\": 3,\n  \"prerequisites\": [\"PRN211\", \"DBI202\"],\n  \"isMandatory\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlTaxonomy}}/api/majors/{{targetMajorId}}/curriculum-courses",
+              "host": ["{{baseUrlTaxonomy}}"],
+              "path": ["api", "majors", "{{targetMajorId}}", "curriculum-courses"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Course mapped to Semester 5 in roadmap', function () {",
+                  "    var json = pm.response.json();",
+                  "    var sem5 = json.data.curriculumRoadmap.find(s => s.semester === 5);",
+                  "    pm.expect(sem5.courses.some(c => c.code === 'PRN231')).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE Remove Course from Semester",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlTaxonomy}}/api/majors/{{targetMajorId}}/curriculum-courses/PRN231?semester=5",
+              "host": ["{{baseUrlTaxonomy}}"],
+              "path": ["api", "majors", "{{targetMajorId}}", "curriculum-courses", "PRN231"],
+              "query": [
+                {
+                  "key": "semester",
+                  "value": "5"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. User Role Assignment & Revocation",
+      "item": [
+        {
+          "name": "GET User Roles (/api/users/2/roles)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlIdentity}}/api/users/{{targetUserId}}/roles",
+              "host": ["{{baseUrlIdentity}}"],
+              "path": ["api", "users", "{{targetUserId}}", "roles"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns direct and effective roles', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.directRoles).to.be.an('array');",
+                  "    pm.expect(json.data.effectiveRoles).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Assign Role (Promote to CommunityModerator)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"CommunityModerator\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlIdentity}}/api/users/{{targetUserId}}/roles",
+              "host": ["{{baseUrlIdentity}}"],
+              "path": ["api", "users", "{{targetUserId}}", "roles"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('User promoted to CommunityModerator with inherited Student role', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.directRoles).to.include('CommunityModerator');",
+                  "    pm.expect(json.data.effectiveRoles).to.include('CommunityModerator');",
+                  "    pm.expect(json.data.effectiveRoles).to.include('Student');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE Revoke Role (CommunityModerator)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlIdentity}}/api/users/{{targetUserId}}/roles/CommunityModerator",
+              "host": ["{{baseUrlIdentity}}"],
+              "path": ["api", "users", "{{targetUserId}}", "roles", "CommunityModerator"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Role CommunityModerator removed from user', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.directRoles).to.not.include('CommunityModerator');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT Update Governance Account Role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "X-Governance-Account-Id",
+                "value": "1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"governanceRole\": \"COMMUNITYMODERATOR\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlGovernance}}/api/governance-accounts/{{targetUserId}}/role",
+              "host": ["{{baseUrlGovernance}}"],
+              "path": ["api", "governance-accounts", "{{targetUserId}}", "role"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('GovernanceRole updated to COMMUNITYMODERATOR', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.governanceRole).to.eql('COMMUNITYMODERATOR');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Negative: Assign Invalid Role (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"INVALID_SUPER_ROLE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlIdentity}}/api/users/{{targetUserId}}/roles",
+              "host": ["{{baseUrlIdentity}}"],
+              "path": ["api", "users", "{{targetUserId}}", "roles"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Negative: Revoke Non-held Role (404 Not Found)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrlIdentity}}/api/users/{{targetUserId}}/roles/Staff",
+              "host": ["{{baseUrlIdentity}}"],
+              "path": ["api", "users", "{{targetUserId}}", "roles", "Staff"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

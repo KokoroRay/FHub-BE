@@ -7,6 +7,7 @@ using Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
 using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
 using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
 using Identity.Application.Features.Commands.ProcessLogoutSession;
+using Identity.Application.Features.Commands.ProcessRefreshToken;
 using Identity.Application.Features.Commands.RequestPasswordRecovery;
 using Identity.Application.Features.Commands.ResetPassword;
 using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
@@ -102,6 +103,25 @@ public sealed class AuthController : ControllerBase
 
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(ApiResponse<LoginResponseDto>.Ok(result, "Google SSO login successful."));
+    }
+
+    /// <summary>
+    /// 3B. Process Token Refresh (Rotates refresh token and issues a new access token).
+    /// </summary>
+    [HttpPost("refresh")]
+    [HttpPost("refresh-token")]
+    public async Task<ActionResult<ApiResponse<LoginResponseDto>>> RefreshToken(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ProcessRefreshTokenCommand(
+            RefreshToken: request.RefreshToken,
+            IpAddress: GetClientIpAddress(),
+            UserAgent: Request.Headers.UserAgent.ToString()
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<LoginResponseDto>.Ok(result, "Token refreshed successfully."));
     }
 
     /// <summary>
@@ -290,3 +310,8 @@ public record ResetPasswordRequest(
     string NewPassword,
     string ConfirmPassword
 );
+
+public record RefreshTokenRequest(
+    string RefreshToken
+);
+
