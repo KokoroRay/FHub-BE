@@ -1,0 +1,108 @@
+using System.Security.Claims;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Taxonomy.Application.DTOs.Common;
+using Taxonomy.Application.DTOs.SemanticTags;
+using Taxonomy.Application.Features.SemanticTags.Commands.CreateSemanticTag;
+using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTagById;
+using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTags;
+
+namespace Taxonomy.API.Controllers;
+
+/// <summary>
+/// Semantic Tag Management endpoints (Taxonomy Service - FE-18 / UC31 / WBS 18).
+/// Quản lý danh mục thẻ ngữ nghĩa (Semantic Tags).
+/// </summary>
+[ApiController]
+[Route("api/semantic-tags")]
+[Route("api/taxonomy/semantic-tags")]
+[Produces("application/json")]
+public class SemanticTagsController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public SemanticTagsController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// WBS 18.2 / UC31.2: Xem danh sách các thẻ ngữ nghĩa có phân trang, tìm kiếm và bộ lọc.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<SemanticTagDto>>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ApiResponse<PagedResult<SemanticTagDto>>>> GetTags(
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] bool? isAiGenerated,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetSemanticTagsQuery(search, status, isAiGenerated, sortBy, sortDir, pageNumber, pageSize);
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(ApiResponse<PagedResult<SemanticTagDto>>.Ok(result, $"Lấy thành công {result.Items.Count} thẻ ngữ nghĩa."));
+    }
+
+    /// <summary>
+    /// Xem thông tin chi tiết một thẻ ngữ nghĩa kèm số lượt sử dụng.
+    /// </summary>
+    [HttpGet("{id:long}")]
+    [ProducesResponseType(typeof(ApiResponse<SemanticTagDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<SemanticTagDetailDto>>> GetTagById(
+        long id,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetSemanticTagByIdQuery(id);
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(ApiResponse<SemanticTagDetailDto>.Ok(result, $"Lấy thông tin thẻ {id} thành công."));
+    }
+
+    /// <summary>
+    /// WBS 18.1 / UC31.1: Tạo mới một thẻ ngữ nghĩa (Admin, Community Moderator).
+    /// </summary>
+    [HttpPost]
+    [ProducesResponseType(typeof(ApiResponse<SemanticTagDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<SemanticTagDto>>> CreateTag(
+        [FromBody] CreateSemanticTagRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var command = new CreateSemanticTagCommand(
+            TagName: request.TagName,
+            Description: request.Description,
+            IsAiGenerated: request.IsAiGenerated ?? false,
+            Status: request.Status ?? "ACTIVE",
+            CreatedByUserId: userId
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return CreatedAtAction(
+            nameof(GetTagById),
+            new { id = result.SemanticTagId },
+            ApiResponse<SemanticTagDto>.Created(result, "Tạo thẻ ngữ nghĩa mới thành công."));
+    }
+
+    private long? GetCurrentUserId()
+    {
+        var sub = User.FindFirst("sub")?.Value 
+                  ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                  ?? Request.Headers["X-User-Id"].FirstOrDefault()
+                  ?? Request.Headers["X-Staff-Id"].FirstOrDefault();
+
+        if (long.TryParse(sub, out var parsedId))
+        {
+            return parsedId;
+        }
+
+        // Fallback default cho test Postman không cần token (giống các service trước)
+        return 1;
+    }
+}

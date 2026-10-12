@@ -1,0 +1,215 @@
+{
+	"info": {
+		"_postman_id": "c1f2e3d4-b5a6-4789-9012-123456789abc",
+		"name": "Taxonomy Service - Semantic Tag Management",
+		"description": "Postman Collection for Semantic Tag Management (FE-18 / UC31 / WBS 18) in Taxonomy Service.\nIncludes endpoints for Create, View List, View Detail (Phase 1), Update, Delete (Phase 2), and Merge (Phase 3).\nNote: No login or token required for testing.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Phase 1: Create & View (WBS 18.1 & 18.2)",
+			"item": [
+				{
+					"name": "1. Create Semantic Tag (Success 201)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"tagName\": \"Microservices Architecture\",\n  \"description\": \"Patterns, decoupled services and best practices in distributed systems.\",\n  \"isAiGenerated\": false,\n  \"status\": \"ACTIVE\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags"
+							]
+						},
+						"description": "Creates a new semantic tag. NormalizedName is automatically computed as 'microservices-architecture'."
+					},
+					"response": []
+				},
+				{
+					"name": "2. Create Semantic Tag - Duplicate NormalizedName (409 Conflict)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"tagName\": \"microservices-architecture\",\n  \"description\": \"Duplicate tag test\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags"
+							]
+						},
+						"description": "Returns 409 Conflict when NormalizedName already exists in Taxonomy.SemanticTags."
+					},
+					"response": []
+				},
+				{
+					"name": "3. Create Semantic Tag - Empty TagName (400 Bad Request)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"tagName\": \"   \",\n  \"description\": \"Invalid empty tag\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags"
+							]
+						},
+						"description": "Returns 400 Validation Error when TagName is empty or whitespaces only."
+					},
+					"response": []
+				},
+				{
+					"name": "4. View Semantic Tags List (Default Pagination)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags?pageNumber=1&pageSize=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags"
+							],
+							"query": [
+								{
+									"key": "pageNumber",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Retrieves paged list of semantic tags with UsageCount."
+					},
+					"response": []
+				},
+				{
+					"name": "5. View Semantic Tags List (Filtered by Search & Status)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags?search=microservices&status=ACTIVE&pageNumber=1&pageSize=10",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags"
+							],
+							"query": [
+								{
+									"key": "search",
+									"value": "microservices"
+								},
+								{
+									"key": "status",
+									"value": "ACTIVE"
+								},
+								{
+									"key": "pageNumber",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "10"
+								}
+							]
+						},
+						"description": "Filters tags by search keyword (case-insensitive) and active status."
+					},
+					"response": []
+				},
+				{
+					"name": "6. View Semantic Tag Detail by ID (Success 200)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"1"
+							]
+						},
+						"description": "Retrieves semantic tag details including CourseNodeUsageCount and ContentUsageCount."
+					},
+					"response": []
+				},
+				{
+					"name": "7. View Semantic Tag Detail - Not Found (404)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/99999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"99999"
+							]
+						},
+						"description": "Returns 404 NotFoundException when tag does not exist."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5255",
+			"type": "string"
+		}
+	]
+}
