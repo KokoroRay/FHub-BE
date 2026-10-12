@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,29 +33,57 @@ func (m *MockBadgeRepo) GetByCode(ctx context.Context, badgeCode string) (*domai
 	return nil, nil
 }
 
-func (m *MockBadgeRepo) List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error) {
-	if len(isActive) > 0 && isActive[0] != nil {
-		var filtered []domain.Badge
-		for _, b := range m.allBadges {
-			if b.IsActive == *isActive[0] {
-				filtered = append(filtered, b)
+func (m *MockBadgeRepo) List(ctx context.Context, params domain.BadgeListParams) ([]domain.Badge, int64, error) {
+	var result []domain.Badge
+	for _, b := range m.allBadges {
+		if params.IsActive != nil && b.IsActive != *params.IsActive {
+			continue
+		}
+		if params.CriteriaType != "" && strings.ToUpper(b.CriteriaType) != strings.ToUpper(params.CriteriaType) {
+			continue
+		}
+		if params.Keyword != "" {
+			kw := strings.ToLower(params.Keyword)
+			if !strings.Contains(strings.ToLower(b.BadgeCode), kw) &&
+				!strings.Contains(strings.ToLower(b.BadgeName), kw) {
+				continue
 			}
 		}
-		return filtered, nil
+		result = append(result, b)
 	}
-	return m.allBadges, nil
+	total := int64(len(result))
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := params.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	start := (page - 1) * pageSize
+	if start > len(result) {
+		return []domain.Badge{}, total, nil
+	}
+	end := start + pageSize
+	if end > len(result) {
+		end = len(result)
+	}
+	return result[start:end], total, nil
 }
 
 func (m *MockBadgeRepo) ListActive(ctx context.Context) ([]domain.Badge, error) {
 	active := true
-	return m.List(ctx, &active)
+	badges, _, err := m.List(ctx, domain.BadgeListParams{IsActive: &active})
+	return badges, err
 }
 
 func (m *MockBadgeRepo) Create(ctx context.Context, badge *domain.Badge) error {
 	if m.createErr != nil {
 		return m.createErr
 	}
-	badge.BadgeId = int64(len(m.allBadges) + 1)
+	if badge.BadgeId <= 0 {
+		badge.BadgeId = int64(len(m.allBadges) + 1)
+	}
 	m.allBadges = append(m.allBadges, *badge)
 	m.badgesByCode[badge.BadgeCode] = badge
 	m.badgesById[badge.BadgeId] = badge
@@ -441,10 +470,21 @@ func TestCreateAndListBadges(t *testing.T) {
 	_, _, _, service := setupBadgeTest()
 	ctx := context.Background()
 
-	// Invalid input
+	// Invalid input: empty
 	_, err := service.CreateBadge(ctx, domain.CreateBadgeRequest{})
 	if err != domain.ErrInvalidInput {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+
+	// Invalid input: zero criteria value
+	_, err = service.CreateBadge(ctx, domain.CreateBadgeRequest{
+		BadgeCode:     "TEST",
+		BadgeName:     "Test",
+		CriteriaType:  "KARMA_THRESHOLD",
+		CriteriaValue: 0,
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for zero criteria value, got %v", err)
 	}
 
 	// Negative criteria value
@@ -460,21 +500,24 @@ func TestCreateAndListBadges(t *testing.T) {
 
 	// Duplicate code -> ErrBadgeAlreadyExists
 	_, err = service.CreateBadge(ctx, domain.CreateBadgeRequest{
-		BadgeCode:    "KARMA_BRONZE",
-		BadgeName:    "Duplicate",
-		CriteriaType: "KARMA_THRESHOLD",
+		BadgeCode:     "KARMA_BRONZE",
+		BadgeName:     "Duplicate",
+		CriteriaType:  "KARMA_THRESHOLD",
+		CriteriaValue: 50,
 	})
 	if err != domain.ErrBadgeAlreadyExists {
 		t.Errorf("expected ErrBadgeAlreadyExists for duplicate badge, got %v", err)
 	}
 
 	desc := "Awarded to verified FPT mentors"
+	staffId := int64(999)
 	newBadge, err := service.CreateBadge(ctx, domain.CreateBadgeRequest{
-		BadgeCode:     "MENTOR_BADGE",
-		BadgeName:     "FPT Mentor",
-		Description:   &desc,
-		CriteriaType:  "MANUAL_AWARD",
-		CriteriaValue: 0,
+		BadgeCode:        "MENTOR_BADGE",
+		BadgeName:        "FPT Mentor",
+		Description:      &desc,
+		CriteriaType:     "MANUAL_AWARD",
+		CriteriaValue:    1,
+		CreatedByStaffId: &staffId,
 	})
 	if err != nil {
 		t.Fatalf("expected success creating badge, got: %v", err)
@@ -482,13 +525,16 @@ func TestCreateAndListBadges(t *testing.T) {
 	if newBadge.BadgeCode != "MENTOR_BADGE" {
 		t.Errorf("expected MENTOR_BADGE, got %s", newBadge.BadgeCode)
 	}
+	if newBadge.CreatedByStaffId == nil || *newBadge.CreatedByStaffId != staffId {
+		t.Errorf("expected CreatedByStaffId=%d, got %v", staffId, newBadge.CreatedByStaffId)
+	}
 
-	badges, err := service.ListBadges(ctx)
+	result, err := service.ListBadges(ctx, domain.BadgeListParams{})
 	if err != nil {
 		t.Fatalf("expected success listing badges, got: %v", err)
 	}
-	if len(badges) != 4 { // 2 seeded active + 1 seeded inactive + 1 newly created
-		t.Errorf("expected 4 total badges, got %d", len(badges))
+	if result.Total != 4 { // 2 seeded active + 1 seeded inactive + 1 newly created
+		t.Errorf("expected 4 total badges, got %d", result.Total)
 	}
 }
 
@@ -509,8 +555,9 @@ func TestUpdateBadge(t *testing.T) {
 
 	// Invalid input: badgeId <= 0
 	_, err := service.UpdateBadge(ctx, 0, domain.UpdateBadgeRequest{
-		BadgeName:    "Valid",
-		CriteriaType: "ACCEPTED_ANSWERS",
+		BadgeName:     "Valid",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
 	})
 	if err != domain.ErrInvalidInput {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
@@ -518,11 +565,22 @@ func TestUpdateBadge(t *testing.T) {
 
 	// Invalid input: empty badge name
 	_, err = service.UpdateBadge(ctx, 10, domain.UpdateBadgeRequest{
-		BadgeName:    "",
-		CriteriaType: "ACCEPTED_ANSWERS",
+		BadgeName:     "",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
 	})
 	if err != domain.ErrInvalidInput {
 		t.Errorf("expected ErrInvalidInput for empty name, got %v", err)
+	}
+
+	// Invalid input: zero criteria value
+	_, err = service.UpdateBadge(ctx, 10, domain.UpdateBadgeRequest{
+		BadgeName:     "Valid Name",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 0,
+	})
+	if err != domain.ErrInvalidInput {
+		t.Errorf("expected ErrInvalidInput for zero criteria value, got %v", err)
 	}
 
 	// Invalid input: negative criteria value
@@ -537,8 +595,9 @@ func TestUpdateBadge(t *testing.T) {
 
 	// Non-existent badge
 	_, err = service.UpdateBadge(ctx, 9999, domain.UpdateBadgeRequest{
-		BadgeName:    "Non Existent",
-		CriteriaType: "ACCEPTED_ANSWERS",
+		BadgeName:     "Non Existent",
+		CriteriaType:  "ACCEPTED_ANSWERS",
+		CriteriaValue: 10,
 	})
 	if err != domain.ErrBadgeNotFound {
 		t.Errorf("expected ErrBadgeNotFound, got %v", err)
@@ -548,13 +607,15 @@ func TestUpdateBadge(t *testing.T) {
 	newDesc := "Updated top writer description"
 	newIcon := "https://cdn.example.com/top-writer.png"
 	activeFalse := false
+	staffId := int64(777)
 	updated, err := service.UpdateBadge(ctx, badge.BadgeId, domain.UpdateBadgeRequest{
-		BadgeName:     "Top Contributor 2026",
-		Description:   &newDesc,
-		IconUrl:       &newIcon,
-		CriteriaType:  "ACCEPTED_ANSWERS",
-		CriteriaValue: 20,
-		IsActive:      &activeFalse,
+		BadgeName:        "Top Contributor 2026",
+		Description:      &newDesc,
+		IconUrl:          &newIcon,
+		CriteriaType:     "ACCEPTED_ANSWERS",
+		CriteriaValue:    20,
+		IsActive:         &activeFalse,
+		UpdatedByStaffId: &staffId,
 	})
 	if err != nil {
 		t.Fatalf("expected success updating badge, got %v", err)
@@ -568,6 +629,9 @@ func TestUpdateBadge(t *testing.T) {
 	}
 	if updated.IsActive != false {
 		t.Errorf("expected isActive to be false, got true")
+	}
+	if updated.UpdatedByStaffId == nil || *updated.UpdatedByStaffId != staffId {
+		t.Errorf("expected UpdatedByStaffId=%d, got %v", staffId, updated.UpdatedByStaffId)
 	}
 	// Verify badge code is immutable
 	if updated.BadgeCode != "TOP_WRITER" {
@@ -641,36 +705,93 @@ func TestDeleteBadge_SuccessAndReferentialConflict(t *testing.T) {
 }
 
 func TestGetBadgeById(t *testing.T) {
-	_, _, _, service := setupBadgeTest()
+	badgeRepo, _, _, service := setupBadgeTest()
 	ctx := context.Background()
 
-	// Invalid ID
-	_, err := service.GetBadgeById(ctx, 0)
-	if err != domain.ErrInvalidInput {
-		t.Errorf("expected ErrInvalidInput, got %v", err)
-	}
+	t.Run("InvalidID_ReturnsErrInvalidInput", func(t *testing.T) {
+		_, err := service.GetBadgeById(ctx, 0)
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput for 0, got %v", err)
+		}
 
-	// Non-existent ID
-	_, err = service.GetBadgeById(ctx, 8888)
-	if err != domain.ErrBadgeNotFound {
-		t.Errorf("expected ErrBadgeNotFound, got %v", err)
-	}
+		_, err = service.GetBadgeById(ctx, -10)
+		if err != domain.ErrInvalidInput {
+			t.Errorf("expected ErrInvalidInput for negative, got %v", err)
+		}
+	})
 
-	// Existing ID (1 was seeded in setupBadgeTest)
-	badge, err := service.GetBadgeById(ctx, 1)
-	if err != nil {
-		t.Fatalf("expected success getting badge, got %v", err)
-	}
-	if badge.BadgeCode != "KARMA_BRONZE" {
-		t.Errorf("expected KARMA_BRONZE, got %s", badge.BadgeCode)
-	}
+	t.Run("NonExistentID_ReturnsErrBadgeNotFound", func(t *testing.T) {
+		_, err := service.GetBadgeById(ctx, 8888)
+		if err != domain.ErrBadgeNotFound {
+			t.Errorf("expected ErrBadgeNotFound, got %v", err)
+		}
+	})
+
+	t.Run("ExistingBadge_ReturnsFullDetailFields", func(t *testing.T) {
+		createdBy := int64(1001)
+		updatedBy := int64(1002)
+		desc := "Awarded for being top community member"
+		icon := "https://example.com/top.png"
+		now := time.Now().UTC()
+
+		detailBadge := &domain.Badge{
+			BadgeId:          55,
+			BadgeCode:        "COMMUNITY_PILLAR",
+			BadgeName:        "Community Pillar",
+			Description:      &desc,
+			IconUrl:          &icon,
+			CriteriaType:     "KARMA_THRESHOLD",
+			CriteriaValue:    500,
+			IsActive:         true,
+			CreatedByStaffId: &createdBy,
+			UpdatedByStaffId: &updatedBy,
+			CreatedAt:        now,
+			UpdatedAt:        now,
+		}
+		_ = badgeRepo.Create(ctx, detailBadge)
+
+		b, err := service.GetBadgeById(ctx, 55)
+		if err != nil {
+			t.Fatalf("expected success getting badge, got %v", err)
+		}
+		if b.BadgeId != 55 {
+			t.Errorf("expected BadgeId=55, got %d", b.BadgeId)
+		}
+		if b.BadgeCode != "COMMUNITY_PILLAR" {
+			t.Errorf("expected BadgeCode=COMMUNITY_PILLAR, got %s", b.BadgeCode)
+		}
+		if b.BadgeName != "Community Pillar" {
+			t.Errorf("expected BadgeName='Community Pillar', got %s", b.BadgeName)
+		}
+		if b.Description == nil || *b.Description != desc {
+			t.Errorf("expected Description='%s', got %v", desc, b.Description)
+		}
+		if b.IconUrl == nil || *b.IconUrl != icon {
+			t.Errorf("expected IconUrl='%s', got %v", icon, b.IconUrl)
+		}
+		if b.CriteriaType != "KARMA_THRESHOLD" {
+			t.Errorf("expected CriteriaType=KARMA_THRESHOLD, got %s", b.CriteriaType)
+		}
+		if b.CriteriaValue != 500 {
+			t.Errorf("expected CriteriaValue=500, got %d", b.CriteriaValue)
+		}
+		if !b.IsActive {
+			t.Errorf("expected IsActive=true, got false")
+		}
+		if b.CreatedByStaffId == nil || *b.CreatedByStaffId != createdBy {
+			t.Errorf("expected CreatedByStaffId=%d, got %v", createdBy, b.CreatedByStaffId)
+		}
+		if b.UpdatedByStaffId == nil || *b.UpdatedByStaffId != updatedBy {
+			t.Errorf("expected UpdatedByStaffId=%d, got %v", updatedBy, b.UpdatedByStaffId)
+		}
+	})
 }
 
 func TestListBadges_Filters(t *testing.T) {
 	badgeRepo, _, _, service := setupBadgeTest()
 	ctx := context.Background()
 
-	// Seed an inactive badge
+	// Seed additional badges for filtering
 	inactiveBadge := &domain.Badge{
 		BadgeId:       30,
 		BadgeCode:     "OLD_BADGE",
@@ -679,36 +800,134 @@ func TestListBadges_Filters(t *testing.T) {
 		CriteriaValue: 0,
 		IsActive:      false,
 	}
+	answersBadge := &domain.Badge{
+		BadgeId:       31,
+		BadgeCode:     "BEST_ANSWERS_MASTER",
+		BadgeName:     "Best Answers Master",
+		CriteriaType:  "BEST_ANSWERS_COUNT",
+		CriteriaValue: 20,
+		IsActive:      true,
+	}
 	_ = badgeRepo.Create(ctx, inactiveBadge)
+	_ = badgeRepo.Create(ctx, answersBadge)
 
-	// List all without filter (includes both active and inactive)
-	all, err := service.ListBadges(ctx)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	if len(all) < 3 {
-		t.Errorf("expected at least 3 badges, got %d", len(all))
-	}
-
-	// Filter active only
-	trueVal := true
-	activeOnly, err := service.ListBadges(ctx, &trueVal)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	for _, b := range activeOnly {
-		if !b.IsActive {
-			t.Errorf("expected all active badges, found inactive badge %s", b.BadgeCode)
+	t.Run("NoFilter_ReturnsAllWithDefaultPagination", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
-	}
+		if result.Total < 4 {
+			t.Errorf("expected at least 4 badges, got total=%d", result.Total)
+		}
+		if result.Page != 1 {
+			t.Errorf("expected default page=1, got %d", result.Page)
+		}
+		if result.PageSize != 20 {
+			t.Errorf("expected default page_size=20, got %d", result.PageSize)
+		}
+	})
 
-	// Filter inactive only
-	falseVal := false
-	inactiveOnly, err := service.ListBadges(ctx, &falseVal)
-	if err != nil {
-		t.Fatalf("expected success, got %v", err)
-	}
-	if len(inactiveOnly) != 2 {
-		t.Errorf("expected 2 inactive badges, got %d", len(inactiveOnly))
-	}
+	t.Run("FilterByIsActive_True", func(t *testing.T) {
+		isActive := true
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{IsActive: &isActive})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, b := range result.Data {
+			if !b.IsActive {
+				t.Errorf("expected only active badges, found inactive: %s", b.BadgeCode)
+			}
+		}
+	})
+
+	t.Run("FilterByIsActive_False", func(t *testing.T) {
+		isActive := false
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{IsActive: &isActive})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, b := range result.Data {
+			if b.IsActive {
+				t.Errorf("expected only inactive badges, found active: %s", b.BadgeCode)
+			}
+		}
+		if result.Total < 1 {
+			t.Errorf("expected at least 1 inactive badge, got 0")
+		}
+	})
+
+	t.Run("FilterByCriteriaType", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{CriteriaType: "BEST_ANSWERS_COUNT"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, b := range result.Data {
+			if b.CriteriaType != "BEST_ANSWERS_COUNT" {
+				t.Errorf("expected BEST_ANSWERS_COUNT, got %s", b.CriteriaType)
+			}
+		}
+		if result.Total != 1 {
+			t.Errorf("expected 1 badge, got %d", result.Total)
+		}
+	})
+
+	t.Run("FilterByKeyword_MatchesCodeOrName", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Keyword: "master"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Total < 1 {
+			t.Errorf("expected at least 1 badge for keyword 'master', got 0")
+		}
+		for _, b := range result.Data {
+			found := strings.Contains(strings.ToLower(b.BadgeCode), "master") ||
+				strings.Contains(strings.ToLower(b.BadgeName), "master")
+			if !found {
+				t.Errorf("badge %s does not match keyword 'master'", b.BadgeCode)
+			}
+		}
+	})
+
+	t.Run("FilterByKeyword_NoMatch", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Keyword: "NON_EXISTENT_KEYWORD_XYZ"})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Total != 0 {
+			t.Errorf("expected 0 badges for non-existent keyword, got %d", result.Total)
+		}
+	})
+
+	t.Run("Pagination_PageSize2", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Page: 1, PageSize: 2})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(result.Data) != 2 {
+			t.Errorf("expected 2 items, got %d", len(result.Data))
+		}
+		if result.PageSize != 2 {
+			t.Errorf("expected page_size=2, got %d", result.PageSize)
+		}
+	})
+
+	t.Run("Pagination_OutOfRangePage", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{Page: 9999, PageSize: 20})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(result.Data) != 0 {
+			t.Errorf("expected 0 items for out of range page, got %d", len(result.Data))
+		}
+	})
+
+	t.Run("PageSizeAboveMax_ClampedTo100", func(t *testing.T) {
+		result, err := service.ListBadges(ctx, domain.BadgeListParams{PageSize: 999})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.PageSize != 100 {
+			t.Errorf("expected page_size clamped to 100, got %d", result.PageSize)
+		}
+	})
 }

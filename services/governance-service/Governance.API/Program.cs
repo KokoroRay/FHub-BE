@@ -59,9 +59,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("Moderator", policy =>
-        policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Admin"));
+        policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Moderator", "Admin"));
     options.AddPolicy("ModeratorOrAdmin", policy =>
-        policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Admin"));
+        policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Moderator", "Admin"));
 });
 
 // ── Clean Architecture Layers ─────────────────────────────────────────────────

@@ -15,6 +15,7 @@ namespace Taxonomy.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/courses")]
+[Route("api/course-nodes")]
 [Route("api/taxonomy/courses")]
 [Produces("application/json")]
 public class CoursesController : ControllerBase
@@ -30,7 +31,7 @@ public class CoursesController : ControllerBase
     /// Lấy danh sách môn học có phân trang.
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CourseDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<CourseDto>>>> GetCourses(
         [FromQuery] string? search,
@@ -48,7 +49,7 @@ public class CoursesController : ControllerBase
     /// Lấy thông tin chi tiết một môn học theo ID.
     /// </summary>
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<CourseDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<CourseDetailDto>>> GetCourseById(
@@ -142,7 +143,8 @@ public class CoursesController : ControllerBase
 
     private long? GetCurrentUserId()
     {
-        if (long.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsedId))
+        var sub = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (long.TryParse(sub, out var parsedId))
         {
             return parsedId;
         }
