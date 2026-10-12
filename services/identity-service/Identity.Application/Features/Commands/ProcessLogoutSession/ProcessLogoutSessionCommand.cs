@@ -2,6 +2,7 @@ using MediatR;
 using Identity.Application.DTOs.Common;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
+using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ProcessLogoutSession;
@@ -18,44 +19,70 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
 {
     private readonly IUserSessionRepository _sessionRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IStaffRepository? _staffRepository;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
 
     public ProcessLogoutSessionCommandHandler(
         IUserSessionRepository sessionRepository,
         IUserRepository userRepository,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        IStaffRepository? staffRepository = null)
     {
         _sessionRepository = sessionRepository;
         _userRepository = userRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _staffRepository = staffRepository;
     }
 
     public async Task<ApiResponse> Handle(ProcessLogoutSessionCommand request, CancellationToken cancellationToken)
     {
-        var user = await _userRepository.GetByIdAsync(request.CurrentUserId, cancellationToken);
-        if (user == null)
+        var staff = _staffRepository != null
+            ? await _staffRepository.GetByIdAsync(request.CurrentUserId, cancellationToken)
+            : null;
+
+        var user = staff == null
+            ? await _userRepository.GetByIdAsync(request.CurrentUserId, cancellationToken)
+            : null;
+
+        if (staff == null && user == null)
         {
-            throw new NotFoundException("User", request.CurrentUserId);
+            throw new NotFoundException("User/Staff", request.CurrentUserId);
         }
+
+        var isStaff = staff != null;
 
         if (request.LogoutAllDevices)
         {
-            var activeSessions = await _sessionRepository.GetActiveSessionsByUserIdAsync(request.CurrentUserId, cancellationToken);
-            foreach (var s in activeSessions)
+            if (isStaff)
             {
-                s.Revoke(RevokeReasons.LogoutAllDevices);
-            }
+                var activeSessions = await _sessionRepository.GetActiveSessionsByStaffIdAsync(staff!.StaffId, cancellationToken);
+                foreach (var s in activeSessions)
+                {
+                    s.Revoke(RevokeReasons.LogoutAllDevices);
+                }
 
-            // Invalidate all JWTs globally for this user
-            user.TokenVersion++;
-            await _sessionRepository.SaveChangesAsync(cancellationToken);
-            await _userRepository.SaveChangesAsync(cancellationToken);
+                staff.TokenVersion++;
+                await _sessionRepository.SaveChangesAsync(cancellationToken);
+                await _staffRepository!.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                var activeSessions = await _sessionRepository.GetActiveSessionsByUserIdAsync(user!.UserId, cancellationToken);
+                foreach (var s in activeSessions)
+                {
+                    s.Revoke(RevokeReasons.LogoutAllDevices);
+                }
+
+                user.TokenVersion++;
+                await _sessionRepository.SaveChangesAsync(cancellationToken);
+                await _userRepository.SaveChangesAsync(cancellationToken);
+            }
 
             return ApiResponse.Ok("Successfully logged out of all devices and active sessions.");
         }
 
         // Single session logout
-        Identity.Domain.Entities.UserSession? session = null;
+        AccountSession? session = null;
 
         if (request.SessionId.HasValue && request.SessionId.Value > 0)
         {
@@ -72,9 +99,12 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
             return ApiResponse.Ok("Session has already ended or does not exist.");
         }
 
-        // Check ownership or admin privilege
         var isAdmin = request.CurrentUserRoles.Any(r => r.Equals(RoleConstants.Admin, StringComparison.OrdinalIgnoreCase));
-        if (session.UserId != request.CurrentUserId && !isAdmin)
+        var ownsSession = isStaff
+            ? session.StaffId == staff!.StaffId
+            : session.UserId == user!.UserId;
+
+        if (!ownsSession && !isAdmin)
         {
             throw new ForbiddenException("You do not have permission to revoke this session.");
         }
@@ -84,7 +114,7 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
             return ApiResponse.Ok("Session was already revoked.");
         }
 
-        var reason = isAdmin && session.UserId != request.CurrentUserId
+        var reason = isAdmin && !ownsSession
             ? RevokeReasons.AdminRevoked
             : RevokeReasons.UserLogout;
 

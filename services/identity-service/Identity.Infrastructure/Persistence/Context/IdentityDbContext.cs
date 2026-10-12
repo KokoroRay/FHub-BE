@@ -11,18 +11,25 @@ public class IdentityDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
-    public DbSet<UserRole> UserRoles => Set<UserRole>();
-    public DbSet<UserDevice> UserDevices => Set<UserDevice>();
-    public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<AccountDevice> AccountDevices => Set<AccountDevice>();
+    public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
     public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
     public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<AccountStatusHistory> AccountStatusHistory => Set<AccountStatusHistory>();
+
+    // Aliases for backward compatibility
+    public DbSet<AccountDevice> UserDevices => AccountDevices;
+    public DbSet<AccountSession> UserSessions => AccountSessions;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("Identity");
+
+        // Ignore legacy UserRole if present in domain
+        modelBuilder.Ignore<UserRole>();
 
         modelBuilder.Entity<User>(entity =>
         {
@@ -44,6 +51,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.FailedLoginCount).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.LockedUntil).HasColumnType("timestamp without time zone");
             entity.Property(e => e.AccountStatus).HasMaxLength(30).IsRequired().HasDefaultValue("PENDING");
+            entity.Property(e => e.UserType).HasMaxLength(30).IsRequired().HasDefaultValue("STUDENT");
             entity.Property(e => e.TokenVersion).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.PasswordChangedAt).HasColumnType("timestamp without time zone");
             entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone");
@@ -54,6 +62,9 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.NormalizedEmail)
                   .IsUnique()
                   .HasDatabaseName("uq_users_normalizedemail");
+
+            entity.Ignore(e => e.UserDevices);
+            entity.Ignore(e => e.UserSessions);
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -75,13 +86,52 @@ public class IdentityDbContext : DbContext
                   .HasDatabaseName("uq_roles_rolecode");
         });
 
+        modelBuilder.Entity<Staff>(entity =>
+        {
+            entity.ToTable("Staff");
+            entity.HasKey(e => e.StaffId);
+            entity.Property(e => e.StaffId).ValueGeneratedOnAdd();
+
+            entity.Property(e => e.RoleId).IsRequired();
+            entity.Property(e => e.Email).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.NormalizedEmail).HasMaxLength(320).IsRequired();
+            entity.Property(e => e.PasswordHash).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.StaffCode).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.EmailVerifiedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.VerificationStatus).HasMaxLength(30).IsRequired().HasDefaultValue("UNVERIFIED");
+            entity.Property(e => e.VerificationMethod).HasMaxLength(30);
+            entity.Property(e => e.VerifiedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.TwoFactorEnabled).IsRequired().HasDefaultValue(false);
+            entity.Property(e => e.TwoFactorMethod).HasMaxLength(30);
+            entity.Property(e => e.TwoFactorSecretEncrypted).HasMaxLength(500);
+            entity.Property(e => e.FailedLoginCount).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.LockedUntil).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.AccountStatus).HasMaxLength(30).IsRequired().HasDefaultValue("ACTIVE");
+            entity.Property(e => e.TokenVersion).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.PasswordChangedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.HasIndex(e => e.NormalizedEmail)
+                  .IsUnique()
+                  .HasDatabaseName("uq_staff_normalizedemail");
+
+            entity.HasOne(e => e.Role)
+                  .WithMany(r => r.StaffMembers)
+                  .HasForeignKey(e => e.RoleId)
+                  .HasConstraintName("fk_staff_roles");
+        });
+
         modelBuilder.Entity<ExternalLogin>(entity =>
         {
             entity.ToTable("ExternalLogins");
             entity.HasKey(e => e.ExternalLoginId);
             entity.Property(e => e.ExternalLoginId).ValueGeneratedOnAdd();
 
-            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.UserId);
+            entity.Property(e => e.StaffId);
             entity.Property(e => e.Provider).HasMaxLength(50).IsRequired();
             entity.Property(e => e.ProviderUserId).HasMaxLength(255).IsRequired();
             entity.Property(e => e.ProviderEmail).HasMaxLength(255);
@@ -96,46 +146,29 @@ public class IdentityDbContext : DbContext
                   .IsUnique()
                   .HasDatabaseName("uq_extlogins_userid_provider");
 
+            entity.HasIndex(e => new { e.StaffId, e.Provider })
+                  .IsUnique()
+                  .HasDatabaseName("uq_extlogins_staffid_provider");
+
             entity.HasOne(e => e.User)
                   .WithMany(u => u.ExternalLogins)
                   .HasForeignKey(e => e.UserId)
                   .HasConstraintName("fk_extlogins_users");
+
+            entity.HasOne(e => e.Staff)
+                  .WithMany(s => s.ExternalLogins)
+                  .HasForeignKey(e => e.StaffId)
+                  .HasConstraintName("fk_extlogins_staff");
         });
 
-        modelBuilder.Entity<UserRole>(entity =>
+        modelBuilder.Entity<AccountDevice>(entity =>
         {
-            entity.ToTable("UserRoles");
-            entity.HasKey(e => e.UserRoleId);
-            entity.Property(e => e.UserRoleId).ValueGeneratedOnAdd();
-
-            entity.Property(e => e.RoleId).IsRequired();
-            entity.Property(e => e.UserId).IsRequired();
-            entity.Property(e => e.AssignedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone");
-            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone");
-
-            entity.HasIndex(e => new { e.UserId, e.RoleId })
-                  .IsUnique()
-                  .HasDatabaseName("uq_userroles_userid_roleid");
-
-            entity.HasOne(e => e.User)
-                  .WithMany(u => u.UserRoles)
-                  .HasForeignKey(e => e.UserId)
-                  .HasConstraintName("fk_userroles_users");
-
-            entity.HasOne(e => e.Role)
-                  .WithMany(r => r.UserRoles)
-                  .HasForeignKey(e => e.RoleId)
-                  .HasConstraintName("fk_userroles_roles");
-        });
-
-        modelBuilder.Entity<UserDevice>(entity =>
-        {
-            entity.ToTable("UserDevices");
+            entity.ToTable("AccountDevices");
             entity.HasKey(e => e.DeviceId);
             entity.Property(e => e.DeviceId).ValueGeneratedOnAdd();
 
-            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.UserId);
+            entity.Property(e => e.StaffId);
             entity.Property(e => e.DeviceFingerprint).HasMaxLength(255).IsRequired();
             entity.Property(e => e.DeviceName).HasMaxLength(150);
             entity.Property(e => e.DeviceType).HasMaxLength(50);
@@ -148,22 +181,28 @@ public class IdentityDbContext : DbContext
 
             entity.HasIndex(e => new { e.UserId, e.DeviceFingerprint })
                   .IsUnique()
-                  .HasDatabaseName("uq_userdevices_userid_fingerprint");
+                  .HasDatabaseName("uq_accountdevices_userid_fingerprint");
 
             entity.HasOne(e => e.User)
-                  .WithMany(u => u.UserDevices)
+                  .WithMany(u => u.AccountDevices)
                   .HasForeignKey(e => e.UserId)
-                  .HasConstraintName("fk_userdevices_users");
+                  .HasConstraintName("fk_accountdevices_users");
+
+            entity.HasOne(e => e.Staff)
+                  .WithMany(s => s.AccountDevices)
+                  .HasForeignKey(e => e.StaffId)
+                  .HasConstraintName("fk_accountdevices_staff");
         });
 
-        modelBuilder.Entity<UserSession>(entity =>
+        modelBuilder.Entity<AccountSession>(entity =>
         {
-            entity.ToTable("UserSessions");
+            entity.ToTable("AccountSessions");
             entity.HasKey(e => e.SessionId);
             entity.Property(e => e.SessionId).ValueGeneratedOnAdd();
 
-            entity.Property(e => e.UserId).IsRequired();
-            entity.Property(e => e.DeviceId).IsRequired();
+            entity.Property(e => e.UserId);
+            entity.Property(e => e.StaffId);
+            entity.Property(e => e.DeviceId);
             entity.Property(e => e.RefreshTokenHash).HasMaxLength(512).IsRequired();
             entity.Property(e => e.RefreshTokenExpiresAt).HasColumnType("timestamp without time zone").IsRequired();
             entity.Property(e => e.IpAddress).HasMaxLength(45);
@@ -175,17 +214,22 @@ public class IdentityDbContext : DbContext
 
             entity.HasIndex(e => e.RefreshTokenHash)
                   .IsUnique()
-                  .HasDatabaseName("uq_usersessions_refreshtokenhash");
+                  .HasDatabaseName("uq_accountsessions_refreshtokenhash");
 
             entity.HasOne(e => e.User)
-                  .WithMany(u => u.UserSessions)
+                  .WithMany(u => u.AccountSessions)
                   .HasForeignKey(e => e.UserId)
-                  .HasConstraintName("fk_usersessions_users");
+                  .HasConstraintName("fk_accountsessions_users");
+
+            entity.HasOne(e => e.Staff)
+                  .WithMany(s => s.AccountSessions)
+                  .HasForeignKey(e => e.StaffId)
+                  .HasConstraintName("fk_accountsessions_staff");
 
             entity.HasOne(e => e.Device)
-                  .WithMany(d => d.UserSessions)
+                  .WithMany(d => d.AccountSessions)
                   .HasForeignKey(e => e.DeviceId)
-                  .HasConstraintName("fk_usersessions_devices");
+                  .HasConstraintName("fk_accountsessions_devices");
         });
 
         modelBuilder.Entity<AuthToken>(entity =>
@@ -194,7 +238,8 @@ public class IdentityDbContext : DbContext
             entity.HasKey(e => e.AuthTokenId);
             entity.Property(e => e.AuthTokenId).ValueGeneratedOnAdd();
 
-            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.UserId);
+            entity.Property(e => e.StaffId);
             entity.Property(e => e.TokenType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.TokenHash).HasMaxLength(512).IsRequired();
             entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone").IsRequired();
@@ -212,6 +257,11 @@ public class IdentityDbContext : DbContext
                   .WithMany(u => u.AuthTokens)
                   .HasForeignKey(e => e.UserId)
                   .HasConstraintName("fk_authtokens_users");
+
+            entity.HasOne(e => e.Staff)
+                  .WithMany(s => s.AuthTokens)
+                  .HasForeignKey(e => e.StaffId)
+                  .HasConstraintName("fk_authtokens_staff");
         });
 
         modelBuilder.Entity<LoginAttempt>(entity =>
@@ -221,6 +271,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.LoginAttemptId).ValueGeneratedOnAdd();
 
             entity.Property(e => e.UserId);
+            entity.Property(e => e.StaffId);
             entity.Property(e => e.AttemptedIdentifier).HasMaxLength(255).IsRequired();
             entity.Property(e => e.LoginMethod).HasMaxLength(50).IsRequired();
             entity.Property(e => e.IpAddress).HasMaxLength(45);
@@ -234,6 +285,11 @@ public class IdentityDbContext : DbContext
                   .WithMany(u => u.LoginAttempts)
                   .HasForeignKey(e => e.UserId)
                   .HasConstraintName("fk_loginattempts_users");
+
+            entity.HasOne(e => e.Staff)
+                  .WithMany(s => s.LoginAttempts)
+                  .HasForeignKey(e => e.StaffId)
+                  .HasConstraintName("fk_loginattempts_staff");
         });
 
         modelBuilder.Entity<AccountStatusHistory>(entity =>
@@ -242,7 +298,8 @@ public class IdentityDbContext : DbContext
             entity.HasKey(e => e.StatusHistoryId);
             entity.Property(e => e.StatusHistoryId).ValueGeneratedOnAdd();
 
-            entity.Property(e => e.UserId).IsRequired();
+            entity.Property(e => e.UserId);
+            entity.Property(e => e.StaffId);
             entity.Property(e => e.OldStatus).HasMaxLength(30);
             entity.Property(e => e.NewStatus).HasMaxLength(30).IsRequired();
             entity.Property(e => e.Reason).HasMaxLength(500);
@@ -254,6 +311,11 @@ public class IdentityDbContext : DbContext
                   .WithMany(u => u.AccountStatusHistories)
                   .HasForeignKey(e => e.UserId)
                   .HasConstraintName("fk_accstatushistory_users");
+
+            entity.HasOne(e => e.Staff)
+                  .WithMany(s => s.AccountStatusHistories)
+                  .HasForeignKey(e => e.StaffId)
+                  .HasConstraintName("fk_accstatushistory_staff");
         });
     }
 }

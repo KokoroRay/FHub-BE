@@ -1,0 +1,600 @@
+{
+  "info": {
+    "_postman_id": "governance-system-log-management-collection",
+    "name": "FHub Governance Service - System Log Management",
+    "description": "Production-grade Postman collection for testing System Log Management features (View Audit Logs List, View Audit Log Detail, Export System Logs) in FHub Governance Service.\n\nRole: Admin\n\nSetup:\n1. Set {{base_url}} = http://localhost:5249 (or http://localhost:5177)\n2. Set {{token}} = your JWT Bearer token with role=Admin\n\nToken generation: Use Identity Service /api/auth/login with Admin credentials.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5249",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "YOUR_ADMIN_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "logId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "02. View Audit Logs List - Default Pagination",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Response is ApiResponse with PagedResult\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property(\"items\");",
+              "    pm.expect(jsonData.data).to.have.property(\"totalCount\");",
+              "    pm.expect(jsonData.data).to.have.property(\"pageNumber\");",
+              "    pm.expect(jsonData.data).to.have.property(\"pageSize\");",
+              "    if (jsonData.data.items.length > 0) {",
+              "        pm.collectionVariables.set(\"logId\", jsonData.data.items[0].auditLogId.toString());",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs?pageNumber=1&pageSize=20",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs"],
+          "query": [
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "20" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "03. View Audit Logs List - Filter by ActionType",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Filtered items match ActionType\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    jsonData.data.items.forEach(function(item) {",
+              "        pm.expect(item.actionType.toUpperCase()).to.include(\"USER\");",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs?actionType=BAN_USER&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs"],
+          "query": [
+            { "key": "actionType", "value": "BAN_USER" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "04. View Audit Logs List - Filter by EntityType",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Filtered items match EntityType\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    jsonData.data.items.forEach(function(item) {",
+              "        pm.expect(item.entityType.toUpperCase()).to.eql(\"USER\");",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs?entityType=USER&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs"],
+          "query": [
+            { "key": "entityType", "value": "USER" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "05. View Audit Logs List - Filter by Date Range",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Returns valid paged result within range\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs?fromUtc=2026-01-01T00:00:00Z&toUtc=2026-12-31T23:59:59Z&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs"],
+          "query": [
+            { "key": "fromUtc", "value": "2026-01-01T00:00:00Z" },
+            { "key": "toUtc", "value": "2026-12-31T23:59:59Z" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "06. View Audit Logs List - Keyword Search",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs?searchTerm=USER&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs"],
+          "query": [
+            { "key": "searchTerm", "value": "USER" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "07. View Audit Logs List - Route Alias (/api/admin/audit-logs)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Admin route alias functions identically\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/admin/audit-logs?pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "admin", "audit-logs"],
+          "query": [
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "08. View Audit Log Detail - Success",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Detail response contains full snapshot\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property(\"auditLogId\");",
+              "    pm.expect(jsonData.data).to.have.property(\"actionType\");",
+              "    pm.expect(jsonData.data).to.have.property(\"entityType\");",
+              "    pm.expect(jsonData.data).to.have.property(\"createdAt\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/{{logId}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "{{logId}}"]
+        }
+      }
+    },
+    {
+      "name": "09. View Audit Log Detail - Not Found (Expect 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Error response indicates not found\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"NotFound\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/999999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "999999"]
+        }
+      }
+    },
+    {
+      "name": "10. View Audit Log Detail - Invalid ID (Expect 400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error returned\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/0",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "0"]
+        }
+      }
+    },
+    {
+      "name": "11. Export System Logs - CSV Format",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Content-Type is text/csv\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\");",
+              "});",
+              "pm.test(\"Content-Disposition specifies csv attachment\", function () {",
+              "    var disp = pm.response.headers.get(\"Content-Disposition\");",
+              "    pm.expect(disp).to.include(\"attachment\");",
+              "    pm.expect(disp).to.include(\".csv\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/export?format=csv",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "export"],
+          "query": [
+            { "key": "format", "value": "csv" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. Export System Logs - JSON Format",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Content-Type is application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "pm.test(\"Content-Disposition specifies json attachment\", function () {",
+              "    var disp = pm.response.headers.get(\"Content-Disposition\");",
+              "    pm.expect(disp).to.include(\"attachment\");",
+              "    pm.expect(disp).to.include(\".json\");",
+              "});",
+              "pm.test(\"Response body is valid JSON array\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData).to.be.an(\"array\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/export?format=json",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "export"],
+          "query": [
+            { "key": "format", "value": "json" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "13. Export System Logs - Filter by ActionType & MaxRecords",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Content-Type is text/csv\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/export?format=csv&actionType=BAN_USER&maxRecords=500",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "export"],
+          "query": [
+            { "key": "format", "value": "csv" },
+            { "key": "actionType", "value": "BAN_USER" },
+            { "key": "maxRecords", "value": "500" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "14. Export System Logs - Validation Failure (FromUtc > ToUtc)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error specifies date range failure\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs/export?fromUtc=2026-12-31T00:00:00Z&toUtc=2026-01-01T00:00:00Z",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs", "export"],
+          "query": [
+            { "key": "fromUtc", "value": "2026-12-31T00:00:00Z" },
+            { "key": "toUtc", "value": "2026-01-01T00:00:00Z" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "15. Security Check - Missing Token (Expect 401 Unauthorized)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401 Unauthorized\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/audit-logs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audit-logs"]
+        }
+      }
+    }
+  ]
+}

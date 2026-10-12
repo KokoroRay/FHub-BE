@@ -36,6 +36,8 @@ public class TaxonomyDbContext : DbContext
             entity.Property(e => e.City).HasMaxLength(100).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedByStaffId);
+            entity.Property(e => e.UpdatedByStaffId);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
@@ -50,6 +52,8 @@ public class TaxonomyDbContext : DbContext
             entity.Property(e => e.MajorName).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedByStaffId);
+            entity.Property(e => e.UpdatedByStaffId);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
@@ -103,7 +107,10 @@ public class TaxonomyDbContext : DbContext
             entity.Property(e => e.CourseCode).HasMaxLength(30).IsRequired();
             entity.Property(e => e.CourseName).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.CreditCount);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedByStaffId);
+            entity.Property(e => e.UpdatedByStaffId);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
         });

@@ -60,7 +60,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
     private async Task<Article> Find(long id, CancellationToken ct)
     {
         var article = await repository.FindAsync(id, ct);
-        return article is null || article.DeletedAt.HasValue ? throw Missing() : article;
+        return article is null || article.DeletedAt.HasValue || article.ArticleType != "ARTICLE" ? throw Missing() : article;
     }
 
     private async Task<Article> Owned(long id, long userId, uint version, CancellationToken ct)
@@ -96,5 +96,6 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
     private static ArticleException Missing() => new("NOT_FOUND", "Article not found.");
     private static ArticleDto Map(Article a) => new(a.ArticleId, a.AuthorUserId, a.Title, a.Summary,
         a.Content, a.CoverImageUrl, a.Status, a.AreCommentsLocked, a.PublishedAt, a.CreatedAt,
-        a.UpdatedAt, a.Version, a.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
+        a.UpdatedAt, a.Version, a.ContentTags.Select(t => t.SemanticTagId).Order().ToArray(),
+        a.AuthorStaffId, a.ArticleType);
 }

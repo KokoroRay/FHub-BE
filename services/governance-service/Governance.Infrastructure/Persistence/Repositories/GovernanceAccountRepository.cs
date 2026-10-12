@@ -21,11 +21,15 @@ public sealed class GovernanceAccountRepository : IGovernanceAccountRepository
         => await _context.GovernanceAccounts
             .FirstOrDefaultAsync(a => a.GovernanceAccountId == id, cancellationToken);
 
+    public async Task<GovernanceAccount?> GetByStaffIdAsync(long staffId, CancellationToken cancellationToken = default)
+        => await _context.GovernanceAccounts
+            .FirstOrDefaultAsync(a => a.StaffId == staffId, cancellationToken);
+
     public async Task<GovernanceAccount?> GetByIdWithDetailsAsync(long id, CancellationToken cancellationToken = default)
         => await _context.GovernanceAccounts
-            .Include(a => a.TargetedGovernanceActions
+            .Include(a => a.PerformedGovernanceActions
                 .OrderByDescending(ga => ga.CreatedAt))
-            .Include(a => a.SubmittedVerificationRequests
+            .Include(a => a.ReviewedVerificationRequests
                 .OrderByDescending(vr => vr.SubmittedAt))
             .FirstOrDefaultAsync(a => a.GovernanceAccountId == id, cancellationToken);
 
@@ -37,9 +41,6 @@ public sealed class GovernanceAccountRepository : IGovernanceAccountRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.GovernanceAccounts.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(governanceRole))
-            query = query.Where(a => a.GovernanceRole == governanceRole.ToUpperInvariant());
 
         if (isActive.HasValue)
             query = query.Where(a => a.IsActive == isActive.Value);

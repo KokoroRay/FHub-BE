@@ -60,7 +60,11 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
             request.PageSize,
             cancellationToken);
 
-        var deviceIds = sessions.Select(s => s.DeviceId).Distinct().ToList();
+        var deviceIds = sessions
+            .Where(s => s.DeviceId.HasValue)
+            .Select(s => s.DeviceId!.Value)
+            .Distinct()
+            .ToList();
         var devices = new Dictionary<long, UserDeviceDto>();
 
         foreach (var devId in deviceIds)
@@ -88,6 +92,7 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
         {
             SessionId = s.SessionId,
             UserId = s.UserId,
+            StaffId = s.StaffId,
             DeviceId = s.DeviceId,
             IpAddress = s.IpAddress,
             UserAgent = s.UserAgent,
@@ -98,7 +103,7 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
             IsCurrentSession = request.CurrentSessionId.HasValue && s.SessionId == request.CurrentSessionId.Value,
             RevokedAt = s.RevokedAt,
             RevokeReason = s.RevokeReason,
-            Device = devices.TryGetValue(s.DeviceId, out var d) ? d : null
+            Device = s.DeviceId.HasValue && devices.TryGetValue(s.DeviceId.Value, out var d) ? d : null
         }).ToList();
 
         var pagedResult = PagedResult<UserSessionDto>.Create(

@@ -1,0 +1,331 @@
+{
+  "info": {
+    "_postman_id": "b18b3f2e-4b72-4d29-a1b4-1c667a4d5b91",
+    "name": "FHub - Profile & Interaction Service Test",
+    "description": "Test all Profile & Preference Management endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. View Public Profile Detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/1",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2.1 Update Personal Info",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"DisplayName\": \"Student Name\",\n  \"Bio\": \"Hello World\",\n  \"AvatarUrl\": \"https://example.com/avatar.jpg\",\n  \"Links\": [\n    {\n      \"PlatformName\": \"GitHub\",\n      \"Url\": \"https://github.com/student\",\n      \"DisplayOrder\": 1\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/personal-info",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "personal-info"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2.2 Update Academic Info",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"CampusId\": 1,\n  \"MajorId\": 1,\n  \"CurrentSemester\": 3,\n  \"GraduationYear\": 2026\n}"
+        },
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/academic-info",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "academic-info"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. View Vote History List",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{interaction_service_url}}/api/interactions/me/votes",
+          "host": [
+            "{{interaction_service_url}}"
+          ],
+          "path": [
+            "api",
+            "interactions",
+            "me",
+            "votes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. View Earned Badges List",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{interaction_service_url}}/api/interactions/me/badges",
+          "host": [
+            "{{interaction_service_url}}"
+          ],
+          "path": [
+            "api",
+            "interactions",
+            "me",
+            "badges"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. View User Preferences Detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/preferences",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "preferences"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6.1 Update Feed Tuning Preferences",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"FeedPreferenceJson\": \"{\\\"topic\\\": \\\"dotnet\\\"}\"\n}"
+        },
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/feed-preferences",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "feed-preferences"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6.2 Update Privacy Settings",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ProfileVisibility\": \"PUBLIC\",\n  \"AllowSearchEngineIndexing\": true,\n  \"ShowVoteHistory\": true,\n  \"ShowContributionHistory\": true\n}"
+        },
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/privacy-settings",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "privacy-settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. Export Personal Data",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ExportFormat\": \"JSON\"\n}"
+        },
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/data-export",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "data-export"
+          ]
+        }
+      }
+    },
+    {
+      "name": "8. Add Muted Tag",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"SemanticTagId\": 123\n}"
+        },
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/muted-tags",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "muted-tags"
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. Remove Muted Tag",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{profile_service_url}}/api/profiles/me/muted-tags/123",
+          "host": [
+            "{{profile_service_url}}"
+          ],
+          "path": [
+            "api",
+            "profiles",
+            "me",
+            "muted-tags",
+            "123"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "profile_service_url",
+      "value": "http://localhost:5004"
+    },
+    {
+      "key": "interaction_service_url",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "access_token",
+      "value": "YOUR_JWT_TOKEN"
+    }
+  ]
+}

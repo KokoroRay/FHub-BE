@@ -15,5 +15,5 @@ type NotificationDelivery struct {
 	FailedAt               *time.Time    `json:"failed_at,omitempty" gorm:"type:timestamp;column:FailedAt"`
 	FailureReason          *string       `json:"failure_reason,omitempty" gorm:"type:varchar(500);column:FailureReason"`
 	CreatedAt              time.Time     `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
-	Notification           *Notification `json:"notification,omitempty" gorm:"foreignKey:NotificationId;references:NotificationId"`
+	Notification           *Notification `json:"notification,omitempty" gorm:"foreignKey:NotificationId;references:NotificationId;belongsTo"`
 }

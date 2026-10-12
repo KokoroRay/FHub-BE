@@ -1,0 +1,301 @@
+{
+  "info": {
+    "_postman_id": "fhub-governance-content-reports-collection",
+    "name": "FHub — Governance Service (Content Report Management)",
+    "description": "Production-ready Postman collection for Content Report Management in Governance Service.\nRole: Community Moderator / Admin\n\nFeatures:\n1. View Content Reports Queue (Pagination, Multi-filter by Status, TargetType, ReasonCode)\n2. View Content Report Detail (Report details, Target Content preview, and Governance Actions)\n3. Process Content Report (Approve/Accept, Resolve, Reject, Escalate with moderation actions and Audit Log)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5249", "type": "string" },
+    { "key": "token", "value": "YOUR_JWT_TOKEN_HERE", "type": "string" },
+    { "key": "report_id", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. View Content Reports Queue",
+      "item": [
+        {
+          "name": "1.1 Queue - Default (Page 1, Size 20, SubmittedAt DESC)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports?pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Lấy danh sách hàng đợi tất cả báo cáo với phân trang mặc định và sắp xếp giảm dần theo thời gian gửi (SubmittedAt DESC)."
+          }
+        },
+        {
+          "name": "1.2 Queue - Filter by Status (PENDING)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports?status=PENDING&pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Lọc danh sách báo cáo theo trạng thái PENDING (chờ xử lý)."
+          }
+        },
+        {
+          "name": "1.3 Queue - Filter by TargetType (Question)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports?targetType=Question&pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports"],
+              "query": [
+                { "key": "targetType", "value": "Question" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Lọc danh sách báo cáo theo loại đối tượng (Question, Answer, Comment, Article, Workflow)."
+          }
+        },
+        {
+          "name": "1.4 Queue - Filter by ReasonCode (SPAM)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports?reasonCode=SPAM&pageNumber=1&pageSize=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports"],
+              "query": [
+                { "key": "reasonCode", "value": "SPAM" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Lọc danh sách báo cáo theo mã lý do vi phạm (SPAM, HARASSMENT, HATE_SPEECH, v.v.)."
+          }
+        },
+        {
+          "name": "1.5 Queue - Multi-Filter (Status + TargetType + ReasonCode)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports?status=PENDING&targetType=Question&reasonCode=SPAM&pageNumber=1&pageSize=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "targetType", "value": "Question" },
+                { "key": "reasonCode", "value": "SPAM" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            },
+            "description": "Kết hợp đa tiêu chí lọc: Trạng thái, Loại đối tượng, Lý do và Phân trang."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. View Content Report Detail",
+      "item": [
+        {
+          "name": "2.1 View Report Detail by ID (With Target Content Preview & Actions)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}"]
+            },
+            "description": "Xem chi tiết một báo cáo cụ thể theo ContentReportId. Trả về thông tin báo cáo, nội dung gốc bị báo cáo (reportedContent) và lịch sử chế tài (actions)."
+          }
+        },
+        {
+          "name": "2.2 View Report Detail - Non-Existent ID (404 Not Found)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/999999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "999999"]
+            },
+            "description": "Test case kiểm tra trả về 404 Not Found khi tra cứu ID báo cáo không tồn tại."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Process Content Report",
+      "item": [
+        {
+          "name": "3.1 Process Report - Accept & Hide Content",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\",\n  \"resolutionNote\": \"Nội dung vi phạm quy tắc cộng đồng về ngôn từ kích động, xác nhận duyệt báo cáo và ẩn khỏi feed.\",\n  \"actionType\": \"HIDE_CONTENT\",\n  \"actionReason\": \"Vi phạm quy định tiêu chuẩn cộng đồng\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Chấp nhận báo cáo (ACCEPTED), áp dụng chế tài ẩn nội dung khỏi Feed (HIDE_CONTENT), ghi GovernanceAction và lưu vết AuditLog."
+          }
+        },
+        {
+          "name": "3.2 Process Report - Resolved & Lock Discussion",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolutionNote\": \"Luồng bình luận có dấu hiệu công kích cá nhân, khóa chức năng bình luận của câu hỏi.\",\n  \"actionType\": \"LOCK_DISCUSSION\",\n  \"actionReason\": \"Khóa thảo luận do tranh cãi tiêu cực\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Giải quyết báo cáo (RESOLVED), khóa luồng bình luận (AreCommentsLocked = TRUE), ghi GovernanceAction và lưu vết AuditLog."
+          }
+        },
+        {
+          "name": "3.3 Process Report - Accept & Issue Warning",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\",\n  \"resolutionNote\": \"Cảnh báo chính thức gửi tới tác giả vi phạm lần đầu.\",\n  \"actionType\": \"WARN\",\n  \"actionReason\": \"Gửi cảnh cáo kỷ luật tới tài khoản vi phạm\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Chấp nhận báo cáo và ghi nhận hành động cảnh cáo (WARN)."
+          }
+        },
+        {
+          "name": "3.4 Process Report - Reject Report",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJECTED\",\n  \"resolutionNote\": \"Đã thẩm định nội dung gốc: bài viết tuân thủ đầy đủ quy định, báo cáo bị bác bỏ.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Bác bỏ báo cáo (REJECTED), không áp dụng chế tài lên nội dung, lưu vết AuditLog."
+          }
+        },
+        {
+          "name": "3.5 Process Report - Escalate to Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ESCALATED\",\n  \"resolutionNote\": \"Vi phạm nghiêm trọng vượt thẩm quyền của Community Moderator, chuyển lên Quản trị viên cấp cao thẩm định.\",\n  \"actionType\": \"ESCALATE\",\n  \"actionReason\": \"Chuyển tiếp báo cáo vi phạm mức độ nghiêm trọng\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Leo thang báo cáo lên Admin cấp cao (ESCALATED), lưu vết hành động và AuditLog."
+          }
+        },
+        {
+          "name": "3.6 Process Report - Negative Test (Missing ResolutionNote - 400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\",\n  \"resolutionNote\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Test case kiểm tra trả về 400 Validation Error khi thiếu ResolutionNote."
+          }
+        },
+        {
+          "name": "3.7 Process Report - Negative Test (Invalid Status - 400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INVALID_STATUS\",\n  \"resolutionNote\": \"Some note\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/governance/reports/{{report_id}}/process",
+              "host": ["{{base_url}}"],
+              "path": ["api", "governance", "reports", "{{report_id}}", "process"]
+            },
+            "description": "Test case kiểm tra trả về 400 Validation Error khi truyền Status không hợp lệ."
+          }
+        }
+      ]
+    }
+  ]
+}

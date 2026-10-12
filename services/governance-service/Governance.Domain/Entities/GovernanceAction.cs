@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
@@ -6,8 +7,7 @@ public class GovernanceAction
 {
     public long GovernanceActionId { get; set; }
     public long? ContentReportId { get; set; }
-    public long PerformedByAccountId { get; set; }
-    public long? TargetAccountId { get; set; }
+    public long PerformedByGovernanceAccountId { get; set; }
     public string TargetType { get; set; } = string.Empty;
     public long? TargetId { get; set; }
     public string ActionType { get; set; } = string.Empty;
@@ -17,7 +17,20 @@ public class GovernanceAction
     public DateTime? RevertedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    [NotMapped]
+    public long PerformedByAccountId
+    {
+        get => PerformedByGovernanceAccountId;
+        set => PerformedByGovernanceAccountId = value;
+    }
+
+    [NotMapped]
+    public long? TargetAccountId
+    {
+        get => TargetId;
+        set => TargetId = value;
+    }
+
     public ContentReport? ContentReport { get; set; }
     public GovernanceAccount PerformedByAccount { get; set; } = null!;
-    public GovernanceAccount? TargetAccount { get; set; }
 }

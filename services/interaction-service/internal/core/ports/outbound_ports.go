@@ -17,6 +17,11 @@ type IBookmarkRepository interface {
 	CheckExists(ctx context.Context, accountId int64, targetId int64) (bool, error)
 }
 
+// IVoteRepository defines database operations for Votes
+type IVoteRepository interface {
+	GetVotesByAccountId(ctx context.Context, accountId int64) ([]domain.Vote, error)
+}
+
 // IEngagementTargetRepository defines database operations for Engagement Targets
 type IEngagementTargetRepository interface {
 	GetByExternalIdAndType(ctx context.Context, externalTargetId int64, targetType string) (*domain.EngagementTarget, error)
@@ -36,7 +41,7 @@ type IEngagementAccountRepository interface {
 type IReputationRuleRepository interface {
 	GetById(ctx context.Context, id int64) (*domain.ReputationRule, error)
 	GetByCode(ctx context.Context, code string) (*domain.ReputationRule, error)
-	List(ctx context.Context, isActive ...*bool) ([]domain.ReputationRule, error)
+	List(ctx context.Context, params domain.ReputationRulesListParams) ([]domain.ReputationRule, int64, error)
 	ListActive(ctx context.Context) ([]domain.ReputationRule, error)
 	Create(ctx context.Context, rule *domain.ReputationRule) error
 	Update(ctx context.Context, rule *domain.ReputationRule) error
@@ -55,7 +60,7 @@ type IReputationTransactionRepository interface {
 type IBadgeRepository interface {
 	GetById(ctx context.Context, badgeId int64) (*domain.Badge, error)
 	GetByCode(ctx context.Context, badgeCode string) (*domain.Badge, error)
-	List(ctx context.Context, isActive ...*bool) ([]domain.Badge, error)
+	List(ctx context.Context, params domain.BadgeListParams) ([]domain.Badge, int64, error)
 	ListActive(ctx context.Context) ([]domain.Badge, error)
 	Create(ctx context.Context, badge *domain.Badge) error
 	Update(ctx context.Context, badge *domain.Badge) error

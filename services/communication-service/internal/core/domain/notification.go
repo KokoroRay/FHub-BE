@@ -16,6 +16,6 @@ type Notification struct {
 	ReadAt                 *time.Time            `json:"read_at,omitempty" gorm:"type:timestamp;column:ReadAt"`
 	CreatedAt              time.Time             `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	ExpiresAt              *time.Time            `json:"expires_at,omitempty" gorm:"type:timestamp;column:ExpiresAt"`
-	NotificationCampaign   *NotificationCampaign `json:"notification_campaign,omitempty" gorm:"foreignKey:NotificationCampaignId;references:NotificationCampaignId"`
-	RecipientAccount       *CommunicationAccount `json:"recipient_account,omitempty" gorm:"foreignKey:RecipientAccountId;references:CommunicationAccountId"`
+	NotificationCampaign   *NotificationCampaign `json:"notification_campaign,omitempty" gorm:"foreignKey:NotificationCampaignId;references:NotificationCampaignId;belongsTo"`
+	RecipientAccount       *CommunicationAccount `json:"recipient_account,omitempty" gorm:"foreignKey:RecipientAccountId;references:CommunicationAccountId;belongsTo"`
 }

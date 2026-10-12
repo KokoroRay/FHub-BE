@@ -70,7 +70,15 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
             throw new UnauthorizedException("Maximum two-factor verification attempts exceeded. Please log in again.");
         }
 
-        var user = await _userRepository.GetByIdAsync(challengeToken.UserId, cancellationToken);
+        if (!challengeToken.UserId.HasValue)
+        {
+            challengeToken.Revoke();
+            await _tokenRepository.SaveChangesAsync(cancellationToken);
+            await RecordAttemptAsync(null, "2FA_CHALLENGE", false, "TOKEN_HAS_NO_USER", request, cancellationToken);
+            throw new UnauthorizedException("Invalid two-factor challenge token.");
+        }
+
+        var user = await _userRepository.GetByIdAsync(challengeToken.UserId.Value, cancellationToken);
         if (user == null || !user.IsActive())
         {
             challengeToken.Revoke();

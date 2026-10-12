@@ -9,9 +9,9 @@ import (
 )
 
 type bookmarkService struct {
-	bookmarkRepo      ports.IBookmarkRepository
-	targetRepo        ports.IEngagementTargetRepository
-	accountRepo       ports.IEngagementAccountRepository
+	bookmarkRepo ports.IBookmarkRepository
+	targetRepo   ports.IEngagementTargetRepository
+	accountRepo  ports.IEngagementAccountRepository
 }
 
 func NewBookmarkService(

@@ -5,9 +5,15 @@ public record UserInfoDto
     public long UserId { get; init; }
     public string Email { get; init; } = string.Empty;
     public string? StudentCode { get; init; }
+    public string? FullName { get; init; }
+    public string? Role { get; init; }
     public IReadOnlyList<string> Roles { get; init; } = [];
     public string AccountStatus { get; init; } = string.Empty;
     public bool EmailVerified { get; init; }
+    public string? AvatarUrl { get; init; }
+    public string? VerificationStatus { get; init; }
+    public bool IsStaff { get; init; }
+    public DateTime? CreatedAt { get; init; }
 }
 
 public record LoginResponseDto
@@ -39,8 +45,9 @@ public record UserDeviceDto
 public record UserSessionDto
 {
     public long SessionId { get; init; }
-    public long UserId { get; init; }
-    public long DeviceId { get; init; }
+    public long? UserId { get; init; }
+    public long? StaffId { get; init; }
+    public long? DeviceId { get; init; }
     public string? IpAddress { get; init; }
     public string? UserAgent { get; init; }
     public DateTime CreatedAt { get; init; }

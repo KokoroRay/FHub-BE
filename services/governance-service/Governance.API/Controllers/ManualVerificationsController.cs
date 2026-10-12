@@ -44,14 +44,13 @@ public sealed class ManualVerificationsController : ControllerBase
         [FromBody] SubmitVerificationRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var accountIdHeader)
-            || !long.TryParse(accountIdHeader, out var requesterAccountId))
+        if (!long.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var requesterUserId))
         {
-            return BadRequest(new { type = "BadRequest", title = "Missing or invalid X-Governance-Account-Id header.", status = 400 });
+            return BadRequest(new { type = "BadRequest", title = "Invalid user ID claim.", status = 400 });
         }
 
         var command = new SubmitVerificationRequestCommand(
-            RequesterAccountId: requesterAccountId,
+            RequesterUserId: requesterUserId,
             VerificationType: request.VerificationType,
             StudentCode: request.StudentCode,
             EvidenceUrl: request.EvidenceUrl,
@@ -70,7 +69,7 @@ public sealed class ManualVerificationsController : ControllerBase
 
     /// <summary>Admin duyệt hoặc từ chối yêu cầu. Chỉ xử lý yêu cầu PENDING.</summary>
     [HttpPut("{id:long}/process")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
@@ -82,10 +81,15 @@ public sealed class ManualVerificationsController : ControllerBase
         [FromBody] ProcessVerificationRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            || !long.TryParse(adminIdHeader, out var reviewerAccountId))
+        var subClaim = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        long reviewerAccountId;
+        if (!long.TryParse(subClaim, out reviewerAccountId) || reviewerAccountId <= 0)
         {
-            return BadRequest(new { type = "BadRequest", title = "Missing X-Governance-Account-Id header.", status = 400 });
+            if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
+                || !long.TryParse(adminIdHeader, out reviewerAccountId) || reviewerAccountId <= 0)
+            {
+                return BadRequest(new { type = "BadRequest", title = "Unable to determine reviewer account identity.", status = 400 });
+            }
         }
 
         var command = new ProcessVerificationRequestCommand(

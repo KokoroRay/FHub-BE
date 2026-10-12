@@ -77,12 +77,12 @@ public sealed class IdentityDataSeeder
     {
         var seedUsers = new[]
         {
-            new SeedUserModel("admin@fhub.com.vn", "Admin@123456", RoleConstants.Admin),
-            new SeedUserModel("admin2fa@fhub.com.vn", "Admin@123456", RoleConstants.Admin, true, TwoFactorMethods.Totp, "JBSWY3DPEHPK3PXP"),
+            new SeedUserModel("admin@fhub.com.vn", "Admin@123456", RoleConstants.Admin, StudentCode: "ADM001"),
+            new SeedUserModel("admin2fa@fhub.com.vn", "Admin@123456", RoleConstants.Admin, true, TwoFactorMethods.Totp, "JBSWY3DPEHPK3PXP", StudentCode: "ADM002"),
             new SeedUserModel("student@fhub.com.vn", "Student@123456", RoleConstants.Student, StudentCode: "HE163421"),
             new SeedUserModel("alumni@fhub.com.vn", "Alumni@123456", RoleConstants.Alumni, StudentCode: "HE140001"),
-            new SeedUserModel("moderator@fhub.com.vn", "Moderator@123456", RoleConstants.CommunityModerator, StudentCode: "HE150002"),
-            new SeedUserModel("schoolrep@fhub.com.vn", "SchoolRep@123456", RoleConstants.SchoolRepresentative, StudentCode: "HE159999")
+            new SeedUserModel("moderator@fhub.com.vn", "Moderator@123456", RoleConstants.CommunityModerator, StudentCode: "MOD001"),
+            new SeedUserModel("schoolrep@fhub.com.vn", "SchoolRep@123456", RoleConstants.SchoolRepresentative, StudentCode: "SCH001")
         };
 
         foreach (var item in seedUsers)
@@ -110,18 +110,45 @@ public sealed class IdentityDataSeeder
                     UpdatedAt = DateTime.UtcNow
                 };
 
+                user.DetermineAlumniStatus();
+
                 await _context.Users.AddAsync(user);
                 await _context.SaveChangesAsync();
+            }
 
+            var isStaffRole = item.RoleCode == RoleConstants.Admin ||
+                              item.RoleCode == RoleConstants.CommunityModerator ||
+                              item.RoleCode == RoleConstants.SchoolRepresentative ||
+                              item.RoleCode == RoleConstants.Staff;
+
+            if (isStaffRole)
+            {
                 var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == item.RoleCode);
                 if (role != null)
                 {
-                    await _context.UserRoles.AddAsync(new UserRole
+                    var staffExists = await _context.Staff.AnyAsync(s => s.NormalizedEmail == normalized);
+                    if (!staffExists)
                     {
-                        UserId = user.UserId,
-                        RoleId = role.RoleId,
-                        AssignedAt = DateTime.UtcNow
-                    });
+                        await _context.Staff.AddAsync(new Staff
+                        {
+                            RoleId = role.RoleId,
+                            Email = item.Email,
+                            NormalizedEmail = normalized,
+                            PasswordHash = user.PasswordHash,
+                            StaffCode = item.StudentCode ?? $"STF{user.UserId:D3}",
+                            EmailVerifiedAt = DateTime.UtcNow,
+                            VerificationStatus = "VERIFIED",
+                            VerificationMethod = "SYSTEM_SEED",
+                            VerifiedAt = DateTime.UtcNow,
+                            TwoFactorEnabled = item.TwoFactorEnabled,
+                            TwoFactorMethod = item.TwoFactorMethod,
+                            TwoFactorSecretEncrypted = item.TwoFactorSecret,
+                            AccountStatus = AccountStatusConstants.Active,
+                            CreatedAt = DateTime.UtcNow,
+                            UpdatedAt = DateTime.UtcNow
+                        });
+                        await _context.SaveChangesAsync();
+                    }
                 }
             }
         }

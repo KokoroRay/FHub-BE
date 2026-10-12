@@ -34,12 +34,26 @@ public sealed class ArticleRepository(ContentDbContext db) : IArticleRepository
 
     public async Task<ArticlePage> ListAsync(GetArticlesQuery request, CancellationToken ct)
     {
-        var query = db.Articles.AsNoTracking().Where(a => a.DeletedAt == null);
-        query = request.Mine
-            ? query.Where(a => a.AuthorUserId == request.UserId && (a.Status == "DRAFT" || a.Status == "PUBLISHED"))
-            : query.Where(a => a.Status == "PUBLISHED");
+        // Lọc ngay từ đầu các bài viết chưa bị soft-delete và tuân thủ đúng ArticleType (ARTICLE hoặc NEWS)
+        var query = db.Articles.AsNoTracking().Where(a => a.DeletedAt == null && a.ArticleType == request.ArticleType);
+        
+        if (request.Mine)
+        {
+            // Nếu tác giả muốn xem bài của chính mình, phải cho phép xem cả DRAFT
+            if (request.ArticleType == "NEWS")
+                query = query.Where(a => a.AuthorStaffId == request.AuthorStaffId && (a.Status == "DRAFT" || a.Status == "PUBLISHED"));
+            else
+                query = query.Where(a => a.AuthorUserId == request.UserId && (a.Status == "DRAFT" || a.Status == "PUBLISHED"));
+        }
+        else
+        {
+            // Mặc định khách ngoài chỉ xem bài PUBLISHED
+            query = query.Where(a => a.Status == "PUBLISHED");
+        }
+        
         if (request.Status is not null) query = query.Where(a => a.Status == request.Status);
         if (request.AuthorUserId.HasValue) query = query.Where(a => a.AuthorUserId == request.AuthorUserId);
+        if (request.AuthorStaffId.HasValue && !request.Mine) query = query.Where(a => a.AuthorStaffId == request.AuthorStaffId);
         if (request.SemanticTagId.HasValue) query = query.Where(a => a.ContentTags.Any(t => t.SemanticTagId == request.SemanticTagId));
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
@@ -51,7 +65,8 @@ public sealed class ArticleRepository(ContentDbContext db) : IArticleRepository
             .Skip((request.PageNumber - 1) * request.PageSize).Take(request.PageSize)
             .Select(a => new ArticleListItem(a.ArticleId, a.AuthorUserId, a.Title, a.Summary, a.CoverImageUrl,
                 a.Status, a.PublishedAt, a.CreatedAt, a.Version,
-                a.ContentTags.OrderBy(t => t.SemanticTagId).Select(t => t.SemanticTagId).ToArray()))
+                a.ContentTags.OrderBy(t => t.SemanticTagId).Select(t => t.SemanticTagId).ToArray(),
+                a.AuthorStaffId, a.ArticleType))
             .ToListAsync(ct);
         return new(items, total, request.PageNumber, request.PageSize);
     }

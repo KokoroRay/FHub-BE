@@ -270,27 +270,7 @@ func (s *badgeService) GetUserBadges(ctx context.Context, userId int64) ([]domai
 }
 
 func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
-	if strings.TrimSpace(req.BadgeCode) == "" && strings.TrimSpace(req.Code) != "" {
-		req.BadgeCode = req.Code
-	}
-	if strings.TrimSpace(req.BadgeName) == "" && strings.TrimSpace(req.Name) != "" {
-		req.BadgeName = req.Name
-	}
-	if req.IconUrl == nil && req.Icon != nil {
-		req.IconUrl = req.Icon
-	}
-	if strings.TrimSpace(req.CriteriaType) == "" {
-		if strings.TrimSpace(req.TriggerCriteria) != "" {
-			req.CriteriaType = req.TriggerCriteria
-		} else if strings.TrimSpace(req.Category) != "" {
-			req.CriteriaType = req.Category
-		}
-	}
-	if req.CriteriaValue == 0 && req.PointValue != 0 {
-		req.CriteriaValue = req.PointValue
-	}
-
-	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
+	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue <= 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -309,15 +289,17 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 
 	now := time.Now().UTC()
 	badge := &domain.Badge{
-		BadgeCode:     strings.ToUpper(strings.TrimSpace(req.BadgeCode)),
-		BadgeName:     strings.TrimSpace(req.BadgeName),
-		Description:   req.Description,
-		IconUrl:       req.IconUrl,
-		CriteriaType:  strings.ToUpper(strings.TrimSpace(req.CriteriaType)),
-		CriteriaValue: req.CriteriaValue,
-		IsActive:      isActive,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		BadgeCode:        strings.ToUpper(strings.TrimSpace(req.BadgeCode)),
+		BadgeName:        strings.TrimSpace(req.BadgeName),
+		Description:      req.Description,
+		IconUrl:          req.IconUrl,
+		CriteriaType:     strings.ToUpper(strings.TrimSpace(req.CriteriaType)),
+		CriteriaValue:    req.CriteriaValue,
+		IsActive:         isActive,
+		CreatedByStaffId: req.CreatedByStaffId,
+		UpdatedByStaffId: req.CreatedByStaffId,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 
 	if err := s.badgeRepo.Create(ctx, badge); err != nil {
@@ -325,38 +307,23 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 	}
 
 	return &domain.BadgeResponse{
-		BadgeId:       badge.BadgeId,
-		BadgeCode:     badge.BadgeCode,
-		BadgeName:     badge.BadgeName,
-		Description:   badge.Description,
-		IconUrl:       badge.IconUrl,
-		CriteriaType:  badge.CriteriaType,
-		CriteriaValue: badge.CriteriaValue,
-		IsActive:      badge.IsActive,
-		CreatedAt:     badge.CreatedAt,
-		UpdatedAt:     badge.UpdatedAt,
+		BadgeId:          badge.BadgeId,
+		BadgeCode:        badge.BadgeCode,
+		BadgeName:        badge.BadgeName,
+		Description:      badge.Description,
+		IconUrl:          badge.IconUrl,
+		CriteriaType:     badge.CriteriaType,
+		CriteriaValue:    badge.CriteriaValue,
+		IsActive:         badge.IsActive,
+		CreatedByStaffId: badge.CreatedByStaffId,
+		UpdatedByStaffId: badge.UpdatedByStaffId,
+		CreatedAt:        badge.CreatedAt,
+		UpdatedAt:        badge.UpdatedAt,
 	}, nil
 }
 
 func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
-	if strings.TrimSpace(req.BadgeName) == "" && strings.TrimSpace(req.Name) != "" {
-		req.BadgeName = req.Name
-	}
-	if req.IconUrl == nil && req.Icon != nil {
-		req.IconUrl = req.Icon
-	}
-	if strings.TrimSpace(req.CriteriaType) == "" {
-		if strings.TrimSpace(req.TriggerCriteria) != "" {
-			req.CriteriaType = req.TriggerCriteria
-		} else if strings.TrimSpace(req.Category) != "" {
-			req.CriteriaType = req.Category
-		}
-	}
-	if req.CriteriaValue == 0 && req.PointValue != 0 {
-		req.CriteriaValue = req.PointValue
-	}
-
-	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue < 0 {
+	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue <= 0 {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -376,6 +343,9 @@ func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domai
 	if req.IsActive != nil {
 		badge.IsActive = *req.IsActive
 	}
+	if req.UpdatedByStaffId != nil && *req.UpdatedByStaffId > 0 {
+		badge.UpdatedByStaffId = req.UpdatedByStaffId
+	}
 	badge.UpdatedAt = time.Now().UTC()
 
 	if err := s.badgeRepo.Update(ctx, badge); err != nil {
@@ -383,16 +353,18 @@ func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domai
 	}
 
 	return &domain.BadgeResponse{
-		BadgeId:       badge.BadgeId,
-		BadgeCode:     badge.BadgeCode,
-		BadgeName:     badge.BadgeName,
-		Description:   badge.Description,
-		IconUrl:       badge.IconUrl,
-		CriteriaType:  badge.CriteriaType,
-		CriteriaValue: badge.CriteriaValue,
-		IsActive:      badge.IsActive,
-		CreatedAt:     badge.CreatedAt,
-		UpdatedAt:     badge.UpdatedAt,
+		BadgeId:          badge.BadgeId,
+		BadgeCode:        badge.BadgeCode,
+		BadgeName:        badge.BadgeName,
+		Description:      badge.Description,
+		IconUrl:          badge.IconUrl,
+		CriteriaType:     badge.CriteriaType,
+		CriteriaValue:    badge.CriteriaValue,
+		IsActive:         badge.IsActive,
+		CreatedByStaffId: badge.CreatedByStaffId,
+		UpdatedByStaffId: badge.UpdatedByStaffId,
+		CreatedAt:        badge.CreatedAt,
+		UpdatedAt:        badge.UpdatedAt,
 	}, nil
 }
 
@@ -435,39 +407,60 @@ func (s *badgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain
 	}
 
 	return &domain.BadgeResponse{
-		BadgeId:       b.BadgeId,
-		BadgeCode:     b.BadgeCode,
-		BadgeName:     b.BadgeName,
-		Description:   b.Description,
-		IconUrl:       b.IconUrl,
-		CriteriaType:  b.CriteriaType,
-		CriteriaValue: b.CriteriaValue,
-		IsActive:      b.IsActive,
-		CreatedAt:     b.CreatedAt,
-		UpdatedAt:     b.UpdatedAt,
+		BadgeId:          b.BadgeId,
+		BadgeCode:        b.BadgeCode,
+		BadgeName:        b.BadgeName,
+		Description:      b.Description,
+		IconUrl:          b.IconUrl,
+		CriteriaType:     b.CriteriaType,
+		CriteriaValue:    b.CriteriaValue,
+		IsActive:         b.IsActive,
+		CreatedByStaffId: b.CreatedByStaffId,
+		UpdatedByStaffId: b.UpdatedByStaffId,
+		CreatedAt:        b.CreatedAt,
+		UpdatedAt:        b.UpdatedAt,
 	}, nil
 }
 
-func (s *badgeService) ListBadges(ctx context.Context, isActive ...*bool) ([]domain.BadgeResponse, error) {
-	badges, err := s.badgeRepo.List(ctx, isActive...)
+func (s *badgeService) ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error) {
+	// Normalize pagination defaults
+	if params.Page < 1 {
+		params.Page = 1
+	}
+	if params.PageSize < 1 {
+		params.PageSize = 20
+	}
+	if params.PageSize > 100 {
+		params.PageSize = 100
+	}
+
+	badges, total, err := s.badgeRepo.List(ctx, params)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
 
-	res := make([]domain.BadgeResponse, 0, len(badges))
+	data := make([]domain.BadgeResponse, 0, len(badges))
 	for _, b := range badges {
-		res = append(res, domain.BadgeResponse{
-			BadgeId:       b.BadgeId,
-			BadgeCode:     b.BadgeCode,
-			BadgeName:     b.BadgeName,
-			Description:   b.Description,
-			IconUrl:       b.IconUrl,
-			CriteriaType:  b.CriteriaType,
-			CriteriaValue: b.CriteriaValue,
-			IsActive:      b.IsActive,
-			CreatedAt:     b.CreatedAt,
-			UpdatedAt:     b.UpdatedAt,
+		data = append(data, domain.BadgeResponse{
+			BadgeId:          b.BadgeId,
+			BadgeCode:        b.BadgeCode,
+			BadgeName:        b.BadgeName,
+			Description:      b.Description,
+			IconUrl:          b.IconUrl,
+			CriteriaType:     b.CriteriaType,
+			CriteriaValue:    b.CriteriaValue,
+			IsActive:         b.IsActive,
+			CreatedByStaffId: b.CreatedByStaffId,
+			UpdatedByStaffId: b.UpdatedByStaffId,
+			CreatedAt:        b.CreatedAt,
+			UpdatedAt:        b.UpdatedAt,
 		})
 	}
-	return res, nil
+
+	return &domain.PagedBadgesResult{
+		Data:     data,
+		Total:    total,
+		Page:     params.Page,
+		PageSize: params.PageSize,
+	}, nil
 }

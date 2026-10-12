@@ -86,12 +86,7 @@ public sealed class GovernanceAccountsController : ControllerBase
         [FromBody] CreateGovernanceActionRequest request,
         CancellationToken cancellationToken = default)
     {
-        var performedByAccountId = 1L;
-        if (HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            && long.TryParse(adminIdHeader, out var parsedId))
-        {
-            performedByAccountId = parsedId;
-        }
+        var performedByAccountId = GetActorAccountId();
 
         var command = new CreateGovernanceActionCommand(
             TargetAccountId: id,
@@ -120,12 +115,7 @@ public sealed class GovernanceAccountsController : ControllerBase
         [FromBody] UpdateGovernanceRoleRequest request,
         CancellationToken cancellationToken = default)
     {
-        var performerId = 1L;
-        if (HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            && long.TryParse(adminIdHeader, out var parsedId))
-        {
-            performerId = parsedId;
-        }
+        var performerId = GetActorAccountId();
 
         var command = new UpdateGovernanceAccountRoleCommand(id, request.GovernanceRole, performerId);
         var result = await _mediator.Send(command, cancellationToken);
@@ -150,16 +140,30 @@ public sealed class GovernanceAccountsController : ControllerBase
         [FromBody] WipeUserAccountRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            || !long.TryParse(adminIdHeader, out var performedByAccountId))
-        {
-            return BadRequest(new { type = "BadRequest", title = "Missing X-Governance-Account-Id header.", status = 400 });
-        }
+        var performedByAccountId = GetActorAccountId();
 
         await _mediator.Send(
             new WipeUserAccountCommand(id, performedByAccountId, request.Reason),
             cancellationToken);
 
         return Ok(ApiResponse.Ok($"Account '{id}' has been wiped and deactivated successfully."));
+    }
+
+    private long GetActorAccountId()
+    {
+        var subClaim = User.FindFirst("sub")?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (long.TryParse(subClaim, out var parsedSub) && parsedSub > 0)
+        {
+            return parsedSub;
+        }
+
+        if (HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
+            && long.TryParse(adminIdHeader, out var parsedId) && parsedId > 0)
+        {
+            return parsedId;
+        }
+
+        return 1L;
     }
 }

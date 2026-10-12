@@ -25,8 +25,8 @@ public sealed class GetGovernanceAccountByIdHandlerTests
             UserId = 100,
             GovernanceRole = "USER",
             IsActive = true,
-            TargetedGovernanceActions = new List<GovernanceAction>(),
-            SubmittedVerificationRequests = new List<ManualVerificationRequest>()
+            PerformedGovernanceActions = new List<GovernanceAction>(),
+            ReviewedVerificationRequests = new List<ManualVerificationRequest>()
         };
 
         _repoMock.Setup(r => r.GetByIdWithDetailsAsync(5, It.IsAny<CancellationToken>()))
@@ -74,8 +74,8 @@ public sealed class GetGovernanceAccountByIdHandlerTests
             UserId = 100,
             GovernanceRole = "USER",
             IsActive = false,
-            TargetedGovernanceActions = new List<GovernanceAction> { action },
-            SubmittedVerificationRequests = new List<ManualVerificationRequest>()
+            PerformedGovernanceActions = new List<GovernanceAction> { action },
+            ReviewedVerificationRequests = new List<ManualVerificationRequest>()
         };
 
         _repoMock.Setup(r => r.GetByIdWithDetailsAsync(5, It.IsAny<CancellationToken>()))

@@ -7,6 +7,31 @@ public static class AccountStatusConstants
     public const string Suspended = "SUSPENDED";
     public const string Locked = "LOCKED";
     public const string Deleted = "DELETED";
+
+    public static readonly IReadOnlyList<string> All =
+        new[] { Pending, Active, Suspended, Locked, Deleted };
+
+    /// <summary>Returns true if transition from <paramref name="current"/> to <paramref name="next"/> is allowed for an Admin.</summary>
+    public static bool IsValidTransition(string current, string next)
+    {
+        // Cannot transition from Deleted to any other status except Deleted itself (idempotent guard handled at handler level)
+        if (current.Equals(Deleted, StringComparison.OrdinalIgnoreCase)) return false;
+        return All.Any(s => s.Equals(next, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+public static class VerificationStatusConstants
+{
+    public const string Unverified = "UNVERIFIED";
+    public const string Verified = "VERIFIED";
+}
+
+public static class ChangeSourceConstants
+{
+    public const string AdminAction = "ADMIN_ACTION";
+    public const string System = "SYSTEM";
+    public const string UserRequest = "USER_REQUEST";
+    public const string GovernanceAction = "GOVERNANCE_ACTION";
 }
 
 public static class RoleConstants

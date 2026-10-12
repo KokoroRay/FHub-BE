@@ -23,9 +23,8 @@ public class SupportTicketRepository : ISupportTicketRepository
     public async Task<SupportTicket?> GetByIdWithDetailsAsync(long id, CancellationToken cancellationToken = default)
     {
         return await _dbContext.SupportTickets
-            .Include(x => x.SubmitterAccount)
             .Include(x => x.HandlerAccount)
-            .Include(x => x.Messages).ThenInclude(m => m.SenderAccount)
+            .Include(x => x.Messages)
             .FirstOrDefaultAsync(x => x.SupportTicketId == id, cancellationToken);
     }
 
@@ -58,18 +57,17 @@ public class SupportTicketRepository : ISupportTicketRepository
 
         if (submitterAccountId.HasValue)
         {
-            query = query.Where(x => x.SubmitterAccountId == submitterAccountId.Value);
+            query = query.Where(x => x.SubmitterUserId == submitterAccountId.Value);
         }
 
         if (handlerAccountId.HasValue)
         {
-            query = query.Where(x => x.HandlerAccountId == handlerAccountId.Value);
+            query = query.Where(x => x.HandlerGovernanceAccountId == handlerAccountId.Value);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
-            .Include(x => x.SubmitterAccount)
             .Include(x => x.HandlerAccount)
             .OrderByDescending(x => x.CreatedAt)
             .Skip((pageNumber - 1) * pageSize)

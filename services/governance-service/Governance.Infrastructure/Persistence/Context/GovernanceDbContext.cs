@@ -27,13 +27,12 @@ public class GovernanceDbContext : DbContext
             entity.ToTable("GovernanceAccounts");
             entity.HasKey(e => e.GovernanceAccountId);
             entity.Property(e => e.GovernanceAccountId).UseIdentityByDefaultColumn();
-            entity.Property(e => e.UserId).IsRequired();
-            entity.Property(e => e.GovernanceRole).HasMaxLength(50).IsRequired().HasDefaultValue("USER");
+            entity.Property(e => e.StaffId).IsRequired();
             entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-            entity.HasIndex(e => e.UserId, "uq_governanceaccounts_userid").IsUnique();
+            entity.HasIndex(e => e.StaffId, "uq_governanceaccounts_staffid").IsUnique();
         });
 
         modelBuilder.Entity<ContentReport>(entity =>
@@ -41,7 +40,8 @@ public class GovernanceDbContext : DbContext
             entity.ToTable("ContentReports");
             entity.HasKey(e => e.ContentReportId);
             entity.Property(e => e.ContentReportId).UseIdentityByDefaultColumn();
-            entity.Property(e => e.ReporterAccountId).IsRequired();
+            entity.Property(e => e.ReporterUserId).IsRequired();
+            entity.Property(e => e.ReviewerGovernanceAccountId);
             entity.Property(e => e.TargetType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.TargetId).IsRequired();
             entity.Property(e => e.ReasonCode).HasMaxLength(50).IsRequired();
@@ -52,15 +52,9 @@ public class GovernanceDbContext : DbContext
             entity.Property(e => e.SubmittedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.ReviewedAt).HasColumnType("timestamp without time zone");
 
-            entity.HasOne(e => e.ReporterAccount)
-                  .WithMany(a => a.SubmittedReports)
-                  .HasForeignKey(e => e.ReporterAccountId)
-                  .OnDelete(DeleteBehavior.Restrict)
-                  .HasConstraintName("fk_contentreports_reporter");
-
             entity.HasOne(e => e.ReviewerAccount)
                   .WithMany(a => a.ReviewedReports)
-                  .HasForeignKey(e => e.ReviewerAccountId)
+                  .HasForeignKey(e => e.ReviewerGovernanceAccountId)
                   .HasConstraintName("fk_contentreports_reviewer");
         });
 
@@ -69,7 +63,8 @@ public class GovernanceDbContext : DbContext
             entity.ToTable("ManualVerificationRequests");
             entity.HasKey(e => e.ManualVerificationRequestId);
             entity.Property(e => e.ManualVerificationRequestId).UseIdentityByDefaultColumn();
-            entity.Property(e => e.RequesterAccountId).IsRequired();
+            entity.Property(e => e.RequesterUserId).IsRequired();
+            entity.Property(e => e.ReviewerGovernanceAccountId);
             entity.Property(e => e.VerificationType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.StudentCode).HasMaxLength(30);
             entity.Property(e => e.EvidenceUrl).HasMaxLength(1000);
@@ -79,15 +74,9 @@ public class GovernanceDbContext : DbContext
             entity.Property(e => e.SubmittedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.ReviewedAt).HasColumnType("timestamp without time zone");
 
-            entity.HasOne(e => e.RequesterAccount)
-                  .WithMany(a => a.SubmittedVerificationRequests)
-                  .HasForeignKey(e => e.RequesterAccountId)
-                  .OnDelete(DeleteBehavior.Restrict)
-                  .HasConstraintName("fk_manualverification_requester");
-
             entity.HasOne(e => e.ReviewerAccount)
                   .WithMany(a => a.ReviewedVerificationRequests)
-                  .HasForeignKey(e => e.ReviewerAccountId)
+                  .HasForeignKey(e => e.ReviewerGovernanceAccountId)
                   .HasConstraintName("fk_manualverification_reviewer");
         });
 
@@ -96,7 +85,8 @@ public class GovernanceDbContext : DbContext
             entity.ToTable("SupportTickets");
             entity.HasKey(e => e.SupportTicketId);
             entity.Property(e => e.SupportTicketId).UseIdentityByDefaultColumn();
-            entity.Property(e => e.SubmitterAccountId).IsRequired();
+            entity.Property(e => e.SubmitterUserId).IsRequired();
+            entity.Property(e => e.HandlerGovernanceAccountId);
             entity.Property(e => e.TicketNumber).HasMaxLength(30).IsRequired();
             entity.Property(e => e.Subject).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Category).HasMaxLength(50).IsRequired();
@@ -110,15 +100,9 @@ public class GovernanceDbContext : DbContext
 
             entity.HasIndex(e => e.TicketNumber, "uq_supporttickets_ticketnumber").IsUnique();
 
-            entity.HasOne(e => e.SubmitterAccount)
-                  .WithMany(a => a.SubmittedSupportTickets)
-                  .HasForeignKey(e => e.SubmitterAccountId)
-                  .OnDelete(DeleteBehavior.Restrict)
-                  .HasConstraintName("fk_supporttickets_submitter");
-
             entity.HasOne(e => e.HandlerAccount)
                   .WithMany(a => a.HandledSupportTickets)
-                  .HasForeignKey(e => e.HandlerAccountId)
+                  .HasForeignKey(e => e.HandlerGovernanceAccountId)
                   .HasConstraintName("fk_supporttickets_handler");
         });
 
@@ -128,7 +112,8 @@ public class GovernanceDbContext : DbContext
             entity.HasKey(e => e.SupportTicketMessageId);
             entity.Property(e => e.SupportTicketMessageId).UseIdentityByDefaultColumn();
             entity.Property(e => e.SupportTicketId).IsRequired();
-            entity.Property(e => e.SenderAccountId).IsRequired();
+            entity.Property(e => e.SenderId).IsRequired();
+            entity.Property(e => e.SenderType).HasMaxLength(20).IsRequired().HasDefaultValue("USER");
             entity.Property(e => e.Body).HasColumnType("text").IsRequired();
             entity.Property(e => e.AttachmentUrl).HasMaxLength(1000);
             entity.Property(e => e.IsInternalNote).IsRequired().HasDefaultValue(false);
@@ -141,12 +126,6 @@ public class GovernanceDbContext : DbContext
                   .HasForeignKey(e => e.SupportTicketId)
                   .OnDelete(DeleteBehavior.Restrict)
                   .HasConstraintName("fk_supportticketmessages_ticket");
-
-            entity.HasOne(e => e.SenderAccount)
-                  .WithMany(a => a.SentSupportTicketMessages)
-                  .HasForeignKey(e => e.SenderAccountId)
-                  .OnDelete(DeleteBehavior.Restrict)
-                  .HasConstraintName("fk_supportticketmessages_sender");
         });
 
         modelBuilder.Entity<AuditLog>(entity =>
@@ -154,8 +133,10 @@ public class GovernanceDbContext : DbContext
             entity.ToTable("AuditLogs");
             entity.HasKey(e => e.AuditLogId);
             entity.Property(e => e.AuditLogId).UseIdentityByDefaultColumn();
+            entity.Property(e => e.GovernanceAccountId);
             entity.Property(e => e.ActionType).HasMaxLength(100).IsRequired();
             entity.Property(e => e.EntityType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.EntityId);
             entity.Property(e => e.OldValues).HasColumnType("text");
             entity.Property(e => e.NewValues).HasColumnType("text");
             entity.Property(e => e.IpAddress).HasMaxLength(45);
@@ -164,7 +145,7 @@ public class GovernanceDbContext : DbContext
 
             entity.HasOne(e => e.ActorAccount)
                   .WithMany(a => a.AuditLogs)
-                  .HasForeignKey(e => e.ActorAccountId)
+                  .HasForeignKey(e => e.GovernanceAccountId)
                   .HasConstraintName("fk_auditlogs_actor");
         });
 
@@ -173,8 +154,10 @@ public class GovernanceDbContext : DbContext
             entity.ToTable("GovernanceActions");
             entity.HasKey(e => e.GovernanceActionId);
             entity.Property(e => e.GovernanceActionId).UseIdentityByDefaultColumn();
-            entity.Property(e => e.PerformedByAccountId).IsRequired();
+            entity.Property(e => e.ContentReportId);
+            entity.Property(e => e.PerformedByGovernanceAccountId).IsRequired();
             entity.Property(e => e.TargetType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.TargetId);
             entity.Property(e => e.ActionType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Reason).HasMaxLength(1000).IsRequired();
             entity.Property(e => e.StartsAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -189,14 +172,9 @@ public class GovernanceDbContext : DbContext
 
             entity.HasOne(e => e.PerformedByAccount)
                   .WithMany(a => a.PerformedGovernanceActions)
-                  .HasForeignKey(e => e.PerformedByAccountId)
+                  .HasForeignKey(e => e.PerformedByGovernanceAccountId)
                   .OnDelete(DeleteBehavior.Restrict)
                   .HasConstraintName("fk_governanceactions_performer");
-
-            entity.HasOne(e => e.TargetAccount)
-                  .WithMany(a => a.TargetedGovernanceActions)
-                  .HasForeignKey(e => e.TargetAccountId)
-                  .HasConstraintName("fk_governanceactions_target");
         });
     }
 }

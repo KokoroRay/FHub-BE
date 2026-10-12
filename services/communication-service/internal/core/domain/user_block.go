@@ -9,6 +9,6 @@ type UserBlock struct {
 	Reason           *string               `json:"reason,omitempty" gorm:"type:varchar(500);column:Reason"`
 	CreatedAt        time.Time             `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	UnblockedAt      *time.Time            `json:"unblocked_at,omitempty" gorm:"type:timestamp;column:UnblockedAt"`
-	BlockerAccount   *CommunicationAccount `json:"blocker_account,omitempty" gorm:"foreignKey:BlockerAccountId;references:CommunicationAccountId"`
-	BlockedAccount   *CommunicationAccount `json:"blocked_account,omitempty" gorm:"foreignKey:BlockedAccountId;references:CommunicationAccountId"`
+	BlockerAccount   *CommunicationAccount `json:"blocker_account,omitempty" gorm:"foreignKey:BlockerAccountId;references:CommunicationAccountId;belongsTo"`
+	BlockedAccount   *CommunicationAccount `json:"blocked_account,omitempty" gorm:"foreignKey:BlockedAccountId;references:CommunicationAccountId;belongsTo"`
 }

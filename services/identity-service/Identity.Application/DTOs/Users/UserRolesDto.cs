@@ -68,9 +68,61 @@ public class UserSummaryDto
     public string Campus { get; set; } = "HL";
     public string Major { get; set; } = "Software Engineering";
     public string AccountStatus { get; set; } = "ACTIVE";
-    public string VerificationStatus { get; set; } = "VERIFIED";
+    public string VerificationStatus { get; set; } = "UNVERIFIED";
     public bool IsActive { get; set; } = true;
     public int Karma { get; set; } = 0;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAt { get; set; }
 }
+
+/// <summary>
+/// One entry in the account status change history — for Admin detail view.
+/// </summary>
+public class AccountStatusHistoryDto
+{
+    public long StatusHistoryId { get; set; }
+    public string? OldStatus { get; set; }
+    public string NewStatus { get; set; } = string.Empty;
+    public string? Reason { get; set; }
+    public string ChangeSource { get; set; } = string.Empty;
+    public DateTime ChangedAt { get; set; }
+}
+
+/// <summary>
+/// Rich user detail DTO for Admin view — includes security metadata and status history.
+/// Inherits all fields from UserSummaryDto.
+/// </summary>
+public class UserDetailDto : UserSummaryDto
+{
+    public DateTime? EmailVerifiedAt { get; set; }
+    public string? VerificationMethod { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public bool TwoFactorEnabled { get; set; }
+    public string? TwoFactorMethod { get; set; }
+    public int FailedLoginCount { get; set; }
+    public DateTime? LockedUntil { get; set; }
+    public DateTime? PasswordChangedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    /// <summary>Status change history, newest first.</summary>
+    public List<AccountStatusHistoryDto> StatusHistory { get; set; } = new();
+}
+
+/// <summary>
+/// Admin request to update a user's account status (PATCH /api/users/{id}/status).
+/// </summary>
+/// <param name="NewStatus">Target status: ACTIVE | SUSPENDED | LOCKED | PENDING | DELETED.</param>
+/// <param name="Reason">Mandatory business reason for the change (min 5 chars).</param>
+public record UpdateAccountStatusRequest(
+    string NewStatus,
+    string Reason
+);
+
+/// <summary>
+/// Admin request to soft-delete a user account (DELETE /api/users/{id}).
+/// </summary>
+/// <param name="Reason">Mandatory business reason for deletion.</param>
+public record DeleteUserAccountRequest(
+    string Reason
+);

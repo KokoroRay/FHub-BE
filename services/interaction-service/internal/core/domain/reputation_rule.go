@@ -11,6 +11,8 @@ type ReputationRule struct {
 	DailyLimit       *int      `json:"daily_limit,omitempty" gorm:"column:DailyLimit"`
 	Description      *string   `json:"description,omitempty" gorm:"type:varchar(500);column:Description"`
 	IsActive         bool      `json:"is_active" gorm:"not null;default:true;column:IsActive"`
+	CreatedByStaffId *int64    `json:"created_by_staff_id,omitempty" gorm:"column:CreatedByStaffId"`
+	UpdatedByStaffId *int64    `json:"updated_by_staff_id,omitempty" gorm:"column:UpdatedByStaffId"`
 	CreatedAt        time.Time `json:"created_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:CreatedAt"`
 	UpdatedAt        time.Time `json:"updated_at" gorm:"type:timestamp;not null;default:CURRENT_TIMESTAMP;column:UpdatedAt"`
 }
