@@ -33,7 +33,14 @@ public class UpdateSupportTicketStatusCommandHandler : IRequestHandler<UpdateSup
             throw new Governance.Domain.Exceptions.NotFoundException("SupportTicket", request.SupportTicketId);
         }
 
-        ticket.Status = request.Status;
+        var normalizedStatus = request.Status.Trim().ToUpper();
+
+        if (string.Equals(ticket.Status, normalizedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new Governance.Domain.Exceptions.ConflictException($"Support ticket '{request.SupportTicketId}' is already in status '{normalizedStatus}'.");
+        }
+
+        ticket.Status = normalizedStatus;
         ticket.UpdatedAt = DateTime.UtcNow;
 
         if (request.HandlerAccountId.HasValue)
@@ -41,13 +48,22 @@ public class UpdateSupportTicketStatusCommandHandler : IRequestHandler<UpdateSup
             ticket.HandlerAccountId = request.HandlerAccountId;
         }
 
-        if (request.Status == "RESOLVED")
+        if (normalizedStatus == "RESOLVED")
         {
             ticket.ResolvedAt = DateTime.UtcNow;
         }
-        else if (request.Status == "CLOSED")
+        else if (normalizedStatus == "CLOSED")
         {
             ticket.ClosedAt = DateTime.UtcNow;
+            if (!ticket.ResolvedAt.HasValue)
+            {
+                ticket.ResolvedAt = DateTime.UtcNow;
+            }
+        }
+        else if (normalizedStatus is "OPEN" or "IN_PROGRESS" or "ON_HOLD" or "WAITING")
+        {
+            ticket.ResolvedAt = null;
+            ticket.ClosedAt = null;
         }
 
         await _supportTicketRepository.SaveChangesAsync(cancellationToken);
