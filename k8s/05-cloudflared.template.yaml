@@ -10,7 +10,7 @@ metadata:
   namespace: cloudflare
 type: Opaque
 stringData:
-  token: "eyJhIjoiMTM5Yjg3MTZkMWJmMDdhMGQ3ZDMxN2IyZGMzNjg1NTMiLCJ0IjoiMGRjMjM2MDctNDhiZS00NzMwLThlMWQtZDc0ODk1MTcwMWU5IiwicyI6Ik1HWmhZVGhqTnpRdE1URTBZeTAwWXpabExUaG1NMlF0WVRoaFkyWmlabUV5WlRNMSJ9"
+  token: "${CLOUDFLARE_TUNNEL_TOKEN}"
 ---
 apiVersion: apps/v1
 kind: Deployment
