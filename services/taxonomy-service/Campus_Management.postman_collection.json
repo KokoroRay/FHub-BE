@@ -1,184 +1,121 @@
 {
 	"info": {
-		"_postman_id": "a9e8d7c6-b5a4-3210-9876-543210fedcba",
-		"name": "FHub - Campus Management API Collection",
-		"description": "Complete Postman Collection for Campus Management Feature in Taxonomy Service.\nIncludes endpoints for Create, Update, Delete, View Detail, and View List with pagination and search filters.",
+		"_postman_id": "fhub-taxonomy-campus-management",
+		"name": "FHub - Campus Management (Taxonomy Service)",
+		"description": "# FHub Taxonomy Service — Campus Management API Collection\n\n**Feature**: Campus Management\n**Service**: Taxonomy service (.NET 10 / Clean Architecture)\n**Roles**:\n- **Community Moderator / Moderator / Admin**: View Campuses List, View Campus Detail (Queries)\n- **Admin**: Create, Update, Delete Campus (Mutations)\n\n**Base URL**: `{{baseUrl}}`\n\n## Setup Instructions\n1. Set the variable `baseUrl` to `http://localhost:5155` (default) or your active taxonomy service endpoint.\n2. Set `moderatorToken` with a JWT containing role `CommunityModerator`.\n3. Set `adminToken` with a JWT containing role `Admin`.\n4. Run the requests to verify both business logic, validation guards, and security authorization.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5155",
+			"type": "string"
+		},
+		{
+			"key": "moderatorToken",
+			"value": "PASTE_COMMUNITY_MODERATOR_JWT_HERE",
+			"type": "string"
+		},
+		{
+			"key": "adminToken",
+			"value": "PASTE_ADMIN_JWT_HERE",
+			"type": "string"
+		},
+		{
+			"key": "campusId",
+			"value": "1",
+			"type": "string"
+		}
+	],
 	"item": [
 		{
-			"name": "1. Create Campus (Admin)",
+			"name": "01 - View Campuses List (Community Moderator - Default Paging)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 200 OK', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test('Response contains paged items and metadata', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData).to.have.property('items');",
+							"    pm.expect(jsonData).to.have.property('totalCount');",
+							"    pm.expect(jsonData.pageNumber).to.equal(1);",
+							"    pm.expect(jsonData.pageSize).to.equal(10);",
+							"    pm.expect(jsonData.items).to.be.an('array');",
+							"    if (jsonData.items.length > 0) {",
+							"        pm.collectionVariables.set('campusId', jsonData.items[0].campusId);",
+							"    }",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
 			"request": {
-				"method": "POST",
+				"method": "GET",
 				"header": [
 					{
-						"key": "Content-Type",
-						"value": "application/json"
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
 					}
 				],
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"campusCode\": \"HN01\",\n  \"campusName\": \"FPT University Ha Noi\",\n  \"address\": \"Khu Cong Nghe Cao Hoa Lac, Thach That\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Co so chinh tai Ha Noi\",\n  \"isActive\": true\n}"
-				},
 				"url": {
-					"raw": "{{baseUrl}}/api/campuses",
+					"raw": "{{baseUrl}}/api/campuses?pageNumber=1&pageSize=10",
 					"host": [
 						"{{baseUrl}}"
 					],
 					"path": [
 						"api",
 						"campuses"
+					],
+					"query": [
+						{
+							"key": "pageNumber",
+							"value": "1"
+						},
+						{
+							"key": "pageSize",
+							"value": "10"
+						}
 					]
 				},
-				"description": "Creates a new campus entity in Taxonomy service. Returns HTTP 201 Created on success or 409 Conflict if campusCode already exists."
-			},
-			"response": [
-				{
-					"name": "201 Created Response",
-					"status": "Created",
-					"code": 201,
-					"header": [
-						{
-							"key": "Content-Type",
-							"value": "application/json"
-						}
-					],
-					"body": "{\n  \"campusId\": 1,\n  \"campusCode\": \"HN01\",\n  \"campusName\": \"FPT University Ha Noi\",\n  \"address\": \"Khu Cong Nghe Cao Hoa Lac, Thach That\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Co so chinh tai Ha Noi\",\n  \"isActive\": true,\n  \"createdAt\": \"2026-09-28T13:30:00Z\",\n  \"updatedAt\": \"2026-09-28T13:30:00Z\"\n}"
-				},
-				{
-					"name": "400 Bad Request - Validation Error",
-					"status": "Bad Request",
-					"code": 400,
-					"header": [
-						{
-							"key": "Content-Type",
-							"value": "application/json"
-						}
-					],
-					"body": "{\n  \"type\": \"ValidationError\",\n  \"title\": \"Validation Failed\",\n  \"status\": 400,\n  \"errors\": {\n    \"CampusCode\": [\n      \"CampusCode is required.\"\n    ]\n  }\n}"
-				},
-				{
-					"name": "409 Conflict - Duplicate Code",
-					"status": "Conflict",
-					"code": 409,
-					"header": [
-						{
-							"key": "Content-Type",
-							"value": "application/json"
-						}
-					],
-					"body": "{\n  \"type\": \"Conflict\",\n  \"title\": \"Resource Conflict\",\n  \"status\": 409,\n  \"detail\": \"Campus with code 'HN01' already exists.\"\n}"
-				}
-			]
+				"description": "Allows Community Moderator to retrieve the paginated list of campuses."
+			}
 		},
 		{
-			"name": "2. Update Campus (Admin)",
+			"name": "02 - View Campuses List (Filtered by Search and Active)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 200 OK', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test('Items match active filter', function () {",
+							"    var jsonData = pm.response.json();",
+							"    jsonData.items.forEach(function (c) {",
+							"        pm.expect(c.isActive).to.be.true;",
+							"    });",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
 			"request": {
-				"method": "PUT",
+				"method": "GET",
 				"header": [
 					{
-						"key": "Content-Type",
-						"value": "application/json"
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
 					}
 				],
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"campusId\": 1,\n  \"campusCode\": \"HN01\",\n  \"campusName\": \"FPT University Ha Noi - Campus Hoa Lac\",\n  \"address\": \"Khu Cong Nghe Cao Hoa Lac, Thach That, Ha Noi\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Thong tin cap nhat co so Ha Noi\",\n  \"isActive\": true\n}"
-				},
-				"url": {
-					"raw": "{{baseUrl}}/api/campuses/1",
-					"host": [
-						"{{baseUrl}}"
-					],
-					"path": [
-						"api",
-						"campuses",
-						"1"
-					]
-				},
-				"description": "Updates details of an existing campus by ID. Returns HTTP 200 OK on success or 404 Not Found if ID does not exist."
-			},
-			"response": [
-				{
-					"name": "200 OK Response",
-					"status": "OK",
-					"code": 200,
-					"header": [
-						{
-							"key": "Content-Type",
-							"value": "application/json"
-						}
-					],
-					"body": "{\n  \"campusId\": 1,\n  \"campusCode\": \"HN01\",\n  \"campusName\": \"FPT University Ha Noi - Campus Hoa Lac\",\n  \"address\": \"Khu Cong Nghe Cao Hoa Lac, Thach That, Ha Noi\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Thong tin cap nhat co so Ha Noi\",\n  \"isActive\": true,\n  \"createdAt\": \"2026-09-28T13:30:00Z\",\n  \"updatedAt\": \"2026-09-28T13:35:00Z\"\n}"
-				}
-			]
-		},
-		{
-			"name": "3. Delete Campus (Admin)",
-			"request": {
-				"method": "DELETE",
-				"header": [],
-				"url": {
-					"raw": "{{baseUrl}}/api/campuses/1",
-					"host": [
-						"{{baseUrl}}"
-					],
-					"path": [
-						"api",
-						"campuses",
-						"1"
-					]
-				},
-				"description": "Deletes a campus by ID. Returns HTTP 204 No Content on success or 404 Not Found if non-existent."
-			},
-			"response": [
-				{
-					"name": "204 No Content Response",
-					"status": "No Content",
-					"code": 204,
-					"header": [],
-					"body": ""
-				}
-			]
-		},
-		{
-			"name": "4. View Campus Detail",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{baseUrl}}/api/campuses/1",
-					"host": [
-						"{{baseUrl}}"
-					],
-					"path": [
-						"api",
-						"campuses",
-						"1"
-					]
-				},
-				"description": "Fetches detailed information for a specific campus by ID."
-			},
-			"response": [
-				{
-					"name": "200 OK Response",
-					"status": "OK",
-					"code": 200,
-					"header": [
-						{
-							"key": "Content-Type",
-							"value": "application/json"
-						}
-					],
-					"body": "{\n  \"campusId\": 1,\n  \"campusCode\": \"HN01\",\n  \"campusName\": \"FPT University Ha Noi\",\n  \"address\": \"Khu Cong Nghe Cao Hoa Lac, Thach That\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Co so chinh tai Ha Noi\",\n  \"isActive\": true,\n  \"createdAt\": \"2026-09-28T13:30:00Z\",\n  \"updatedAt\": \"2026-09-28T13:30:00Z\"\n}"
-				}
-			]
-		},
-		{
-			"name": "5. View Campus List (Paged & Filtered)",
-			"request": {
-				"method": "GET",
-				"header": [],
 				"url": {
 					"raw": "{{baseUrl}}/api/campuses?pageNumber=1&pageSize=10&searchTerm=Ha%20Noi&isActive=true",
 					"host": [
@@ -207,29 +144,527 @@
 						}
 					]
 				},
-				"description": "Retrieves a paginated list of campuses with search filter by code/name/city and active status filter."
-			},
-			"response": [
-				{
-					"name": "200 OK Response",
-					"status": "OK",
-					"code": 200,
-					"header": [
-						{
-							"key": "Content-Type",
-							"value": "application/json"
-						}
-					],
-					"body": "{\n  \"items\": [\n    {\n      \"campusId\": 1,\n      \"campusCode\": \"HN01\",\n      \"campusName\": \"FPT University Ha Noi\",\n      \"address\": \"Khu Cong Nghe Cao Hoa Lac, Thach That\",\n      \"city\": \"Ha Noi\",\n      \"description\": \"Co so chinh tai Ha Noi\",\n      \"isActive\": true,\n      \"createdAt\": \"2026-09-28T13:30:00Z\",\n      \"updatedAt\": \"2026-09-28T13:30:00Z\"\n    }\n  ],\n  \"totalCount\": 1,\n  \"pageNumber\": 1,\n  \"pageSize\": 10,\n  \"totalPages\": 1,\n  \"hasPreviousPage\": false,\n  \"hasNextPage\": false\n}"
-				}
-			]
-		}
-	],
-	"variable": [
+				"description": "Community Moderator searches campuses by city/name/code with active status."
+			}
+		},
 		{
-			"key": "baseUrl",
-			"value": "http://localhost:5155",
-			"type": "string"
+			"name": "03 - View Campuses List (400 Bad Request - Invalid Search / PageSize)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 400 Bad Request', function () {",
+							"    pm.response.to.have.status(400);",
+							"});",
+							"pm.test('Validation errors returned', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData).to.have.property('errors');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses?pageNumber=0&pageSize=200",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses"
+					],
+					"query": [
+						{
+							"key": "pageNumber",
+							"value": "0"
+						},
+						{
+							"key": "pageSize",
+							"value": "200"
+						}
+					]
+				},
+				"description": "Tests validation pipeline rejection for invalid pagination (pageNumber < 1, pageSize > 100)."
+			}
+		},
+		{
+			"name": "04 - View Campuses List (401 Unauthorized - Missing Token)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 401 Unauthorized', function () {",
+							"    pm.response.to.have.status(401);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses"
+					]
+				},
+				"description": "Verifies that viewing campus list requires authentication."
+			}
+		},
+		{
+			"name": "05 - View Campus Detail (Community Moderator - Success)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 200 OK', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test('Campus detail fields present', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData).to.have.property('campusId');",
+							"    pm.expect(jsonData).to.have.property('campusCode');",
+							"    pm.expect(jsonData).to.have.property('campusName');",
+							"    pm.expect(jsonData).to.have.property('city');",
+							"    pm.expect(jsonData).to.have.property('isActive');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"{{campusId}}"
+					]
+				},
+				"description": "Allows Community Moderator to fetch full detail of a specific campus by ID."
+			}
+		},
+		{
+			"name": "06 - View Campus Detail (404 Not Found)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 404 Not Found', function () {",
+							"    pm.response.to.have.status(404);",
+							"});",
+							"pm.test('Returns NotFound problem response', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.type).to.equal('NotFound');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/999999",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"999999"
+					]
+				},
+				"description": "Returns 404 when querying a non-existent campus ID."
+			}
+		},
+		{
+			"name": "07 - View Campus Detail (400 Bad Request - Invalid ID)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 400 Bad Request', function () {",
+							"    pm.response.to.have.status(400);",
+							"});",
+							"pm.test('Validation error for CampusId', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.errors).to.have.property('CampusId');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/0",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"0"
+					]
+				},
+				"description": "Fails validation pipeline because CampusId must be greater than 0."
+			}
+		},
+		{
+			"name": "08 - View Campus Detail (401 Unauthorized - Missing Token)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 401 Unauthorized', function () {",
+							"    pm.response.to.have.status(401);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"{{campusId}}"
+					]
+				},
+				"description": "Verifies that viewing campus detail requires authentication."
+			}
+		},
+		{
+			"name": "09 - Create Campus (Admin - Happy Path)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 201 Created', function () {",
+							"    pm.response.to.have.status(201);",
+							"});",
+							"pm.test('Created campus data matches request', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData).to.have.property('campusId');",
+							"    pm.expect(jsonData.campusCode).to.equal('TEST01');",
+							"    pm.collectionVariables.set('campusId', jsonData.campusId);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Authorization",
+						"value": "Bearer {{adminToken}}",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"campusCode\": \"test01\",\n  \"campusName\": \"Test Innovation Campus\",\n  \"address\": \"High Tech Zone\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Research and innovation campus\",\n  \"isActive\": true\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses"
+					]
+				},
+				"description": "Admin creates a new campus. CampusCode will be normalized to uppercase 'TEST01'."
+			}
+		},
+		{
+			"name": "10 - Create Campus (409 Conflict - Duplicate Code)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 409 Conflict', function () {",
+							"    pm.response.to.have.status(409);",
+							"});",
+							"pm.test('Conflict details in response', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.type).to.equal('Conflict');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Authorization",
+						"value": "Bearer {{adminToken}}",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"campusCode\": \"TEST01\",\n  \"campusName\": \"Duplicate Test Campus\",\n  \"city\": \"Ha Noi\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses"
+					]
+				},
+				"description": "Fails with 409 Conflict because campusCode 'TEST01' already exists."
+			}
+		},
+		{
+			"name": "11 - Create Campus (400 Bad Request - Forbidden Special Characters)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 400 Bad Request', function () {",
+							"    pm.response.to.have.status(400);",
+							"});",
+							"pm.test('Validation reports special character errors', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.errors).to.have.property('CampusName');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Authorization",
+						"value": "Bearer {{adminToken}}",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"campusCode\": \"INVALID@#$\",\n  \"campusName\": \"FPT Campus <script>\",\n  \"city\": \"Ha Noi!@#\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses"
+					]
+				},
+				"description": "Fails input validation for forbidden characters and code regex."
+			}
+		},
+		{
+			"name": "12 - Update Campus (Admin - Happy Path)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 200 OK', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test('Campus name updated', function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.campusName).to.equal('Updated Test Innovation Campus');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Authorization",
+						"value": "Bearer {{adminToken}}",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"campusId\": {{campusId}},\n  \"campusCode\": \"TEST01\",\n  \"campusName\": \"Updated Test Innovation Campus\",\n  \"address\": \"Updated High Tech Zone\",\n  \"city\": \"Ha Noi\",\n  \"description\": \"Updated description\",\n  \"isActive\": true\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"{{campusId}}"
+					]
+				},
+				"description": "Admin updates campus details."
+			}
+		},
+		{
+			"name": "13 - Delete Campus (Admin - Happy Path)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 204 NoContent', function () {",
+							"    pm.response.to.have.status(204);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{adminToken}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"{{campusId}}"
+					]
+				},
+				"description": "Admin deletes the campus."
+			}
+		},
+		{
+			"name": "14 - Verify Deleted Campus (404 Not Found)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test('Status code is 404 Not Found', function () {",
+							"    pm.response.to.have.status(404);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{moderatorToken}}",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/campuses/{{campusId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"campuses",
+						"{{campusId}}"
+					]
+				},
+				"description": "Confirms the deleted campus no longer exists."
+			}
 		}
 	]
 }
