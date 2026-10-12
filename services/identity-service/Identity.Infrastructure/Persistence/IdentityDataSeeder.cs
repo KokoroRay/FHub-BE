@@ -115,6 +115,19 @@ public sealed class IdentityDataSeeder
                 await _context.Users.AddAsync(user);
                 await _context.SaveChangesAsync();
             }
+            else
+            {
+                user.PasswordHash = _passwordHasher.HashPassword(item.Password);
+                user.AccountStatus = AccountStatusConstants.Active;
+                user.FailedLoginCount = 0;
+                user.LockedUntil = null;
+                user.EmailVerifiedAt ??= DateTime.UtcNow;
+                user.VerificationStatus = "VERIFIED";
+                user.TwoFactorEnabled = item.TwoFactorEnabled;
+                user.TwoFactorMethod = item.TwoFactorMethod;
+                user.TwoFactorSecretEncrypted = item.TwoFactorSecret;
+                await _context.SaveChangesAsync();
+            }
 
             var isStaffRole = item.RoleCode == RoleConstants.Admin ||
                               item.RoleCode == RoleConstants.CommunityModerator ||
@@ -126,8 +139,8 @@ public sealed class IdentityDataSeeder
                 var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == item.RoleCode);
                 if (role != null)
                 {
-                    var staffExists = await _context.Staff.AnyAsync(s => s.NormalizedEmail == normalized);
-                    if (!staffExists)
+                    var staff = await _context.Staff.FirstOrDefaultAsync(s => s.NormalizedEmail == normalized);
+                    if (staff == null)
                     {
                         await _context.Staff.AddAsync(new Staff
                         {
@@ -147,6 +160,19 @@ public sealed class IdentityDataSeeder
                             CreatedAt = DateTime.UtcNow,
                             UpdatedAt = DateTime.UtcNow
                         });
+                        await _context.SaveChangesAsync();
+                    }
+                    else
+                    {
+                        staff.RoleId = role.RoleId;
+                        staff.PasswordHash = user.PasswordHash;
+                        staff.AccountStatus = AccountStatusConstants.Active;
+                        staff.FailedLoginCount = 0;
+                        staff.LockedUntil = null;
+                        staff.DeletedAt = null;
+                        staff.TwoFactorEnabled = item.TwoFactorEnabled;
+                        staff.TwoFactorMethod = item.TwoFactorMethod;
+                        staff.TwoFactorSecretEncrypted = item.TwoFactorSecret;
                         await _context.SaveChangesAsync();
                     }
                 }
