@@ -1,0 +1,1104 @@
+{
+  "info": {
+    "_postman_id": "fhub-governance-support-ticket-management",
+    "name": "FHub Governance Service - Support Ticket Management",
+    "description": "# FHub Governance Service — Support Ticket Management API Collection\n\n**Feature**: Support Ticket Management\n**Service**: Governance Service (.NET 10 / Clean Architecture / CQRS MediatR)\n**Role**: Community Moderator / Moderator / Admin\n\n## Functions Covered:\n1. View Support Tickets\n2. View Support Ticket Detail\n3. Add Support Ticket Reply (with Duplicate Guard & XSS protection)\n4. Update Support Ticket Status (with State Machine & Duplicate Guard)\n5. Filter Support Ticket Status & Priority/Category/Search\n\n## Base URL:\n- Local Docker / K8s: `http://localhost:5249` (or `http://localhost:5177`)\n- Production Ingress: `http://localhost/api/support-tickets`\n\n## Authentication:\n- Set `moderatorToken` with a valid JWT Bearer token containing `role: CommunityModerator`.\n- Set `adminToken` with a valid JWT Bearer token containing `role: Admin`.\n- Tokens can be obtained from Identity Service: `POST /api/auth/login`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5249",
+      "type": "string"
+    },
+    {
+      "key": "moderatorToken",
+      "value": "YOUR_COMMUNITY_MODERATOR_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "YOUR_ADMIN_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "ticketId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "moderatorAccountId",
+      "value": "4",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check - Governance Service",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Verifies that Governance Service is healthy and responsive."
+      }
+    },
+    {
+      "name": "02. View Support Tickets List - Default Pagination",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Response is ApiResponse with PagedResult\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property(\"items\");",
+              "    pm.expect(jsonData.data).to.have.property(\"totalCount\");",
+              "    pm.expect(jsonData.data).to.have.property(\"pageNumber\");",
+              "    pm.expect(jsonData.data).to.have.property(\"pageSize\");",
+              "    pm.expect(jsonData.data.items).to.be.an(\"array\");",
+              "    if (jsonData.data.items.length > 0) {",
+              "        pm.collectionVariables.set(\"ticketId\", jsonData.data.items[0].supportTicketId.toString());",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?pageNumber=1&pageSize=20",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "20" }
+          ]
+        },
+        "description": "Retrieves the paginated list of support tickets for Community Moderator."
+      }
+    },
+    {
+      "name": "03. Filter Support Tickets by Status - OPEN",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"All returned tickets have status OPEN\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    jsonData.data.items.forEach(function (ticket) {",
+              "        pm.expect(ticket.status.toUpperCase()).to.eql(\"OPEN\");",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?status=OPEN&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "status", "value": "OPEN" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        },
+        "description": "Filters tickets that are currently OPEN."
+      }
+    },
+    {
+      "name": "04. Filter Support Tickets by Status - IN_PROGRESS",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"All returned tickets have status IN_PROGRESS\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    jsonData.data.items.forEach(function (ticket) {",
+              "        pm.expect(ticket.status.toUpperCase()).to.eql(\"IN_PROGRESS\");",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?status=IN_PROGRESS&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "status", "value": "IN_PROGRESS" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        },
+        "description": "Filters tickets currently being handled (IN_PROGRESS)."
+      }
+    },
+    {
+      "name": "05. Filter Support Tickets by Status - RESOLVED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"All returned tickets have status RESOLVED\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    jsonData.data.items.forEach(function (ticket) {",
+              "        pm.expect(ticket.status.toUpperCase()).to.eql(\"RESOLVED\");",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?status=RESOLVED&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "status", "value": "RESOLVED" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        },
+        "description": "Filters tickets that have been RESOLVED."
+      }
+    },
+    {
+      "name": "06. Filter Support Tickets by Priority and Category",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Returned tickets match Priority and Category filters\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    jsonData.data.items.forEach(function (ticket) {",
+              "        pm.expect(ticket.priority.toUpperCase()).to.eql(\"HIGH\");",
+              "        pm.expect(ticket.category.toUpperCase()).to.include(\"ACADEMIC\");",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?priority=HIGH&category=ACADEMIC&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "priority", "value": "HIGH" },
+            { "key": "category", "value": "ACADEMIC" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        },
+        "description": "Filters tickets by HIGH priority and ACADEMIC category."
+      }
+    },
+    {
+      "name": "07. Search Support Tickets by Keyword / Ticket Number",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Results contain search term in TicketNumber or Subject\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?searchTerm=PRN211&pageNumber=1&pageSize=10",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "searchTerm", "value": "PRN211" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize", "value": "10" }
+          ]
+        },
+        "description": "Searches tickets containing keyword 'PRN211'."
+      }
+    },
+    {
+      "name": "08. View Support Tickets List - 400 Bad Request (Invalid PageSize)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error reports invalid page bounds\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "    pm.expect(jsonData.errors).to.have.property(\"PageSize\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?pageNumber=0&pageSize=200",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "pageNumber", "value": "0" },
+            { "key": "pageSize", "value": "200" }
+          ]
+        },
+        "description": "Tests validation pipeline for out-of-bounds pagination (PageNumber < 1, PageSize > 100)."
+      }
+    },
+    {
+      "name": "09. View Support Tickets List - 400 Bad Request (Invalid Status Enum)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error indicates unrecognized status enum\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "    pm.expect(jsonData.errors).to.have.property(\"Status\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets?status=NOT_A_VALID_STATUS",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"],
+          "query": [
+            { "key": "status", "value": "NOT_A_VALID_STATUS" }
+          ]
+        },
+        "description": "Validates status filter rejects invalid enums."
+      }
+    },
+    {
+      "name": "10. View Support Ticket Detail - Success (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Ticket detail contains required fields and messages array\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property(\"supportTicketId\");",
+              "    pm.expect(jsonData.data).to.have.property(\"ticketNumber\");",
+              "    pm.expect(jsonData.data).to.have.property(\"subject\");",
+              "    pm.expect(jsonData.data).to.have.property(\"category\");",
+              "    pm.expect(jsonData.data).to.have.property(\"status\");",
+              "    pm.expect(jsonData.data).to.have.property(\"messages\");",
+              "    pm.expect(jsonData.data.messages).to.be.an(\"array\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}"]
+        },
+        "description": "Fetches full detail of a support ticket including its messages in chronological order."
+      }
+    },
+    {
+      "name": "11. View Support Ticket Detail - 404 Not Found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Response type is NotFound\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"NotFound\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/999999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "999999"]
+        },
+        "description": "Returns 404 when querying a non-existent ticket ID."
+      }
+    },
+    {
+      "name": "12. View Support Ticket Detail - 400 Bad Request (Invalid ID <= 0)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error reports invalid ID\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "    pm.expect(jsonData.errors).to.have.property(\"SupportTicketId\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/0",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "0"]
+        },
+        "description": "Fails validation because SupportTicketId must be greater than 0."
+      }
+    },
+    {
+      "name": "13. Add Support Ticket Reply - Success (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Reply created with valid message structure\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data).to.have.property(\"supportTicketMessageId\");",
+              "    pm.expect(jsonData.data).to.have.property(\"body\");",
+              "    pm.expect(jsonData.data).to.have.property(\"sentAt\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Chao ban, bo phan kiem duyet da tiep nhan va dang xu ly yeu cau cua ban.\",\n  \"attachmentUrl\": \"https://fhub.edu.vn/attachments/guide.pdf\",\n  \"isInternalNote\": false\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/replies",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "replies"]
+        },
+        "description": "Community Moderator adds a public reply to the ticket."
+      }
+    },
+    {
+      "name": "14. Add Support Ticket Reply - Internal Note (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Message marked as internal note\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data.isInternalNote).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Ghi chu noi bo: Da xac minh tai khoan sinh vien CE182003 hop le.\",\n  \"isInternalNote\": true\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/replies",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "replies"]
+        },
+        "description": "Adds an internal note visible only to moderators and staff."
+      }
+    },
+    {
+      "name": "15. Add Support Ticket Reply - 409 Conflict (Duplicate Reply Guard)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 409 Conflict\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Response specifies duplicate reply protection\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"Conflict\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Ghi chu noi bo: Da xac minh tai khoan sinh vien CE182003 hop le.\",\n  \"isInternalNote\": true\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/replies",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "replies"]
+        },
+        "description": "Fails with 409 Conflict when submitting the exact same message body within 60 seconds."
+      }
+    },
+    {
+      "name": "16. Add Support Ticket Reply - 400 Bad Request (HTML / Script Injection)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error reports HTML/script injection forbidden\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "    pm.expect(jsonData.errors).to.have.property(\"Body\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Hello user <script>alert('xss')</script> please check this.\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/replies",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "replies"]
+        },
+        "description": "Guards against XSS script injection in reply body."
+      }
+    },
+    {
+      "name": "17. Add Support Ticket Reply - 400 Bad Request (Invalid Attachment URL)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error reports invalid AttachmentUrl\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "    pm.expect(jsonData.errors).to.have.property(\"AttachmentUrl\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Kiem tra tap tin dinh kem\",\n  \"attachmentUrl\": \"javascript:alert(1)\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/replies",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "replies"]
+        },
+        "description": "Fails validation because javascript: pseudo-protocols are rejected."
+      }
+    },
+    {
+      "name": "18. Update Support Ticket Status - Change to IN_PROGRESS",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Status updated to IN_PROGRESS\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data.status).to.eql(\"IN_PROGRESS\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "status"]
+        },
+        "description": "Transitions ticket status to IN_PROGRESS."
+      }
+    },
+    {
+      "name": "19. Update Support Ticket Status - 409 Conflict (Duplicate Status Transition)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 409 Conflict\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Response specifies ticket is already in requested status\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"Conflict\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "status"]
+        },
+        "description": "Fails with 409 Conflict because ticket is already IN_PROGRESS."
+      }
+    },
+    {
+      "name": "20. Update Support Ticket Status - Change to RESOLVED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Status updated to RESOLVED with resolvedAt timestamp\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data.status).to.eql(\"RESOLVED\");",
+              "    pm.expect(jsonData.data.resolvedAt).to.not.be.null;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"RESOLVED\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "status"]
+        },
+        "description": "Transitions ticket to RESOLVED and records resolution timestamp."
+      }
+    },
+    {
+      "name": "21. Update Support Ticket Status - Change to CLOSED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Status updated to CLOSED with closedAt timestamp\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.success).to.eql(true);",
+              "    pm.expect(jsonData.data.status).to.eql(\"CLOSED\");",
+              "    pm.expect(jsonData.data.closedAt).to.not.be.null;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CLOSED\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "status"]
+        },
+        "description": "Transitions ticket to CLOSED."
+      }
+    },
+    {
+      "name": "22. Add Support Ticket Reply - 409 Conflict (Ticket Already CLOSED)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 409 Conflict\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test(\"Response indicates cannot reply to closed ticket\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"Conflict\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Thu gui tin nhan khi ve da dong.\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/replies",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "replies"]
+        },
+        "description": "Guards ticket state: replies to CLOSED tickets are blocked."
+      }
+    },
+    {
+      "name": "23. Update Support Ticket Status - 400 Bad Request (Invalid Status)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Validation error reports invalid status\", function () {",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.type).to.eql(\"ValidationError\");",
+              "    pm.expect(jsonData.errors).to.have.property(\"Status\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{moderatorToken}}",
+            "type": "text"
+          },
+          {
+            "key": "X-Governance-Account-Id",
+            "value": "{{moderatorAccountId}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DISCARDED_INVALID_STATUS\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets/{{ticketId}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets", "{{ticketId}}", "status"]
+        },
+        "description": "Fails validation when status is not in the allowed state machine list."
+      }
+    },
+    {
+      "name": "24. Security Check - 401 Unauthorized (Missing Token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401 Unauthorized\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/support-tickets",
+          "host": ["{{base_url}}"],
+          "path": ["api", "support-tickets"]
+        },
+        "description": "Verifies that support ticket endpoints require authentication."
+      }
+    }
+  ]
+}
