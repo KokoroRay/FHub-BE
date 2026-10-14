@@ -116,3 +116,4 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
 
     private static ApiResponse<T> OkData<T>(T data) => new(true, "Request completed successfully.", data);
 }
+

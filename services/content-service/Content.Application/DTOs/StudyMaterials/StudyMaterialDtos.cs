@@ -65,3 +65,4 @@ public sealed record StudyMaterialDownloadResult(
     Stream FileStream,
     string ContentType,
     string FileName);
+

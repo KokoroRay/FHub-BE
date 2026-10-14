@@ -7,3 +7,4 @@ public interface IFileStorageService
     Task<bool> ExistsAsync(string storageKey, CancellationToken ct);
     Task DeleteFileAsync(string storageKey, CancellationToken ct);
 }
+

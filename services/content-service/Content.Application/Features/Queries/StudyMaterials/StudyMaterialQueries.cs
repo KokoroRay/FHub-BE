@@ -21,3 +21,4 @@ public sealed record GetStudyMaterialDetailQuery(
 public sealed record DownloadStudyMaterialQuery(
     long UserId,
     long StudyMaterialId) : IRequest<StudyMaterialDownloadResult>;
+

@@ -23,3 +23,4 @@ public sealed record UpdateStudyMaterialMetadataCommand(
 public sealed record DeleteStudyMaterialCommand(
     long UserId,
     long StudyMaterialId) : IRequest;
+

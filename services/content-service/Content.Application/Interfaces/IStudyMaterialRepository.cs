@@ -12,3 +12,4 @@ public interface IStudyMaterialRepository
     Task SaveAsync(StudyMaterial material, CancellationToken ct);
     Task IncrementDownloadCountAsync(long id, CancellationToken ct);
 }
+

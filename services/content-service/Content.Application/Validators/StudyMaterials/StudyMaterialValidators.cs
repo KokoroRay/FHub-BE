@@ -326,3 +326,4 @@ public sealed class DownloadStudyMaterialQueryValidator : AbstractValidator<Down
             .GreaterThan(0).WithMessage("StudyMaterialId must be a positive integer.");
     }
 }
+

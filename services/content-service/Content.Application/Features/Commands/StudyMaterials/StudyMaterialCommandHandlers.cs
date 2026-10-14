@@ -168,3 +168,4 @@ public sealed class StudyMaterialCommandHandlers(
         m.UpdatedAt,
         m.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
 }
+

@@ -121,3 +121,4 @@ public sealed class StudyMaterialRepository(ContentDbContext db) : IStudyMateria
         return new StudyMaterialPage(items, total, request.PageNumber, request.PageSize);
     }
 }
+

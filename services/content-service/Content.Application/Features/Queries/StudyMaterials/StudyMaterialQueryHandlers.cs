@@ -73,3 +73,4 @@ public sealed class StudyMaterialQueryHandlers(
         m.UpdatedAt,
         m.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
 }
+

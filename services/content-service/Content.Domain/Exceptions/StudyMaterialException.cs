@@ -4,3 +4,4 @@ public sealed class StudyMaterialException(string code, string message) : Except
 {
     public string Code { get; } = code;
 }
+
