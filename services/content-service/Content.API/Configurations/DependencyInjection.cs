@@ -36,6 +36,8 @@ public static class DependencyInjection
                 npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Content")));
 
         services.AddScoped<IArticleRepository, ArticleRepository>();
+        services.AddScoped<IStudyMaterialRepository, StudyMaterialRepository>();
+        services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.LocalFileStorageService>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 

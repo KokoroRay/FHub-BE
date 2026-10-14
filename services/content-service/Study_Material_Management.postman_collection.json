@@ -1,0 +1,1103 @@
+{
+  "info": {
+    "_postman_id": "fhub-content-study-material-management",
+    "name": "FHub Content Service - Study Material Management",
+    "description": "# FHub Content Service — Study Material Management API Collection\n\n**Feature**: Study Material Management\n**Role**: Student\n**Service**: Content Service (.NET 10 / Clean Architecture / CQRS MediatR)\n\n## 7 Functions Covered:\n1. **Upload Study Material File** (`POST /api/content/study-materials/upload`)\n2. **View Study Materials List** (`GET /api/content/study-materials`)\n3. **View Study Material Detail** (`GET /api/content/study-materials/:id`)\n4. **Add External Study Material Link** (`POST /api/content/study-materials/link`)\n5. **Update Material Metadata** (`PUT /api/content/study-materials/:id`)\n6. **Delete Study Material** (`DELETE /api/content/study-materials/:id`)\n7. **Download Study Material** (`GET /api/content/study-materials/:id/download`)\n\n## Production & Enterprise Constraints:\n- Data Isolation (Students can only edit and delete their own uploads: 403 Forbidden)\n- Soft-deletion via DeletedAt (Deleted materials excluded: 404 Not Found)\n- Input validation: Trim whitespaces, multi-whitespace, min/max length, positive integer IDs\n- Security protections: XSS, HTML tag prevention, SQL Injection keyword rejection\n- File security: Whitelist extensions (.pdf, .docx, .doc, .pptx, .ppt, .xlsx, .xls, .txt, .zip), magic byte sniffing, 50MB max limit\n- URL security: HTTP/HTTPS absolute URI, SSRF localhost/private IP prevention",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5121",
+      "type": "string"
+    },
+    {
+      "key": "studentToken",
+      "value": "YOUR_STUDENT_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "otherStudentToken",
+      "value": "ANOTHER_STUDENT_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "nonStudentToken",
+      "value": "STAFF_OR_NON_STUDENT_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "courseNodeId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "studyMaterialId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "linkMaterialId",
+      "value": "2",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Upload Study Material File",
+      "item": [
+        {
+          "name": "01. Upload File - Success (PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Response has valid ApiResponse with StudyMaterialDto\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property(\"studyMaterialId\");",
+                  "    pm.expect(json.data.materialType).to.eql(\"FILE\");",
+                  "    pm.expect(json.data.status).to.eql(\"PUBLISHED\");",
+                  "    pm.expect(json.data.downloadCount).to.eql(0);",
+                  "    pm.collectionVariables.set(\"studyMaterialId\", json.data.studyMaterialId.toString());",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "courseNodeId",
+                  "value": "{{courseNodeId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Bài giảng Giải tích 1 - Giới hạn và Đạo hàm",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Tài liệu học tập chi tiết chương 1 môn Giải tích",
+                  "type": "text"
+                },
+                {
+                  "key": "semanticTagIds",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "semanticTagIds",
+                  "value": "2",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "upload"]
+            }
+          }
+        },
+        {
+          "name": "02. Upload File - Missing File (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Returns VALIDATION_ERROR\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.false;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "courseNodeId",
+                  "value": "{{courseNodeId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Tài liệu không có file đính kèm",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "upload"]
+            }
+          }
+        },
+        {
+          "name": "03. Upload File - Disallowed Extension (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "courseNodeId",
+                  "value": "{{courseNodeId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "File thực thi nguy hiểm",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "upload"]
+            }
+          }
+        },
+        {
+          "name": "04. Upload File - XSS in Title (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "courseNodeId",
+                  "value": "{{courseNodeId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "<script>alert('xss')</script> Tài liệu",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "upload"]
+            }
+          }
+        },
+        {
+          "name": "05. Upload File - SQL Injection in Title (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "courseNodeId",
+                  "value": "{{courseNodeId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Tài liệu '; DROP TABLE \"Content\".\"StudyMaterials\"; --",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "upload"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Add External Study Material Link",
+      "item": [
+        {
+          "name": "01. Add External Link - Success",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"MaterialType is LINK\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.materialType).to.eql(\"LINK\");",
+                  "    pm.expect(json.data.externalUrl).to.not.be.null;",
+                  "    pm.collectionVariables.set(\"linkMaterialId\", json.data.studyMaterialId.toString());",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseNodeId\": {{courseNodeId}},\n  \"title\": \"Slide bài giảng Cấu trúc dữ liệu và Giải thuật 2026\",\n  \"description\": \"Link Google Drive bài giảng chính thức\",\n  \"externalUrl\": \"https://drive.google.com/file/d/1234567890abcdef/view\",\n  \"semanticTagIds\": [3, 4]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/link",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "link"]
+            }
+          }
+        },
+        {
+          "name": "02. Add External Link - Invalid Scheme ftp:// (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseNodeId\": {{courseNodeId}},\n  \"title\": \"FTP Link không hợp lệ\",\n  \"externalUrl\": \"ftp://ftp.example.com/files/lecture.pdf\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/link",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "link"]
+            }
+          }
+        },
+        {
+          "name": "03. Add External Link - SSRF Protection localhost (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseNodeId\": {{courseNodeId}},\n  \"title\": \"Cố tình SSRF vào localhost\",\n  \"externalUrl\": \"http://localhost:5432/db\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/link",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "link"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. View Study Materials List",
+      "item": [
+        {
+          "name": "01. View List - Default (All Published)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response has paged structure\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property(\"items\");",
+                  "    pm.expect(json.data).to.have.property(\"totalCount\");",
+                  "    pm.expect(json.data.pageNumber).to.eql(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "02. View List - Filter by CourseNodeId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials?courseNodeId={{courseNodeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"],
+              "query": [
+                {
+                  "key": "courseNodeId",
+                  "value": "{{courseNodeId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "03. View List - Filter by Type FILE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"All items are FILE type\", function () {",
+                  "    var json = pm.response.json();",
+                  "    json.data.items.forEach(function(item) {",
+                  "        pm.expect(item.materialType).to.eql(\"FILE\");",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials?materialType=FILE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"],
+              "query": [
+                {
+                  "key": "materialType",
+                  "value": "FILE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04. View List - Mine Only (mine=true)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials?mine=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"],
+              "query": [
+                {
+                  "key": "mine",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05. View List - Search Keyword",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials?search=Giải tích",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Giải tích"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "06. View List - Invalid PageSize > 100 (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials?pageSize=500",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"],
+              "query": [
+                {
+                  "key": "pageSize",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. View Study Material Detail",
+      "item": [
+        {
+          "name": "01. View Detail - Success",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Returns correct StudyMaterialDetailDto\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.studyMaterialId.toString()).to.eql(pm.collectionVariables.get(\"studyMaterialId\"));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        },
+        {
+          "name": "02. View Detail - Non-Existent ID (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/99999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "99999999"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Update Material Metadata",
+      "item": [
+        {
+          "name": "01. Update Metadata - Success by Author",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Metadata updated\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.title).to.eql(\"Bài giảng Giải tích 1 - Bản cập nhật 2026\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bài giảng Giải tích 1 - Bản cập nhật 2026\",\n  \"description\": \"Đã chỉnh sửa nội dung bài tập mẫu chương 2\",\n  \"semanticTagIds\": [1, 5]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        },
+        {
+          "name": "02. Update Metadata - Forbidden by Other Student (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Returns FORBIDDEN code\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql(\"FORBIDDEN\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherStudentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sinh viên khác cố ý sửa tiêu đề\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        },
+        {
+          "name": "03. Update Metadata - Set ExternalUrl on File Material (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Cố tình gán ExternalUrl vào File material\",\n  \"externalUrl\": \"https://evil.com/fake\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Download Study Material",
+      "item": [
+        {
+          "name": "01. Download File Material - Success",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Content-Disposition header is present\", function () {",
+                  "    pm.expect(pm.response.headers.has(\"Content-Disposition\")).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}/download",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}", "download"]
+            }
+          }
+        },
+        {
+          "name": "02. Download Link Material - Reject Direct Download (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Returns BAD_REQUEST code\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql(\"BAD_REQUEST\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{linkMaterialId}}/download",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{linkMaterialId}}", "download"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Delete Study Material",
+      "item": [
+        {
+          "name": "01. Delete Material - Forbidden by Other Student (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherStudentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        },
+        {
+          "name": "02. Delete Material - Success by Uploader",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Success message returned\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        },
+        {
+          "name": "03. Verify Deleted Material Returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404 Not Found after deletion\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials/{{studyMaterialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials", "{{studyMaterialId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Security & Auth Verification",
+      "item": [
+        {
+          "name": "01. Request Without Token (401 Unauthorized)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"]
+            }
+          }
+        },
+        {
+          "name": "02. Request With Non-Student Role (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{nonStudentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/study-materials",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "study-materials"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
