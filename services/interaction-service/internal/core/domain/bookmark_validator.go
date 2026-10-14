@@ -148,3 +148,4 @@ func ValidateAddBookmarkRequest(req *AddBookmarkRequest) (*string, error) {
 
 	return sanitizedNote, nil
 }
+

@@ -353,3 +353,4 @@ func TestBookmarkHandler_FilterBookmarks(t *testing.T) {
 		}
 	})
 }
+
