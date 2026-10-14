@@ -203,12 +203,179 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "Phase 2: Update & Delete (WBS 18.3 & 18.5)",
+			"item": [
+				{
+					"name": "8. Update Semantic Tag (Success 200)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"tagName\": \"Microservices Architecture Patterns\",\n  \"description\": \"Updated description: advanced enterprise patterns.\",\n  \"status\": \"ACTIVE\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"1"
+							]
+						},
+						"description": "Updates tag name, normalized slug and description."
+					},
+					"response": []
+				},
+				{
+					"name": "9. Update Semantic Tag - Duplicate NormalizedName (409 Conflict)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"tagName\": \"data-structures\",\n  \"description\": \"Conflict test\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"1"
+							]
+						},
+						"description": "Returns 409 Conflict if new TagName normalizes to another existing tag's NormalizedName."
+					},
+					"response": []
+				},
+				{
+					"name": "10. Update Semantic Tag - Not Found (404)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"tagName\": \"Nonexistent Tag\",\n  \"description\": \"Test 404\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/99999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"99999"
+							]
+						},
+						"description": "Returns 404 NotFound when tag ID does not exist."
+					},
+					"response": []
+				},
+				{
+					"name": "11. Delete / Deactivate Semantic Tag (Success 200)",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"1"
+							]
+						},
+						"description": "Soft-deletes / deactivates semantic tag (Status = INACTIVE)."
+					},
+					"response": []
+				},
+				{
+					"name": "12. Delete Semantic Tag - Not Found (404)",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/99999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"99999"
+							]
+						},
+						"description": "Returns 404 NotFound when tag ID does not exist."
+					},
+					"response": []
+				}
+			]
 		}
 	],
 	"variable": [
 		{
 			"key": "baseUrl",
 			"value": "http://localhost:5255",
+			"type": "string"
+		},
+		{
+			"key": "token",
+			"value": "",
 			"type": "string"
 		}
 	]

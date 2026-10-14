@@ -207,4 +207,188 @@ public class SemanticTagHandlersTests
         // Assert
         await act.Should().ThrowAsync<NotFoundException>();
     }
+
+    [Fact]
+    public async Task UpdateSemanticTag_ValidCommand_ShouldUpdateAndReturnDto()
+    {
+        // Arrange
+        var existingTag = new SemanticTag
+        {
+            SemanticTagId = 1,
+            TagName = "Old Name",
+            NormalizedName = "old-name",
+            Description = "Old Description",
+            Status = "ACTIVE",
+            CreatedAt = DateTime.UtcNow.AddDays(-1),
+            UpdatedAt = DateTime.UtcNow.AddDays(-1)
+        };
+
+        var command = new Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag.UpdateSemanticTagCommand(
+            SemanticTagId: 1,
+            TagName: "New Tag Name",
+            Description: "Updated Description",
+            Status: "ACTIVE",
+            UpdatedByUserId: 100
+        );
+
+        _repoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existingTag);
+
+        _repoMock.Setup(r => r.ExistsNormalizedNameAsync("new-tag-name", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        _repoMock.Setup(r => r.GetUsageCountsAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TotalUsage: 5, CourseNodeUsage: 2, ContentUsage: 3));
+
+        var handler = new Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag.UpdateSemanticTagCommandHandler(_repoMock.Object);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.SemanticTagId.Should().Be(1);
+        result.TagName.Should().Be("New Tag Name");
+        result.NormalizedName.Should().Be("new-tag-name");
+        result.Description.Should().Be("Updated Description");
+        result.UsageCount.Should().Be(5);
+
+        _repoMock.Verify(r => r.UpdateAsync(existingTag, It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateSemanticTag_NotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        var command = new Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag.UpdateSemanticTagCommand(
+            SemanticTagId: 999,
+            TagName: "Some Tag",
+            Description: null,
+            Status: "ACTIVE",
+            UpdatedByUserId: null
+        );
+
+        _repoMock.Setup(r => r.GetByIdAsync(999, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SemanticTag?)null);
+
+        var handler = new Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag.UpdateSemanticTagCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task UpdateSemanticTag_DuplicateNormalizedName_ShouldThrowConflictException()
+    {
+        // Arrange
+        var existingTag = new SemanticTag
+        {
+            SemanticTagId = 1,
+            TagName = "Original",
+            NormalizedName = "original"
+        };
+
+        var command = new Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag.UpdateSemanticTagCommand(
+            SemanticTagId: 1,
+            TagName: "Already Taken",
+            Description: null,
+            Status: "ACTIVE",
+            UpdatedByUserId: null
+        );
+
+        _repoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existingTag);
+
+        _repoMock.Setup(r => r.ExistsNormalizedNameAsync("already-taken", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var handler = new Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag.UpdateSemanticTagCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<ConflictException>()
+            .WithMessage("*already-taken*");
+    }
+
+    [Fact]
+    public async Task DeleteSemanticTag_ValidId_ShouldDeactivateTag()
+    {
+        // Arrange
+        var tag = new SemanticTag
+        {
+            SemanticTagId = 3,
+            TagName = "Unused Tag",
+            Status = "ACTIVE"
+        };
+
+        _repoMock.Setup(r => r.GetByIdAsync(3, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tag);
+
+        var handler = new Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag.DeleteSemanticTagCommandHandler(_repoMock.Object);
+
+        // Act
+        var result = await handler.Handle(
+            new Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag.DeleteSemanticTagCommand(3, 1),
+            CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Success.Should().BeTrue();
+        tag.Status.Should().Be("INACTIVE");
+
+        _repoMock.Verify(r => r.UpdateAsync(tag, It.IsAny<CancellationToken>()), Times.Once);
+        _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeleteSemanticTag_AlreadyInactive_ShouldReturnIdempotentMessage()
+    {
+        // Arrange
+        var tag = new SemanticTag
+        {
+            SemanticTagId = 3,
+            TagName = "Already Inactive Tag",
+            Status = "INACTIVE"
+        };
+
+        _repoMock.Setup(r => r.GetByIdAsync(3, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tag);
+
+        var handler = new Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag.DeleteSemanticTagCommandHandler(_repoMock.Object);
+
+        // Act
+        var result = await handler.Handle(
+            new Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag.DeleteSemanticTagCommand(3, 1),
+            CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Success.Should().BeTrue();
+        result.Message.Should().Contain("trước đó");
+        _repoMock.Verify(r => r.UpdateAsync(It.IsAny<SemanticTag>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteSemanticTag_NotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        _repoMock.Setup(r => r.GetByIdAsync(999, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SemanticTag?)null);
+
+        var handler = new Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag.DeleteSemanticTagCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(
+            new Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag.DeleteSemanticTagCommand(999, 1),
+            CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
 }

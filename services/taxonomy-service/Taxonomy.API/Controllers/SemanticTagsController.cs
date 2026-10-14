@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.SemanticTags;
 using Taxonomy.Application.Features.SemanticTags.Commands.CreateSemanticTag;
+using Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag;
+using Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag;
 using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTagById;
 using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTags;
 
@@ -88,6 +90,49 @@ public class SemanticTagsController : ControllerBase
             nameof(GetTagById),
             new { id = result.SemanticTagId },
             ApiResponse<SemanticTagDto>.Created(result, "Tạo thẻ ngữ nghĩa mới thành công."));
+    }
+
+    /// <summary>
+    /// WBS 18.3 / UC31.3: Chỉnh sửa thông tin thẻ ngữ nghĩa (Admin, Community Moderator).
+    /// </summary>
+    [HttpPut("{id:long}")]
+    [ProducesResponseType(typeof(ApiResponse<SemanticTagDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<SemanticTagDto>>> UpdateTag(
+        long id,
+        [FromBody] UpdateSemanticTagRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var command = new UpdateSemanticTagCommand(
+            SemanticTagId: id,
+            TagName: request.TagName,
+            Description: request.Description,
+            Status: request.Status,
+            UpdatedByUserId: userId
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<SemanticTagDto>.Ok(result, "Cập nhật thẻ ngữ nghĩa thành công."));
+    }
+
+    /// <summary>
+    /// WBS 18.5 / UC31.5: Vô hiệu hóa / Xóa mềm thẻ ngữ nghĩa (Admin, Community Moderator).
+    /// </summary>
+    [HttpDelete("{id:long}")]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse>> DeleteTag(
+        long id,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var command = new DeleteSemanticTagCommand(id, userId);
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(result);
     }
 
     private long? GetCurrentUserId()

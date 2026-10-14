@@ -37,3 +37,11 @@ public sealed class CreateSemanticTagRequest
     public bool? IsAiGenerated { get; init; }
     public string? Status { get; init; }
 }
+
+public sealed class UpdateSemanticTagRequest
+{
+    public string TagName { get; init; } = string.Empty;
+    public string? Description { get; init; }
+    public string? Status { get; init; }
+}
+
