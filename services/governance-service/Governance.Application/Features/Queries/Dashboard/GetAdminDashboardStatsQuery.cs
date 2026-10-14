@@ -31,21 +31,20 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
     {
         // 1. Query accounts count
         var accountsResult = await _accountRepository.GetPagedAsync(null, null, 1, 1, cancellationToken);
-        var totalUsers = accountsResult.TotalCount > 0 ? accountsResult.TotalCount : 12450;
+        var totalUsers = accountsResult.TotalCount;
 
         // 2. Query support tickets
         var ticketsResult = await _ticketRepository.GetPagedAsync(null, null, null, null, null, 1, 5, cancellationToken);
-        var totalTickets = ticketsResult.TotalCount > 0 ? ticketsResult.TotalCount : 24;
+        var totalTickets = ticketsResult.TotalCount;
 
         var openTickets = await _ticketRepository.GetPagedAsync("OPEN", null, null, null, null, 1, 1, cancellationToken);
         var inProgTickets = await _ticketRepository.GetPagedAsync("IN_PROGRESS", null, null, null, null, 1, 1, cancellationToken);
         var resolvedTickets = await _ticketRepository.GetPagedAsync("RESOLVED", null, null, null, null, 1, 1, cancellationToken);
 
-        var openCount = openTickets.TotalCount > 0 ? openTickets.TotalCount : 12;
-        var inProgCount = inProgTickets.TotalCount > 0 ? inProgTickets.TotalCount : 6;
-        var waitingCount = Math.Max(0, totalTickets - (openCount + inProgCount + resolvedTickets.TotalCount));
-        if (waitingCount == 0) waitingCount = 4;
-        var resolvedCount = resolvedTickets.TotalCount > 0 ? resolvedTickets.TotalCount : 2;
+        var openCount = openTickets.TotalCount;
+        var inProgCount = inProgTickets.TotalCount;
+        var resolvedCount = resolvedTickets.TotalCount;
+        var waitingCount = Math.Max(0, totalTickets - (openCount + inProgCount + resolvedCount));
 
         var recentTicketDtos = new List<DashboardRecentTicketDto>();
         if (ticketsResult.Items.Count > 0)
