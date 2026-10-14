@@ -69,7 +69,7 @@ public sealed class ManualVerificationsController : ControllerBase
 
     /// <summary>Admin duyệt hoặc từ chối yêu cầu. Chỉ xử lý yêu cầu PENDING.</summary>
     [HttpPut("{id:long}/process")]
-    [Authorize(Roles = "Admin,CommunityModerator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
@@ -81,10 +81,15 @@ public sealed class ManualVerificationsController : ControllerBase
         [FromBody] ProcessVerificationRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
-            || !long.TryParse(adminIdHeader, out var reviewerAccountId))
+        var subClaim = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        long reviewerAccountId;
+        if (!long.TryParse(subClaim, out reviewerAccountId) || reviewerAccountId <= 0)
         {
-            return BadRequest(new { type = "BadRequest", title = "Missing X-Governance-Account-Id header.", status = 400 });
+            if (!HttpContext.Request.Headers.TryGetValue("X-Governance-Account-Id", out var adminIdHeader)
+                || !long.TryParse(adminIdHeader, out reviewerAccountId) || reviewerAccountId <= 0)
+            {
+                return BadRequest(new { type = "BadRequest", title = "Unable to determine reviewer account identity.", status = 400 });
+            }
         }
 
         var command = new ProcessVerificationRequestCommand(

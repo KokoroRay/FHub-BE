@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Taxonomy.Application.DTOs;
 using Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
@@ -24,6 +25,7 @@ public class CampusesController : ControllerBase
     /// Create a new Campus (Admin only)
     /// </summary>
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -37,6 +39,7 @@ public class CampusesController : ControllerBase
     /// Update an existing Campus (Admin only)
     /// </summary>
     [HttpPut("{id:long}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -56,6 +59,7 @@ public class CampusesController : ControllerBase
     /// Delete a Campus by Id (Admin only)
     /// </summary>
     [HttpDelete("{id:long}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
@@ -65,10 +69,14 @@ public class CampusesController : ControllerBase
     }
 
     /// <summary>
-    /// View Campus detail by Id
+    /// View Campus detail by Id (Accessible by Community Moderator and Admin)
     /// </summary>
     [HttpGet("{id:long}")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CampusDto>> GetById(long id, CancellationToken cancellationToken)
     {
@@ -77,11 +85,14 @@ public class CampusesController : ControllerBase
     }
 
     /// <summary>
-    /// View Campus list with pagination and optional search filter
+    /// View Campus list with pagination and optional search filter (Accessible by Community Moderator and Admin)
     /// </summary>
     [HttpGet]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(PagedResult<CampusDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<CampusDto>>> GetList([FromQuery] GetCampusListQuery query, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(query, cancellationToken);

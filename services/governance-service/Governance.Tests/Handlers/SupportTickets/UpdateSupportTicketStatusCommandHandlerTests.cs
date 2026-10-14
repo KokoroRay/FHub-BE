@@ -32,6 +32,24 @@ public class UpdateSupportTicketStatusCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ThrowsConflictException_WhenStatusIsSameAsCurrent()
+    {
+        var ticket = new SupportTicket { SupportTicketId = 1, Status = "OPEN" };
+        _repoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ticket);
+
+        var command = new UpdateSupportTicketStatusCommand
+        {
+            SupportTicketId = 1,
+            Status = "OPEN",
+            HandlerAccountId = 2
+        };
+
+        await Assert.ThrowsAsync<Governance.Domain.Exceptions.ConflictException>(
+            () => CreateHandler().Handle(command, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Handle_UpdatesStatusAndSetsResolvedAt_WhenResolved()
     {
         var ticket = new SupportTicket { SupportTicketId = 1, Status = "OPEN", ResolvedAt = null };
@@ -53,5 +71,56 @@ public class UpdateSupportTicketStatusCommandHandlerTests
         Assert.NotNull(ticket.ResolvedAt);
         Assert.Equal(2, ticket.HandlerAccountId);
         Assert.Equal("RESOLVED", result.Status);
+    }
+
+    [Fact]
+    public async Task Handle_UpdatesStatusAndSetsClosedAt_WhenClosed()
+    {
+        var ticket = new SupportTicket { SupportTicketId = 1, Status = "IN_PROGRESS", ClosedAt = null };
+        _repoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ticket);
+
+        var command = new UpdateSupportTicketStatusCommand
+        {
+            SupportTicketId = 1,
+            Status = "CLOSED",
+            HandlerAccountId = 2
+        };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("CLOSED", ticket.Status);
+        Assert.NotNull(ticket.ClosedAt);
+        Assert.NotNull(ticket.ResolvedAt);
+        Assert.Equal("CLOSED", result.Status);
+    }
+
+    [Fact]
+    public async Task Handle_ResetsTimestamps_WhenReopenedFromResolved()
+    {
+        var ticket = new SupportTicket
+        {
+            SupportTicketId = 1,
+            Status = "RESOLVED",
+            ResolvedAt = DateTime.UtcNow,
+            ClosedAt = DateTime.UtcNow
+        };
+        _repoMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ticket);
+
+        var command = new UpdateSupportTicketStatusCommand
+        {
+            SupportTicketId = 1,
+            Status = "IN_PROGRESS",
+            HandlerAccountId = 2
+        };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("IN_PROGRESS", ticket.Status);
+        Assert.Null(ticket.ResolvedAt);
+        Assert.Null(ticket.ClosedAt);
     }
 }
