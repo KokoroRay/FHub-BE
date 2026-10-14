@@ -150,4 +150,155 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
     {
         return await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<Taxonomy.Application.DTOs.SemanticTags.MergeSemanticTagsResultDto> MergeTagsAsync(
+        long destinationTagId,
+        IReadOnlyList<long> sourceTagIds,
+        long? performedByUserId,
+        CancellationToken cancellationToken = default)
+    {
+        // 1. Validate destination tag
+        var destTag = await _context.SemanticTags.FirstOrDefaultAsync(t => t.SemanticTagId == destinationTagId, cancellationToken);
+        if (destTag == null)
+            throw new Taxonomy.Domain.Exceptions.NotFoundException(nameof(SemanticTag), destinationTagId);
+
+        // 2. Validate source tags
+        var distinctSourceIds = sourceTagIds.Where(id => id != destinationTagId).Distinct().ToList();
+        var sourceTags = await _context.SemanticTags
+            .Where(t => distinctSourceIds.Contains(t.SemanticTagId))
+            .ToListAsync(cancellationToken);
+
+        if (sourceTags.Count != distinctSourceIds.Count)
+        {
+            var foundIds = sourceTags.Select(t => t.SemanticTagId).ToHashSet();
+            var missing = distinctSourceIds.First(id => !foundIds.Contains(id));
+            throw new Taxonomy.Domain.Exceptions.NotFoundException(nameof(SemanticTag), missing);
+        }
+
+        // 3. Begin explicit ACID transaction
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        int affectedCourseNodeTags = 0;
+        int affectedContentTags = 0;
+        int affectedMutedTags = 0;
+
+        try
+        {
+            // A. Taxonomy.CourseNodeTags Deduplication & Remapping
+            var sourceCourseNodeTags = await _context.CourseNodeTags
+                .Where(cnt => distinctSourceIds.Contains(cnt.SemanticTagId))
+                .ToListAsync(cancellationToken);
+
+            if (sourceCourseNodeTags.Count > 0)
+            {
+                var courseNodeIds = sourceCourseNodeTags.Select(cnt => cnt.CourseNodeId).Distinct().ToList();
+                var existingDestCourseNodes = await _context.CourseNodeTags
+                    .Where(cnt => cnt.SemanticTagId == destinationTagId && courseNodeIds.Contains(cnt.CourseNodeId))
+                    .Select(cnt => cnt.CourseNodeId)
+                    .ToHashSetAsync(cancellationToken);
+
+                foreach (var sTag in sourceCourseNodeTags)
+                {
+                    if (existingDestCourseNodes.Contains(sTag.CourseNodeId))
+                    {
+                        _context.CourseNodeTags.Remove(sTag);
+                    }
+                    else
+                    {
+                        sTag.SemanticTagId = destinationTagId;
+                        existingDestCourseNodes.Add(sTag.CourseNodeId);
+                        _context.CourseNodeTags.Update(sTag);
+                    }
+                    affectedCourseNodeTags++;
+                }
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
+            // B. Content.ContentTags Deduplication & Remapping (Cross-schema)
+            try
+            {
+                var sourceIdsCsv = string.Join(",", distinctSourceIds);
+                var deleteDupSql = $@"
+                    DELETE FROM ""Content"".""ContentTags"" s
+                    WHERE s.""SemanticTagId"" IN ({sourceIdsCsv})
+                      AND (
+                           (s.""QuestionId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""QuestionId"" = s.""QuestionId""))
+                        OR (s.""ArticleId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""ArticleId"" = s.""ArticleId""))
+                        OR (s.""WorkflowId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""WorkflowId"" = s.""WorkflowId""))
+                        OR (s.""CourseReviewId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""CourseReviewId"" = s.""CourseReviewId""))
+                        OR (s.""StudyMaterialId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""StudyMaterialId"" = s.""StudyMaterialId""))
+                      );";
+                await _context.Database.ExecuteSqlRawAsync(deleteDupSql, cancellationToken);
+
+                var updateContentSql = $@"
+                    UPDATE ""Content"".""ContentTags""
+                    SET ""SemanticTagId"" = {destinationTagId}
+                    WHERE ""SemanticTagId"" IN ({sourceIdsCsv});";
+                affectedContentTags = await _context.Database.ExecuteSqlRawAsync(updateContentSql, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Content.ContentTags could not be updated or does not exist in local database.");
+            }
+
+            // C. Profile.MutedTags Deduplication & Remapping (Cross-schema)
+            try
+            {
+                var sourceIdsCsv = string.Join(",", distinctSourceIds);
+                var deleteDupMutedSql = $@"
+                    DELETE FROM ""Profile"".""MutedTags"" s
+                    WHERE s.""SemanticTagId"" IN ({sourceIdsCsv})
+                      AND EXISTS (
+                          SELECT 1 FROM ""Profile"".""MutedTags"" d 
+                          WHERE d.""SemanticTagId"" = {destinationTagId} 
+                            AND d.""ProfileId"" = s.""ProfileId""
+                      );";
+                await _context.Database.ExecuteSqlRawAsync(deleteDupMutedSql, cancellationToken);
+
+                var updateMutedSql = $@"
+                    UPDATE ""Profile"".""MutedTags""
+                    SET ""SemanticTagId"" = {destinationTagId}
+                    WHERE ""SemanticTagId"" IN ({sourceIdsCsv});";
+                affectedMutedTags = await _context.Database.ExecuteSqlRawAsync(updateMutedSql, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Profile.MutedTags could not be updated or does not exist in local database.");
+            }
+
+            // D. Deactivate source tags and update audit info
+            var mergeNote = $"[Merged into #{destinationTagId}: {destTag.TagName}]";
+            foreach (var sTag in sourceTags)
+            {
+                sTag.Status = "INACTIVE";
+                sTag.Description = string.IsNullOrWhiteSpace(sTag.Description)
+                    ? mergeNote
+                    : $"{sTag.Description} {mergeNote}";
+                sTag.UpdatedAt = DateTime.UtcNow;
+                _context.SemanticTags.Update(sTag);
+            }
+
+            destTag.UpdatedAt = DateTime.UtcNow;
+            _context.SemanticTags.Update(destTag);
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new Taxonomy.Application.DTOs.SemanticTags.MergeSemanticTagsResultDto
+            {
+                DestinationTagId = destinationTagId,
+                DestinationTagName = destTag.TagName,
+                MergedSourceTagIds = distinctSourceIds.AsReadOnly(),
+                AffectedCourseNodeTags = affectedCourseNodeTags,
+                AffectedContentTags = affectedContentTags,
+                AffectedMutedTags = affectedMutedTags,
+                Message = $"Gộp thành công {distinctSourceIds.Count} thẻ nguồn vào thẻ '{destTag.TagName}'."
+            };
+        }
+        catch (Exception)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
 }

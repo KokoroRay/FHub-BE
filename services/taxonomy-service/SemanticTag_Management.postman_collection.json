@@ -365,6 +365,151 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "Phase 3: Merge Semantic Tags (WBS 18.4)",
+			"item": [
+				{
+					"name": "13. Merge Semantic Tags (Success 200)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"destinationTagId\": 1,\n  \"sourceTagIds\": [2, 3]\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/merge",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"merge"
+							]
+						},
+						"description": "Merges multiple source tags into destination tag, remapping all CourseNodeTags, ContentTags, and MutedTags, then deactivating source tags."
+					},
+					"response": []
+				},
+				{
+					"name": "14. Merge Semantic Tags - Destination In Source Tags (400 Bad Request)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"destinationTagId\": 1,\n  \"sourceTagIds\": [1, 2]\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/merge",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"merge"
+							]
+						},
+						"description": "Returns 400 BadRequest when destination tag ID is included in source tags."
+					},
+					"response": []
+				},
+				{
+					"name": "15. Merge Semantic Tags - Empty Source Tags (400 Bad Request)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"destinationTagId\": 1,\n  \"sourceTagIds\": []\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/merge",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"merge"
+							]
+						},
+						"description": "Returns 400 BadRequest when source tag IDs list is empty."
+					},
+					"response": []
+				},
+				{
+					"name": "16. Merge Semantic Tags - Destination Not Found (404 Not Found)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"destinationTagId\": 99999,\n  \"sourceTagIds\": [2]\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/semantic-tags/merge",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"semantic-tags",
+								"merge"
+							]
+						},
+						"description": "Returns 404 NotFound when destination tag ID does not exist."
+					},
+					"response": []
+				}
+			]
 		}
 	],
 	"variable": [

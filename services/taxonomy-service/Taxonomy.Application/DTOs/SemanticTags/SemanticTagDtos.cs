@@ -45,3 +45,21 @@ public sealed class UpdateSemanticTagRequest
     public string? Status { get; init; }
 }
 
+public sealed class MergeSemanticTagsRequest
+{
+    public long DestinationTagId { get; init; }
+    public List<long> SourceTagIds { get; init; } = new();
+}
+
+public sealed class MergeSemanticTagsResultDto
+{
+    public long DestinationTagId { get; init; }
+    public string DestinationTagName { get; init; } = string.Empty;
+    public IReadOnlyList<long> MergedSourceTagIds { get; init; } = Array.Empty<long>();
+    public int AffectedCourseNodeTags { get; init; }
+    public int AffectedContentTags { get; init; }
+    public int AffectedMutedTags { get; init; }
+    public string Message { get; init; } = string.Empty;
+}
+
+

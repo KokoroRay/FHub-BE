@@ -2,6 +2,7 @@ using FluentAssertions;
 using Moq;
 using Taxonomy.Application.DTOs.SemanticTags;
 using Taxonomy.Application.Features.SemanticTags.Commands.CreateSemanticTag;
+using Taxonomy.Application.Features.SemanticTags.Commands.MergeSemanticTags;
 using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTagById;
 using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTags;
 using Taxonomy.Application.Interfaces;
@@ -391,4 +392,175 @@ public class SemanticTagHandlersTests
         // Assert
         await act.Should().ThrowAsync<NotFoundException>();
     }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Merge Semantic Tags Tests (WBS 18.4 / UC31.4 / BR-56)
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task MergeSemanticTags_ValidCommand_ShouldMergeAndReturnResult()
+    {
+        // Arrange
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: 10,
+            SourceTagIds: new List<long> { 11, 12 },
+            PerformedByUserId: 1
+        );
+
+        var expectedResult = new MergeSemanticTagsResultDto
+        {
+            DestinationTagId = 10,
+            DestinationTagName = "Clean Architecture",
+            MergedSourceTagIds = new List<long> { 11, 12 }.AsReadOnly(),
+            AffectedCourseNodeTags = 3,
+            AffectedContentTags = 2,
+            AffectedMutedTags = 1,
+            Message = "Gộp thành công 2 thẻ nguồn vào thẻ 'Clean Architecture'."
+        };
+
+        _repoMock.Setup(r => r.MergeTagsAsync(10, It.IsAny<IReadOnlyList<long>>(), 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expectedResult);
+
+        var handler = new MergeSemanticTagsCommandHandler(_repoMock.Object);
+
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.DestinationTagId.Should().Be(10);
+        result.DestinationTagName.Should().Be("Clean Architecture");
+        result.MergedSourceTagIds.Should().HaveCount(2);
+        result.AffectedCourseNodeTags.Should().Be(3);
+        result.AffectedContentTags.Should().Be(2);
+        result.AffectedMutedTags.Should().Be(1);
+
+        _repoMock.Verify(r => r.MergeTagsAsync(10, command.SourceTagIds, 1, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task MergeSemanticTags_DestinationInSourceTags_ShouldThrowValidationException()
+    {
+        // Arrange
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: 10,
+            SourceTagIds: new List<long> { 10, 11 },
+            PerformedByUserId: 1
+        );
+
+        var handler = new MergeSemanticTagsCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        var ex = await act.Should().ThrowAsync<ValidationException>();
+        ex.Which.Errors.Should().ContainKey("SourceTagIds");
+        _repoMock.Verify(r => r.MergeTagsAsync(It.IsAny<long>(), It.IsAny<IReadOnlyList<long>>(), It.IsAny<long?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task MergeSemanticTags_EmptySourceTags_ShouldThrowValidationException()
+    {
+        // Arrange
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: 10,
+            SourceTagIds: new List<long>(),
+            PerformedByUserId: 1
+        );
+
+        var handler = new MergeSemanticTagsCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        var ex = await act.Should().ThrowAsync<ValidationException>();
+        ex.Which.Errors.Should().ContainKey("SourceTagIds");
+        _repoMock.Verify(r => r.MergeTagsAsync(It.IsAny<long>(), It.IsAny<IReadOnlyList<long>>(), It.IsAny<long?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task MergeSemanticTags_InvalidDestinationId_ShouldThrowValidationException()
+    {
+        // Arrange
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: 0,
+            SourceTagIds: new List<long> { 11 },
+            PerformedByUserId: 1
+        );
+
+        var handler = new MergeSemanticTagsCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        var ex = await act.Should().ThrowAsync<ValidationException>();
+        ex.Which.Errors.Should().ContainKey("DestinationTagId");
+        _repoMock.Verify(r => r.MergeTagsAsync(It.IsAny<long>(), It.IsAny<IReadOnlyList<long>>(), It.IsAny<long?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task MergeSemanticTags_DestinationNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: 999,
+            SourceTagIds: new List<long> { 11 },
+            PerformedByUserId: 1
+        );
+
+        _repoMock.Setup(r => r.MergeTagsAsync(999, It.IsAny<IReadOnlyList<long>>(), 1, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new NotFoundException(nameof(SemanticTag), 999));
+
+        var handler = new MergeSemanticTagsCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task MergeSemanticTags_SourceTagNotFound_ShouldThrowNotFoundException()
+    {
+        // Arrange
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: 10,
+            SourceTagIds: new List<long> { 888 },
+            PerformedByUserId: 1
+        );
+
+        _repoMock.Setup(r => r.MergeTagsAsync(10, It.IsAny<IReadOnlyList<long>>(), 1, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new NotFoundException(nameof(SemanticTag), 888));
+
+        var handler = new MergeSemanticTagsCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public void MergeSemanticTagsValidator_ValidAndInvalidInputs_ShouldValidateCorrectly()
+    {
+        var validator = new MergeSemanticTagsCommandValidator();
+
+        var validCommand = new MergeSemanticTagsCommand(1, new List<long> { 2, 3 }, 1);
+        validator.Validate(validCommand).IsValid.Should().BeTrue();
+
+        var invalidDest = new MergeSemanticTagsCommand(0, new List<long> { 2, 3 }, 1);
+        validator.Validate(invalidDest).IsValid.Should().BeFalse();
+
+        var emptySources = new MergeSemanticTagsCommand(1, new List<long>(), 1);
+        validator.Validate(emptySources).IsValid.Should().BeFalse();
+
+        var selfMerge = new MergeSemanticTagsCommand(1, new List<long> { 1, 2 }, 1);
+        validator.Validate(selfMerge).IsValid.Should().BeFalse();
+    }
 }
+

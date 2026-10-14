@@ -6,6 +6,7 @@ using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.SemanticTags;
 using Taxonomy.Application.Features.SemanticTags.Commands.CreateSemanticTag;
 using Taxonomy.Application.Features.SemanticTags.Commands.DeleteSemanticTag;
+using Taxonomy.Application.Features.SemanticTags.Commands.MergeSemanticTags;
 using Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag;
 using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTagById;
 using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTags;
@@ -116,6 +117,28 @@ public class SemanticTagsController : ControllerBase
 
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(ApiResponse<SemanticTagDto>.Ok(result, "Cập nhật thẻ ngữ nghĩa thành công."));
+    }
+
+    /// <summary>
+    /// WBS 18.4 / UC31.4: Gộp các thẻ ngữ nghĩa nguồn vào thẻ đích (Admin, Community Moderator) theo nghiệp vụ BR-56.
+    /// </summary>
+    [HttpPost("merge")]
+    [ProducesResponseType(typeof(ApiResponse<MergeSemanticTagsResultDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<MergeSemanticTagsResultDto>>> MergeTags(
+        [FromBody] MergeSemanticTagsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var command = new MergeSemanticTagsCommand(
+            DestinationTagId: request.DestinationTagId,
+            SourceTagIds: request.SourceTagIds,
+            PerformedByUserId: userId
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<MergeSemanticTagsResultDto>.Ok(result, result.Message));
     }
 
     /// <summary>

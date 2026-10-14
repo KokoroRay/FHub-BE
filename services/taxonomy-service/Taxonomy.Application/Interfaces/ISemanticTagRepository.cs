@@ -30,4 +30,10 @@ public interface ISemanticTagRepository
     Task UpdateAsync(SemanticTag tag, CancellationToken cancellationToken = default);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    Task<Taxonomy.Application.DTOs.SemanticTags.MergeSemanticTagsResultDto> MergeTagsAsync(
+        long destinationTagId,
+        IReadOnlyList<long> sourceTagIds,
+        long? performedByUserId,
+        CancellationToken cancellationToken = default);
 }
