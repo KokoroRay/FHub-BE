@@ -17,6 +17,7 @@ namespace Taxonomy.API.Controllers;
 [Route("api/courses")]
 [Route("api/course-nodes")]
 [Route("api/taxonomy/courses")]
+[Route("api/course-nodes")]
 [Produces("application/json")]
 public class CoursesController : ControllerBase
 {
@@ -143,8 +144,11 @@ public class CoursesController : ControllerBase
 
     private long? GetCurrentUserId()
     {
-        var sub = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (long.TryParse(sub, out var parsedId))
+        var claimVal = User.FindFirst("sub")?.Value 
+            ?? User.FindFirst("staff_id")?.Value 
+            ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (long.TryParse(claimVal, out var parsedId))
         {
             return parsedId;
         }
