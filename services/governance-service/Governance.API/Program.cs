@@ -81,6 +81,16 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<GovernanceDbContext>();
         context.Database.EnsureCreated();
+
+        if (!context.GovernanceAccounts.Any())
+        {
+            context.GovernanceAccounts.AddRange(
+                new Governance.Domain.Entities.GovernanceAccount { StaffId = 1, IsActive = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new Governance.Domain.Entities.GovernanceAccount { StaffId = 2, IsActive = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new Governance.Domain.Entities.GovernanceAccount { StaffId = 5, IsActive = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            );
+            context.SaveChanges();
+        }
     }
     catch (Exception ex)
     {
