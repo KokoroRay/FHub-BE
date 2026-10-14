@@ -79,12 +79,26 @@ public sealed class LocalFileStorageService : IFileStorageService
         if (string.IsNullOrWhiteSpace(storageKey))
             throw new StudyMaterialException("BAD_REQUEST", "Storage key cannot be empty.");
 
-        // Normalize path and prevent directory traversal attacks
-        var normalizedKey = storageKey.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-        var combined = Path.Combine(_basePath, normalizedKey);
+        // Storage keys must be relative paths and must not contain drive letters, absolute slashes, or path traversal
+        if (storageKey.Contains(':') || storageKey.StartsWith('/') || storageKey.StartsWith('\\'))
+        {
+            throw new StudyMaterialException("FORBIDDEN", "Invalid storage key path traversal attempt.");
+        }
+
+        var normalizedKey = storageKey.Replace('\\', '/');
+        var segments = normalizedKey.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(s => s == ".." || s == "."))
+        {
+            throw new StudyMaterialException("FORBIDDEN", "Invalid storage key path traversal attempt.");
+        }
+
+        var combined = Path.Combine(_basePath, Path.Combine(segments));
         var fullPath = Path.GetFullPath(combined);
 
-        if (!fullPath.StartsWith(_basePath, StringComparison.OrdinalIgnoreCase))
+        var basePathWithSep = _basePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var fullPathWithSep = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+        if (!fullPathWithSep.StartsWith(basePathWithSep, StringComparison.OrdinalIgnoreCase))
         {
             throw new StudyMaterialException("FORBIDDEN", "Invalid storage key path traversal attempt.");
         }
