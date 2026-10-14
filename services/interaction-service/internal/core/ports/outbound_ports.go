@@ -15,6 +15,8 @@ type IBookmarkRepository interface {
 	GetByAccountId(ctx context.Context, accountId int64) ([]domain.Bookmark, error)
 	GetByAccountIdAndType(ctx context.Context, accountId int64, targetType string) ([]domain.Bookmark, error)
 	CheckExists(ctx context.Context, accountId int64, targetId int64) (bool, error)
+	GetByAccountAndTarget(ctx context.Context, accountId int64, targetId int64) (*domain.Bookmark, error)
+	Restore(ctx context.Context, bookmarkId int64, note *string) (*domain.Bookmark, error)
 }
 
 // IVoteRepository defines database operations for Votes
