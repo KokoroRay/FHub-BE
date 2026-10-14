@@ -7,7 +7,17 @@ public class SupportTicketDto
 {
     public long SupportTicketId { get; set; }
     public long SubmitterAccountId { get; set; }
+    public long SubmitterUserId
+    {
+        get => SubmitterAccountId;
+        set => SubmitterAccountId = value;
+    }
     public long? HandlerAccountId { get; set; }
+    public long? HandlerGovernanceAccountId
+    {
+        get => HandlerAccountId;
+        set => HandlerAccountId = value;
+    }
     public string TicketNumber { get; set; } = string.Empty;
     public string Subject { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
