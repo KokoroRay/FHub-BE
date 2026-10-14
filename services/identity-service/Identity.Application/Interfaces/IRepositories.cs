@@ -1,3 +1,4 @@
+using Identity.Application.DTOs.Staff;
 using Identity.Application.DTOs.Users;
 using Identity.Domain.Entities;
 
@@ -67,9 +68,38 @@ public interface IUserRepository
 public interface IStaffRepository
 {
     Task<Staff?> GetByIdAsync(long staffId, CancellationToken cancellationToken = default);
+    Task<Staff?> GetByStaffCodeAsync(string staffCode, CancellationToken cancellationToken = default);
     Task<Staff?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<Staff?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default);
     Task<string?> GetRoleCodeByStaffIdAsync(long staffId, CancellationToken cancellationToken = default);
+    Task<Role?> GetRoleByCodeAsync(string roleCode, CancellationToken cancellationToken = default);
+    Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default);
+    Task<(List<StaffSummaryDto> Items, int TotalCount)> GetStaffPagedAsync(
+        string? search,
+        string? role,
+        string? campus,
+        string? status,
+        bool? isActive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+    Task<StaffDetailDto?> GetStaffDetailAsync(long staffId, CancellationToken cancellationToken = default);
+    Task UpdateAccountStatusAsync(
+        long staffId,
+        string newStatus,
+        string? reason,
+        string changeSource,
+        long? adminActorId,
+        CancellationToken cancellationToken = default);
+    Task SoftDeleteAsync(
+        long staffId,
+        string? reason,
+        long? adminActorId,
+        CancellationToken cancellationToken = default);
+    Task<List<AccountStatusHistoryDto>> GetStatusHistoryAsync(
+        long staffId,
+        CancellationToken cancellationToken = default);
+    Task EnsureGovernanceAccountAsync(long staffId, string roleCode, CancellationToken cancellationToken = default);
     Task AddAsync(Staff staff, CancellationToken cancellationToken = default);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
