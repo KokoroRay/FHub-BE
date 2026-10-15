@@ -188,4 +188,29 @@ public class CampusesControllerTests
         var noContentResult = result.Should().BeOfType<NoContentResult>().Subject;
         noContentResult.StatusCode.Should().Be(204);
     }
+
+    [Fact]
+    public void GetList_Endpoint_ShouldHaveAuthorizeAttribute_WithCommunityModeratorAndAdminRoles()
+    {
+        var method = typeof(CampusesController).GetMethod(nameof(CampusesController.GetList));
+        var authAttribute = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
+            .FirstOrDefault() as Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
+
+        authAttribute.Should().NotBeNull();
+        authAttribute!.Roles.Should().Contain("CommunityModerator");
+        authAttribute.Roles.Should().Contain("Admin");
+    }
+
+    [Fact]
+    public void GetById_Endpoint_ShouldHaveAuthorizeAttribute_WithCommunityModeratorAndAdminRoles()
+    {
+        var method = typeof(CampusesController).GetMethod(nameof(CampusesController.GetById));
+        var authAttribute = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
+            .FirstOrDefault() as Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
+
+        authAttribute.Should().NotBeNull();
+        authAttribute!.Roles.Should().Contain("CommunityModerator");
+        authAttribute.Roles.Should().Contain("Admin");
+    }
 }
+

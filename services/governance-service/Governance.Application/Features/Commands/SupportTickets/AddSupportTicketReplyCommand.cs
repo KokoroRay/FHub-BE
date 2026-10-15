@@ -36,12 +36,30 @@ public class AddSupportTicketReplyCommandHandler : IRequestHandler<AddSupportTic
             throw new Governance.Domain.Exceptions.NotFoundException("SupportTicket", request.SupportTicketId);
         }
 
+        if (string.Equals(ticket.Status, "CLOSED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new Governance.Domain.Exceptions.ConflictException($"Cannot reply to support ticket '{request.SupportTicketId}' because it is already CLOSED.");
+        }
+
+        var isDuplicate = await _supportTicketRepository.HasDuplicateRecentReplyAsync(
+            request.SupportTicketId,
+            request.SenderAccountId,
+            request.Body,
+            TimeSpan.FromMinutes(1),
+            cancellationToken);
+
+        if (isDuplicate)
+        {
+            throw new Governance.Domain.Exceptions.ConflictException("A duplicate reply with identical content was recently submitted. Please wait before submitting again.");
+        }
+
         var message = new SupportTicketMessage
         {
             SupportTicketId = request.SupportTicketId,
             SenderAccountId = request.SenderAccountId,
-            Body = request.Body,
-            AttachmentUrl = request.AttachmentUrl,
+            SenderType = "STAFF",
+            Body = request.Body.Trim(),
+            AttachmentUrl = string.IsNullOrWhiteSpace(request.AttachmentUrl) ? null : request.AttachmentUrl.Trim(),
             IsInternalNote = request.IsInternalNote,
             SentAt = DateTime.UtcNow
         };
@@ -49,7 +67,16 @@ public class AddSupportTicketReplyCommandHandler : IRequestHandler<AddSupportTic
         await _supportTicketRepository.AddMessageAsync(message, cancellationToken);
         
         ticket.UpdatedAt = DateTime.UtcNow;
-        // Optionally update the handler account id if an admin replies.
+
+        if (string.Equals(ticket.Status, "OPEN", StringComparison.OrdinalIgnoreCase))
+        {
+            ticket.Status = "IN_PROGRESS";
+        }
+
+        if (!ticket.HandlerAccountId.HasValue)
+        {
+            ticket.HandlerAccountId = request.SenderAccountId;
+        }
         
         await _supportTicketRepository.SaveChangesAsync(cancellationToken);
 
