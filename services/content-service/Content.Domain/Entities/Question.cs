@@ -4,7 +4,14 @@ public class Question
 {
     public long QuestionId { get; set; }
     public long AuthorUserId { get; set; }
-    public long? CourseNodeId { get; set; }
+    public long? CourseId { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long? CourseNodeId
+    {
+        get => CourseId;
+        set => CourseId = value;
+    }
     public long? BestAnswerId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;

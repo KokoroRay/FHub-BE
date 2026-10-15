@@ -8,9 +8,10 @@ public class User
     public long UserId { get; set; }
     public string Email { get; set; } = string.Empty;
     public string NormalizedEmail { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
+    public string? PasswordHash { get; set; }
     public string? StudentCode { get; set; }
     public DateTime? EmailVerifiedAt { get; set; }
+    public string AcademicStatus { get; set; } = "STUDYING";
     public string VerificationStatus { get; set; } = "UNVERIFIED";
     public string? VerificationMethod { get; set; }
     public DateTime? VerifiedAt { get; set; }
@@ -20,6 +21,8 @@ public class User
     public int FailedLoginCount { get; set; } = 0;
     public DateTime? LockedUntil { get; set; }
     public string AccountStatus { get; set; } = "PENDING";
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string UserType { get; set; } = "STUDENT";
     public int TokenVersion { get; set; } = 0;
     public DateTime? PasswordChangedAt { get; set; }

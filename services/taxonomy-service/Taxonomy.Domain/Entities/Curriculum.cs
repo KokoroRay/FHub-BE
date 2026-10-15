@@ -3,7 +3,7 @@ namespace Taxonomy.Domain.Entities;
 public class Curriculum
 {
     public long CurriculumId { get; set; }
-    public long MajorId { get; set; }
+    public long SpecializationId { get; set; }
     public string CurriculumCode { get; set; } = string.Empty;
     public string CurriculumName { get; set; } = string.Empty;
     public string? Description { get; set; }
@@ -13,6 +13,14 @@ public class Curriculum
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    public virtual Major Major { get; set; } = null!;
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long MajorId
+    {
+        get => Specialization?.MajorId ?? _majorId;
+        set => _majorId = value;
+    }
+    private long _majorId;
+
+    public virtual Specialization Specialization { get; set; } = null!;
     public virtual ICollection<CurriculumCourse> CurriculumCourses { get; set; } = new List<CurriculumCourse>();
 }

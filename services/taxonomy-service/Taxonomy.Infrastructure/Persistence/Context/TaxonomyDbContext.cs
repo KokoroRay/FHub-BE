@@ -12,12 +12,18 @@ public class TaxonomyDbContext : DbContext
     public DbSet<Campus> Campuses => Set<Campus>();
     public DbSet<Major> Majors => Set<Major>();
     public DbSet<CampusMajor> CampusMajors => Set<CampusMajor>();
+    public DbSet<Specialization> Specializations => Set<Specialization>();
     public DbSet<Curriculum> Curricula => Set<Curriculum>();
-    public DbSet<CourseNode> CourseNodes => Set<CourseNode>();
+    public DbSet<Course> Courses => Set<Course>();
     public DbSet<CurriculumCourse> CurriculumCourses => Set<CurriculumCourse>();
     public DbSet<SemanticTag> SemanticTags => Set<SemanticTag>();
-    public DbSet<CourseNodeTag> CourseNodeTags => Set<CourseNodeTag>();
-    public DbSet<CourseNodeFollower> CourseNodeFollowers => Set<CourseNodeFollower>();
+    public DbSet<CourseTag> CourseTags => Set<CourseTag>();
+    public DbSet<CourseFollower> CourseFollowers => Set<CourseFollower>();
+
+    // Backward compatibility aliases
+    public DbSet<Course> CourseNodes => Courses;
+    public DbSet<CourseTag> CourseNodeTags => CourseTags;
+    public DbSet<CourseFollower> CourseNodeFollowers => CourseFollowers;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,6 +62,8 @@ public class TaxonomyDbContext : DbContext
             entity.Property(e => e.UpdatedByStaffId);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Ignore(e => e.Curricula);
         });
 
         modelBuilder.Entity<CampusMajor>(entity =>
@@ -79,30 +87,56 @@ public class TaxonomyDbContext : DbContext
                   .HasConstraintName("fk_campusmajors_majors");
         });
 
-        modelBuilder.Entity<Curriculum>(entity =>
+        modelBuilder.Entity<Specialization>(entity =>
         {
-            entity.ToTable("Curricula");
-            entity.HasKey(e => e.CurriculumId);
-            entity.HasIndex(e => new { e.MajorId, e.CurriculumCode }, "uq_curricula_majorid_curriculumcode").IsUnique();
+            entity.ToTable("Specializations");
+            entity.HasKey(e => e.SpecializationId);
+            entity.HasIndex(e => new { e.MajorId, e.SpecializationCode }, "uq_specializations_majorid_specializationcode").IsUnique();
 
-            entity.Property(e => e.CurriculumCode).HasMaxLength(50).IsRequired();
-            entity.Property(e => e.CurriculumName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.SpecializationCode).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.SpecializationName).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedByStaffId);
+            entity.Property(e => e.UpdatedByStaffId);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
 
             entity.HasOne(e => e.Major)
-                  .WithMany(m => m.Curricula)
+                  .WithMany(m => m.Specializations)
                   .HasForeignKey(e => e.MajorId)
-                  .HasConstraintName("fk_curricula_majors");
+                  .HasConstraintName("fk_specializations_majors");
         });
 
-        modelBuilder.Entity<CourseNode>(entity =>
+        modelBuilder.Entity<Curriculum>(entity =>
         {
-            entity.ToTable("CourseNodes");
-            entity.HasKey(e => e.CourseNodeId);
-            entity.HasIndex(e => e.CourseCode, "uq_coursenodes_coursecode").IsUnique();
+            entity.ToTable("Curricula");
+            entity.HasKey(e => e.CurriculumId);
+            entity.HasIndex(e => new { e.SpecializationId, e.CurriculumCode }, "uq_curricula_specializationid_curriculumcode").IsUnique();
+
+            entity.Property(e => e.SpecializationId).IsRequired();
+            entity.Property(e => e.CurriculumCode).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.CurriculumName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.EffectiveFromYear).IsRequired();
+            entity.Property(e => e.EffectiveToYear);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Ignore(e => e.MajorId);
+
+            entity.HasOne(e => e.Specialization)
+                  .WithMany(s => s.Curricula)
+                  .HasForeignKey(e => e.SpecializationId)
+                  .HasConstraintName("fk_curricula_specializations");
+        });
+
+        modelBuilder.Entity<Course>(entity =>
+        {
+            entity.ToTable("Course");
+            entity.HasKey(e => e.CourseId);
+            entity.HasIndex(e => e.CourseCode, "uq_course_coursecode").IsUnique();
 
             entity.Property(e => e.CourseCode).HasMaxLength(30).IsRequired();
             entity.Property(e => e.CourseName).HasMaxLength(300).IsRequired();
@@ -113,27 +147,38 @@ public class TaxonomyDbContext : DbContext
             entity.Property(e => e.UpdatedByStaffId);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Ignore(e => e.CourseNodeId);
+            entity.Ignore(e => e.CourseNodeTags);
+            entity.Ignore(e => e.CourseNodeFollowers);
         });
 
         modelBuilder.Entity<CurriculumCourse>(entity =>
         {
             entity.ToTable("CurriculumCourses");
             entity.HasKey(e => e.CurriculumCourseId);
-            entity.HasIndex(e => new { e.CurriculumId, e.CourseNodeId }, "uq_curriculumcourses_curriculumid_coursenodeid").IsUnique();
+            entity.HasIndex(e => new { e.CurriculumId, e.CourseId }, "uq_curriculumcourses_curriculumid_courseid").IsUnique();
 
+            entity.Property(e => e.CourseId).IsRequired();
+            entity.Property(e => e.CurriculumId).IsRequired();
+            entity.Property(e => e.SemesterNumber).IsRequired();
             entity.Property(e => e.IsRequired).HasDefaultValue(true);
+            entity.Property(e => e.DisplayOrder);
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Ignore(e => e.CourseNodeId);
+            entity.Ignore(e => e.CourseNode);
+            entity.Ignore(e => e.UpdatedAt);
 
             entity.HasOne(e => e.Curriculum)
                   .WithMany(c => c.CurriculumCourses)
                   .HasForeignKey(e => e.CurriculumId)
                   .HasConstraintName("fk_curriculumcourses_curricula");
 
-            entity.HasOne(e => e.CourseNode)
-                  .WithMany(cn => cn.CurriculumCourses)
-                  .HasForeignKey(e => e.CourseNodeId)
-                  .HasConstraintName("fk_curriculumcourses_coursenodes");
+            entity.HasOne(e => e.Course)
+                  .WithMany(c => c.CurriculumCourses)
+                  .HasForeignKey(e => e.CourseId)
+                  .HasConstraintName("fk_curriculumcourses_course");
         });
 
         modelBuilder.Entity<SemanticTag>(entity =>
@@ -149,41 +194,56 @@ public class TaxonomyDbContext : DbContext
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("ACTIVE").IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Ignore(e => e.CourseNodeTags);
         });
 
-        modelBuilder.Entity<CourseNodeTag>(entity =>
+        modelBuilder.Entity<CourseTag>(entity =>
         {
-            entity.ToTable("CourseNodeTags");
-            entity.HasKey(e => e.CourseNodeTagId);
-            entity.HasIndex(e => new { e.CourseNodeId, e.SemanticTagId }, "uq_coursenodetags_coursenodeid_semantictagid").IsUnique();
+            entity.ToTable("CourseTags");
+            entity.HasKey(e => e.CourseTagId);
+            entity.HasIndex(e => new { e.CourseId, e.SemanticTagId }, "uq_coursetags_courseid_semantictagid").IsUnique();
 
+            entity.Property(e => e.SemanticTagId).IsRequired();
+            entity.Property(e => e.CourseId).IsRequired();
+            entity.Property(e => e.AssignedByUserId);
             entity.Property(e => e.AssignmentSource).HasMaxLength(30).HasDefaultValue("USER").IsRequired();
             entity.Property(e => e.AssignedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-            entity.HasOne(e => e.CourseNode)
-                  .WithMany(cn => cn.CourseNodeTags)
-                  .HasForeignKey(e => e.CourseNodeId)
-                  .HasConstraintName("fk_coursenodetags_coursenodes");
+            entity.Ignore(e => e.CourseNodeTagId);
+            entity.Ignore(e => e.CourseNodeId);
+            entity.Ignore(e => e.CourseNode);
+
+            entity.HasOne(e => e.Course)
+                  .WithMany(c => c.CourseTags)
+                  .HasForeignKey(e => e.CourseId)
+                  .HasConstraintName("fk_coursetags_course");
 
             entity.HasOne(e => e.SemanticTag)
-                  .WithMany(st => st.CourseNodeTags)
+                  .WithMany(st => st.CourseTags)
                   .HasForeignKey(e => e.SemanticTagId)
-                  .HasConstraintName("fk_coursenodetags_semantictags");
+                  .HasConstraintName("fk_coursetags_semantictags");
         });
 
-        modelBuilder.Entity<CourseNodeFollower>(entity =>
+        modelBuilder.Entity<CourseFollower>(entity =>
         {
-            entity.ToTable("CourseNodeFollowers");
-            entity.HasKey(e => e.CourseNodeFollowerId);
-            entity.HasIndex(e => new { e.CourseNodeId, e.UserId }, "uq_coursenodefollowers_coursenodeid_userid").IsUnique();
+            entity.ToTable("CourseFollowers");
+            entity.HasKey(e => e.CourseFollowerId);
+            entity.HasIndex(e => new { e.CourseId, e.UserId }, "uq_coursefollowers_courseid_userid").IsUnique();
 
+            entity.Property(e => e.CourseId).IsRequired();
+            entity.Property(e => e.UserId).IsRequired();
             entity.Property(e => e.FollowedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UnfollowedAt).HasColumnType("timestamp without time zone");
 
-            entity.HasOne(e => e.CourseNode)
-                  .WithMany(cn => cn.CourseNodeFollowers)
-                  .HasForeignKey(e => e.CourseNodeId)
-                  .HasConstraintName("fk_coursenodefollowers_coursenodes");
+            entity.Ignore(e => e.CourseNodeFollowerId);
+            entity.Ignore(e => e.CourseNodeId);
+            entity.Ignore(e => e.CourseNode);
+
+            entity.HasOne(e => e.Course)
+                  .WithMany(c => c.CourseFollowers)
+                  .HasForeignKey(e => e.CourseId)
+                  .HasConstraintName("fk_coursefollowers_course");
         });
     }
 }
