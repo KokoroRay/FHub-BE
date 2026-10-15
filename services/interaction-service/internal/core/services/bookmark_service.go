@@ -67,8 +67,13 @@ func (s *bookmarkService) getOrCreateTarget(ctx context.Context, targetType stri
 }
 
 func (s *bookmarkService) AddBookmark(ctx context.Context, userId int64, req domain.AddBookmarkRequest) (*domain.BookmarkResponse, error) {
-	if req.TargetType == "" || req.ExternalTargetId <= 0 {
-		return nil, domain.ErrInvalidInput
+	if err := domain.ValidateUserId(userId); err != nil {
+		return nil, err
+	}
+
+	sanitizedNote, err := domain.ValidateAddBookmarkRequest(&req)
+	if err != nil {
+		return nil, err
 	}
 
 	account, err := s.getOrCreateAccount(ctx, userId)
@@ -81,28 +86,53 @@ func (s *bookmarkService) AddBookmark(ctx context.Context, userId int64, req dom
 		return nil, err
 	}
 
-	exists, err := s.bookmarkRepo.CheckExists(ctx, account.EngagementAccountId, target.EngagementTargetId)
+	existing, err := s.bookmarkRepo.GetByAccountAndTarget(ctx, account.EngagementAccountId, target.EngagementTargetId)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
-	if exists {
-		return nil, domain.ErrDuplicateBookmark
-	}
 
-	notePtr := &req.Note
-	if req.Note == "" {
-		notePtr = nil
+	if existing != nil {
+		// Active bookmark already exists -> Conflict
+		if existing.RemovedAt == nil {
+			return nil, domain.ErrDuplicateBookmark
+		}
+
+		// Previously soft-deleted bookmark -> Reactivate
+		restored, err := s.bookmarkRepo.Restore(ctx, existing.BookmarkId, sanitizedNote)
+		if err != nil {
+			return nil, domain.ErrInternal
+		}
+
+		noteStr := ""
+		if restored.Note != nil {
+			noteStr = *restored.Note
+		}
+
+		return &domain.BookmarkResponse{
+			BookmarkId:          restored.BookmarkId,
+			EngagementTargetId:  restored.EngagementTargetId,
+			EngagementAccountId: restored.EngagementAccountId,
+			TargetType:          target.TargetType,
+			ExternalTargetId:    target.ExternalTargetId,
+			Note:                noteStr,
+			CreatedAt:           restored.CreatedAt,
+		}, nil
 	}
 
 	bookmark := &domain.Bookmark{
 		EngagementTargetId:  target.EngagementTargetId,
 		EngagementAccountId: account.EngagementAccountId,
-		Note:                notePtr,
+		Note:                sanitizedNote,
 		CreatedAt:           time.Now(),
 	}
 
 	if err := s.bookmarkRepo.Create(ctx, bookmark); err != nil {
 		return nil, domain.ErrInternal
+	}
+
+	noteStr := ""
+	if bookmark.Note != nil {
+		noteStr = *bookmark.Note
 	}
 
 	return &domain.BookmarkResponse{
@@ -111,12 +141,19 @@ func (s *bookmarkService) AddBookmark(ctx context.Context, userId int64, req dom
 		EngagementAccountId: bookmark.EngagementAccountId,
 		TargetType:          target.TargetType,
 		ExternalTargetId:    target.ExternalTargetId,
-		Note:                req.Note,
+		Note:                noteStr,
 		CreatedAt:           bookmark.CreatedAt,
 	}, nil
 }
 
 func (s *bookmarkService) RemoveBookmark(ctx context.Context, userId int64, bookmarkId int64) error {
+	if err := domain.ValidateUserId(userId); err != nil {
+		return err
+	}
+	if err := domain.ValidateBookmarkId(bookmarkId); err != nil {
+		return err
+	}
+
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
 		return domain.ErrInternal
@@ -164,6 +201,10 @@ func mapBookmarksToResponses(bookmarks []domain.Bookmark) []domain.BookmarkRespo
 }
 
 func (s *bookmarkService) ViewBookmarksList(ctx context.Context, userId int64) ([]domain.BookmarkResponse, error) {
+	if err := domain.ValidateUserId(userId); err != nil {
+		return nil, err
+	}
+
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -181,8 +222,13 @@ func (s *bookmarkService) ViewBookmarksList(ctx context.Context, userId int64) (
 }
 
 func (s *bookmarkService) FilterBookmarksByType(ctx context.Context, userId int64, targetType string) ([]domain.BookmarkResponse, error) {
-	if targetType == "" {
-		return nil, domain.ErrInvalidInput
+	if err := domain.ValidateUserId(userId); err != nil {
+		return nil, err
+	}
+
+	canonicalType, err := domain.NormalizeTargetType(targetType)
+	if err != nil {
+		return nil, err
 	}
 
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
@@ -193,7 +239,7 @@ func (s *bookmarkService) FilterBookmarksByType(ctx context.Context, userId int6
 		return []domain.BookmarkResponse{}, nil
 	}
 
-	bookmarks, err := s.bookmarkRepo.GetByAccountIdAndType(ctx, account.EngagementAccountId, targetType)
+	bookmarks, err := s.bookmarkRepo.GetByAccountIdAndType(ctx, account.EngagementAccountId, canonicalType)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}

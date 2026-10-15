@@ -44,6 +44,8 @@ public sealed class ProcessVerificationRequestHandler
 
         var verificationRequest = await _requestRepository.GetByIdAsync(
             request.ManualVerificationRequestId, cancellationToken)
+            ?? await _requestRepository.GetPendingByAccountIdAsync(
+                request.ManualVerificationRequestId, cancellationToken)
             ?? throw new VerificationRequestNotFoundException(request.ManualVerificationRequestId);
 
         // Guard: already processed
@@ -51,8 +53,9 @@ public sealed class ProcessVerificationRequestHandler
             throw new ConflictException(
                 $"Verification request '{request.ManualVerificationRequestId}' has already been processed (current status: {verificationRequest.Status}).");
 
-        // Validate reviewer exists
+        // Validate reviewer exists (by GovernanceAccountId or StaffId)
         var reviewer = await _accountRepository.GetByIdAsync(request.ReviewerAccountId, cancellationToken)
+            ?? await _accountRepository.GetByStaffIdAsync(request.ReviewerAccountId, cancellationToken)
             ?? throw new GovernanceAccountNotFoundException(request.ReviewerAccountId);
 
         verificationRequest.Status = request.Status.ToUpperInvariant();
