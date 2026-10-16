@@ -995,3 +995,240 @@ func TestBadgeHandler_GetBadgeDetail(t *testing.T) {
 	})
 }
 
+// ----------------------------------------------------------------------------
+// UC09: Reputation Rules for Student (UC9.1 & UC9.2) Tests
+// ----------------------------------------------------------------------------
+
+func intPtr(i int) *int { return &i }
+func strPtr(s string) *string { return &s }
+
+func TestStudent_UC09_ReputationRules(t *testing.T) {
+	repMock := &MockReputationService{
+		rulesResult: []domain.ReputationRuleResponse{
+			{
+				RuleId:      1,
+				RuleCode:    "QUESTION_CREATED",
+				RuleName:    "Đặt câu hỏi học thuật mới",
+				EventType:   "QUESTION_CREATE",
+				PointsDelta: 2,
+				DailyLimit:  intPtr(10),
+				Description: strPtr("Thưởng điểm khi sinh viên đặt câu hỏi mới hợp lệ trên diễn đàn."),
+				IsActive:    true,
+			},
+			{
+				RuleId:      2,
+				RuleCode:    "QUESTION_UPVOTED",
+				RuleName:    "Câu hỏi nhận được Upvote",
+				EventType:   "QUESTION_UPVOTE",
+				PointsDelta: 5,
+				DailyLimit:  intPtr(50),
+				Description: strPtr("Thưởng điểm cho tác giả khi câu hỏi được thành viên khác đánh giá hữu ích."),
+				IsActive:    true,
+			},
+			{
+				RuleId:      3,
+				RuleCode:    "CONTENT_VIOLATION_PENALTY",
+				RuleName:    "Vi phạm quy tắc cộng đồng",
+				EventType:   "GOVERNANCE_PENALTY",
+				PointsDelta: -20,
+				DailyLimit:  nil,
+				Description: strPtr("Trừ điểm uy tín khi nội dung bị gỡ bỏ do vi phạm tiêu chuẩn cộng đồng FHub."),
+				IsActive:    true,
+			},
+		},
+		ruleResult: &domain.ReputationRuleResponse{
+			RuleId:      2,
+			RuleCode:    "QUESTION_UPVOTED",
+			RuleName:    "Câu hỏi nhận được Upvote",
+			EventType:   "QUESTION_UPVOTE",
+			PointsDelta: 5,
+			DailyLimit:  intPtr(50),
+			Description: strPtr("Thưởng điểm cho tác giả khi câu hỏi được thành viên khác đánh giá hữu ích."),
+			IsActive:    true,
+		},
+	}
+	router := handlers.SetupRouter(nil, nil, repMock, nil, nil)
+
+	// 1. UC9.1: View Reputation Rules List - Standard 200 OK
+	t.Run("UC9.1_ListRules_Success_200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules", nil)
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d", w.Code)
+		}
+
+		var pagedResp domain.PagedReputationRulesResult
+		if err := json.Unmarshal(w.Body.Bytes(), &pagedResp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if len(pagedResp.Data) != 3 {
+			t.Errorf("expected 3 rules, got %d", len(pagedResp.Data))
+		}
+		if pagedResp.Data[0].RuleCode != "QUESTION_CREATED" {
+			t.Errorf("unexpected first rule code: %s", pagedResp.Data[0].RuleCode)
+		}
+	})
+
+	// 2. UC9.1: Filter by event_type
+	t.Run("UC9.1_ListRules_FilterEventType_200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules?event_type=QUESTION_UPVOTE", nil)
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200 OK, got %d", w.Code)
+		}
+	})
+
+	// 3. UC9.1: Search by search/keyword
+	t.Run("UC9.1_ListRules_SearchKeyword_200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules?search=Upvote", nil)
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200 OK, got %d", w.Code)
+		}
+	})
+
+	// 4. UC9.1: Alias route /api/interactions/rules
+	t.Run("UC9.1_ListRules_AliasRoute_200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/interactions/rules", nil)
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200 OK for alias route, got %d", w.Code)
+		}
+	})
+
+	// 5. UC9.1: Invalid pagination returns 400
+	t.Run("UC9.1_ListRules_InvalidPage_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules?page=invalid", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for invalid page param, got %d", w.Code)
+		}
+	})
+
+	// 6. UC9.2: View Rule Detail - Standard 200 OK
+	t.Run("UC9.2_GetRuleDetail_Success_200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules/2", nil)
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d", w.Code)
+		}
+
+		var resp domain.ReputationRuleResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if resp.RuleId != 2 || resp.RuleCode != "QUESTION_UPVOTED" {
+			t.Errorf("unexpected rule response: %+v", resp)
+		}
+		if resp.PointsDelta != 5 {
+			t.Errorf("expected PointsDelta=5, got %d", resp.PointsDelta)
+		}
+		if resp.DailyLimit == nil || *resp.DailyLimit != 50 {
+			t.Errorf("expected DailyLimit=50, got %v", resp.DailyLimit)
+		}
+	})
+
+	// 7. UC9.2: Rule Detail Alias Route
+	t.Run("UC9.2_GetRuleDetail_AliasRoute_200", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/interactions/rules/2", nil)
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Errorf("expected 200 OK for alias route, got %d", w.Code)
+		}
+	})
+
+	// 8. UC9.2: Non-numeric ID returns 400 Bad Request
+	t.Run("UC9.2_GetRuleDetail_NonNumericID_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules/invalid_code", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for non-numeric ID, got %d", w.Code)
+		}
+	})
+
+	// 9. UC9.2: Negative or Zero ID returns 400 Bad Request
+	t.Run("UC9.2_GetRuleDetail_ZeroOrNegativeID_Returns400", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/reputation/rules/-5", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for negative ID, got %d", w.Code)
+		}
+	})
+
+	// 10. UC9.2: Non-existent ID returns 404 Not Found
+	t.Run("UC9.2_GetRuleDetail_NotFound_Returns404", func(t *testing.T) {
+		repMock.ruleErr = domain.ErrRuleNotFound
+		req := httptest.NewRequest("GET", "/api/reputation/rules/99999", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusNotFound {
+			t.Errorf("expected 404 for non-existent rule, got %d", w.Code)
+		}
+		repMock.ruleErr = nil
+	})
+
+	// 11. Security: Student role attempting Create returns 403 Forbidden
+	t.Run("Security_Student_CreateRule_Returns403Forbidden", func(t *testing.T) {
+		payload := domain.CreateReputationRuleRequest{
+			RuleCode:    "STUDENT_HACK",
+			RuleName:    "Student Created Rule",
+			EventType:   "CUSTOM",
+			PointsDelta: 100,
+		}
+		bodyBytes, _ := json.Marshal(payload)
+		req := httptest.NewRequest("POST", "/api/reputation/rules", bytes.NewReader(bodyBytes))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusForbidden {
+			t.Errorf("expected 403 Forbidden for Student CreateRule, got %d", w.Code)
+		}
+	})
+
+	// 12. Security: Student role attempting Update returns 403 Forbidden
+	t.Run("Security_Student_UpdateRule_Returns403Forbidden", func(t *testing.T) {
+		payload := domain.UpdateReputationRuleRequest{
+			RuleName:    "Student Updated Rule",
+			PointsDelta: 100,
+		}
+		bodyBytes, _ := json.Marshal(payload)
+		req := httptest.NewRequest("PUT", "/api/reputation/rules/1", bytes.NewReader(bodyBytes))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-User-Role", "Student")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusForbidden {
+			t.Errorf("expected 403 Forbidden for Student UpdateRule, got %d", w.Code)
+		}
+	})
+}
+
+

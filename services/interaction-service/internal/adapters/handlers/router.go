@@ -120,6 +120,12 @@ func SetupRouterWithBookmark(
 		mux.HandleFunc("POST /api/admin/reputation/rules", reputationHandler.CreateRule)
 		mux.HandleFunc("PUT /api/reputation/rules/{id}", reputationHandler.UpdateRule)
 		mux.HandleFunc("PUT /api/admin/reputation/rules/{id}", reputationHandler.UpdateRule)
+
+		// UC09.1 & UC09.2: Student Reputation Rules aliases
+		mux.HandleFunc("GET /api/interactions/rules", reputationHandler.ListRules)
+		mux.HandleFunc("GET /api/interactions/rules/{id}", reputationHandler.GetRuleDetail)
+		mux.HandleFunc("GET /api/interactions/reputation/rules", reputationHandler.ListRules)
+		mux.HandleFunc("GET /api/interactions/reputation/rules/{id}", reputationHandler.GetRuleDetail)
 	}
 
 	return mux

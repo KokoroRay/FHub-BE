@@ -34,6 +34,16 @@ func extractUserId(r *http.Request) (int64, error) {
 	return userId, nil
 }
 
+func extractUserRole(r *http.Request) string {
+	if role := r.Header.Get("X-User-Role"); role != "" {
+		return strings.TrimSpace(role)
+	}
+	if role := r.Header.Get("X-Role"); role != "" {
+		return strings.TrimSpace(role)
+	}
+	return ""
+}
+
 func respondWithError(w http.ResponseWriter, code int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
