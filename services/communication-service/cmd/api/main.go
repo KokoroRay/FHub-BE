@@ -47,7 +47,12 @@ func main() {
 	deliverySvc := services.NewDeliveryService(deliveryRepo)
 	deliveryHandler := handlers.NewDeliveryHandler(deliverySvc)
 
-	router := handlers.SetupRouter(campaignHandler, deliveryHandler)
+	// Initialize Notification components (Student – Notification Management)
+	notificationRepo := repositories.NewNotificationRepository(db)
+	notificationSvc := services.NewNotificationService(notificationRepo)
+	notificationHandler := handlers.NewNotificationHandler(notificationSvc)
+
+	router := handlers.SetupRouter(campaignHandler, deliveryHandler, notificationHandler)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
