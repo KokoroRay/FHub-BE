@@ -1,0 +1,470 @@
+{
+  "info": {
+    "_postman_id": "workflow-management-collection-v1",
+    "name": "Workflow_Management",
+    "description": "Postman collection for testing Workflow Management endpoints in FHub Content Service.\n\nBase URL: {{baseUrl}} (default: http://localhost:5004)\nAuth: Bearer JWT token required for all requests (Student role).\n\nWorkflow:\n1. Login as student to get JWT → set {{studentToken}}\n2. Run Create Workflow → {{workflowId}} auto-set\n3. Run remaining endpoints in order",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",         "value": "http://localhost:5004", "type": "string" },
+    { "key": "studentToken",    "value": "",                    "type": "string", "description": "Set automatically by the Login request" },
+    { "key": "studentPassword", "value": "",                    "type": "string", "description": "Fill in your local student account password" },
+    { "key": "workflowId",      "value": "1",                    "type": "string", "description": "Set automatically after Create Workflow" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login as Student (get token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "    pm.collectionVariables.set('studentToken', json.data.accessToken);",
+                  "    console.log('Token saved: ' + json.data.accessToken.substring(0, 30) + '...');",
+                  "} else {",
+                  "    console.warn('Could not extract token from response');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student@fhub.com.vn\",\n  \"password\": \"{{studentPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:5001/api/auth/login",
+              "host": ["http://localhost:5001"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Create Workflow",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', function() { pm.response.to.have.status(201); });",
+              "pm.test('Response has workflowId', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data).to.have.property('workflowId');",
+              "    pm.collectionVariables.set('workflowId', json.data.workflowId);",
+              "    console.log('workflowId set to: ' + json.data.workflowId);",
+              "});",
+              "pm.test('Status is DRAFT', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data.status).to.eql('DRAFT');",
+              "});",
+              "pm.test('Steps are returned ordered', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data.steps).to.be.an('array').with.lengthOf(2);",
+              "    pm.expect(json.data.steps[0].stepNumber).to.eql(1);",
+              "    pm.expect(json.data.steps[1].stepNumber).to.eql(2);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Cách debug NullPointerException trong Java\",\n  \"summary\": \"Workflow hướng dẫn từng bước để debug lỗi NullPointerException hiệu quả.\",\n  \"courseId\": null,\n  \"steps\": [\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Đọc stack trace\",\n      \"content\": \"Xem dòng đầu tiên của stack trace để xác định vị trí lỗi chính xác trong code.\",\n      \"mediaUrl\": null\n    },\n    {\n      \"stepNumber\": 2,\n      \"title\": \"Đặt breakpoint tại dòng lỗi\",\n      \"content\": \"Dùng IDE (IntelliJ / VS Code) để đặt breakpoint tại dòng được stack trace chỉ ra.\",\n      \"mediaUrl\": \"https://example.com/breakpoint-guide.png\"\n    }\n  ],\n  \"semanticTagIds\": []\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"]
+        }
+      }
+    },
+    {
+      "name": "1b. Create Workflow – Validation Error (no steps)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 422 or 400 for validation error', function() {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Workflow không có bước nào\",\n  \"summary\": null,\n  \"courseId\": null,\n  \"steps\": []\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"]
+        }
+      }
+    },
+    {
+      "name": "1c. Create Workflow – Validation Error (duplicate step numbers)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400 for duplicate step numbers', function() {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Workflow bị trùng bước\",\n  \"summary\": null,\n  \"courseId\": null,\n  \"steps\": [\n    { \"stepNumber\": 1, \"title\": \"Bước 1\", \"content\": \"Nội dung 1\", \"mediaUrl\": null },\n    { \"stepNumber\": 1, \"title\": \"Bước 1 duplicate\", \"content\": \"Nội dung 2\", \"mediaUrl\": null }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"]
+        }
+      }
+    },
+    {
+      "name": "2. View Workflows List (published, all students)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function() { pm.response.to.have.status(200); });",
+              "pm.test('Response has pagination fields', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data).to.have.property('items');",
+              "    pm.expect(json.data).to.have.property('totalCount');",
+              "    pm.expect(json.data).to.have.property('pageNumber');",
+              "    pm.expect(json.data).to.have.property('pageSize');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows?pageNumber=1&pageSize=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"],
+          "query": [
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize",   "value": "20" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2b. View Workflows List – My Drafts (mine=true)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function() { pm.response.to.have.status(200); });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows?mine=true&pageNumber=1&pageSize=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"],
+          "query": [
+            { "key": "mine",       "value": "true" },
+            { "key": "pageNumber", "value": "1" },
+            { "key": "pageSize",   "value": "20" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2c. View Workflows List – Search + Course Filter",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function() { pm.response.to.have.status(200); });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows?search=debug&courseId=1&sortBy=published_desc",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"],
+          "query": [
+            { "key": "search",   "value": "debug" },
+            { "key": "courseId", "value": "1" },
+            { "key": "sortBy",   "value": "published_desc" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. View Workflow Detail by ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function() { pm.response.to.have.status(200); });",
+              "pm.test('Response has workflowId and steps', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data).to.have.property('workflowId');",
+              "    pm.expect(json.data).to.have.property('steps');",
+              "    pm.expect(json.data.steps).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows/{{workflowId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows", "{{workflowId}}"]
+        }
+      }
+    },
+    {
+      "name": "3b. View Workflow Detail – Not Found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 404 for non-existent workflow', function() {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows/999999999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows", "999999999"]
+        }
+      }
+    },
+    {
+      "name": "4. Update Workflow (publish it)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function() { pm.response.to.have.status(200); });",
+              "pm.test('Status changed to PUBLISHED', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data.status).to.eql('PUBLISHED');",
+              "    pm.expect(json.data.publishedAt).to.not.be.null;",
+              "});",
+              "pm.test('Steps replaced with new list', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.data.steps).to.have.lengthOf(3);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Cách debug NullPointerException – Bản cập nhật\",\n  \"summary\": \"Workflow cập nhật với 3 bước chi tiết hơn.\",\n  \"courseId\": null,\n  \"status\": \"PUBLISHED\",\n  \"steps\": [\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Đọc thông báo lỗi\",\n      \"content\": \"Đọc kỹ thông báo lỗi và xác định class/method gây ra lỗi.\",\n      \"mediaUrl\": null\n    },\n    {\n      \"stepNumber\": 2,\n      \"title\": \"Kiểm tra null trước khi dùng\",\n      \"content\": \"Thêm null-check hoặc dùng Optional để bảo vệ code.\",\n      \"mediaUrl\": null\n    },\n    {\n      \"stepNumber\": 3,\n      \"title\": \"Viết unit test\",\n      \"content\": \"Viết test case kiểm tra trường hợp null để tránh tái diễn.\",\n      \"mediaUrl\": \"https://example.com/unit-test-guide.png\"\n    }\n  ],\n  \"semanticTagIds\": []\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows/{{workflowId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows", "{{workflowId}}"]
+        }
+      }
+    },
+    {
+      "name": "4b. Update Workflow – Forbidden (different user)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 403 Forbidden for non-author', function() {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{anotherStudentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Hacker title\",\n  \"summary\": null,\n  \"courseId\": null,\n  \"status\": \"PUBLISHED\",\n  \"steps\": [{ \"stepNumber\": 1, \"title\": \"T\", \"content\": \"C\", \"mediaUrl\": null }]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows/{{workflowId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows", "{{workflowId}}"]
+        }
+      }
+    },
+    {
+      "name": "5. Delete Workflow",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+              "pm.test('Success message in response', function() {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows/{{workflowId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows", "{{workflowId}}"]
+        }
+      }
+    },
+    {
+      "name": "5b. Delete Workflow – Already Deleted (Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 404 after deletion', function() {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows/{{workflowId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows", "{{workflowId}}"]
+        }
+      }
+    },
+    {
+      "name": "Auth – Unauthenticated Request (no token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 401 without token', function() {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/content/workflows",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "content", "workflows"]
+        }
+      }
+    }
+  ]
+}

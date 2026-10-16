@@ -37,6 +37,7 @@ public static class DependencyInjection
 
         services.AddScoped<IArticleRepository, ArticleRepository>();
         services.AddScoped<IStudyMaterialRepository, StudyMaterialRepository>();
+        services.AddScoped<IWorkflowRepository, WorkflowRepository>();
         services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.LocalFileStorageService>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
