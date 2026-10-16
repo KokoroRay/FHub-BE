@@ -17,7 +17,7 @@ namespace Taxonomy.API.Controllers;
 /// <summary>
 /// Endpoints for Major Management (Taxonomy service).
 /// Mutation endpoints (Create, Update, Delete, AddCourse, RemoveCourse) require the Admin role.
-/// Query endpoints (GetList, GetById, GetByCode) are available to authenticated users.
+/// Query endpoints (GetList, GetById, GetByCode) are accessible to <c>Admin</c> and <c>Community Moderator</c> roles.
 /// </summary>
 [ApiController]
 [Route("api/majors")]
@@ -66,6 +66,7 @@ public class MajorsController : ControllerBase
 
     /// <summary>
     /// 2. View Majors List with pagination, search, and active status filter.
+    /// Accessible by Admin and Community Moderator roles.
     /// </summary>
     /// <param name="search">Optional search term matching code or name.</param>
     /// <param name="isActive">Optional active status filter.</param>
@@ -73,8 +74,11 @@ public class MajorsController : ControllerBase
     /// <param name="pageSize">Page size between 1 and 100 (default 20).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet]
+    [Authorize(Roles = "Admin,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<MajorDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetList(
         [FromQuery] string? search,
         [FromQuery] bool? isActive,
@@ -95,11 +99,15 @@ public class MajorsController : ControllerBase
 
     /// <summary>
     /// 3A. View Major Detail by ID (includes linked campuses, curricula, and 9-semester matrix).
+    /// Accessible by Admin and Community Moderator roles.
     /// </summary>
     /// <param name="id">Primary key of the Major.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("{id:long}")]
+    [Authorize(Roles = "Admin,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
         long id,
@@ -112,12 +120,16 @@ public class MajorsController : ControllerBase
     /// <summary>
     /// 3B. View Major Detail by Major Code (e.g., 'SE', 'IA') with 9-semester matrix and prerequisites.
     /// Supports direct matching for UI route /majors/:code.
+    /// Accessible by Admin and Community Moderator roles.
     /// </summary>
     /// <param name="code">Code of the Major.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("code/{code}")]
     [HttpGet("{code}")]
+    [Authorize(Roles = "Admin,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByCode(
         string code,
