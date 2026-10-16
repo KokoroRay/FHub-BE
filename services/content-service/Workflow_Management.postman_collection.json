@@ -6,9 +6,10 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl",      "value": "http://localhost:5004", "type": "string" },
-    { "key": "studentToken", "value": "YOUR_STUDENT_JWT_HERE", "type": "string" },
-    { "key": "workflowId",   "value": "1",                    "type": "string" }
+    { "key": "baseUrl",         "value": "http://localhost:5004", "type": "string" },
+    { "key": "studentToken",    "value": "",                    "type": "string", "description": "Set automatically by the Login request" },
+    { "key": "studentPassword", "value": "",                    "type": "string", "description": "Fill in your local student account password" },
+    { "key": "workflowId",      "value": "1",                    "type": "string", "description": "Set automatically after Create Workflow" }
   ],
   "item": [
     {
@@ -38,7 +39,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student@fhub.com.vn\",\n  \"password\": \"Admin@123\"\n}"
+              "raw": "{\n  \"email\": \"student@fhub.com.vn\",\n  \"password\": \"{{studentPassword}}\"\n}"
             },
             "url": {
               "raw": "http://localhost:5001/api/auth/login",
@@ -371,7 +372,7 @@
         "method": "PUT",
         "header": [
           { "key": "Content-Type",  "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer ANOTHER_USER_TOKEN_HERE" }
+          { "key": "Authorization", "value": "Bearer {{anotherStudentToken}}" }
         ],
         "body": {
           "mode": "raw",
