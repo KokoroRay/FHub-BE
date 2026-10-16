@@ -83,7 +83,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
     }
 
     private async Task<LoginResponseDto> HandleStaffLoginAsync(
-        Staff staff,
+        Identity.Domain.Entities.Staff staff,
         ProcessLegacyEmailLoginCommand request,
         CancellationToken cancellationToken)
     {

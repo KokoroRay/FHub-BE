@@ -49,11 +49,23 @@ public static class RoleConstants
         Admin, Student, Alumni, SchoolRepresentative, CommunityModerator, Staff, Guest
     };
 
+    public static readonly IReadOnlyList<string> StaffRoles = new[]
+    {
+        SchoolRepresentative, CommunityModerator, Admin, Staff
+    };
+
+    public static bool IsStaffRole(string? role)
+    {
+        var normalized = NormalizeRole(role);
+        return normalized != null && StaffRoles.Contains(normalized, StringComparer.OrdinalIgnoreCase);
+    }
+
     public static string? NormalizeRole(string? role)
     {
         if (string.IsNullOrWhiteSpace(role)) return null;
         var trimmed = role.Trim();
         if (trimmed.Equals("moderator", StringComparison.OrdinalIgnoreCase)) return CommunityModerator;
+        if (trimmed.Equals("schoolrep", StringComparison.OrdinalIgnoreCase)) return SchoolRepresentative;
         return All.FirstOrDefault(r => r.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
     }
 

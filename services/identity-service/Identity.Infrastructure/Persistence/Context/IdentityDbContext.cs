@@ -39,9 +39,10 @@ public class IdentityDbContext : DbContext
 
             entity.Property(e => e.Email).HasMaxLength(255).IsRequired();
             entity.Property(e => e.NormalizedEmail).HasMaxLength(320).IsRequired();
-            entity.Property(e => e.PasswordHash).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.PasswordHash).HasMaxLength(500);
             entity.Property(e => e.StudentCode).HasMaxLength(20);
             entity.Property(e => e.EmailVerifiedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.AcademicStatus).HasMaxLength(30).IsRequired().HasDefaultValue("STUDYING");
             entity.Property(e => e.VerificationStatus).HasMaxLength(30).IsRequired().HasDefaultValue("UNVERIFIED");
             entity.Property(e => e.VerificationMethod).HasMaxLength(30);
             entity.Property(e => e.VerifiedAt).HasColumnType("timestamp without time zone");
@@ -51,7 +52,6 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.FailedLoginCount).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.LockedUntil).HasColumnType("timestamp without time zone");
             entity.Property(e => e.AccountStatus).HasMaxLength(30).IsRequired().HasDefaultValue("PENDING");
-            entity.Property(e => e.UserType).HasMaxLength(30).IsRequired().HasDefaultValue("STUDENT");
             entity.Property(e => e.TokenVersion).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.PasswordChangedAt).HasColumnType("timestamp without time zone");
             entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone");
@@ -63,6 +63,7 @@ public class IdentityDbContext : DbContext
                   .IsUnique()
                   .HasDatabaseName("uq_users_normalizedemail");
 
+            entity.Ignore(e => e.UserType);
             entity.Ignore(e => e.UserDevices);
             entity.Ignore(e => e.UserSessions);
         });
@@ -95,8 +96,8 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.RoleId).IsRequired();
             entity.Property(e => e.Email).HasMaxLength(255).IsRequired();
             entity.Property(e => e.NormalizedEmail).HasMaxLength(320).IsRequired();
-            entity.Property(e => e.PasswordHash).HasMaxLength(500).IsRequired();
-            entity.Property(e => e.StaffCode).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.PasswordHash).HasMaxLength(500);
+            entity.Property(e => e.StaffCode).HasMaxLength(30);
             entity.Property(e => e.EmailVerifiedAt).HasColumnType("timestamp without time zone");
             entity.Property(e => e.VerificationStatus).HasMaxLength(30).IsRequired().HasDefaultValue("UNVERIFIED");
             entity.Property(e => e.VerificationMethod).HasMaxLength(30);
@@ -304,8 +305,11 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.NewStatus).HasMaxLength(30).IsRequired();
             entity.Property(e => e.Reason).HasMaxLength(500);
             entity.Property(e => e.ChangeSource).HasMaxLength(30).IsRequired();
-            entity.Property(e => e.SourceActionId);
+            entity.Property(e => e.SourceActorId);
+            entity.Property(e => e.SourceActorType).HasMaxLength(20);
             entity.Property(e => e.ChangedAt).HasColumnType("timestamp without time zone").IsRequired().HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Ignore(e => e.SourceActionId);
 
             entity.HasOne(e => e.User)
                   .WithMany(u => u.AccountStatusHistories)

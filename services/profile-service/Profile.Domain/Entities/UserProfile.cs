@@ -13,6 +13,7 @@ public class UserProfile
     public string? AvatarUrl { get; set; }
     public long? CampusId { get; set; }
     public long? MajorId { get; set; }
+    public long? SpecializationId { get; set; }
     public short? CurrentSemester { get; set; }
     public short? GraduationYear { get; set; }
     public string ProfileVisibility { get; set; } = "PUBLIC";

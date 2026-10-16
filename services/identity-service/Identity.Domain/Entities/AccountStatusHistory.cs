@@ -11,8 +11,16 @@ public class AccountStatusHistory
     public string NewStatus { get; set; } = string.Empty;
     public string? Reason { get; set; }
     public string ChangeSource { get; set; } = string.Empty;
-    public long? SourceActionId { get; set; }
+    public long? SourceActorId { get; set; }
+    public string? SourceActorType { get; set; }
     public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long? SourceActionId
+    {
+        get => SourceActorId;
+        set => SourceActorId = value;
+    }
 
     public virtual User? User { get; set; }
     public virtual Staff? Staff { get; set; }

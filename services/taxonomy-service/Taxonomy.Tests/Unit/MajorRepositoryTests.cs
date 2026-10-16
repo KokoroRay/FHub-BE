@@ -101,11 +101,21 @@ public class MajorRepositoryTests : IDisposable
         };
         _context.CampusMajors.Add(campusMajor);
 
+        var specialization = new Specialization
+        {
+            SpecializationCode = "AI_SPEC",
+            SpecializationName = "AI Specialization",
+            MajorId = major.MajorId,
+            IsActive = true
+        };
+        _context.Specializations.Add(specialization);
+        await _context.SaveChangesAsync();
+
         var curriculum = new Curriculum
         {
             CurriculumCode = "AI_K18",
             CurriculumName = "AI Curriculum 2024",
-            MajorId = major.MajorId,
+            SpecializationId = specialization.SpecializationId,
             IsActive = true
         };
         _context.Curricula.Add(curriculum);
@@ -160,8 +170,18 @@ public class MajorRepositoryTests : IDisposable
         _context.Campuses.Add(campus);
         await _context.SaveChangesAsync();
 
+        var specLinked = new Specialization
+        {
+            MajorId = majorLinkedCurriculum.MajorId,
+            SpecializationCode = "SPEC_1",
+            SpecializationName = "Spec 1",
+            IsActive = true
+        };
+        _context.Specializations.Add(specLinked);
+        await _context.SaveChangesAsync();
+
         _context.CampusMajors.Add(new CampusMajor { MajorId = majorLinkedCampus.MajorId, CampusId = campus.CampusId, IsActive = true });
-        _context.Curricula.Add(new Curriculum { MajorId = majorLinkedCurriculum.MajorId, CurriculumCode = "CURR_1", CurriculumName = "Name", IsActive = true });
+        _context.Curricula.Add(new Curriculum { SpecializationId = specLinked.SpecializationId, CurriculumCode = "CURR_1", CurriculumName = "Name", IsActive = true });
         await _context.SaveChangesAsync();
 
         // Act

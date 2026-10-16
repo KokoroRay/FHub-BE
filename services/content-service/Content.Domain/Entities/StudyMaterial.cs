@@ -4,7 +4,14 @@ public class StudyMaterial
 {
     public long StudyMaterialId { get; set; }
     public long UploaderUserId { get; set; }
-    public long CourseNodeId { get; set; }
+    public long CourseId { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long CourseNodeId
+    {
+        get => CourseId;
+        set => CourseId = value;
+    }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string MaterialType { get; set; } = string.Empty;

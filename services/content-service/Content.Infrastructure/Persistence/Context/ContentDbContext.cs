@@ -31,6 +31,8 @@ public class ContentDbContext : DbContext
             entity.ToTable("StudyMaterials");
             entity.HasKey(e => e.StudyMaterialId);
 
+            entity.Property(e => e.UploaderUserId).IsRequired();
+            entity.Property(e => e.CourseId).IsRequired();
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.MaterialType).HasMaxLength(30).IsRequired();
@@ -44,6 +46,8 @@ public class ContentDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.Ignore(e => e.CourseNodeId);
         });
 
         modelBuilder.Entity<Article>(entity =>
@@ -111,6 +115,8 @@ public class ContentDbContext : DbContext
             entity.ToTable("Questions");
             entity.HasKey(e => e.QuestionId);
 
+            entity.Property(e => e.AuthorUserId).IsRequired();
+            entity.Property(e => e.CourseId);
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Body).IsRequired();
             entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
@@ -123,6 +129,8 @@ public class ContentDbContext : DbContext
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
 
+            entity.Ignore(e => e.CourseNodeId);
+
             entity.HasOne(q => q.BestAnswer)
                   .WithMany()
                   .HasForeignKey(q => q.BestAnswerId)
@@ -134,6 +142,8 @@ public class ContentDbContext : DbContext
             entity.ToTable("Workflows");
             entity.HasKey(e => e.WorkflowId);
 
+            entity.Property(e => e.AuthorUserId).IsRequired();
+            entity.Property(e => e.CourseId);
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Summary).HasMaxLength(1000);
             entity.Property(e => e.IsPinned).HasDefaultValue(false);
@@ -143,6 +153,8 @@ public class ContentDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.Ignore(e => e.CourseNodeId);
         });
 
         modelBuilder.Entity<WorkflowStep>(entity =>
@@ -200,8 +212,10 @@ public class ContentDbContext : DbContext
         {
             entity.ToTable("CourseReviews");
             entity.HasKey(e => e.CourseReviewId);
-            entity.HasIndex(e => new { e.AuthorUserId, e.CourseNodeId, e.SemesterCode, e.AcademicYear }, "uq_coursereviews_author_userid_coursenodeid_sem_acad").IsUnique();
+            entity.HasIndex(e => new { e.AuthorUserId, e.CourseId, e.SemesterCode, e.AcademicYear }, "uq_coursereviews_author_course_term").IsUnique();
 
+            entity.Property(e => e.AuthorUserId).IsRequired();
+            entity.Property(e => e.CourseId).IsRequired();
             entity.Property(e => e.SemesterCode).HasMaxLength(20).IsRequired();
             entity.Property(e => e.WorkloadHoursPerWeek).HasColumnType("decimal(4,1)");
             entity.Property(e => e.IsAnonymous).HasDefaultValue(false);
@@ -210,6 +224,8 @@ public class ContentDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
+
+            entity.Ignore(e => e.CourseNodeId);
         });
 
         modelBuilder.Entity<Answer>(entity =>
