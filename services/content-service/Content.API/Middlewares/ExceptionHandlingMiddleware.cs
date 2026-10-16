@@ -34,7 +34,20 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                     "FILE_TOO_LARGE" => 413,
                     _ => 400
                 }, s.Code, s.Message),
+                CourseReviewException cr => (cr.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "CONFLICT" or "INVALID_STATE" => 409,
+                    _ => 400
+                }, cr.Code, cr.Message),
+                WorkflowException w => (w.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "CONFLICT" or "INVALID_STATE" => 409,
+                    _ => 400
+                }, w.Code, w.Message),
                 DbUpdateConcurrencyException => (412, "VERSION_CONFLICT", "The article changed. Reload it before retrying."),
+                DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => (409, "CONFLICT", "A record with these details already exists."),
                 BadHttpRequestException bad => (bad.StatusCode, "INVALID_REQUEST", "Invalid request."),
                 NpgsqlException { IsTransient: true } => (503, "DATABASE_UNAVAILABLE", "Database temporarily unavailable."),
                 DbUpdateException { InnerException: NpgsqlException { IsTransient: true } } => (503, "DATABASE_UNAVAILABLE", "Database temporarily unavailable."),
