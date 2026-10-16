@@ -132,16 +132,23 @@ func (h *ReputationHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
+	keyword := strings.TrimSpace(q.Get("keyword"))
+	if keyword == "" {
+		keyword = strings.TrimSpace(q.Get("search"))
+	}
+
 	params := domain.ReputationRulesListParams{
 		EventType: strings.TrimSpace(q.Get("event_type")),
-		Keyword:   strings.TrimSpace(q.Get("keyword")),
+		Keyword:   keyword,
 		SortBy:    strings.TrimSpace(q.Get("sort_by")),
 		SortDir:   strings.TrimSpace(q.Get("sort_dir")),
 	}
 
 	// is_active filter
 	if activeStr := q.Get("is_active"); activeStr != "" {
-		if b, err := strconv.ParseBool(activeStr); err == nil {
+		if strings.EqualFold(activeStr, "all") {
+			params.IsActive = nil
+		} else if b, err := strconv.ParseBool(activeStr); err == nil {
 			params.IsActive = &b
 		} else {
 			respondWithError(w, http.StatusBadRequest, "Invalid value for is_active: must be true or false")
@@ -202,6 +209,12 @@ func (h *ReputationHandler) GetRuleDetail(w http.ResponseWriter, r *http.Request
 
 // CreateRule handles Admin creating a new reputation rule
 func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
+	// Students have read-only access (UC09)
+	if role := extractUserRole(r); strings.EqualFold(role, "Student") {
+		respondWithError(w, http.StatusForbidden, "Students have read-only access to reputation rules")
+		return
+	}
+
 	var req domain.CreateReputationRuleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
@@ -225,6 +238,12 @@ func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRule handles Admin updating an existing reputation rule
 func (h *ReputationHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
+	// Students have read-only access (UC09)
+	if role := extractUserRole(r); strings.EqualFold(role, "Student") {
+		respondWithError(w, http.StatusForbidden, "Students have read-only access to reputation rules")
+		return
+	}
+
 	idStr := r.PathValue("id")
 	if idStr == "" {
 		parts := strings.Split(r.URL.Path, "/")
