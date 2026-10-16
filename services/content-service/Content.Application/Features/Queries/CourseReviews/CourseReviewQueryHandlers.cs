@@ -1,0 +1,54 @@
+using Content.Application.DTOs.CourseReviews;
+using Content.Application.Interfaces;
+using Content.Domain.Entities;
+using Content.Domain.Exceptions;
+using MediatR;
+
+namespace Content.Application.Features.Queries.CourseReviews;
+
+public sealed class CourseReviewQueryHandlers(
+    ICourseReviewRepository repository) :
+    IRequestHandler<GetCourseReviewsListQuery, CourseReviewPage>,
+    IRequestHandler<GetCourseReviewDetailQuery, CourseReviewDto>
+{
+    public async Task<CourseReviewPage> Handle(GetCourseReviewsListQuery request, CancellationToken ct)
+    {
+        return await repository.ListAsync(request, ct);
+    }
+
+    public async Task<CourseReviewDto> Handle(GetCourseReviewDetailQuery request, CancellationToken ct)
+    {
+        var review = await repository.FindAsync(request.CourseReviewId, ct);
+        if (review is null || review.DeletedAt.HasValue)
+        {
+            throw new CourseReviewException("NOT_FOUND", "Course review not found.");
+        }
+
+        return Map(review, request.CurrentUserId, request.IsPrivileged);
+    }
+
+    private static CourseReviewDto Map(CourseReview r, long? currentUserId, bool isPrivileged)
+    {
+        var isAuthor = currentUserId.HasValue && currentUserId.Value == r.AuthorUserId;
+        var showAuthor = !r.IsAnonymous || isAuthor || isPrivileged;
+
+        return new CourseReviewDto(
+            r.CourseReviewId,
+            showAuthor ? r.AuthorUserId : null,
+            r.CourseId,
+            r.SemesterCode,
+            r.AcademicYear,
+            r.OverallRating,
+            r.DifficultyRating,
+            r.WorkloadRating,
+            r.WorkloadHoursPerWeek,
+            r.ReviewContent,
+            r.SurvivalTips,
+            r.IsAnonymous,
+            r.IsPinned,
+            r.Status,
+            r.CreatedAt,
+            r.UpdatedAt,
+            r.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
+    }
+}
