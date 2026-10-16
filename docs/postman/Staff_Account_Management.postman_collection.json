@@ -20,6 +20,11 @@
       "key": "testStaffId",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "staffPassword",
+      "value": "{{staffPassword}}",
+      "type": "string"
     }
   ],
   "item": [
@@ -273,7 +278,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"rep.daotao@fpt.edu.vn\",\n  \"fullName\": \"Trần Văn Đào Tạo\",\n  \"role\": \"SchoolRepresentative\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\",\n  \"password\": \"FHub@Staff2026!\"\n}"
+              "raw": "{\n  \"email\": \"rep.daotao@fhub.com.vn\",\n  \"fullName\": \"Trần Văn Đào Tạo\",\n  \"role\": \"SchoolRepresentative\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\",\n  \"password\": \"{{staffPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/staff",
@@ -315,7 +320,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"mod.content@fpt.edu.vn\",\n  \"fullName\": \"Lê Thị Kiểm Duyệt\",\n  \"role\": \"CommunityModerator\",\n  \"department\": \"Ban Kiểm duyệt Nội dung\",\n  \"campus\": \"HCM\",\n  \"password\": \"FHub@Staff2026!\"\n}"
+              "raw": "{\n  \"email\": \"mod.content@fhub.com.vn\",\n  \"fullName\": \"Lê Thị Kiểm Duyệt\",\n  \"role\": \"CommunityModerator\",\n  \"department\": \"Ban Kiểm duyệt Nội dung\",\n  \"campus\": \"HCM\",\n  \"password\": \"{{staffPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/staff",
@@ -391,7 +396,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"fake.student@fpt.edu.vn\",\n  \"fullName\": \"Invalid Student Role In Staff Table\",\n  \"role\": \"Student\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\"\n}"
+              "raw": "{\n  \"email\": \"fake.student@fhub.com.vn\",\n  \"fullName\": \"Invalid Student Role In Staff Table\",\n  \"role\": \"Student\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/staff",
