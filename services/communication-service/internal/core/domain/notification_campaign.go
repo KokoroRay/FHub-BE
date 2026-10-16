@@ -11,6 +11,7 @@ type NotificationCampaign struct {
 	AudienceType           string                `json:"audience_type" gorm:"type:varchar(30);not null;default:'ALL';column:AudienceType"`
 	TargetCampusId         *int64                `json:"target_campus_id,omitempty" gorm:"column:TargetCampusId"`
 	TargetMajorId          *int64                `json:"target_major_id,omitempty" gorm:"column:TargetMajorId"`
+	TargetSpecializationId *int64                `json:"target_specialization_id,omitempty" gorm:"column:TargetSpecializationId"`
 	DeliveryChannels       string                `json:"delivery_channels" gorm:"type:varchar(100);not null;column:DeliveryChannels"`
 	IsMandatory            bool                  `json:"is_mandatory" gorm:"not null;default:false;column:IsMandatory"`
 	Status                 string                `json:"status" gorm:"type:varchar(30);not null;default:'DRAFT';column:Status"`

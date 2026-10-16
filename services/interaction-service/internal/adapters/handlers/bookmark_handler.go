@@ -21,19 +21,15 @@ func NewBookmarkHandler(s ports.IBookmarkService) *BookmarkHandler {
 	}
 }
 
-// extractUserId is a mock function since authentication middleware is usually in place
-// In this project, if user id is passed via headers, we'll extract it here (e.g., X-User-Id).
-// Otherwise we just hardcode 1 for test, or parse from query/header.
-// Let's assume there's a header "X-User-Id".
+// extractUserId extracts the authenticated student ID from the X-User-Id request header
 func extractUserId(r *http.Request) (int64, error) {
-	userIdStr := r.Header.Get("X-User-Id")
+	userIdStr := strings.TrimSpace(r.Header.Get("X-User-Id"))
 	if userIdStr == "" {
-		// fallback for easy postman testing without auth
-		userIdStr = "1"
+		return 0, domain.ErrUnauthorized
 	}
 	userId, err := strconv.ParseInt(userIdStr, 10, 64)
-	if err != nil {
-		return 0, errors.New("invalid user id header")
+	if err != nil || userId <= 0 {
+		return 0, domain.ErrUnauthorized
 	}
 	return userId, nil
 }
@@ -61,30 +57,38 @@ func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 }
 
 func handleDomainError(w http.ResponseWriter, err error) {
-	switch err {
-	case domain.ErrNotFound:
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
 		respondWithError(w, http.StatusNotFound, err.Error())
-	case domain.ErrDuplicateBookmark:
+	case errors.Is(err, domain.ErrDuplicateBookmark):
 		respondWithError(w, http.StatusConflict, err.Error())
-	case domain.ErrInvalidInput:
+	case errors.Is(err, domain.ErrInvalidInput):
 		respondWithError(w, http.StatusBadRequest, err.Error())
-	case domain.ErrUnauthorized:
+	case errors.Is(err, domain.ErrUnauthorized):
 		respondWithError(w, http.StatusUnauthorized, err.Error())
+	case errors.Is(err, domain.ErrForbidden):
+		respondWithError(w, http.StatusForbidden, err.Error())
 	default:
 		respondWithError(w, http.StatusInternalServerError, domain.ErrInternal.Error())
 	}
 }
 
+// AddBookmark handles POST /api/bookmarks
 func (h *BookmarkHandler) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
-		respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized: missing or invalid X-User-Id header")
+		return
+	}
+
+	if r.Body == nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request payload: body is required")
 		return
 	}
 
 	var req domain.AddBookmarkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
+		respondWithError(w, http.StatusBadRequest, "Invalid request payload: malformed JSON")
 		return
 	}
 
@@ -97,24 +101,25 @@ func (h *BookmarkHandler) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, resp)
 }
 
+// RemoveBookmark handles DELETE /api/bookmarks/{id}
 func (h *BookmarkHandler) RemoveBookmark(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
-		respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized: missing or invalid X-User-Id header")
 		return
 	}
 
-	// Assuming URL is /api/bookmarks/{id}
-	// Note: go 1.22 has enhanced mux routing allowing PathValue("id")
-	pathParts := strings.Split(r.URL.Path, "/")
-	if len(pathParts) < 4 { // /api/bookmarks/{id} -> ["", "api", "bookmarks", "123"]
-		respondWithError(w, http.StatusBadRequest, "Invalid bookmark ID in URL")
-		return
+	bookmarkIdStr := r.PathValue("id")
+	if bookmarkIdStr == "" {
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		if len(parts) > 0 {
+			bookmarkIdStr = parts[len(parts)-1]
+		}
 	}
-	bookmarkIdStr := pathParts[3]
+
 	bookmarkId, err := strconv.ParseInt(bookmarkIdStr, 10, 64)
-	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Invalid bookmark ID format")
+	if err != nil || bookmarkId <= 0 {
+		respondWithError(w, http.StatusBadRequest, "Invalid bookmark ID: must be a positive integer")
 		return
 	}
 
@@ -127,17 +132,18 @@ func (h *BookmarkHandler) RemoveBookmark(w http.ResponseWriter, r *http.Request)
 	respondWithJSON(w, http.StatusOK, map[string]string{"message": "Bookmark removed successfully"})
 }
 
+// ViewOrFilterBookmarks handles GET /api/bookmarks and GET /api/bookmarks/filter?type=...
 func (h *BookmarkHandler) ViewOrFilterBookmarks(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
-		respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized: missing or invalid X-User-Id header")
 		return
 	}
 
-	// Check if this is a filter request: /api/bookmarks/filter?type=Article
-	if strings.Contains(r.URL.Path, "/filter") {
-		targetType := r.URL.Query().Get("type")
-		if targetType == "" {
+	targetType := r.URL.Query().Get("type")
+	// If route is /filter or query param "type" is provided, treat as filter request
+	if strings.Contains(r.URL.Path, "/filter") || targetType != "" {
+		if strings.TrimSpace(targetType) == "" {
 			respondWithError(w, http.StatusBadRequest, "Missing 'type' query parameter")
 			return
 		}

@@ -123,7 +123,7 @@ public class ModerationAndReportCommandHandlerTests
         var reviewer = new GovernanceAccount { GovernanceAccountId = 3, StaffId = 2 };
         _accountRepoMock.Setup(a => a.GetByStaffIdAsync(2, It.IsAny<CancellationToken>()))
             .ReturnsAsync(reviewer);
-        _moderationRepoMock.Setup(m => m.PinUnpinDiscussionAsync(20, true, 3, "Featured", It.IsAny<CancellationToken>()))
+        _moderationRepoMock.Setup(m => m.PinUnpinDiscussionAsync(20, true, 3, "Featured", null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var handler = new ModerationCommandHandlers(_moderationRepoMock.Object, _accountRepoMock.Object);

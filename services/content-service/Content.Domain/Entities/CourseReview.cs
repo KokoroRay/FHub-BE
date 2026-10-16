@@ -4,7 +4,14 @@ public class CourseReview
 {
     public long CourseReviewId { get; set; }
     public long AuthorUserId { get; set; }
-    public long CourseNodeId { get; set; }
+    public long CourseId { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long CourseNodeId
+    {
+        get => CourseId;
+        set => CourseId = value;
+    }
     public string SemesterCode { get; set; } = string.Empty;
     public short AcademicYear { get; set; }
     public short OverallRating { get; set; }

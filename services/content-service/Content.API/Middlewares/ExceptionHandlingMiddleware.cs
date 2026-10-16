@@ -27,6 +27,13 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                     "ARTICLE_LOCKED" or "INVALID_TRANSITION" => 409,
                     _ => 400
                 }, a.Code, a.Message),
+                StudyMaterialException s => (s.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "CONFLICT" or "INVALID_STATE" => 409,
+                    "FILE_TOO_LARGE" => 413,
+                    _ => 400
+                }, s.Code, s.Message),
                 DbUpdateConcurrencyException => (412, "VERSION_CONFLICT", "The article changed. Reload it before retrying."),
                 BadHttpRequestException bad => (bad.StatusCode, "INVALID_REQUEST", "Invalid request."),
                 NpgsqlException { IsTransient: true } => (503, "DATABASE_UNAVAILABLE", "Database temporarily unavailable."),

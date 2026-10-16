@@ -31,6 +31,10 @@ public interface ISupportTicketRepository
         string body,
         TimeSpan window,
         CancellationToken cancellationToken = default);
+    Task<int> CountActiveBySubmitterIdAsync(long submitterUserId, CancellationToken cancellationToken = default);
+    Task<DateTime?> GetLatestTicketCreationTimeAsync(long submitterUserId, CancellationToken cancellationToken = default);
+    Task<bool> ExistsByTicketNumberAsync(string ticketNumber, CancellationToken cancellationToken = default);
+    Task<SupportTicket?> GetByIdWithDetailsForStudentAsync(long id, long studentUserId, CancellationToken cancellationToken = default);
     Task AddAsync(SupportTicket ticket, CancellationToken cancellationToken = default);
     Task AddMessageAsync(SupportTicketMessage message, CancellationToken cancellationToken = default);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

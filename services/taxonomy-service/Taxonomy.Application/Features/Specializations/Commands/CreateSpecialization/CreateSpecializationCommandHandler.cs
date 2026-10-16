@@ -1,0 +1,71 @@
+using MediatR;
+using Taxonomy.Application.DTOs.Specializations;
+using Taxonomy.Domain.Entities;
+using Taxonomy.Domain.Exceptions;
+using Taxonomy.Domain.Interfaces;
+
+namespace Taxonomy.Application.Features.Specializations.Commands.CreateSpecialization;
+
+public class CreateSpecializationCommandHandler : IRequestHandler<CreateSpecializationCommand, SpecializationDto>
+{
+    private readonly ISpecializationRepository _specializationRepository;
+    private readonly IMajorRepository _majorRepository;
+
+    public CreateSpecializationCommandHandler(
+        ISpecializationRepository specializationRepository,
+        IMajorRepository majorRepository)
+    {
+        _specializationRepository = specializationRepository;
+        _majorRepository = majorRepository;
+    }
+
+    public async Task<SpecializationDto> Handle(CreateSpecializationCommand request, CancellationToken cancellationToken)
+    {
+        var major = await _majorRepository.GetByIdAsync(request.MajorId, cancellationToken);
+        if (major == null)
+        {
+            throw new NotFoundException(nameof(Major), request.MajorId);
+        }
+
+        var normalizedCode = request.SpecializationCode.Trim().ToUpperInvariant();
+
+        var exists = await _specializationRepository.ExistsCodeAsync(request.MajorId, normalizedCode, null, cancellationToken);
+        if (exists)
+        {
+            throw new ConflictException($"Specialization with code '{normalizedCode}' already exists in major '{major.MajorCode}'.");
+        }
+
+        var specialization = new Specialization
+        {
+            MajorId = request.MajorId,
+            SpecializationCode = normalizedCode,
+            SpecializationName = request.SpecializationName.Trim(),
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+            IsActive = request.IsActive,
+            CreatedByStaffId = request.AdminStaffId,
+            UpdatedByStaffId = request.AdminStaffId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        await _specializationRepository.AddAsync(specialization, cancellationToken);
+        await _specializationRepository.SaveChangesAsync(cancellationToken);
+
+        return new SpecializationDto
+        {
+            SpecializationId = specialization.SpecializationId,
+            MajorId = major.MajorId,
+            MajorCode = major.MajorCode,
+            MajorName = major.MajorName,
+            SpecializationCode = specialization.SpecializationCode,
+            SpecializationName = specialization.SpecializationName,
+            Description = specialization.Description,
+            IsActive = specialization.IsActive,
+            CurriculaCount = 0,
+            CreatedByStaffId = specialization.CreatedByStaffId,
+            UpdatedByStaffId = specialization.UpdatedByStaffId,
+            CreatedAt = specialization.CreatedAt,
+            UpdatedAt = specialization.UpdatedAt
+        };
+    }
+}

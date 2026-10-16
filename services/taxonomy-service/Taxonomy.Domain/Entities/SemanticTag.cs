@@ -12,5 +12,8 @@ public class SemanticTag
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    public virtual ICollection<CourseNodeTag> CourseNodeTags { get; set; } = new List<CourseNodeTag>();
+    public virtual ICollection<CourseTag> CourseTags { get; set; } = new List<CourseTag>();
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public virtual ICollection<CourseTag> CourseNodeTags => CourseTags;
 }

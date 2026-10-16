@@ -70,6 +70,10 @@ public sealed class UpdateAcademicInfoValidator : AbstractValidator<UpdateAcadem
             .GreaterThan(0).WithMessage("MajorId must be a positive number.")
             .When(x => x.MajorId.HasValue);
 
+        RuleFor(x => x.SpecializationId)
+            .GreaterThan(0).WithMessage("SpecializationId must be a positive number.")
+            .When(x => x.SpecializationId.HasValue);
+
         RuleFor(x => x.CurrentSemester)
             .InclusiveBetween((short)1, (short)12)
             .WithMessage("CurrentSemester must be between 1 and 12.")

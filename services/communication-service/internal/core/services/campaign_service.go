@@ -18,15 +18,16 @@ func NewCampaignService(repo ports.ICampaignRepository) ports.ICampaignService {
 
 func (s *campaignService) CreateOfficialBroadcast(ctx context.Context, req ports.CreateBroadcastReq, userId int64) (*domain.NotificationCampaign, error) {
 	campaign := &domain.NotificationCampaign{
-		CreatedByAccountId: userId,
-		CampaignType:       "OFFICIAL_BROADCAST",
-		Title:              req.Title,
-		Body:               req.Body,
-		AudienceType:       req.AudienceType,
-		TargetCampusId:     req.TargetCampusID,
-		TargetMajorId:      req.TargetMajorID,
-		DeliveryChannels:   req.DeliveryChannels,
-		Status:             "PUBLISHED",
+		CreatedByAccountId:     userId,
+		CampaignType:           "OFFICIAL_BROADCAST",
+		Title:                  req.Title,
+		Body:                   req.Body,
+		AudienceType:           req.AudienceType,
+		TargetCampusId:         req.TargetCampusID,
+		TargetMajorId:          req.TargetMajorID,
+		TargetSpecializationId: req.TargetSpecializationID,
+		DeliveryChannels:       req.DeliveryChannels,
+		Status:                 "PUBLISHED",
 	}
 
 	if err := s.repo.Create(ctx, campaign); err != nil {

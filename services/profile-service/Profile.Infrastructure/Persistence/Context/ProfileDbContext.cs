@@ -32,6 +32,7 @@ public class ProfileDbContext : DbContext
             entity.Property(e => e.AvatarUrl).HasMaxLength(1000);
             entity.Property(e => e.CampusId);
             entity.Property(e => e.MajorId);
+            entity.Property(e => e.SpecializationId);
             entity.Property(e => e.CurrentSemester);
             entity.Property(e => e.GraduationYear);
             entity.Property(e => e.ProfileVisibility).HasMaxLength(30).IsRequired().HasDefaultValue("PUBLIC");

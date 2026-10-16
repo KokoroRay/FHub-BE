@@ -456,3 +456,9 @@ coverage.html
 coverage.out
 TestResults/
 
+# ------------------------------------------------------------------------------
+# 6. DATABASE SCRIPTS & SENSITIVE SQL DUMPS (CREDENTIAL PROTECTION)
+# ------------------------------------------------------------------------------
+*.sql
+deploy/*.sql
+

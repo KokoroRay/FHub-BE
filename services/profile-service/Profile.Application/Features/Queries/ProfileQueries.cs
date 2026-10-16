@@ -34,6 +34,7 @@ public class GetPublicProfileQueryHandler : IRequestHandler<GetPublicProfileQuer
             profile.AvatarUrl,
             profile.CampusId,
             profile.MajorId,
+            profile.SpecializationId,
             profile.CurrentSemester,
             profile.GraduationYear,
             profile.ProfileVisibility,

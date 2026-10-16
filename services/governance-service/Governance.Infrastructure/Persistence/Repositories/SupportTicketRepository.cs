@@ -1,4 +1,5 @@
 using Governance.Application.Interfaces;
+using Governance.Domain.Constants;
 using Governance.Domain.Entities;
 using Governance.Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -118,6 +119,38 @@ public class SupportTicketRepository : ISupportTicketRepository
                            m.Body.Trim() == trimmedBody &&
                            m.DeletedAt == null,
                       cancellationToken);
+    }
+
+    public async Task<int> CountActiveBySubmitterIdAsync(long submitterUserId, CancellationToken cancellationToken = default)
+    {
+        var activeStatuses = SupportTicketConstants.Statuses.Active;
+        return await _dbContext.SupportTickets
+            .CountAsync(x => x.SubmitterUserId == submitterUserId && activeStatuses.Contains(x.Status), cancellationToken);
+    }
+
+    public async Task<DateTime?> GetLatestTicketCreationTimeAsync(long submitterUserId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.SupportTickets
+            .Where(x => x.SubmitterUserId == submitterUserId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => (DateTime?)x.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> ExistsByTicketNumberAsync(string ticketNumber, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.SupportTickets
+            .AnyAsync(x => x.TicketNumber == ticketNumber, cancellationToken);
+    }
+
+    public async Task<SupportTicket?> GetByIdWithDetailsForStudentAsync(long id, long studentUserId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.SupportTickets
+            .Include(x => x.HandlerAccount)
+            .Include(x => x.Messages
+                .Where(m => !m.IsInternalNote && m.DeletedAt == null)
+                .OrderBy(m => m.SentAt))
+            .FirstOrDefaultAsync(x => x.SupportTicketId == id && x.SubmitterUserId == studentUserId, cancellationToken);
     }
 
     public async Task AddAsync(SupportTicket ticket, CancellationToken cancellationToken = default)

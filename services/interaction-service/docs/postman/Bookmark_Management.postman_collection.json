@@ -1,0 +1,818 @@
+{
+	"info": {
+		"_postman_id": "a91834ef-7e9b-4395-9b22-8370129abcde",
+		"name": "Interaction Service - Bookmark Management",
+		"description": "Enterprise-ready Postman Collection for Bookmark Management (Role: Student) in Interaction Service. Includes all 4 functions, positive flows, edge cases, input validation, and security injection tests.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080",
+			"type": "string"
+		},
+		{
+			"key": "studentUserId",
+			"value": "1",
+			"type": "string"
+		},
+		{
+			"key": "otherStudentUserId",
+			"value": "2",
+			"type": "string"
+		},
+		{
+			"key": "createdBookmarkId",
+			"value": "1",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Add Bookmark",
+			"item": [
+				{
+					"name": "1.1 Add Bookmark - Success (Article)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Bookmark contains required fields\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property(\"bookmark_id\");",
+									"    pm.expect(jsonData).to.have.property(\"target_type\", \"Article\");",
+									"    pm.expect(jsonData).to.have.property(\"external_target_id\", 101);",
+									"    pm.collectionVariables.set(\"createdBookmarkId\", jsonData.bookmark_id);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": 101,\n    \"note\": \"Bài viết mẫu về Clean Architecture\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.2 Add Bookmark - Success (StudyMaterial with Note)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Verify StudyMaterial target type\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.target_type).to.eql(\"StudyMaterial\");",
+									"    pm.expect(jsonData.external_target_id).to.eql(202);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"StudyMaterial\",\n    \"external_target_id\": 202,\n    \"note\": \"Tài liệu ôn thi cuối kỳ môn PRN231\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.3 Add Bookmark - Duplicate Conflict (409)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 409 Conflict\", function () {",
+									"    pm.response.to.have.status(409);",
+									"});",
+									"pm.test(\"Error indicates duplicate bookmark\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.error).to.include(\"bookmark already exists\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": 101,\n    \"note\": \"Thử bookmark lại bản ghi đã có\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.4 Add Bookmark - Missing X-User-Id Header (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 401 Unauthorized\", function () {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": 101\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.5 Add Bookmark - Invalid TargetType Enum (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"Error indicates invalid target_type enum\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.error).to.include(\"target_type\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"InvalidEntityType\",\n    \"external_target_id\": 101\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.6 Add Bookmark - Negative ExternalTargetId (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"Error indicates positive integer required\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.error).to.include(\"external_target_id\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": -5\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.7 Add Bookmark - Security XSS in Note (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"Error detects HTML or script tag\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.error).to.include(\"HTML\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": 105,\n    \"note\": \"<script>alert('XSS Attack')</script>\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "1.8 Add Bookmark - Security SQL Injection in Note (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"Error detects unsafe SQL keywords\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.error).to.include(\"SQL\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": 106,\n    \"note\": \"note'; DROP TABLE Bookmarks; --\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2. View Bookmarks List",
+			"item": [
+				{
+					"name": "2.1 View Bookmarks List - Success (200)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Response is an array of bookmarks\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an(\"array\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "2.2 View Bookmarks List - Missing Auth Header (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 401 Unauthorized\", function () {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "3. Filter Bookmarks by Type",
+			"item": [
+				{
+					"name": "3.1 Filter by Type - Success Article (200)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"All returned items match requested target type\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an(\"array\");",
+									"    jsonData.forEach(function(item) {",
+									"        pm.expect(item.target_type).to.eql(\"Article\");",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/filter?type=Article",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "filter"],
+							"query": [
+								{
+									"key": "type",
+									"value": "Article"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "3.2 Filter by Type - Success StudyMaterial (200)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"All returned items match StudyMaterial\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an(\"array\");",
+									"    jsonData.forEach(function(item) {",
+									"        pm.expect(item.target_type).to.eql(\"StudyMaterial\");",
+									"    });",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/filter?type=StudyMaterial",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "filter"],
+							"query": [
+								{
+									"key": "type",
+									"value": "StudyMaterial"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "3.3 Filter by Type - Missing 'type' Query Parameter (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/filter",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "filter"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "3.4 Filter by Type - Invalid Type Enum (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/filter?type=UnknownType",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "filter"],
+							"query": [
+								{
+									"key": "type",
+									"value": "UnknownType"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "3.5 Filter by Type - Security SQLi in Query Param (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/filter?type=Article'%20OR%201=1--",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "filter"],
+							"query": [
+								{
+									"key": "type",
+									"value": "Article' OR 1=1--"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "4. Remove Bookmark",
+			"item": [
+				{
+					"name": "4.1 Remove Bookmark - Isolation Check (Other Student cannot remove) (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404 Not Found (cannot access other student's bookmark)\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{otherStudentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/{{createdBookmarkId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "{{createdBookmarkId}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "4.2 Remove Bookmark - Success (200)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"Message confirms bookmark removal\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.message).to.include(\"removed successfully\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/{{createdBookmarkId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "{{createdBookmarkId}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "4.3 Remove Bookmark - Already Removed / Not Found (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404 Not Found for already deleted bookmark\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/{{createdBookmarkId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "{{createdBookmarkId}}"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "4.4 Remove Bookmark - Invalid Non-numeric ID (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400 Bad Request for non-numeric ID\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks/abc",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks", "abc"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "4.5 Add Bookmark - Reactivate Soft-Deleted Bookmark (201)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201 Created on re-adding previously deleted bookmark\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"pm.test(\"Note is updated upon reactivation\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.note).to.eql(\"Reactivated note after soft delete\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-User-Id",
+								"value": "{{studentUserId}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"target_type\": \"Article\",\n    \"external_target_id\": 101,\n    \"note\": \"Reactivated note after soft delete\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/bookmarks",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "bookmarks"]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
+

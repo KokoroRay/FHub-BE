@@ -1,0 +1,591 @@
+{
+  "info": {
+    "_postman_id": "fhub-staff-account-management-2026",
+    "name": "FHub - Staff Account Management (Identity Service)",
+    "description": "Comprehensive Postman test collection for Staff Account Management in Identity Service:\n- Actor: Admin\n- Roles: SchoolRepresentative, CommunityModerator, Admin, Staff\n- Endpoints: List, Detail, Create, Update, Status Update, Soft Delete, and Enterprise Production Safeguards.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5111",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "Bearer mock-admin-token",
+      "type": "string"
+    },
+    {
+      "key": "testStaffId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "staffPassword",
+      "value": "{{staffPassword}}",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. View Staff List",
+      "item": [
+        {
+          "name": "GET List Staff (Default)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/staff?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response has success flag and items\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property('items');",
+                  "    pm.expect(json.data).to.have.property('totalCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET List Staff by Role (SchoolRepresentative)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/staff?role=SchoolRepresentative",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "SchoolRepresentative"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET List Staff by Role (CommunityModerator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/staff?role=CommunityModerator",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "CommunityModerator"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET List Staff by Campus (HL)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/staff?campus=HL",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"],
+              "query": [
+                {
+                  "key": "campus",
+                  "value": "HL"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. View Staff Detail",
+      "item": [
+        {
+          "name": "GET Staff Detail by ID (Valid)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/{{testStaffId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "{{testStaffId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Detail response contains role and department\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property('staffId');",
+                  "    pm.expect(json.data).to.have.property('roleCode');",
+                  "    pm.expect(json.data).to.have.property('statusHistory');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Staff Detail by ID (Not Found - 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Create Staff",
+      "item": [
+        {
+          "name": "POST Create Staff - School Representative",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rep.daotao@fhub.com.vn\",\n  \"fullName\": \"Trần Văn Đào Tạo\",\n  \"role\": \"SchoolRepresentative\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\",\n  \"password\": \"{{staffPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created or 200\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([201, 200]);",
+                  "});",
+                  "var json = pm.response.json();",
+                  "if (json.data && json.data.staffId) {",
+                  "    pm.environment.set(\"createdStaffId\", json.data.staffId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Create Staff - Community Moderator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mod.content@fhub.com.vn\",\n  \"fullName\": \"Lê Thị Kiểm Duyệt\",\n  \"role\": \"CommunityModerator\",\n  \"department\": \"Ban Kiểm duyệt Nội dung\",\n  \"campus\": \"HCM\",\n  \"password\": \"{{staffPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created or 200\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([201, 200]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Create Staff - Duplicate Email Guard (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@fhub.com.vn\",\n  \"fullName\": \"Duplicate Staff Test\",\n  \"role\": \"SchoolRepresentative\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409 Conflict\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Create Staff - Invalid Role Guard (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"fake.student@fhub.com.vn\",\n  \"fullName\": \"Invalid Student Role In Staff Table\",\n  \"role\": \"Student\",\n  \"department\": \"Phòng Quản lý Đào tạo\",\n  \"campus\": \"HL\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Update Staff Profile & Role",
+      "item": [
+        {
+          "name": "PUT Update Staff Details",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Trần Văn Đào Tạo - Cập Nhật\",\n  \"department\": \"Phòng Công tác Sinh viên (IC-PDP)\",\n  \"campus\": \"DN\",\n  \"role\": \"CommunityModerator\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/{{testStaffId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "{{testStaffId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Update Staff Account Status",
+      "item": [
+        {
+          "name": "PATCH Update Status to SUSPENDED",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newStatus\": \"SUSPENDED\",\n  \"reason\": \"Vi phạm chính sách bảo mật nội dung\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/{{testStaffId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "{{testStaffId}}", "status"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK or 409 if last admin\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 409]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH Update Status to ACTIVE",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newStatus\": \"ACTIVE\",\n  \"reason\": \"Kích hoạt lại tài khoản sau khi xem xét\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/{{testStaffId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "{{testStaffId}}", "status"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Delete Staff (Soft Delete)",
+      "item": [
+        {
+          "name": "DELETE Staff Account (Soft Delete)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Cán bộ nghỉ việc theo nguyện vọng cá nhân\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/{{testStaffId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "{{testStaffId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK or 409 if last admin\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 409]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

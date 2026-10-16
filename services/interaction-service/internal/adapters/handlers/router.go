@@ -17,6 +17,17 @@ func SetupRouter(
 	badgeService ports.IBadgeService,
 	voteService ports.IVoteService,
 ) http.Handler {
+	return SetupRouterWithBookmark(db, bus, reputationService, badgeService, voteService, nil)
+}
+
+func SetupRouterWithBookmark(
+	db *gorm.DB,
+	bus ports.IEventBus,
+	reputationService ports.IReputationService,
+	badgeService ports.IBadgeService,
+	voteService ports.IVoteService,
+	bookmarkService ports.IBookmarkService,
+) http.Handler {
 	mux := http.NewServeMux()
 
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +43,6 @@ func SetupRouter(
 	mux.HandleFunc("GET /api/health/interaction", healthHandler)
 	mux.HandleFunc("GET /api/interaction/health", healthHandler)
 
-	var bookmarkService ports.IBookmarkService
 	if db != nil {
 		accountRepo := repositories.NewEngagementAccountRepository(db)
 		targetRepo := repositories.NewEngagementTargetRepository(db)
@@ -43,8 +53,9 @@ func SetupRouter(
 		userBadgeRepo := repositories.NewUserBadgeRepository(db)
 		voteRepo := repositories.NewVoteRepository(db)
 
-		bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
-
+		if bookmarkService == nil {
+			bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
+		}
 		if badgeService == nil {
 			badgeService = services.NewBadgeService(badgeRepo, userBadgeRepo, accountRepo)
 		}

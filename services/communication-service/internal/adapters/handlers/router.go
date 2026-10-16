@@ -5,7 +5,11 @@ import (
 	"net/http"
 )
 
-func SetupRouter(campaignHandler *CampaignHandler, deliveryHandler *DeliveryHandler) *http.ServeMux {
+func SetupRouter(
+	campaignHandler *CampaignHandler,
+	deliveryHandler *DeliveryHandler,
+	notificationHandler *NotificationHandler,
+) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
@@ -29,6 +33,16 @@ func SetupRouter(campaignHandler *CampaignHandler, deliveryHandler *DeliveryHand
 	if deliveryHandler != nil {
 		// Endpoint dành cho Admin kích hoạt luồng xử lý thông báo
 		mux.HandleFunc("POST /api/communication/admin/deliveries/process", deliveryHandler.ProcessDeliveries)
+	}
+
+	// ─── Notification Management (Student) ───────────────────────────────────
+	// Lưu ý: route cụ thể hơn (read-all) phải đăng ký TRƯỚC route có path param ({id})
+	// để Go ServeMux ưu tiên khớp chính xác trước khi dùng wildcard.
+	if notificationHandler != nil {
+		mux.HandleFunc("GET /api/communication/notifications", notificationHandler.ListNotifications)
+		mux.HandleFunc("PATCH /api/communication/notifications/read-all", notificationHandler.MarkAllAsRead)
+		mux.HandleFunc("PATCH /api/communication/notifications/{id}/read", notificationHandler.MarkOneAsRead)
+		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
 	}
 
 	return mux
