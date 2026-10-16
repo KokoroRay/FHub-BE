@@ -1,13 +1,13 @@
 namespace Content.Application.DTOs.StudyMaterials;
 
 public sealed record UploadMaterialFileRequest(
-    long CourseNodeId,
+    long CourseId,
     string Title,
     string? Description = null,
     long[]? SemanticTagIds = null);
 
 public sealed record AddMaterialLinkRequest(
-    long CourseNodeId,
+    long CourseId,
     string Title,
     string ExternalUrl,
     string? Description = null,
@@ -22,7 +22,7 @@ public sealed record UpdateMaterialMetadataRequest(
 public sealed record StudyMaterialDto(
     long StudyMaterialId,
     long UploaderUserId,
-    long CourseNodeId,
+    long CourseId,
     string Title,
     string? Description,
     string MaterialType,
@@ -40,7 +40,7 @@ public sealed record StudyMaterialDto(
 public sealed record StudyMaterialListItemDto(
     long StudyMaterialId,
     long UploaderUserId,
-    long CourseNodeId,
+    long CourseId,
     string Title,
     string? Description,
     string MaterialType,

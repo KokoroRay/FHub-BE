@@ -58,7 +58,7 @@ public sealed class StudyMaterialQueryHandlers(
     private static StudyMaterialDto Map(StudyMaterial m) => new(
         m.StudyMaterialId,
         m.UploaderUserId,
-        m.CourseNodeId,
+        m.CourseId,
         m.Title,
         m.Description,
         m.MaterialType,

@@ -103,11 +103,12 @@ public sealed class UpdateAcademicInfoHandlerTests
         _profileRepoMock.Setup(r => r.GetByProfileIdWithDetailsAsync(10, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
         _profileRepoMock.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
-        var cmd = new UpdateAcademicInfoCommand(1, 5L, 3L, 6, 2026);
+        var cmd = new UpdateAcademicInfoCommand(1, 5L, 3L, 7L, 6, 2026);
         await CreateHandler().Handle(cmd, CancellationToken.None);
 
         Assert.Equal(5L, profile.CampusId);
         Assert.Equal(3L, profile.MajorId);
+        Assert.Equal(7L, profile.SpecializationId);
         Assert.Equal((short)6, profile.CurrentSemester);
         Assert.Equal((short)2026, profile.GraduationYear);
     }
@@ -118,7 +119,7 @@ public sealed class UpdateAcademicInfoHandlerTests
         _profileRepoMock.Setup(r => r.GetByUserIdAsync(99, It.IsAny<CancellationToken>())).ReturnsAsync((UserProfile?)null);
 
         await Assert.ThrowsAsync<ProfileNotFoundException>(() =>
-            CreateHandler().Handle(new UpdateAcademicInfoCommand(99, null, null, null, null), CancellationToken.None));
+            CreateHandler().Handle(new UpdateAcademicInfoCommand(99, null, null, null, null, null), CancellationToken.None));
     }
 }
 

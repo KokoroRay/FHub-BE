@@ -5,7 +5,7 @@ namespace Content.Application.Features.Queries.StudyMaterials;
 
 public sealed record GetStudyMaterialsListQuery(
     long UserId,
-    long? CourseNodeId = null,
+    long? CourseId = null,
     string? MaterialType = null,
     string? Search = null,
     long? SemanticTagId = null,

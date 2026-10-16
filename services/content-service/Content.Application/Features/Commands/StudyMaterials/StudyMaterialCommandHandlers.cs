@@ -39,7 +39,7 @@ public sealed class StudyMaterialCommandHandlers(
         var material = new StudyMaterial
         {
             UploaderUserId = request.UserId,
-            CourseNodeId = request.Request.CourseNodeId,
+            CourseId = request.Request.CourseId,
             Title = StudyMaterialTextRules.NormalizeSingleLine(request.Request.Title),
             Description = string.IsNullOrWhiteSpace(request.Request.Description) ? null : request.Request.Description.Trim(),
             MaterialType = "FILE",
@@ -67,7 +67,7 @@ public sealed class StudyMaterialCommandHandlers(
         var material = new StudyMaterial
         {
             UploaderUserId = request.UserId,
-            CourseNodeId = request.Request.CourseNodeId,
+            CourseId = request.Request.CourseId,
             Title = StudyMaterialTextRules.NormalizeSingleLine(request.Request.Title),
             Description = string.IsNullOrWhiteSpace(request.Request.Description) ? null : request.Request.Description.Trim(),
             MaterialType = "LINK",
@@ -153,7 +153,7 @@ public sealed class StudyMaterialCommandHandlers(
     private static StudyMaterialDto Map(StudyMaterial m) => new(
         m.StudyMaterialId,
         m.UploaderUserId,
-        m.CourseNodeId,
+        m.CourseId,
         m.Title,
         m.Description,
         m.MaterialType,
