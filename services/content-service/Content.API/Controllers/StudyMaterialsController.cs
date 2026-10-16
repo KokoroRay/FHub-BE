@@ -24,7 +24,7 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
     [RequestSizeLimit(52_428_800)] // 50 MB
     public async Task<IActionResult> Upload(
         IFormFile? file,
-        [FromForm] long courseNodeId,
+        [FromForm] long courseId,
         [FromForm] string title,
         [FromForm] string? description = null,
         [FromForm] long[]? semanticTagIds = null,
@@ -35,7 +35,7 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
             throw new StudyMaterialException("VALIDATION_ERROR", "A non-empty file must be uploaded.");
         }
 
-        var request = new UploadMaterialFileRequest(courseNodeId, title, description, semanticTagIds);
+        var request = new UploadMaterialFileRequest(courseId, title, description, semanticTagIds);
         await using var stream = file.OpenReadStream();
 
         var command = new UploadStudyMaterialFileCommand(
@@ -52,7 +52,7 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
 
     [HttpGet]
     public async Task<IActionResult> List(
-        [FromQuery] long? courseNodeId = null,
+        [FromQuery] long? courseId = null,
         [FromQuery] string? materialType = null,
         [FromQuery] string? search = null,
         [FromQuery] long? semanticTagId = null,
@@ -64,7 +64,7 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
     {
         var query = new GetStudyMaterialsListQuery(
             UserId,
-            courseNodeId,
+            courseId,
             materialType,
             search,
             semanticTagId,

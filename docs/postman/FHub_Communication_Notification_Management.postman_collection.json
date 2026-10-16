@@ -1,0 +1,511 @@
+{
+  "info": {
+    "_postman_id": "fhub-comm-notification-mgmt-v1",
+    "name": "FHub – Communication Service: Notification Management",
+    "description": "Postman collection để test các chức năng Notification Management (Student role) trong FHub Communication Service.\n\n**Endpoints:**\n1. GET /api/communication/notifications – Danh sách thông báo (có phân trang, lọc)\n2. PATCH /api/communication/notifications/{id}/read – Đánh dấu 1 thông báo đã đọc\n3. PATCH /api/communication/notifications/read-all – Đánh dấu tất cả là đã đọc\n4. DELETE /api/communication/notifications/{id} – Xoá 1 thông báo\n\n**Setup:**\n- Header `X-User-Id` bắt buộc (do API Gateway gắn vào)\n- Cập nhật biến `base_url` và `user_id` trong Collection Variables theo môi trường",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8084",
+      "type": "string",
+      "description": "Base URL của communication-service. Thay đổi theo môi trường."
+    },
+    {
+      "key": "user_id",
+      "value": "42",
+      "type": "string",
+      "description": "UserId của Student đang test (ánh xạ từ CommunicationAccounts.UserId)"
+    },
+    {
+      "key": "notification_id",
+      "value": "1",
+      "type": "string",
+      "description": "ID của thông báo cụ thể để test MarkRead / Delete"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "GET /api/communication/health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/communication/health",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "health"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notification Management",
+      "item": [
+        {
+          "name": "1. List Notifications (all)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has items array', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('items');",
+                  "    pm.expect(json.items).to.be.an('array');",
+                  "});",
+                  "pm.test('Response has pagination fields', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('total_count');",
+                  "    pm.expect(json).to.have.property('page_number');",
+                  "    pm.expect(json).to.have.property('page_size');",
+                  "    pm.expect(json).to.have.property('unread_count');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{user_id}}",
+                "type": "text",
+                "description": "UserId từ Identity Service (gắn bởi API Gateway)"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications?page=1&page_size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "page_size", "value": "20" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. List Notifications (filter: unread only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('All items are unread', function() {",
+                  "    var json = pm.response.json();",
+                  "    json.items.forEach(function(item) {",
+                  "        pm.expect(item.is_read).to.equal(false);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications?is_read=false&page=1&page_size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications"],
+              "query": [
+                { "key": "is_read", "value": "false" },
+                { "key": "page", "value": "1" },
+                { "key": "page_size", "value": "20" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. List Notifications (filter: by type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications?type=SYSTEM&page=1&page_size=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications"],
+              "query": [
+                { "key": "type", "value": "SYSTEM" },
+                { "key": "page", "value": "1" },
+                { "key": "page_size", "value": "10" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. List Notifications (401 – missing X-User-Id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', function() {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error message present', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5. List Notifications (400 – invalid is_read param)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', function() {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications?is_read=maybe",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications"],
+              "query": [
+                { "key": "is_read", "value": "maybe" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. Mark One Notification as Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Success message', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.message).to.include('marked as read');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/{{notification_id}}/read",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "{{notification_id}}", "read"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "7. Mark One Notification as Read (404 – not found / IDOR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function() {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/999999/read",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "999999", "read"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "8. Mark One Notification as Read (400 – invalid id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', function() {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/abc/read",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "abc", "read"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "9. Mark All Notifications as Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has updated_count', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('updated_count');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/read-all",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "read-all"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. Mark All as Read (401 – missing X-User-Id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', function() {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/read-all",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "read-all"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11. Delete Notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', function() {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/{{notification_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "{{notification_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12. Delete Notification (403 – mandatory notification)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', function() {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Forbidden message', function() {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.error).to.include('mandatory');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/2",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "2"],
+              "description": "Thay '2' bằng ID của một thông báo có IsMandatory=true trong DB của bạn"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13. Delete Notification (404 – not found / IDOR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function() {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/999999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "999999"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "14. Delete Notification (400 – invalid id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', function() {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-User-Id", "value": "{{user_id}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/not-a-number",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "not-a-number"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "15. Delete Notification (401 – missing X-User-Id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', function() {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/communication/notifications/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "communication", "notifications", "1"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

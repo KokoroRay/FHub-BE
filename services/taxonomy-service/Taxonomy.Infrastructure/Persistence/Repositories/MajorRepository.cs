@@ -191,7 +191,7 @@ public class MajorRepository : IMajorRepository
         }
 
         // 2. Ensure CourseNode exists
-        var courseNode = await _context.CourseNodes
+        var courseNode = await _context.Courses
             .FirstOrDefaultAsync(cn => cn.CourseCode.ToUpper() == normCourseCode, cancellationToken);
 
         var prereqTag = (prerequisites != null && prerequisites.Count > 0)
@@ -210,7 +210,7 @@ public class MajorRepository : IMajorRepository
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
-            await _context.CourseNodes.AddAsync(courseNode, cancellationToken);
+            await _context.Courses.AddAsync(courseNode, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);
         }
         else if (!string.IsNullOrEmpty(prereqTag) && (courseNode.Description == null || !courseNode.Description.Contains("Prereq:")))
@@ -261,14 +261,14 @@ public class MajorRepository : IMajorRepository
 
         if (curriculum == null) return false;
 
-        var courseNode = await _context.CourseNodes
+        var courseNode = await _context.Courses
             .FirstOrDefaultAsync(cn => cn.CourseCode.ToUpper() == normCourseCode, cancellationToken);
 
         if (courseNode == null) return false;
 
         var link = await _context.CurriculumCourses
             .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId &&
-                                       cc.CourseNodeId == courseNode.CourseNodeId &&
+                                       cc.CourseId == courseNode.CourseId &&
                                        cc.SemesterNumber == semesterNumber, cancellationToken);
 
         if (link == null)
@@ -276,7 +276,7 @@ public class MajorRepository : IMajorRepository
             // Fallback match by CourseNodeId in any semester of this curriculum
             link = await _context.CurriculumCourses
                 .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId &&
-                                           cc.CourseNodeId == courseNode.CourseNodeId, cancellationToken);
+                                           cc.CourseId == courseNode.CourseId, cancellationToken);
         }
 
         if (link != null)

@@ -17,10 +17,11 @@ type ICampaignService interface {
 }
 
 type CreateBroadcastReq struct {
-	Title            string  `json:"title"`
-	Body             string  `json:"body"`
-	AudienceType     string  `json:"audienceType"`
-	TargetCampusID   *int64  `json:"targetCampusId"`
-	TargetMajorID    *int64  `json:"targetMajorId"`
-	DeliveryChannels string  `json:"deliveryChannels"`
+	Title                  string  `json:"title"`
+	Body                   string  `json:"body"`
+	AudienceType           string  `json:"audienceType"`
+	TargetCampusID         *int64  `json:"targetCampusId"`
+	TargetMajorID          *int64  `json:"targetMajorId"`
+	TargetSpecializationID *int64  `json:"targetSpecializationId"`
+	DeliveryChannels       string  `json:"deliveryChannels"`
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Taxonomy.Application.Interfaces;
 using Taxonomy.Domain.Entities;
@@ -26,8 +26,8 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         long courseNodeId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.CourseNodes
-            .FirstOrDefaultAsync(cn => cn.CourseNodeId == courseNodeId, cancellationToken);
+        return await _context.Courses
+            .FirstOrDefaultAsync(cn => cn.CourseId == courseNodeId, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -35,12 +35,12 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         long courseNodeId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.CourseNodes
-            .Include(cn => cn.CourseNodeTags)
+        return await _context.Courses
+            .Include(cn => cn.CourseTags)
             .Include(cn => cn.CurriculumCourses)
-            .Include(cn => cn.CourseNodeFollowers)
+            .Include(cn => cn.CourseFollowers)
             .AsNoTracking()
-            .FirstOrDefaultAsync(cn => cn.CourseNodeId == courseNodeId, cancellationToken);
+            .FirstOrDefaultAsync(cn => cn.CourseId == courseNodeId, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -49,7 +49,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         CancellationToken cancellationToken = default)
     {
         // Normalised to UPPER in the handler; DB column is case-sensitive with quoted identifiers
-        return await _context.CourseNodes
+        return await _context.Courses
             .AnyAsync(cn => cn.CourseCode == courseCode, cancellationToken);
     }
 
@@ -61,7 +61,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = _context.CourseNodes.AsNoTracking().AsQueryable();
+        var query = _context.Courses.AsNoTracking().AsQueryable();
 
         // Filter by active status
         if (isActive.HasValue)
@@ -92,7 +92,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         CourseNode courseNode,
         CancellationToken cancellationToken = default)
     {
-        var entry = await _context.CourseNodes.AddAsync(courseNode, cancellationToken);
+        var entry = await _context.Courses.AddAsync(courseNode, cancellationToken);
         return entry.Entity;
     }
 
@@ -101,7 +101,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         CourseNode courseNode,
         CancellationToken cancellationToken = default)
     {
-        _context.CourseNodes.Update(courseNode);
+        _context.Courses.Update(courseNode);
         return Task.CompletedTask;
     }
 

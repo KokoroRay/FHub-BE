@@ -19,6 +19,7 @@ public sealed record UserProfileDto(
     string? AvatarUrl,
     long? CampusId,
     long? MajorId,
+    long? SpecializationId,
     short? CurrentSemester,
     short? GraduationYear,
     string ProfileVisibility,
