@@ -1,5 +1,6 @@
 using Content.Application.DTOs.CourseReviews;
 using Content.Application.Features.Commands.CourseReviews;
+using Content.Application.Features.Queries.CourseReviews;
 using Content.Application.Interfaces;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
@@ -133,5 +134,203 @@ public sealed class CourseReviewHandlerTests
         // Assert: Creator sees their own AuthorUserId even though IsAnonymous is true
         Assert.True(result.IsAnonymous);
         Assert.Equal(userId, result.AuthorUserId);
+    }
+
+    private CourseReviewQueryHandlers QueryHandlers =>
+        new(_repository.Object);
+
+    [Fact]
+    public async Task GetDetail_Success_Returns_CourseReviewDto()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 55L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            SemesterCode = "FALL2026",
+            AcademicYear = 2026,
+            OverallRating = 5,
+            DifficultyRating = 3,
+            WorkloadRating = 4,
+            WorkloadHoursPerWeek = 10.0m,
+            ReviewContent = "Great subject",
+            SurvivalTips = "Follow instructions",
+            IsAnonymous = false,
+            Status = "PUBLISHED",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(55L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var query = new GetCourseReviewDetailQuery(CurrentUserId: 20L, CourseReviewId: 55L);
+
+        // Act
+        var result = await QueryHandlers.Handle(query, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(55L, result.CourseReviewId);
+        Assert.Equal(10L, result.AuthorUserId);
+        Assert.Equal(5, result.OverallRating);
+    }
+
+    [Fact]
+    public async Task GetDetail_NotFound_Throws_NotFound_Exception()
+    {
+        // Arrange
+        _repository
+            .Setup(r => r.FindAsync(999L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((CourseReview?)null);
+
+        var query = new GetCourseReviewDetailQuery(CurrentUserId: 1L, CourseReviewId: 999L);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            QueryHandlers.Handle(query, CancellationToken.None));
+
+        Assert.Equal("NOT_FOUND", ex.Code);
+    }
+
+    [Fact]
+    public async Task GetDetail_SoftDeleted_Throws_NotFound_Exception()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 55L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            DeletedAt = DateTime.UtcNow
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(55L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var query = new GetCourseReviewDetailQuery(CurrentUserId: 1L, CourseReviewId: 55L);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            QueryHandlers.Handle(query, CancellationToken.None));
+
+        Assert.Equal("NOT_FOUND", ex.Code);
+    }
+
+    [Fact]
+    public async Task GetDetail_Anonymous_Masks_Author_For_Other_Users()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 55L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            IsAnonymous = true,
+            Status = "PUBLISHED"
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(55L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var query = new GetCourseReviewDetailQuery(CurrentUserId: 99L, CourseReviewId: 55L, IsPrivileged: false);
+
+        // Act
+        var result = await QueryHandlers.Handle(query, CancellationToken.None);
+
+        // Assert: Author is hidden
+        Assert.True(result.IsAnonymous);
+        Assert.Null(result.AuthorUserId);
+    }
+
+    [Fact]
+    public async Task GetDetail_Anonymous_Shows_Author_To_Author_Themselves()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 55L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            IsAnonymous = true,
+            Status = "PUBLISHED"
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(55L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var query = new GetCourseReviewDetailQuery(CurrentUserId: 10L, CourseReviewId: 55L, IsPrivileged: false);
+
+        // Act
+        var result = await QueryHandlers.Handle(query, CancellationToken.None);
+
+        // Assert: Author sees their own ID
+        Assert.True(result.IsAnonymous);
+        Assert.Equal(10L, result.AuthorUserId);
+    }
+
+    [Fact]
+    public async Task GetDetail_Anonymous_Shows_Author_To_Privileged_Staff()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 55L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            IsAnonymous = true,
+            Status = "PUBLISHED"
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(55L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var query = new GetCourseReviewDetailQuery(CurrentUserId: 999L, CourseReviewId: 55L, IsPrivileged: true);
+
+        // Act
+        var result = await QueryHandlers.Handle(query, CancellationToken.None);
+
+        // Assert: Privileged staff can see author ID
+        Assert.True(result.IsAnonymous);
+        Assert.Equal(10L, result.AuthorUserId);
+    }
+
+    [Fact]
+    public async Task GetList_Calls_Repository_And_Returns_Page()
+    {
+        // Arrange
+        var page = new CourseReviewPage([], 0, 1, 20);
+        var query = new GetCourseReviewsListQuery(CurrentUserId: 1L, CourseId: 100L);
+
+        _repository
+            .Setup(r => r.ListAsync(query, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(page);
+
+        // Act
+        var result = await QueryHandlers.Handle(query, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(0, result.TotalCount);
+        _repository.Verify(r => r.ListAsync(query, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetList_Mine_Without_CurrentUserId_Throws_Unauthorized()
+    {
+        // Arrange
+        var query = new GetCourseReviewsListQuery(CurrentUserId: null, Mine: true);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            QueryHandlers.Handle(query, CancellationToken.None));
+
+        Assert.Equal("UNAUTHORIZED", ex.Code);
     }
 }

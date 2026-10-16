@@ -1,5 +1,6 @@
 using Content.Application.DTOs.CourseReviews;
 using Content.Application.Features.Commands.CourseReviews;
+using Content.Application.Features.Queries.CourseReviews;
 using Content.Application.Validators.CourseReviews;
 using Xunit;
 
@@ -142,5 +143,70 @@ public sealed class CourseReviewValidationTests
         var result = new CreateCourseReviewCommandValidator().Validate(command);
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateCourseReviewCommand.UserId));
+    }
+
+    [Fact]
+    public void Valid_list_query_passes_validation()
+    {
+        var query = new GetCourseReviewsListQuery(
+            CurrentUserId: 1,
+            CourseId: 10,
+            SemesterCode: "FALL2026",
+            AcademicYear: 2026,
+            MinRating: 3,
+            MaxRating: 5,
+            SemanticTagId: 2,
+            Mine: true,
+            Search: "Java",
+            SortBy: "rating_desc",
+            PageNumber: 1,
+            PageSize: 20);
+
+        var result = new GetCourseReviewsListQueryValidator().Validate(query);
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Invalid_page_number_is_rejected(int invalidPage)
+    {
+        var query = new GetCourseReviewsListQuery(null, PageNumber: invalidPage);
+        var result = new GetCourseReviewsListQueryValidator().Validate(query);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(GetCourseReviewsListQuery.PageNumber));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public void Invalid_page_size_is_rejected(int invalidSize)
+    {
+        var query = new GetCourseReviewsListQuery(null, PageSize: invalidSize);
+        var result = new GetCourseReviewsListQueryValidator().Validate(query);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(GetCourseReviewsListQuery.PageSize));
+    }
+
+    [Theory]
+    [InlineData("invalid_sort")]
+    [InlineData("unknown")]
+    public void Invalid_sort_by_is_rejected(string invalidSort)
+    {
+        var query = new GetCourseReviewsListQuery(null, SortBy: invalidSort);
+        var result = new GetCourseReviewsListQueryValidator().Validate(query);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(GetCourseReviewsListQuery.SortBy));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Invalid_detail_query_review_id_is_rejected(long invalidId)
+    {
+        var query = new GetCourseReviewDetailQuery(null, invalidId);
+        var result = new GetCourseReviewDetailQueryValidator().Validate(query);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(GetCourseReviewDetailQuery.CourseReviewId));
     }
 }

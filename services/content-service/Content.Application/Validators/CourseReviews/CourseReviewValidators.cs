@@ -163,3 +163,85 @@ public sealed class DeleteCourseReviewCommandValidator : AbstractValidator<Delet
             .GreaterThan(0).WithMessage("CourseReviewId must be a positive integer.");
     }
 }
+
+public sealed class GetCourseReviewsListQueryValidator : AbstractValidator<Features.Queries.CourseReviews.GetCourseReviewsListQuery>
+{
+    private static readonly HashSet<string> AllowedSortFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "newest", "oldest", "createdat_desc", "createdat_asc",
+        "rating_desc", "rating_asc", "difficulty_desc", "workload_desc"
+    };
+
+    public GetCourseReviewsListQueryValidator()
+    {
+        RuleFor(x => x.PageNumber)
+            .GreaterThanOrEqualTo(1).WithMessage("PageNumber must be greater than or equal to 1.");
+
+        RuleFor(x => x.PageSize)
+            .InclusiveBetween(1, 100).WithMessage("PageSize must be between 1 and 100.");
+
+        When(x => x.CourseId.HasValue, () =>
+        {
+            RuleFor(x => x.CourseId!.Value)
+                .GreaterThan(0).WithMessage("CourseId must be a positive integer.");
+        });
+
+        When(x => !string.IsNullOrEmpty(x.SemesterCode), () =>
+        {
+            RuleFor(x => x.SemesterCode!)
+                .Must(CourseReviewTextRules.IsValidSemesterCode)
+                .WithMessage("SemesterCode contains invalid characters.");
+        });
+
+        When(x => x.AcademicYear.HasValue, () =>
+        {
+            RuleFor(x => x.AcademicYear!.Value)
+                .InclusiveBetween((short)2000, (short)2100)
+                .WithMessage("AcademicYear must be between 2000 and 2100.");
+        });
+
+        When(x => x.MinRating.HasValue, () =>
+        {
+            RuleFor(x => x.MinRating!.Value)
+                .InclusiveBetween((short)1, (short)5)
+                .WithMessage("MinRating must be between 1 and 5.");
+        });
+
+        When(x => x.MaxRating.HasValue, () =>
+        {
+            RuleFor(x => x.MaxRating!.Value)
+                .InclusiveBetween((short)1, (short)5)
+                .WithMessage("MaxRating must be between 1 and 5.");
+        });
+
+        When(x => x.SemanticTagId.HasValue, () =>
+        {
+            RuleFor(x => x.SemanticTagId!.Value)
+                .GreaterThan(0).WithMessage("SemanticTagId must be a positive integer.");
+        });
+
+        When(x => !string.IsNullOrEmpty(x.Search), () =>
+        {
+            RuleFor(x => x.Search!)
+                .MaximumLength(100).WithMessage("Search keyword must not exceed 100 characters.")
+                .Must(CourseReviewTextRules.NotContainHtmlOrScript)
+                .WithMessage("Search keyword must not contain HTML tags or script injection.");
+        });
+
+        When(x => !string.IsNullOrEmpty(x.SortBy), () =>
+        {
+            RuleFor(x => x.SortBy!)
+                .Must(AllowedSortFields.Contains)
+                .WithMessage("SortBy must be one of: newest, oldest, rating_desc, rating_asc, difficulty_desc, workload_desc.");
+        });
+    }
+}
+
+public sealed class GetCourseReviewDetailQueryValidator : AbstractValidator<Features.Queries.CourseReviews.GetCourseReviewDetailQuery>
+{
+    public GetCourseReviewDetailQueryValidator()
+    {
+        RuleFor(x => x.CourseReviewId)
+            .GreaterThan(0).WithMessage("CourseReviewId must be a positive integer.");
+    }
+}

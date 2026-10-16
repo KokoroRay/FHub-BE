@@ -13,6 +13,11 @@ public sealed class CourseReviewQueryHandlers(
 {
     public async Task<CourseReviewPage> Handle(GetCourseReviewsListQuery request, CancellationToken ct)
     {
+        if (request.Mine && !request.CurrentUserId.HasValue)
+        {
+            throw new CourseReviewException("UNAUTHORIZED", "Authentication is required to view your own reviews.");
+        }
+
         return await repository.ListAsync(request, ct);
     }
 
