@@ -28,6 +28,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICampusRepository, CampusRepository>();
         services.AddScoped<IMajorRepository, MajorRepository>();
+        services.AddScoped<ISpecializationRepository, SpecializationRepository>();
         services.AddScoped<Taxonomy.Application.Interfaces.ICourseNodeRepository, CourseNodeRepository>();
         services.AddScoped<Taxonomy.Application.Interfaces.ISemanticTagRepository, SemanticTagRepository>();
 
