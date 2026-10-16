@@ -74,7 +74,7 @@ public class MajorsController : ControllerBase
     /// <param name="pageSize">Page size between 1 and 100 (default 20).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet]
-    [Authorize(Roles = "Admin,Community Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<MajorDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -104,7 +104,7 @@ public class MajorsController : ControllerBase
     /// <param name="id">Primary key of the Major.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,Community Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -126,7 +126,7 @@ public class MajorsController : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("code/{code}")]
     [HttpGet("{code}")]
-    [Authorize(Roles = "Admin,Community Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]

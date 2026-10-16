@@ -28,7 +28,8 @@ public sealed record PinUnpinDiscussionCommand(
     long DiscussionId,
     bool IsPinned,
     long PerformedByStaffId,
-    string? Reason = null
+    string? Reason = null,
+    long? CourseNodeId = null
 ) : IRequest<ModerationActionResponseDto>;
 
 public sealed record IssueWarningToUserCommand(
@@ -134,6 +135,7 @@ public sealed class ModerationCommandHandlers :
             request.IsPinned,
             reviewerAccountId,
             request.Reason,
+            request.CourseNodeId,
             ct);
 
         if (!success)
@@ -142,9 +144,10 @@ public sealed class ModerationCommandHandlers :
         }
 
         var actionType = request.IsPinned ? "PIN_CONTENT" : "UNPIN_CONTENT";
+        var nodeSuffix = request.CourseNodeId.HasValue ? $" to course node {request.CourseNodeId.Value}" : string.Empty;
         return new ModerationActionResponseDto(
             Success: true,
-            Message: $"Discussion {request.DiscussionId} has been {(request.IsPinned ? "pinned" : "unpinned")} successfully.",
+            Message: $"Discussion {request.DiscussionId} has been {(request.IsPinned ? "pinned" : "unpinned")}{nodeSuffix} successfully.",
             TargetId: request.DiscussionId,
             TargetType: "DISCUSSION",
             ActionType: actionType,

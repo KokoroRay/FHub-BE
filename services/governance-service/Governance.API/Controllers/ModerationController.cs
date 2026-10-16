@@ -96,37 +96,50 @@ public sealed class ModerationController : ControllerBase
     }
 
     /// <summary>
-    /// 5. Pin discussion to course node.
+    /// 5. Pin discussion/content to course node.
+    /// Supports:
+    ///   PUT api/governance/moderation/discussions/{discussionId}/pin
+    ///   PUT api/governance/moderation/nodes/{nodeId}/pin/{discussionId}
     /// </summary>
     [HttpPut("discussions/{discussionId:long}/pin")]
+    [HttpPut("nodes/{nodeId:long}/pin/{discussionId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> PinDiscussion(
         long discussionId,
+        [FromRoute] long? nodeId,
         [FromBody] ModerationActionRequest? request,
         CancellationToken ct)
     {
-        var command = new PinUnpinDiscussionCommand(discussionId, true, StaffId, request?.Reason);
+        var command = new PinUnpinDiscussionCommand(discussionId, true, StaffId, request?.Reason, nodeId);
         var result = await _mediator.Send(command, ct);
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
     /// <summary>
-    /// 6. Unpin discussion from course node.
+    /// 6. Unpin discussion/content from course node.
+    /// Supports:
+    ///   PUT api/governance/moderation/discussions/{discussionId}/unpin
+    ///   PUT api/governance/moderation/nodes/{nodeId}/unpin/{discussionId}
     /// </summary>
     [HttpPut("discussions/{discussionId:long}/unpin")]
+    [HttpPut("nodes/{nodeId:long}/unpin/{discussionId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UnpinDiscussion(
         long discussionId,
+        [FromRoute] long? nodeId,
         [FromBody] ModerationActionRequest? request,
         CancellationToken ct)
     {
-        var command = new PinUnpinDiscussionCommand(discussionId, false, StaffId, request?.Reason);
+        var command = new PinUnpinDiscussionCommand(discussionId, false, StaffId, request?.Reason, nodeId);
         var result = await _mediator.Send(command, ct);
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
     /// <summary>
     /// 7. Issue formal warning to user.
+    /// Supports:
+    ///   POST api/governance/moderation/users/{userId}/warn
+    ///   POST api/governance/moderation/warn-user
     /// </summary>
     [HttpPost("warn-user")]
     [HttpPost("users/{userId:long}/warn")]
@@ -137,7 +150,8 @@ public sealed class ModerationController : ControllerBase
         CancellationToken ct)
     {
         var targetId = userId ?? request.TargetUserId;
-        var command = new IssueWarningToUserCommand(targetId, StaffId, request.Reason, request.ExpiresAt);
+        var reason = !string.IsNullOrWhiteSpace(request.ResolvedReason) ? request.ResolvedReason : request.Reason ?? string.Empty;
+        var command = new IssueWarningToUserCommand(targetId, StaffId, reason, request.ExpiresAt);
         var result = await _mediator.Send(command, ct);
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }

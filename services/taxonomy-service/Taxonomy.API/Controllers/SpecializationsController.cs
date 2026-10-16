@@ -34,7 +34,7 @@ public class SpecializationsController : ControllerBase
     /// 1. View Specialization List with pagination, keyword search, and major/active status filters.
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SpecializationDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -62,7 +62,7 @@ public class SpecializationsController : ControllerBase
     /// 2. View Specialization Detail by ID (includes parent major info and linked curricula).
     /// </summary>
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<SpecializationDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
