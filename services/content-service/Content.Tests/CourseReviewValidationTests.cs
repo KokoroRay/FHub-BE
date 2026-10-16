@@ -209,4 +209,94 @@ public sealed class CourseReviewValidationTests
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(GetCourseReviewDetailQuery.CourseReviewId));
     }
+
+    [Fact]
+    public void Valid_update_request_passes_validation()
+    {
+        var req = new UpdateCourseReviewRequest(
+            OverallRating: 4,
+            DifficultyRating: 3,
+            WorkloadRating: 4,
+            WorkloadHoursPerWeek: 14.0m,
+            ReviewContent: "Updated review content",
+            SurvivalTips: "Updated survival tips",
+            IsAnonymous: true,
+            SemanticTagIds: [1, 2]);
+
+        var result = new UpdateCourseReviewRequestValidator().Validate(req);
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void Invalid_update_ratings_are_rejected(short invalidRating)
+    {
+        var validator = new UpdateCourseReviewRequestValidator();
+
+        var req1 = new UpdateCourseReviewRequest(invalidRating, 3, 3);
+        Assert.False(validator.Validate(req1).IsValid);
+
+        var req2 = new UpdateCourseReviewRequest(3, invalidRating, 3);
+        Assert.False(validator.Validate(req2).IsValid);
+
+        var req3 = new UpdateCourseReviewRequest(3, 3, invalidRating);
+        Assert.False(validator.Validate(req3).IsValid);
+    }
+
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(169.0)]
+    public void Invalid_update_workload_hours_are_rejected(decimal invalidHours)
+    {
+        var req = new UpdateCourseReviewRequest(3, 3, 3, WorkloadHoursPerWeek: invalidHours);
+        var result = new UpdateCourseReviewRequestValidator().Validate(req);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdateCourseReviewRequest.WorkloadHoursPerWeek));
+    }
+
+    [Theory]
+    [InlineData("<script>alert('xss')</script>")]
+    [InlineData("<b>Injected Tag</b>")]
+    public void Dangerous_update_content_is_rejected(string dangerousContent)
+    {
+        var validator = new UpdateCourseReviewRequestValidator();
+
+        var req1 = new UpdateCourseReviewRequest(3, 3, 3, ReviewContent: dangerousContent);
+        Assert.False(validator.Validate(req1).IsValid);
+
+        var req2 = new UpdateCourseReviewRequest(3, 3, 3, SurvivalTips: dangerousContent);
+        Assert.False(validator.Validate(req2).IsValid);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(10, 0)]
+    public void Invalid_update_command_ids_are_rejected(long userId, long reviewId)
+    {
+        var req = new UpdateCourseReviewRequest(4, 3, 3);
+        var command = new UpdateCourseReviewCommand(userId, reviewId, req);
+        var result = new UpdateCourseReviewCommandValidator().Validate(command);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Valid_delete_command_passes_validation()
+    {
+        var command = new DeleteCourseReviewCommand(UserId: 10, CourseReviewId: 55);
+        var result = new DeleteCourseReviewCommandValidator().Validate(command);
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(0, 55)]
+    [InlineData(-1, 55)]
+    [InlineData(10, 0)]
+    [InlineData(10, -5)]
+    public void Invalid_delete_command_ids_are_rejected(long userId, long reviewId)
+    {
+        var command = new DeleteCourseReviewCommand(userId, reviewId);
+        var result = new DeleteCourseReviewCommandValidator().Validate(command);
+        Assert.False(result.IsValid);
+    }
 }

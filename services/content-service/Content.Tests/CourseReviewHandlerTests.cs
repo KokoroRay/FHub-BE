@@ -333,4 +333,294 @@ public sealed class CourseReviewHandlerTests
 
         Assert.Equal("UNAUTHORIZED", ex.Code);
     }
+
+    [Fact]
+    public async Task Update_CourseReview_Success_When_Author()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            SemesterCode = "FALL2026",
+            AcademicYear = 2026,
+            OverallRating = 3,
+            DifficultyRating = 3,
+            WorkloadRating = 3,
+            Status = "PUBLISHED",
+            CreatedAt = DateTime.UtcNow.AddDays(-2),
+            UpdatedAt = DateTime.UtcNow.AddDays(-2)
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        _repository
+            .Setup(r => r.SaveAsync(It.IsAny<CourseReview>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var updateReq = new UpdateCourseReviewRequest(
+            OverallRating: 5,
+            DifficultyRating: 4,
+            WorkloadRating: 4,
+            WorkloadHoursPerWeek: 16.0m,
+            ReviewContent: "Updated review content",
+            SurvivalTips: "Updated tips",
+            IsAnonymous: true,
+            SemanticTagIds: [2, 3]);
+
+        var command = new UpdateCourseReviewCommand(UserId: 10L, CourseReviewId: 70L, Request: updateReq, IsPrivileged: false);
+
+        // Act
+        var result = await CommandHandlers.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(5, result.OverallRating);
+        Assert.Equal(4, result.DifficultyRating);
+        Assert.Equal(4, result.WorkloadRating);
+        Assert.Equal(16.0m, result.WorkloadHoursPerWeek);
+        Assert.Equal("Updated review content", result.ReviewContent);
+        Assert.Equal("Updated tips", result.SurvivalTips);
+        Assert.True(result.IsAnonymous);
+        Assert.Equal([2, 3], result.SemanticTagIds);
+
+        _repository.Verify(r => r.SaveAsync(review, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Update_CourseReview_Success_When_Privileged_Staff()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            OverallRating = 3,
+            DifficultyRating = 3,
+            WorkloadRating = 3,
+            Status = "PUBLISHED"
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        _repository
+            .Setup(r => r.SaveAsync(It.IsAny<CourseReview>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var updateReq = new UpdateCourseReviewRequest(5, 4, 3);
+        var command = new UpdateCourseReviewCommand(UserId: 999L, CourseReviewId: 70L, Request: updateReq, IsPrivileged: true);
+
+        // Act
+        var result = await CommandHandlers.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(5, result.OverallRating);
+        _repository.Verify(r => r.SaveAsync(review, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Update_CourseReview_Throws_Forbidden_When_Not_Author()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var updateReq = new UpdateCourseReviewRequest(5, 4, 3);
+        var command = new UpdateCourseReviewCommand(UserId: 20L, CourseReviewId: 70L, Request: updateReq, IsPrivileged: false);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            CommandHandlers.Handle(command, CancellationToken.None));
+
+        Assert.Equal("FORBIDDEN", ex.Code);
+        _repository.Verify(r => r.SaveAsync(It.IsAny<CourseReview>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Update_CourseReview_Throws_NotFound_When_Not_Exists()
+    {
+        // Arrange
+        _repository
+            .Setup(r => r.FindAsync(999L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((CourseReview?)null);
+
+        var updateReq = new UpdateCourseReviewRequest(5, 4, 3);
+        var command = new UpdateCourseReviewCommand(UserId: 10L, CourseReviewId: 999L, Request: updateReq, IsPrivileged: false);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            CommandHandlers.Handle(command, CancellationToken.None));
+
+        Assert.Equal("NOT_FOUND", ex.Code);
+    }
+
+    [Fact]
+    public async Task Update_CourseReview_Throws_NotFound_When_SoftDeleted()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            DeletedAt = DateTime.UtcNow
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var updateReq = new UpdateCourseReviewRequest(5, 4, 3);
+        var command = new UpdateCourseReviewCommand(UserId: 10L, CourseReviewId: 70L, Request: updateReq, IsPrivileged: false);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            CommandHandlers.Handle(command, CancellationToken.None));
+
+        Assert.Equal("NOT_FOUND", ex.Code);
+    }
+
+    [Fact]
+    public async Task Delete_CourseReview_Success_When_Author()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            Status = "PUBLISHED",
+            CreatedAt = DateTime.UtcNow.AddDays(-2),
+            UpdatedAt = DateTime.UtcNow.AddDays(-2)
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        _repository
+            .Setup(r => r.SaveAsync(It.IsAny<CourseReview>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var command = new DeleteCourseReviewCommand(UserId: 10L, CourseReviewId: 70L, IsPrivileged: false);
+
+        // Act
+        await CommandHandlers.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(review.DeletedAt);
+        _repository.Verify(r => r.SaveAsync(review, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_CourseReview_Success_When_Privileged_Staff()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            Status = "PUBLISHED"
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        _repository
+            .Setup(r => r.SaveAsync(It.IsAny<CourseReview>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var command = new DeleteCourseReviewCommand(UserId: 999L, CourseReviewId: 70L, IsPrivileged: true);
+
+        // Act
+        await CommandHandlers.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(review.DeletedAt);
+        _repository.Verify(r => r.SaveAsync(review, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_CourseReview_Throws_Forbidden_When_Not_Author()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var command = new DeleteCourseReviewCommand(UserId: 20L, CourseReviewId: 70L, IsPrivileged: false);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            CommandHandlers.Handle(command, CancellationToken.None));
+
+        Assert.Equal("FORBIDDEN", ex.Code);
+        _repository.Verify(r => r.SaveAsync(It.IsAny<CourseReview>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Delete_CourseReview_Throws_NotFound_When_Not_Exists()
+    {
+        // Arrange
+        _repository
+            .Setup(r => r.FindAsync(999L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((CourseReview?)null);
+
+        var command = new DeleteCourseReviewCommand(UserId: 10L, CourseReviewId: 999L, IsPrivileged: false);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            CommandHandlers.Handle(command, CancellationToken.None));
+
+        Assert.Equal("NOT_FOUND", ex.Code);
+    }
+
+    [Fact]
+    public async Task Delete_CourseReview_Throws_NotFound_When_Already_Deleted()
+    {
+        // Arrange
+        var review = new CourseReview
+        {
+            CourseReviewId = 70L,
+            AuthorUserId = 10L,
+            CourseId = 100L,
+            DeletedAt = DateTime.UtcNow
+        };
+
+        _repository
+            .Setup(r => r.FindAsync(70L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(review);
+
+        var command = new DeleteCourseReviewCommand(UserId: 10L, CourseReviewId: 70L, IsPrivileged: false);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CourseReviewException>(() =>
+            CommandHandlers.Handle(command, CancellationToken.None));
+
+        Assert.Equal("NOT_FOUND", ex.Code);
+    }
 }
