@@ -86,11 +86,12 @@ public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalIn
 // PUT /api/profiles/me/academic-info
 // ══════════════════════════════════════════════════════════════════════════════
 
-/// <summary>Cập nhật thông tin học thuật: campus, ngành học, học kỳ hiện tại, năm tốt nghiệp.</summary>
+/// <summary>Cập nhật thông tin học thuật: campus, ngành học, chuyên ngành, học kỳ hiện tại, năm tốt nghiệp.</summary>
 public sealed record UpdateAcademicInfoCommand(
     long UserId,
     long? CampusId,
     long? MajorId,
+    long? SpecializationId,
     short? CurrentSemester,
     short? GraduationYear
 ) : IRequest<UserProfileDto>;
@@ -116,6 +117,7 @@ public sealed class UpdateAcademicInfoHandler : IRequestHandler<UpdateAcademicIn
 
         profile.CampusId = request.CampusId;
         profile.MajorId = request.MajorId;
+        profile.SpecializationId = request.SpecializationId;
         profile.CurrentSemester = request.CurrentSemester;
         profile.GraduationYear = request.GraduationYear;
         profile.UpdatedAt = DateTime.UtcNow;

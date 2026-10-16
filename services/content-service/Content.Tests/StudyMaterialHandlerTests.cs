@@ -34,7 +34,7 @@ public sealed class StudyMaterialHandlerTests
         {
             StudyMaterialId = id,
             UploaderUserId = uploaderId,
-            CourseNodeId = 100,
+            CourseId = 100,
             Title = "Sample Material",
             Description = "Sample Description",
             MaterialType = type,
@@ -74,7 +74,7 @@ public sealed class StudyMaterialHandlerTests
 
         Assert.NotNull(result);
         Assert.Equal(1, result.UploaderUserId);
-        Assert.Equal(100, result.CourseNodeId);
+        Assert.Equal(100, result.CourseId);
         Assert.Equal("Bài giảng Giải tích 1", result.Title);
         Assert.Equal("FILE", result.MaterialType);
         Assert.Equal("PUBLISHED", result.Status);

@@ -58,9 +58,9 @@ public sealed class StudyMaterialRepository(ContentDbContext db) : IStudyMateria
             query = query.Where(m => m.Status == "PUBLISHED");
         }
 
-        if (request.CourseNodeId.HasValue)
+        if (request.CourseId.HasValue)
         {
-            query = query.Where(m => m.CourseNodeId == request.CourseNodeId.Value);
+            query = query.Where(m => m.CourseId == request.CourseId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(request.MaterialType))
@@ -102,7 +102,7 @@ public sealed class StudyMaterialRepository(ContentDbContext db) : IStudyMateria
             .Select(m => new StudyMaterialListItemDto(
                 m.StudyMaterialId,
                 m.UploaderUserId,
-                m.CourseNodeId,
+                m.CourseId,
                 m.Title,
                 m.Description,
                 m.MaterialType,

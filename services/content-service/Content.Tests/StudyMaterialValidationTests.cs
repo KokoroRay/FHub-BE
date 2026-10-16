@@ -10,13 +10,13 @@ namespace Content.Tests;
 public sealed class StudyMaterialValidationTests
 {
     private static UploadMaterialFileRequest ValidUploadRequest => new(
-        CourseNodeId: 10,
+        CourseId: 10,
         Title: "Toán cao cấp A1 - Bài giảng Giải tích",
         Description: "Tài liệu học tập kỳ 1 môn Toán giải tích",
         SemanticTagIds: [1, 2]);
 
     private static AddMaterialLinkRequest ValidLinkRequest => new(
-        CourseNodeId: 10,
+        CourseId: 10,
         Title: "Giáo trình Cấu trúc dữ liệu và Giải thuật",
         ExternalUrl: "https://drive.google.com/file/d/example123/view",
         Description: "Slide bài giảng của giảng viên",
@@ -100,8 +100,8 @@ public sealed class StudyMaterialValidationTests
     [InlineData(-999)]
     public void Invalid_course_node_id_is_rejected(long invalidNodeId)
     {
-        var uploadReq = ValidUploadRequest with { CourseNodeId = invalidNodeId };
-        var linkReq = ValidLinkRequest with { CourseNodeId = invalidNodeId };
+        var uploadReq = ValidUploadRequest with { CourseId = invalidNodeId };
+        var linkReq = ValidLinkRequest with { CourseId = invalidNodeId };
 
         Assert.False(new UploadMaterialFileRequestValidator().Validate(uploadReq).IsValid);
         Assert.False(new AddMaterialLinkRequestValidator().Validate(linkReq).IsValid);

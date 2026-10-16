@@ -91,7 +91,7 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
         if (itemIds.Count > 0)
         {
             // Count course node tags
-            var courseNodeTagCounts = await _context.CourseNodeTags
+            var courseNodeTagCounts = await _context.CourseTags
                 .AsNoTracking()
                 .Where(cnt => itemIds.Contains(cnt.SemanticTagId))
                 .GroupBy(cnt => cnt.SemanticTagId)
@@ -110,7 +110,7 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
 
     public async Task<(int TotalUsage, int CourseNodeUsage, int ContentUsage)> GetUsageCountsAsync(long semanticTagId, CancellationToken cancellationToken = default)
     {
-        var courseNodeCount = await _context.CourseNodeTags
+        var courseNodeCount = await _context.CourseTags
             .AsNoTracking()
             .CountAsync(cnt => cnt.SemanticTagId == semanticTagId, cancellationToken);
 
@@ -184,30 +184,30 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
 
         try
         {
-            // A. Taxonomy.CourseNodeTags Deduplication & Remapping
-            var sourceCourseNodeTags = await _context.CourseNodeTags
+            // A. Taxonomy.CourseTags Deduplication & Remapping
+            var sourceCourseNodeTags = await _context.CourseTags
                 .Where(cnt => distinctSourceIds.Contains(cnt.SemanticTagId))
                 .ToListAsync(cancellationToken);
 
             if (sourceCourseNodeTags.Count > 0)
             {
-                var courseNodeIds = sourceCourseNodeTags.Select(cnt => cnt.CourseNodeId).Distinct().ToList();
-                var existingDestCourseNodes = await _context.CourseNodeTags
-                    .Where(cnt => cnt.SemanticTagId == destinationTagId && courseNodeIds.Contains(cnt.CourseNodeId))
-                    .Select(cnt => cnt.CourseNodeId)
+                var courseNodeIds = sourceCourseNodeTags.Select(cnt => cnt.CourseId).Distinct().ToList();
+                var existingDestCourseNodes = await _context.CourseTags
+                    .Where(cnt => cnt.SemanticTagId == destinationTagId && courseNodeIds.Contains(cnt.CourseId))
+                    .Select(cnt => cnt.CourseId)
                     .ToHashSetAsync(cancellationToken);
 
                 foreach (var sTag in sourceCourseNodeTags)
                 {
-                    if (existingDestCourseNodes.Contains(sTag.CourseNodeId))
+                    if (existingDestCourseNodes.Contains(sTag.CourseId))
                     {
-                        _context.CourseNodeTags.Remove(sTag);
+                        _context.CourseTags.Remove(sTag);
                     }
                     else
                     {
                         sTag.SemanticTagId = destinationTagId;
-                        existingDestCourseNodes.Add(sTag.CourseNodeId);
-                        _context.CourseNodeTags.Update(sTag);
+                        existingDestCourseNodes.Add(sTag.CourseId);
+                        _context.CourseTags.Update(sTag);
                     }
                     affectedCourseNodeTags++;
                 }

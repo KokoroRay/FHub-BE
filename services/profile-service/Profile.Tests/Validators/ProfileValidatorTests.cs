@@ -61,10 +61,20 @@ public sealed class UpdateAcademicInfoValidatorTests
 {
     private readonly IValidator<UpdateAcademicInfoCommand> _validator = new UpdateAcademicInfoValidator();
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task Should_Fail_WhenSpecializationIdNotPositive(long specializationId)
+    {
+        var cmd = new UpdateAcademicInfoCommand(1, null, null, specializationId, null, null);
+        var result = await _validator.ValidateAsync(cmd);
+        Assert.Contains(result.Errors, e => e.PropertyName == "SpecializationId");
+    }
+
     [Fact]
     public async Task Should_Pass_WithNullValues()
     {
-        var cmd = new UpdateAcademicInfoCommand(1, null, null, null, null);
+        var cmd = new UpdateAcademicInfoCommand(1, null, null, null, null, null);
         var result = await _validator.ValidateAsync(cmd);
         Assert.True(result.IsValid);
     }
@@ -72,7 +82,7 @@ public sealed class UpdateAcademicInfoValidatorTests
     [Fact]
     public async Task Should_Fail_WhenSemesterOutOfRange()
     {
-        var cmd = new UpdateAcademicInfoCommand(1, null, null, 13, null);
+        var cmd = new UpdateAcademicInfoCommand(1, null, null, null, 13, null);
         var result = await _validator.ValidateAsync(cmd);
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == "CurrentSemester");
@@ -81,7 +91,7 @@ public sealed class UpdateAcademicInfoValidatorTests
     [Fact]
     public async Task Should_Fail_WhenCampusIdNegative()
     {
-        var cmd = new UpdateAcademicInfoCommand(1, -1L, null, null, null);
+        var cmd = new UpdateAcademicInfoCommand(1, -1L, null, null, null, null);
         var result = await _validator.ValidateAsync(cmd);
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == "CampusId");
@@ -90,7 +100,7 @@ public sealed class UpdateAcademicInfoValidatorTests
     [Fact]
     public async Task Should_Pass_WhenAllValuesValid()
     {
-        var cmd = new UpdateAcademicInfoCommand(1, 5, 3, 6, 2026);
+        var cmd = new UpdateAcademicInfoCommand(1, 5, 3, null, 6, 2026);
         var result = await _validator.ValidateAsync(cmd);
         Assert.True(result.IsValid);
     }

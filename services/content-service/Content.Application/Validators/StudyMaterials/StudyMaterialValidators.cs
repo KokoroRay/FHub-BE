@@ -9,9 +9,9 @@ public sealed class UploadMaterialFileRequestValidator : AbstractValidator<Uploa
 {
     public UploadMaterialFileRequestValidator()
     {
-        RuleFor(x => x.CourseNodeId)
+        RuleFor(x => x.CourseId)
             .GreaterThan(0)
-            .WithMessage("CourseNodeId must be a positive integer.");
+            .WithMessage("CourseId must be a positive integer.");
 
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Title is required.")
@@ -88,8 +88,8 @@ public sealed class AddMaterialLinkRequestValidator : AbstractValidator<AddMater
 {
     public AddMaterialLinkRequestValidator()
     {
-        RuleFor(x => x.CourseNodeId)
-            .GreaterThan(0).WithMessage("CourseNodeId must be a positive integer.");
+        RuleFor(x => x.CourseId)
+            .GreaterThan(0).WithMessage("CourseId must be a positive integer.");
 
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Title is required.")
@@ -265,10 +265,10 @@ public sealed class GetStudyMaterialsListQueryValidator : AbstractValidator<GetS
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, 100).WithMessage("PageSize must be between 1 and 100.");
 
-        When(x => x.CourseNodeId.HasValue, () =>
+        When(x => x.CourseId.HasValue, () =>
         {
-            RuleFor(x => x.CourseNodeId!.Value)
-                .GreaterThan(0).WithMessage("CourseNodeId must be a positive integer.");
+            RuleFor(x => x.CourseId!.Value)
+                .GreaterThan(0).WithMessage("CourseId must be a positive integer.");
         });
 
         When(x => x.SemanticTagId.HasValue, () =>

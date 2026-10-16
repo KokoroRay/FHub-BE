@@ -35,7 +35,7 @@ public sealed class StudyMaterialControllerTests
     private static StudyMaterialDto SampleDto => new(
         StudyMaterialId: 10,
         UploaderUserId: 1,
-        CourseNodeId: 100,
+        CourseId: 100,
         Title: "Sample Title",
         Description: "Sample Description",
         MaterialType: "FILE",
