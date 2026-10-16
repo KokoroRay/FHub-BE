@@ -34,6 +34,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.2 / UC31.2: Xem danh sách các thẻ ngữ nghĩa có phân trang, tìm kiếm và bộ lọc.
     /// </summary>
     [HttpGet]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SemanticTagDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<SemanticTagDto>>>> GetTags(
         [FromQuery] string? search,
@@ -54,6 +55,7 @@ public class SemanticTagsController : ControllerBase
     /// Xem thông tin chi tiết một thẻ ngữ nghĩa kèm số lượt sử dụng.
     /// </summary>
     [HttpGet("{id:long}")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<SemanticTagDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -70,6 +72,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.1 / UC31.1: Tạo mới một thẻ ngữ nghĩa (Admin, Community Moderator).
     /// </summary>
     [HttpPost]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<SemanticTagDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
@@ -97,6 +100,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.3 / UC31.3: Chỉnh sửa thông tin thẻ ngữ nghĩa (Admin, Community Moderator).
     /// </summary>
     [HttpPut("{id:long}")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<SemanticTagDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -123,6 +127,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.4 / UC31.4: Gộp các thẻ ngữ nghĩa nguồn vào thẻ đích (Admin, Community Moderator) theo nghiệp vụ BR-56.
     /// </summary>
     [HttpPost("merge")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse<MergeSemanticTagsResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -145,6 +150,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.5 / UC31.5: Vô hiệu hóa / Xóa mềm thẻ ngữ nghĩa (Admin, Community Moderator).
     /// </summary>
     [HttpDelete("{id:long}")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -165,12 +171,11 @@ public class SemanticTagsController : ControllerBase
                   ?? Request.Headers["X-User-Id"].FirstOrDefault()
                   ?? Request.Headers["X-Staff-Id"].FirstOrDefault();
 
-        if (long.TryParse(sub, out var parsedId))
+        if (long.TryParse(sub, out var parsedId) && parsedId > 0)
         {
             return parsedId;
         }
 
-        // Fallback default cho test Postman không cần token (giống các service trước)
-        return 1;
+        throw new UnauthorizedAccessException("Yêu cầu xác thực tài khoản vận hành hợp lệ.");
     }
 }
