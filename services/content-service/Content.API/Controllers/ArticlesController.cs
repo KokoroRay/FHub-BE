@@ -26,6 +26,7 @@ public sealed class ArticlesController(IMediator mediator) : ControllerBase
         SetEtag(article.Version);
         return CreatedAtAction(nameof(Get), new { id = article.ArticleId }, OkData(article));
     }
+
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, ArticleRequest request, CancellationToken ct)
     {
@@ -33,12 +34,14 @@ public sealed class ArticlesController(IMediator mediator) : ControllerBase
         SetEtag(article.Version);
         return Ok(OkData(article));
     }
+
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id, CancellationToken ct)
     {
         await mediator.Send(new DeleteArticleCommand(UserId, id, RequiredVersion()), ct);
         return Ok(new ApiResponse<object>(true, "Article deleted.", null));
     }
+
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
@@ -46,13 +49,16 @@ public sealed class ArticlesController(IMediator mediator) : ControllerBase
         SetEtag(article.Version);
         return Ok(OkData(article));
     }
+
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct, [FromQuery] string? search = null,
         [FromQuery] long? authorUserId = null, [FromQuery] long? semanticTagId = null,
         [FromQuery] bool mine = false, [FromQuery] string? status = null,
         [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
-        => Ok(OkData(await mediator.Send(new GetArticlesQuery(UserId, search, authorUserId,
+    {
+        return Ok(OkData(await mediator.Send(new GetArticlesQuery(UserId, search, authorUserId,
             semanticTagId, mine, status, pageNumber, pageSize), ct)));
+    }
 
     private void SetEtag(uint version) => Response.Headers.ETag = $"\"{version}\"";
     private uint RequiredVersion()

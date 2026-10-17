@@ -9,6 +9,7 @@ import (
 
 	"github.com/fhub/communication-service/internal/core/ports"
 	"github.com/fhub/communication-service/internal/core/services"
+	"github.com/fhub/communication-service/pkg/auth"
 )
 
 // NotificationHandler xử lý các HTTP request liên quan đến Thông báo của Student.
@@ -22,19 +23,15 @@ func NewNotificationHandler(svc ports.INotificationService) *NotificationHandler
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Helper – trích xuất UserID từ header X-User-Id (gắn bởi API Gateway)
+// Helper – trích xuất UserID từ JWT Bearer token hoặc header X-User-Id
 // ─────────────────────────────────────────────────────────────────────────────
 
 func extractUserID(r *http.Request) (int64, bool) {
-	raw := strings.TrimSpace(r.Header.Get("X-User-Id"))
-	if raw == "" {
+	userId, err := auth.ExtractUserIdFromRequest(r)
+	if err != nil || userId <= 0 {
 		return 0, false
 	}
-	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || id <= 0 {
-		return 0, false
-	}
-	return id, true
+	return userId, true
 }
 
 // writeJSON ghi JSON response với status code chỉ định.

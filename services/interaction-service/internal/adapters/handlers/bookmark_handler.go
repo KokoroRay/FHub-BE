@@ -9,6 +9,7 @@ import (
 
 	"github.com/fhub/interaction-service/internal/core/domain"
 	"github.com/fhub/interaction-service/internal/core/ports"
+	"github.com/fhub/interaction-service/pkg/auth"
 )
 
 type BookmarkHandler struct {
@@ -21,14 +22,10 @@ func NewBookmarkHandler(s ports.IBookmarkService) *BookmarkHandler {
 	}
 }
 
-// extractUserId extracts the authenticated student ID from the X-User-Id request header
+// extractUserId extracts the authenticated student ID from JWT Bearer token or internal X-User-Id header
 func extractUserId(r *http.Request) (int64, error) {
-	userIdStr := strings.TrimSpace(r.Header.Get("X-User-Id"))
-	if userIdStr == "" {
-		return 0, domain.ErrUnauthorized
-	}
-	userId, err := strconv.ParseInt(userIdStr, 10, 64)
-	if err != nil || userId <= 0 {
+	userId, err := auth.ExtractUserIdFromRequest(r)
+	if err != nil {
 		return 0, domain.ErrUnauthorized
 	}
 	return userId, nil

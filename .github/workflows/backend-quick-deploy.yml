@@ -129,4 +129,4 @@ jobs:
           ENDSSH
 
       - name: Quick Deploy Done
-        run: echo "✅ All K8s manifests applied. Ingress CORS updated for admin.fhub.com.vn"
+        run: echo "✅ All K8s manifests applied. Ingress CORS updated for ops.fhub.com.vn"

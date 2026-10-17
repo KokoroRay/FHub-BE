@@ -9,7 +9,7 @@ func SetupRouter(
 	campaignHandler *CampaignHandler,
 	deliveryHandler *DeliveryHandler,
 	notificationHandler *NotificationHandler,
-) *http.ServeMux {
+) http.Handler {
 	mux := http.NewServeMux()
 
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
@@ -45,5 +45,32 @@ func SetupRouter(
 		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
 	}
 
-	return mux
+	return withCORS(mux)
+}
+
+func withCORS(next http.Handler) http.Handler {
+	allowedOrigins := map[string]bool{
+		"https://fhub.com.vn":        true,
+		"https://ops.fhub.com.vn":    true,
+		"http://localhost:5173":      true,
+		"http://ops.localhost:5173":  true,
+		"http://localhost:3000":      true,
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if allowedOrigins[origin] || (len(origin) > 12 && origin[len(origin)-12:] == ".fhub.com.vn") {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, If-Match")
+		}
+
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }

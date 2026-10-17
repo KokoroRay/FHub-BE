@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Governance.API.Middlewares;
@@ -13,10 +14,27 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Controllers & OpenAPI ─────────────────────────────────────────────────────
+// ── Controllers, OpenAPI, HealthChecks & CORS ─────────────────────────────────
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FHubCorsPolicy", policy =>
+    {
+        policy.WithOrigins(
+            "https://fhub.com.vn",
+            "https://ops.fhub.com.vn",
+            "http://localhost:5173",
+            "http://ops.localhost:5173",
+            "http://localhost:3000"
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
+    });
+});
 
 // ── Authentication (JWT Bearer) ───────────────────────────────────────────────
 var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -80,7 +98,15 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<GovernanceDbContext>();
-        context.Database.EnsureCreated();
+        if (app.Environment.IsProduction())
+        {
+            try { context.Database.Migrate(); }
+            catch { context.Database.EnsureCreated(); }
+        }
+        else
+        {
+            context.Database.EnsureCreated();
+        }
 
         if (!context.GovernanceAccounts.Any())
         {
@@ -111,6 +137,7 @@ if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
