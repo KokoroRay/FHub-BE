@@ -1,0 +1,424 @@
+{
+	"info": {
+		"_postman_id": "8a7b6c5d-4e3f-4210-9876-abcdef012345",
+		"name": "Taxonomy Service - Specialization Management",
+		"description": "Comprehensive Postman collection for Specialization Management in Taxonomy Service.\nIncludes endpoints for:\n1. View Specialization List (with pagination, search, filter by majorId, isActive)\n2. View Specialization Detail (by ID with linked curricula & major info)\n3. Create Specialization (with validation & duplicate conflict checks)\n4. Update Specialization (update name, description, active status)\n5. Delete Specialization (referential integrity checks with linked curricula)\n\nEnvironment variables:\n- baseUrl: http://localhost:5003 (or Gateway at http://localhost:5000)\n- adminToken: Bearer token for Admin role",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{adminToken}}",
+				"type": "string"
+			}
+		]
+	},
+	"item": [
+		{
+			"name": "1. View Specialization List",
+			"item": [
+				{
+					"name": "1.1 Get Specializations List (Default Page 1, Size 20)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations?pageNumber=1&pageSize=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							],
+							"query": [
+								{
+									"key": "pageNumber",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Returns paginated list of specializations."
+					},
+					"response": []
+				},
+				{
+					"name": "1.2 Get Specializations by MajorId",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations?majorId=1&isActive=true",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							],
+							"query": [
+								{
+									"key": "majorId",
+									"value": "1"
+								},
+								{
+									"key": "isActive",
+									"value": "true"
+								}
+							]
+						},
+						"description": "Filters specializations belonging to a specific major."
+					},
+					"response": []
+				},
+				{
+					"name": "1.3 Search Specializations (Keyword 'AI')",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations?search=AI",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							],
+							"query": [
+								{
+									"key": "search",
+									"value": "AI"
+								}
+							]
+						},
+						"description": "Searches specializations matching code, name, or parent major."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2. View Specialization Detail",
+			"item": [
+				{
+					"name": "2.1 Get Specialization Detail by ID (Success 200)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/{{specializationId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"{{specializationId}}"
+							]
+						},
+						"description": "Retrieves detail of specialization including parent major and linked curricula."
+					},
+					"response": []
+				},
+				{
+					"name": "2.2 Get Specialization Detail - Not Found (404)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/999999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"999999"
+							]
+						},
+						"description": "Returns 404 when specialization ID does not exist."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "3. Create Specialization",
+			"item": [
+				{
+					"name": "3.1 Create Specialization (Success 201)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData && jsonData.data && jsonData.data.specializationId) {",
+									"    pm.environment.set('specializationId', jsonData.data.specializationId);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"majorId\": 1,\n  \"specializationCode\": \"SE_IS\",\n  \"specializationName\": \"Information Systems\",\n  \"description\": \"Specialization focusing on enterprise systems, data architecture, and business IT integration.\",\n  \"isActive\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							]
+						},
+						"description": "Admin creates a new specialization under a specific major."
+					},
+					"response": []
+				},
+				{
+					"name": "3.2 Create Specialization - Duplicate Code (Conflict 409)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"majorId\": 1,\n  \"specializationCode\": \"SE_IS\",\n  \"specializationName\": \"Information Systems Duplicate\",\n  \"description\": \"Duplicate test\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							]
+						},
+						"description": "Fails with 409 Conflict when SpecializationCode already exists within the same major."
+					},
+					"response": []
+				},
+				{
+					"name": "3.3 Create Specialization - Major Not Found (404)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"majorId\": 99999,\n  \"specializationCode\": \"FAKE_CODE\",\n  \"specializationName\": \"Non-existing Major Spec\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							]
+						},
+						"description": "Fails with 404 Not Found when target major ID does not exist."
+					},
+					"response": []
+				},
+				{
+					"name": "3.4 Create Specialization - Validation Error (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"majorId\": 0,\n  \"specializationCode\": \"\",\n  \"specializationName\": \"\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations"
+							]
+						},
+						"description": "Fails with 400 Bad Request on validation errors."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "4. Update Specialization",
+			"item": [
+				{
+					"name": "4.1 Update Specialization (Success 200)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"specializationName\": \"Information Systems & Business Analytics\",\n  \"description\": \"Updated description emphasizing modern BI and analytics.\",\n  \"isActive\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/{{specializationId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"{{specializationId}}"
+							]
+						},
+						"description": "Admin updates specialization name, description, and status."
+					},
+					"response": []
+				},
+				{
+					"name": "4.2 Update Specialization - Not Found (404)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"specializationName\": \"Non Existent Spec\",\n  \"isActive\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/999999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"999999"
+							]
+						},
+						"description": "Returns 404 when updating non-existent specialization."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "5. Delete Specialization",
+			"item": [
+				{
+					"name": "5.1 Delete Specialization (Success 200)",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/{{specializationId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"{{specializationId}}"
+							]
+						},
+						"description": "Deletes specialization when no active curricula are linked."
+					},
+					"response": []
+				},
+				{
+					"name": "5.2 Delete Specialization - Referential Conflict (409)",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"1"
+							]
+						},
+						"description": "Fails with 409 Conflict if specialization has child Curricula."
+					},
+					"response": []
+				},
+				{
+					"name": "5.3 Delete Specialization - Not Found (404)",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/specializations/999999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"specializations",
+								"999999"
+							]
+						},
+						"description": "Returns 404 when specialization ID does not exist."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5003",
+			"type": "string"
+		},
+		{
+			"key": "specializationId",
+			"value": "1",
+			"type": "string"
+		}
+	]
+}

@@ -29,9 +29,10 @@ public class MajorRepository : IMajorRepository
             .AsNoTracking()
             .Include(m => m.CampusMajors)
                 .ThenInclude(cm => cm.Campus)
-            .Include(m => m.Curricula)
-                .ThenInclude(c => c.CurriculumCourses)
-                    .ThenInclude(cc => cc.CourseNode)
+            .Include(m => m.Specializations)
+                .ThenInclude(s => s.Curricula)
+                    .ThenInclude(c => c.CurriculumCourses)
+                        .ThenInclude(cc => cc.Course)
             .FirstOrDefaultAsync(m => m.MajorId == id, cancellationToken);
     }
 
@@ -49,9 +50,10 @@ public class MajorRepository : IMajorRepository
             .AsNoTracking()
             .Include(m => m.CampusMajors)
                 .ThenInclude(cm => cm.Campus)
-            .Include(m => m.Curricula)
-                .ThenInclude(c => c.CurriculumCourses)
-                    .ThenInclude(cc => cc.CourseNode)
+            .Include(m => m.Specializations)
+                .ThenInclude(s => s.Curricula)
+                    .ThenInclude(c => c.CurriculumCourses)
+                        .ThenInclude(cc => cc.Course)
             .FirstOrDefaultAsync(m => m.MajorCode.ToUpper() == normalizedCode, cancellationToken);
     }
 
@@ -103,8 +105,13 @@ public class MajorRepository : IMajorRepository
 
         if (hasCampusMajors) return true;
 
+        var hasSpecializations = await _context.Specializations
+            .AnyAsync(s => s.MajorId == majorId, cancellationToken);
+
+        if (hasSpecializations) return true;
+
         var hasCurricula = await _context.Curricula
-            .AnyAsync(c => c.MajorId == majorId, cancellationToken);
+            .AnyAsync(c => c.Specialization.MajorId == majorId, cancellationToken);
 
         return hasCurricula;
     }
@@ -141,9 +148,9 @@ public class MajorRepository : IMajorRepository
     {
         var normCourseCode = courseCode.Trim().ToUpperInvariant();
 
-        // 1. Ensure Curriculum exists for this major
+        // 1. Ensure Curriculum exists for this major via Specialization
         var curriculum = await _context.Curricula
-            .FirstOrDefaultAsync(c => c.MajorId == majorId && c.IsActive, cancellationToken);
+            .FirstOrDefaultAsync(c => c.Specialization.MajorId == majorId && c.IsActive, cancellationToken);
 
         if (curriculum == null)
         {
@@ -151,9 +158,27 @@ public class MajorRepository : IMajorRepository
             var majorCode = major?.MajorCode ?? "STD";
             var majorName = major?.MajorName ?? "Standard";
 
+            var specialization = await _context.Specializations
+                .FirstOrDefaultAsync(s => s.MajorId == majorId, cancellationToken);
+
+            if (specialization == null)
+            {
+                specialization = new Specialization
+                {
+                    MajorId = majorId,
+                    SpecializationCode = $"{majorCode}_STD",
+                    SpecializationName = $"{majorName} Standard",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+                await _context.Specializations.AddAsync(specialization, cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
             curriculum = new Curriculum
             {
-                MajorId = majorId,
+                SpecializationId = specialization.SpecializationId,
                 CurriculumCode = $"{majorCode}_ROADMAP",
                 CurriculumName = $"{majorName} Standard Roadmap",
                 EffectiveFromYear = (short)DateTime.UtcNow.Year,
@@ -166,7 +191,7 @@ public class MajorRepository : IMajorRepository
         }
 
         // 2. Ensure CourseNode exists
-        var courseNode = await _context.CourseNodes
+        var courseNode = await _context.Courses
             .FirstOrDefaultAsync(cn => cn.CourseCode.ToUpper() == normCourseCode, cancellationToken);
 
         var prereqTag = (prerequisites != null && prerequisites.Count > 0)
@@ -185,7 +210,7 @@ public class MajorRepository : IMajorRepository
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
-            await _context.CourseNodes.AddAsync(courseNode, cancellationToken);
+            await _context.Courses.AddAsync(courseNode, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);
         }
         else if (!string.IsNullOrEmpty(prereqTag) && (courseNode.Description == null || !courseNode.Description.Contains("Prereq:")))
@@ -198,14 +223,14 @@ public class MajorRepository : IMajorRepository
 
         // 3. Link or update CurriculumCourse
         var existingLink = await _context.CurriculumCourses
-            .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId && cc.CourseNodeId == courseNode.CourseNodeId, cancellationToken);
+            .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId && cc.CourseId == courseNode.CourseId, cancellationToken);
 
         if (existingLink == null)
         {
             var newLink = new CurriculumCourse
             {
                 CurriculumId = curriculum.CurriculumId,
-                CourseNodeId = courseNode.CourseNodeId,
+                CourseId = courseNode.CourseId,
                 SemesterNumber = semesterNumber,
                 IsRequired = isMandatory,
                 CreatedAt = DateTime.UtcNow,
@@ -232,18 +257,18 @@ public class MajorRepository : IMajorRepository
         var normCourseCode = courseCode.Trim().ToUpperInvariant();
 
         var curriculum = await _context.Curricula
-            .FirstOrDefaultAsync(c => c.MajorId == majorId, cancellationToken);
+            .FirstOrDefaultAsync(c => c.Specialization.MajorId == majorId, cancellationToken);
 
         if (curriculum == null) return false;
 
-        var courseNode = await _context.CourseNodes
+        var courseNode = await _context.Courses
             .FirstOrDefaultAsync(cn => cn.CourseCode.ToUpper() == normCourseCode, cancellationToken);
 
         if (courseNode == null) return false;
 
         var link = await _context.CurriculumCourses
             .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId &&
-                                       cc.CourseNodeId == courseNode.CourseNodeId &&
+                                       cc.CourseId == courseNode.CourseId &&
                                        cc.SemesterNumber == semesterNumber, cancellationToken);
 
         if (link == null)
@@ -251,7 +276,7 @@ public class MajorRepository : IMajorRepository
             // Fallback match by CourseNodeId in any semester of this curriculum
             link = await _context.CurriculumCourses
                 .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId &&
-                                           cc.CourseNodeId == courseNode.CourseNodeId, cancellationToken);
+                                           cc.CourseId == courseNode.CourseId, cancellationToken);
         }
 
         if (link != null)

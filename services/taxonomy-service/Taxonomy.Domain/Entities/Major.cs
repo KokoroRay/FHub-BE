@@ -13,5 +13,15 @@ public class Major
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public virtual ICollection<CampusMajor> CampusMajors { get; set; } = new List<CampusMajor>();
-    public virtual ICollection<Curriculum> Curricula { get; set; } = new List<Curriculum>();
+    public virtual ICollection<Specialization> Specializations { get; set; } = new List<Specialization>();
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public virtual ICollection<Curriculum> Curricula
+    {
+        get => (Specializations != null && Specializations.Any(s => s.Curricula.Any()))
+            ? Specializations.SelectMany(s => s.Curricula).ToList()
+            : _curricula;
+        set => _curricula = value;
+    }
+    private ICollection<Curriculum> _curricula = new List<Curriculum>();
 }

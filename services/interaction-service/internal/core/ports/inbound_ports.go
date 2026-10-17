@@ -17,6 +17,12 @@ type IBookmarkService interface {
 // IVoteService defines the use cases for votes
 type IVoteService interface {
 	GetUserVoteHistory(ctx context.Context, userId int64) ([]domain.Vote, error)
+	// ProcessVote casts or changes a vote. Voting the same value twice toggles the vote off.
+	ProcessVote(ctx context.Context, userId int64, req domain.ProcessVoteRequest) (*domain.VoteResponse, error)
+	// RemoveVote revokes an active vote identified by target type and external target ID.
+	RemoveVote(ctx context.Context, userId int64, targetType string, targetId int64) error
+	// GetVoteStats returns aggregated vote counts for a target, including the caller's current vote.
+	GetVoteStats(ctx context.Context, userId int64, targetType string, targetId int64) (*domain.VoteStatsResponse, error)
 }
 
 // IReputationService defines the use cases for reputation management (19.7, UC29.1, UC29.2)

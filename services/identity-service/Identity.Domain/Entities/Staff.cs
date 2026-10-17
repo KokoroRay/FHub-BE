@@ -9,8 +9,8 @@ public class Staff
     public long RoleId { get; set; }
     public string Email { get; set; } = string.Empty;
     public string NormalizedEmail { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
-    public string StaffCode { get; set; } = string.Empty;
+    public string? PasswordHash { get; set; }
+    public string? StaffCode { get; set; }
     public DateTime? EmailVerifiedAt { get; set; }
     public string VerificationStatus { get; set; } = "UNVERIFIED";
     public string? VerificationMethod { get; set; }

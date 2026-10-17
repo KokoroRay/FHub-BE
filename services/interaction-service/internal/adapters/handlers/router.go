@@ -17,6 +17,17 @@ func SetupRouter(
 	badgeService ports.IBadgeService,
 	voteService ports.IVoteService,
 ) http.Handler {
+	return SetupRouterWithBookmark(db, bus, reputationService, badgeService, voteService, nil)
+}
+
+func SetupRouterWithBookmark(
+	db *gorm.DB,
+	bus ports.IEventBus,
+	reputationService ports.IReputationService,
+	badgeService ports.IBadgeService,
+	voteService ports.IVoteService,
+	bookmarkService ports.IBookmarkService,
+) http.Handler {
 	mux := http.NewServeMux()
 
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +43,6 @@ func SetupRouter(
 	mux.HandleFunc("GET /api/health/interaction", healthHandler)
 	mux.HandleFunc("GET /api/interaction/health", healthHandler)
 
-	var bookmarkService ports.IBookmarkService
 	if db != nil {
 		accountRepo := repositories.NewEngagementAccountRepository(db)
 		targetRepo := repositories.NewEngagementTargetRepository(db)
@@ -43,8 +53,9 @@ func SetupRouter(
 		userBadgeRepo := repositories.NewUserBadgeRepository(db)
 		voteRepo := repositories.NewVoteRepository(db)
 
-		bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
-
+		if bookmarkService == nil {
+			bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
+		}
 		if badgeService == nil {
 			badgeService = services.NewBadgeService(badgeRepo, userBadgeRepo, accountRepo)
 		}
@@ -52,7 +63,7 @@ func SetupRouter(
 			reputationService = services.NewReputationService(ruleRepo, txRepo, accountRepo, badgeService, bus)
 		}
 		if voteService == nil {
-			voteService = services.NewVoteService(voteRepo, accountRepo)
+			voteService = services.NewVoteService(voteRepo, accountRepo, targetRepo)
 		}
 	}
 
@@ -69,6 +80,9 @@ func SetupRouter(
 	if voteService != nil {
 		voteHandler := NewVoteHandler(voteService)
 		mux.HandleFunc("GET /api/interactions/me/votes", voteHandler.GetMyVotes)
+		mux.HandleFunc("PUT /api/votes", voteHandler.ProcessVote)
+		mux.HandleFunc("DELETE /api/votes/{targetType}/{targetId}", voteHandler.RemoveVote)
+		mux.HandleFunc("GET /api/votes/stats/{targetType}/{targetId}", voteHandler.GetVoteStats)
 	}
 
 	// 2. Badges routes (19.8 & Reputation Rule Management)
@@ -109,7 +123,40 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/admin/reputation/rules", reputationHandler.CreateRule)
 		mux.HandleFunc("PUT /api/reputation/rules/{id}", reputationHandler.UpdateRule)
 		mux.HandleFunc("PUT /api/admin/reputation/rules/{id}", reputationHandler.UpdateRule)
+
+		// UC09.1 & UC09.2: Student Reputation Rules aliases
+		mux.HandleFunc("GET /api/interactions/rules", reputationHandler.ListRules)
+		mux.HandleFunc("GET /api/interactions/rules/{id}", reputationHandler.GetRuleDetail)
+		mux.HandleFunc("GET /api/interactions/reputation/rules", reputationHandler.ListRules)
+		mux.HandleFunc("GET /api/interactions/reputation/rules/{id}", reputationHandler.GetRuleDetail)
 	}
 
-	return mux
+	return withCORS(mux)
+}
+
+func withCORS(next http.Handler) http.Handler {
+	allowedOrigins := map[string]bool{
+		"https://fhub.com.vn":        true,
+		"https://ops.fhub.com.vn":    true,
+		"http://localhost:5173":      true,
+		"http://ops.localhost:5173":  true,
+		"http://localhost:3000":      true,
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if allowedOrigins[origin] || (len(origin) > 12 && origin[len(origin)-12:] == ".fhub.com.vn") {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, If-Match")
+		}
+
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }

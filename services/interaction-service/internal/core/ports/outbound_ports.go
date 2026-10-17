@@ -15,11 +15,21 @@ type IBookmarkRepository interface {
 	GetByAccountId(ctx context.Context, accountId int64) ([]domain.Bookmark, error)
 	GetByAccountIdAndType(ctx context.Context, accountId int64, targetType string) ([]domain.Bookmark, error)
 	CheckExists(ctx context.Context, accountId int64, targetId int64) (bool, error)
+	GetByAccountAndTarget(ctx context.Context, accountId int64, targetId int64) (*domain.Bookmark, error)
+	Restore(ctx context.Context, bookmarkId int64, note *string) (*domain.Bookmark, error)
 }
 
 // IVoteRepository defines database operations for Votes
 type IVoteRepository interface {
 	GetVotesByAccountId(ctx context.Context, accountId int64) ([]domain.Vote, error)
+	// GetByAccountAndTarget finds an existing vote (active or revoked) for the account+target pair.
+	GetByAccountAndTarget(ctx context.Context, accountId int64, targetId int64) (*domain.Vote, error)
+	// Create inserts a new Vote row.
+	Create(ctx context.Context, vote *domain.Vote) error
+	// UpdateVote persists mutations on an existing Vote (VoteValue, UpdatedAt, RevokedAt).
+	UpdateVote(ctx context.Context, vote *domain.Vote) error
+	// CountByTargetAndValue counts active (non-revoked) votes with a given value for a target.
+	CountByTargetAndValue(ctx context.Context, targetId int64, voteValue int16) (int64, error)
 }
 
 // IEngagementTargetRepository defines database operations for Engagement Targets

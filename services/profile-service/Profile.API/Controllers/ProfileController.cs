@@ -110,6 +110,7 @@ public sealed class ProfilesController : ControllerBase
             GetUserId(),
             request.CampusId,
             request.MajorId,
+            request.SpecializationId,
             request.CurrentSemester,
             request.GraduationYear
         );
@@ -231,6 +232,7 @@ public sealed record LinkItemRequest(string PlatformName, string Url, int Displa
 public sealed record UpdateAcademicInfoRequest(
     long? CampusId,
     long? MajorId,
+    long? SpecializationId,
     short? CurrentSemester,
     short? GraduationYear
 );

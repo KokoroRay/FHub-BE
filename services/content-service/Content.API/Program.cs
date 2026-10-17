@@ -19,6 +19,24 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 });
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FHubCorsPolicy", policy =>
+    {
+        policy.WithOrigins(
+            "https://fhub.com.vn",
+            "https://ops.fhub.com.vn",
+            "http://localhost:5173",
+            "http://ops.localhost:5173",
+            "http://localhost:3000"
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
+    });
+});
+
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
@@ -72,6 +90,7 @@ app.Use(async (context, next) =>
     await next();
 });
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");

@@ -12,10 +12,10 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
     nginx.ingress.kubernetes.io/configuration-snippet: |
       set $cors_origin "";
-      if ($http_origin ~* "^https://(fhub\.com\.vn|admin\.fhub\.com\.vn|www\.fhub\.com\.vn)$") {
+      if ($http_origin ~* "^https://(fhub\.com\.vn|ops\.fhub\.com\.vn|admin\.fhub\.com\.vn|www\.fhub\.com\.vn)$") {
         set $cors_origin $http_origin;
       }
-      if ($http_origin ~* "^http://(localhost:3000|localhost:5173)$") {
+      if ($http_origin ~* "^http://(localhost:3000|localhost:5173|ops\.localhost:5173)$") {
         set $cors_origin $http_origin;
       }
       add_header 'Access-Control-Allow-Origin' $cors_origin always;

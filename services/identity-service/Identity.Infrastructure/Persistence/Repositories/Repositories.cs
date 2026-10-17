@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Identity.Application.DTOs.Staff;
 using Identity.Application.DTOs.Users;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
@@ -799,6 +800,15 @@ public sealed class StaffRepository : IStaffRepository
             .FirstOrDefaultAsync(s => s.StaffId == staffId, cancellationToken);
     }
 
+    public async Task<Staff?> GetByStaffCodeAsync(string staffCode, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(staffCode)) return null;
+        var trimmed = staffCode.Trim().ToUpper();
+        return await _context.Staff
+            .Include(s => s.Role)
+            .FirstOrDefaultAsync(s => s.StaffCode.ToUpper() == trimmed, cancellationToken);
+    }
+
     public async Task<Staff?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = email.Trim().ToUpperInvariant();
@@ -820,6 +830,298 @@ public sealed class StaffRepository : IStaffRepository
             .Where(s => s.StaffId == staffId && s.DeletedAt == null)
             .Join(_context.Roles.Where(r => r.IsActive), s => s.RoleId, r => r.RoleId, (s, r) => r.RoleCode)
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Role?> GetRoleByCodeAsync(string roleCode, CancellationToken cancellationToken = default)
+    {
+        var normalized = RoleConstants.NormalizeRole(roleCode) ?? roleCode.Trim();
+        return await _context.Roles
+            .FirstOrDefaultAsync(r => r.IsActive && r.RoleCode.ToUpper() == normalized.ToUpper(), cancellationToken);
+    }
+
+    public async Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default)
+    {
+        return await _context.Staff
+            .Where(s => s.DeletedAt == null && s.AccountStatus == AccountStatusConstants.Active)
+            .Join(_context.Roles.Where(r => r.IsActive && r.RoleCode == RoleConstants.Admin),
+                s => s.RoleId,
+                r => r.RoleId,
+                (s, r) => s.StaffId)
+            .CountAsync(cancellationToken);
+    }
+
+    public async Task<(List<StaffSummaryDto> Items, int TotalCount)> GetStaffPagedAsync(
+        string? search,
+        string? role,
+        string? campus,
+        string? status,
+        bool? isActive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Staff
+            .Include(s => s.Role)
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var trimmedSearch = search.Trim().ToUpper();
+            query = query.Where(s =>
+                s.NormalizedEmail.Contains(trimmedSearch) ||
+                s.StaffCode.ToUpper().Contains(trimmedSearch) ||
+                (s.Role != null && (s.Role.RoleCode.ToUpper().Contains(trimmedSearch) || s.Role.RoleName.ToUpper().Contains(trimmedSearch))));
+        }
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var normalizedRole = RoleConstants.NormalizeRole(role)?.ToUpper() ?? role.Trim().ToUpper();
+            query = query.Where(s => s.Role != null && s.Role.RoleCode.ToUpper() == normalizedRole);
+        }
+
+        if (!string.IsNullOrWhiteSpace(campus))
+        {
+            var trimmedCampus = campus.Trim().ToUpper();
+            query = query.Where(s => s.StaffCode.ToUpper().Contains(trimmedCampus));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var trimmedStatus = status.Trim().ToUpper();
+            query = query.Where(s => s.AccountStatus.ToUpper() == trimmedStatus);
+        }
+
+        if (isActive.HasValue)
+        {
+            query = isActive.Value
+                ? query.Where(s => s.AccountStatus == AccountStatusConstants.Active && s.DeletedAt == null)
+                : query.Where(s => s.AccountStatus != AccountStatusConstants.Active || s.DeletedAt != null);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var staffList = await query
+            .OrderByDescending(s => s.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = staffList.Select(s => new StaffSummaryDto
+        {
+            StaffId = s.StaffId,
+            RoleId = s.RoleId,
+            RoleCode = s.Role?.RoleCode ?? "Staff",
+            RoleName = s.Role?.RoleName ?? s.Role?.RoleCode ?? "Staff",
+            Email = s.Email,
+            StaffCode = s.StaffCode,
+            FullName = BuildDefaultDisplayName(s),
+            Department = BuildDepartment(s.Role?.RoleCode),
+            Campus = BuildCampus(s.StaffCode),
+            AccountStatus = s.AccountStatus,
+            IsActive = s.IsActive(),
+            CreatedAt = s.CreatedAt,
+            LastLoginAt = s.LastLoginAt
+        }).ToList();
+
+        return (items, totalCount);
+    }
+
+    public async Task<StaffDetailDto?> GetStaffDetailAsync(long staffId, CancellationToken cancellationToken = default)
+    {
+        var s = await _context.Staff
+            .Include(s => s.Role)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.StaffId == staffId, cancellationToken);
+
+        if (s == null) return null;
+
+        var history = await GetStatusHistoryAsync(staffId, cancellationToken);
+
+        return new StaffDetailDto
+        {
+            StaffId = s.StaffId,
+            RoleId = s.RoleId,
+            RoleCode = s.Role?.RoleCode ?? "Staff",
+            RoleName = s.Role?.RoleName ?? s.Role?.RoleCode ?? "Staff",
+            Email = s.Email,
+            StaffCode = s.StaffCode,
+            FullName = BuildDefaultDisplayName(s),
+            Department = BuildDepartment(s.Role?.RoleCode),
+            Campus = BuildCampus(s.StaffCode),
+            AccountStatus = s.AccountStatus,
+            IsActive = s.IsActive(),
+            CreatedAt = s.CreatedAt,
+            LastLoginAt = s.LastLoginAt,
+            EmailVerifiedAt = s.EmailVerifiedAt,
+            VerificationStatus = s.VerificationStatus,
+            VerificationMethod = s.VerificationMethod,
+            VerifiedAt = s.VerifiedAt,
+            TwoFactorEnabled = s.TwoFactorEnabled,
+            TwoFactorMethod = s.TwoFactorMethod,
+            FailedLoginCount = s.FailedLoginCount,
+            LockedUntil = s.LockedUntil,
+            PasswordChangedAt = s.PasswordChangedAt,
+            DeletedAt = s.DeletedAt,
+            UpdatedAt = s.UpdatedAt,
+            StatusHistory = history
+        };
+    }
+
+    public async Task<List<AccountStatusHistoryDto>> GetStatusHistoryAsync(
+        long staffId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.AccountStatusHistory
+            .AsNoTracking()
+            .Where(h => h.StaffId == staffId)
+            .OrderByDescending(h => h.ChangedAt)
+            .Select(h => new AccountStatusHistoryDto
+            {
+                StatusHistoryId = h.StatusHistoryId,
+                OldStatus = h.OldStatus,
+                NewStatus = h.NewStatus,
+                Reason = h.Reason,
+                ChangeSource = h.ChangeSource,
+                ChangedAt = h.ChangedAt
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task UpdateAccountStatusAsync(
+        long staffId,
+        string newStatus,
+        string? reason,
+        string changeSource,
+        long? adminActorId,
+        CancellationToken cancellationToken = default)
+    {
+        var staff = await _context.Staff
+            .FirstOrDefaultAsync(s => s.StaffId == staffId, cancellationToken);
+        if (staff == null) return;
+
+        var oldStatus = staff.AccountStatus;
+        staff.AccountStatus = newStatus;
+        staff.UpdatedAt = DateTime.UtcNow;
+
+        var historyEntry = new AccountStatusHistory
+        {
+            StaffId = staffId,
+            OldStatus = oldStatus,
+            NewStatus = newStatus,
+            Reason = reason,
+            ChangeSource = changeSource,
+            ChangedAt = DateTime.UtcNow
+        };
+        await _context.AccountStatusHistory.AddAsync(historyEntry, cancellationToken);
+
+        if (newStatus.Equals(AccountStatusConstants.Suspended, StringComparison.OrdinalIgnoreCase)
+            || newStatus.Equals(AccountStatusConstants.Deleted, StringComparison.OrdinalIgnoreCase))
+        {
+            await RevokeAllActiveStaffSessionsAsync(staffId, $"{changeSource}: status changed to {newStatus}", cancellationToken);
+        }
+    }
+
+    public async Task SoftDeleteAsync(
+        long staffId,
+        string? reason,
+        long? adminActorId,
+        CancellationToken cancellationToken = default)
+    {
+        var staff = await _context.Staff
+            .FirstOrDefaultAsync(s => s.StaffId == staffId, cancellationToken);
+        if (staff == null) return;
+
+        var oldStatus = staff.AccountStatus;
+        var now = DateTime.UtcNow;
+
+        staff.AccountStatus = AccountStatusConstants.Deleted;
+        staff.DeletedAt = now;
+        staff.UpdatedAt = now;
+        staff.TokenVersion++;
+
+        await _context.AccountStatusHistory.AddAsync(new AccountStatusHistory
+        {
+            StaffId = staffId,
+            OldStatus = oldStatus,
+            NewStatus = AccountStatusConstants.Deleted,
+            Reason = reason,
+            ChangeSource = ChangeSourceConstants.AdminAction,
+            ChangedAt = now
+        }, cancellationToken);
+
+        await RevokeAllActiveStaffSessionsAsync(staffId, $"Staff account deleted by admin (actor: {adminActorId})", cancellationToken);
+    }
+
+    public async Task EnsureGovernanceAccountAsync(long staffId, string roleCode, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync(
+                @"INSERT INTO ""Governance"".""GovernanceAccounts"" (""StaffId"", ""IsActive"", ""CreatedAt"", ""UpdatedAt"")
+                  VALUES ({0}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                  ON CONFLICT (""StaffId"") DO NOTHING;",
+                new object[] { staffId },
+                cancellationToken);
+        }
+        catch
+        {
+            // Ignore if Governance table or schema is not accessible in this context
+        }
+    }
+
+    private async Task RevokeAllActiveStaffSessionsAsync(
+        long staffId,
+        string revokeReason,
+        CancellationToken cancellationToken)
+    {
+        var activeSessions = await _context.AccountSessions
+            .Where(s => s.StaffId == staffId
+                && s.RevokedAt == null
+                && s.RefreshTokenExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        foreach (var session in activeSessions)
+        {
+            session.RevokedAt = now;
+            session.RevokeReason = revokeReason.Length > 255
+                ? revokeReason[..255]
+                : revokeReason;
+        }
+    }
+
+    private static string BuildDefaultDisplayName(Staff s)
+    {
+        if (s.Role?.RoleCode.Equals(RoleConstants.Admin, StringComparison.OrdinalIgnoreCase) == true)
+            return "System Administrator";
+
+        var emailPrefix = s.Email.Split('@')[0];
+        return System.Globalization.CultureInfo.CurrentCulture.TextInfo
+            .ToTitleCase(emailPrefix.Replace('.', ' ').Replace('_', ' '));
+    }
+
+    private static string BuildDepartment(string? roleCode)
+    {
+        if (string.Equals(roleCode, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
+            return "Trung tâm Phát triển CNTT";
+        if (string.Equals(roleCode, RoleConstants.CommunityModerator, StringComparison.OrdinalIgnoreCase))
+            return "Ban Kiểm duyệt Nội dung";
+        if (string.Equals(roleCode, RoleConstants.SchoolRepresentative, StringComparison.OrdinalIgnoreCase))
+            return "Phòng Quản lý Đào tạo";
+
+        return "Phòng Công tác Sinh viên (IC-PDP)";
+    }
+
+    private static string BuildCampus(string? staffCode)
+    {
+        if (string.IsNullOrEmpty(staffCode)) return "HL";
+        var upper = staffCode.ToUpperInvariant();
+        if (upper.Contains("HCM") || upper.Contains("SG")) return "HCM";
+        if (upper.Contains("DN") || upper.Contains("DAD")) return "DN";
+        if (upper.Contains("CT") || upper.Contains("VCA")) return "CT";
+        if (upper.Contains("QN") || upper.Contains("UIH")) return "QN";
+        return "HL";
     }
 
     public async Task AddAsync(Staff staff, CancellationToken cancellationToken = default)

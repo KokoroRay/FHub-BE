@@ -32,14 +32,17 @@ public class GetSupportTicketsListQueryHandlerTests
         _repoMock.Setup(r => r.GetPagedAsync(
                 It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
                 It.IsAny<long?>(), It.IsAny<long?>(),
-                1, 10, It.IsAny<CancellationToken>()))
+                1, 10, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((tickets, 2));
 
-        var query = new GetSupportTicketsListQuery { PageNumber = 1, PageSize = 10 };
+        var query = new GetSupportTicketsListQuery { PageNumber = 1, PageSize = 10, SearchTerm = "PRN211" };
         var result = await CreateHandler().Handle(query, CancellationToken.None);
 
         Assert.Equal(2, result.TotalCount);
         Assert.Equal(2, result.Items.Count);
         Assert.Equal("OPEN", result.Items.First().Status);
+
+        _repoMock.Verify(r => r.GetPagedAsync(
+            null, null, null, null, null, 1, 10, "PRN211", It.IsAny<CancellationToken>()), Times.Once);
     }
 }
