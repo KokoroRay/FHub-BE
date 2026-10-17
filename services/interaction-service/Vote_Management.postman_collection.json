@@ -1,0 +1,153 @@
+{
+  "info": {
+    "name": "Vote Management",
+    "description": "Vote Management – Interaction Service (Student role)\n\nEnvironment variables required:\n  - interaction_base_url  (e.g. http://localhost:5002)\n  - student_user_id       (numeric user ID forwarded as X-User-Id)\n\nAll endpoints rely on the API Gateway forwarding X-User-Id.\nVote rules:\n  - vote_value: +1 (upvote) or -1 (downvote)\n  - Voting the same direction twice toggles the vote OFF (revoke)\n  - Voting the opposite direction changes the vote direction",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",     "value": "http://localhost:5002" },
+    { "key": "user_id",      "value": "1" },
+    { "key": "target_type",  "value": "ARTICLE" },
+    { "key": "target_id",    "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. View My Vote History",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{base_url}}/api/interactions/me/votes" },
+        "header": [{ "key": "X-User-Id", "value": "{{user_id}}" }],
+        "description": "Returns list of currently active (non-revoked) votes cast by the authenticated user."
+      }
+    },
+    {
+      "name": "2. Process Vote – Upvote",
+      "request": {
+        "method": "PUT",
+        "url": { "raw": "{{base_url}}/api/votes" },
+        "header": [
+          { "key": "X-User-Id",     "value": "{{user_id}}" },
+          { "key": "Content-Type",  "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_type\": \"{{target_type}}\",\n  \"target_id\": {{target_id}},\n  \"vote_value\": 1\n}"
+        },
+        "description": "Cast an upvote (+1). If an active upvote already exists, this toggles it OFF (revokes it). If a downvote exists, it switches to upvote."
+      }
+    },
+    {
+      "name": "3. Process Vote – Downvote",
+      "request": {
+        "method": "PUT",
+        "url": { "raw": "{{base_url}}/api/votes" },
+        "header": [
+          { "key": "X-User-Id",     "value": "{{user_id}}" },
+          { "key": "Content-Type",  "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_type\": \"{{target_type}}\",\n  \"target_id\": {{target_id}},\n  \"vote_value\": -1\n}"
+        },
+        "description": "Cast a downvote (-1). If an active downvote already exists, this toggles it OFF (revokes it). If an upvote exists, it switches to downvote."
+      }
+    },
+    {
+      "name": "4. Process Vote – Toggle Off (same value again)",
+      "request": {
+        "method": "PUT",
+        "url": { "raw": "{{base_url}}/api/votes" },
+        "header": [
+          { "key": "X-User-Id",     "value": "{{user_id}}" },
+          { "key": "Content-Type",  "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_type\": \"{{target_type}}\",\n  \"target_id\": {{target_id}},\n  \"vote_value\": 1\n}"
+        },
+        "description": "Send the same vote again to toggle it OFF. Response will contain revoked_at timestamp."
+      }
+    },
+    {
+      "name": "5. Remove Vote (explicit revoke)",
+      "request": {
+        "method": "DELETE",
+        "url": { "raw": "{{base_url}}/api/votes/{{target_type}}/{{target_id}}" },
+        "header": [{ "key": "X-User-Id", "value": "{{user_id}}" }],
+        "description": "Explicitly revoke an active vote. Returns 404 if no active vote exists for this target."
+      }
+    },
+    {
+      "name": "6. View Voting Stats",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{base_url}}/api/votes/stats/{{target_type}}/{{target_id}}" },
+        "header": [{ "key": "X-User-Id", "value": "{{user_id}}" }],
+        "description": "Returns upvote_count, downvote_count, net_score and my_vote_value (null if not voted or revoked) for the target."
+      }
+    },
+    {
+      "name": "7. View Voting Stats – WORKFLOW target",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{base_url}}/api/votes/stats/WORKFLOW/1" },
+        "header": [{ "key": "X-User-Id", "value": "{{user_id}}" }],
+        "description": "Test with WORKFLOW target type."
+      }
+    },
+    {
+      "name": "8. [Error] Process Vote – Invalid vote_value",
+      "request": {
+        "method": "PUT",
+        "url": { "raw": "{{base_url}}/api/votes" },
+        "header": [
+          { "key": "X-User-Id",     "value": "{{user_id}}" },
+          { "key": "Content-Type",  "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_type\": \"ARTICLE\",\n  \"target_id\": 1,\n  \"vote_value\": 99\n}"
+        },
+        "description": "Expected: 400 Bad Request – vote_value must be +1 or -1."
+      }
+    },
+    {
+      "name": "9. [Error] Process Vote – Invalid target_type",
+      "request": {
+        "method": "PUT",
+        "url": { "raw": "{{base_url}}/api/votes" },
+        "header": [
+          { "key": "X-User-Id",     "value": "{{user_id}}" },
+          { "key": "Content-Type",  "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_type\": \"INVALID_TYPE\",\n  \"target_id\": 1,\n  \"vote_value\": 1\n}"
+        },
+        "description": "Expected: 400 Bad Request – target_type not in whitelist."
+      }
+    },
+    {
+      "name": "10. [Error] Remove Vote – Not Found",
+      "request": {
+        "method": "DELETE",
+        "url": { "raw": "{{base_url}}/api/votes/ARTICLE/99999" },
+        "header": [{ "key": "X-User-Id", "value": "{{user_id}}" }],
+        "description": "Expected: 404 Not Found – no active vote for this target."
+      }
+    },
+    {
+      "name": "11. [Error] Unauthorized – Missing X-User-Id",
+      "request": {
+        "method": "PUT",
+        "url": { "raw": "{{base_url}}/api/votes" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_type\": \"ARTICLE\",\n  \"target_id\": 1,\n  \"vote_value\": 1\n}"
+        },
+        "description": "Expected: 401 Unauthorized – missing X-User-Id header."
+      }
+    }
+  ]
+}
