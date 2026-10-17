@@ -1,0 +1,325 @@
+{
+  "info": {
+    "name": "Series Management",
+    "description": "Series Management – Content Service (Student role)\n\nEnvironment variables:\n  - content_base_url  (e.g. http://localhost:5001)\n  - student_jwt       (JWT token for Student role)\n\nFlow:\n  1. Create series → get series_id\n  2. Add items → get series_item_id values\n  3. Reorder / Remove items\n  4. Publish series\n  5. Delete series",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",       "value": "http://localhost:5001" },
+    { "key": "jwt",            "value": "" },
+    { "key": "series_id",      "value": "1" },
+    { "key": "series_item_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "── SERIES CRUD ──",
+      "item": [
+        {
+          "name": "1. Create Series",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.series_id) {",
+                  "    pm.collectionVariables.set('series_id', body.data.series_id);",
+                  "    console.log('series_id saved:', body.data.series_id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/content/series" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lộ trình học Java Spring Boot\",\n  \"description\": \"Series hướng dẫn học Spring Boot từ A-Z\",\n  \"coverImageUrl\": null\n}"
+            },
+            "description": "Creates a new series in DRAFT status. Saves series_id to collection variable."
+          }
+        },
+        {
+          "name": "2. View My Series List (mine=true)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/content/series?mine=true&pageNumber=1&pageSize=10",
+              "query": [
+                { "key": "mine",       "value": "true" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize",   "value": "10" }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Returns the caller's own series (all statuses including DRAFT)."
+          }
+        },
+        {
+          "name": "3. View Published Series List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/content/series?pageNumber=1&pageSize=10",
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize",   "value": "10" }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Returns only PUBLISHED series from all users."
+          }
+        },
+        {
+          "name": "4. View Series Detail",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Returns series detail including all items ordered by position."
+          }
+        },
+        {
+          "name": "5. Update Series Metadata (DRAFT)",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lộ trình học Java Spring Boot – Cập nhật\",\n  \"description\": \"Mô tả mới chi tiết hơn\",\n  \"coverImageUrl\": \"https://example.com/cover.jpg\",\n  \"status\": \"DRAFT\"\n}"
+            },
+            "description": "Update title, description, cover. Status remains DRAFT."
+          }
+        },
+        {
+          "name": "6. Publish Series (DRAFT → PUBLISHED)",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lộ trình học Java Spring Boot\",\n  \"description\": \"Series hoàn chỉnh\",\n  \"coverImageUrl\": null,\n  \"status\": \"PUBLISHED\"\n}"
+            },
+            "description": "Changes status to PUBLISHED. Sets published_at if not already set."
+          }
+        },
+        {
+          "name": "7. Unpublish Series (PUBLISHED → DRAFT)",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lộ trình học Java Spring Boot\",\n  \"description\": \"Đang chỉnh sửa lại\",\n  \"coverImageUrl\": null,\n  \"status\": \"DRAFT\"\n}"
+            },
+            "description": "Reverts to DRAFT. Clears published_at."
+          }
+        },
+        {
+          "name": "8. Delete Series",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Soft-deletes the series. Only the author can delete."
+          }
+        }
+      ]
+    },
+    {
+      "name": "── SERIES ITEMS ──",
+      "item": [
+        {
+          "name": "9. Add Article to Series",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.items && body.data.items.length > 0) {",
+                  "    const lastItem = body.data.items[body.data.items.length - 1];",
+                  "    pm.collectionVariables.set('series_item_id', lastItem.series_item_id);",
+                  "    console.log('series_item_id saved:', lastItem.series_item_id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contentType\": \"ARTICLE\",\n  \"contentId\": 1\n}"
+            },
+            "description": "Adds an Article to the series. Position is auto-assigned as last."
+          }
+        },
+        {
+          "name": "10. Add Workflow to Series",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contentType\": \"WORKFLOW\",\n  \"contentId\": 1\n}"
+            },
+            "description": "Adds a Workflow to the series."
+          }
+        },
+        {
+          "name": "11. Reorder Series Items",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items/reorder" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"seriesItemId\": 1, \"newPosition\": 2 },\n    { \"seriesItemId\": 2, \"newPosition\": 1 }\n  ]\n}"
+            },
+            "description": "Atomically reorders all items. Send FULL list with new positions. Positions must be unique and >= 1."
+          }
+        },
+        {
+          "name": "12. Remove Item from Series",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items/{{series_item_id}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Removes a specific item from the series by seriesItemId."
+          }
+        }
+      ]
+    },
+    {
+      "name": "── ERROR CASES ──",
+      "item": [
+        {
+          "name": "13. [Error] Create – Blank Title",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/content/series" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"   \",\n  \"description\": null,\n  \"coverImageUrl\": null\n}" },
+            "description": "Expected: 400 – title cannot be blank."
+          }
+        },
+        {
+          "name": "14. [Error] Update – Invalid Status",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Valid Title\",\n  \"description\": null,\n  \"coverImageUrl\": null,\n  \"status\": \"ARCHIVED\"\n}" },
+            "description": "Expected: 400 – status must be DRAFT or PUBLISHED."
+          }
+        },
+        {
+          "name": "15. [Error] Add Item – Duplicate Content",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"contentType\": \"ARTICLE\",\n  \"contentId\": 1\n}" },
+            "description": "Expected: 409 Conflict – article already in series."
+          }
+        },
+        {
+          "name": "16. [Error] Add Item – Invalid Content Type",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"contentType\": \"VIDEO\",\n  \"contentId\": 1\n}" },
+            "description": "Expected: 400 – contentType must be ARTICLE or WORKFLOW."
+          }
+        },
+        {
+          "name": "17. [Error] Reorder – Duplicate Positions",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/api/content/series/{{series_id}}/items/reorder" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    { \"seriesItemId\": 1, \"newPosition\": 1 },\n    { \"seriesItemId\": 2, \"newPosition\": 1 }\n  ]\n}" },
+            "description": "Expected: 400 – duplicate positions."
+          }
+        },
+        {
+          "name": "18. [Error] Series Not Found",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/content/series/99999" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Expected: 404 Not Found."
+          }
+        },
+        {
+          "name": "19. [Error] Delete – Not Author (403)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/content/series/1" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt}}" }],
+            "description": "Expected: 403 Forbidden – authenticated user is not the author."
+          }
+        },
+        {
+          "name": "20. [Error] Unauthorized – Missing JWT",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/content/series" },
+            "header": [],
+            "description": "Expected: 401 Unauthorized."
+          }
+        }
+      ]
+    }
+  ]
+}
