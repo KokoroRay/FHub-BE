@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IArticleRepository, ArticleRepository>();
         services.AddScoped<IStudyMaterialRepository, StudyMaterialRepository>();
         services.AddScoped<IWorkflowRepository, WorkflowRepository>();
+        services.AddScoped<ISeriesRepository, SeriesRepository>();
         services.AddScoped<ICourseReviewRepository, CourseReviewRepository>();
         services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.LocalFileStorageService>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();

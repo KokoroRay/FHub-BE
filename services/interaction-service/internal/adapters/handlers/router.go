@@ -63,7 +63,7 @@ func SetupRouterWithBookmark(
 			reputationService = services.NewReputationService(ruleRepo, txRepo, accountRepo, badgeService, bus)
 		}
 		if voteService == nil {
-			voteService = services.NewVoteService(voteRepo, accountRepo)
+			voteService = services.NewVoteService(voteRepo, accountRepo, targetRepo)
 		}
 	}
 
@@ -80,6 +80,9 @@ func SetupRouterWithBookmark(
 	if voteService != nil {
 		voteHandler := NewVoteHandler(voteService)
 		mux.HandleFunc("GET /api/interactions/me/votes", voteHandler.GetMyVotes)
+		mux.HandleFunc("PUT /api/votes", voteHandler.ProcessVote)
+		mux.HandleFunc("DELETE /api/votes/{targetType}/{targetId}", voteHandler.RemoveVote)
+		mux.HandleFunc("GET /api/votes/stats/{targetType}/{targetId}", voteHandler.GetVoteStats)
 	}
 
 	// 2. Badges routes (19.8 & Reputation Rule Management)
