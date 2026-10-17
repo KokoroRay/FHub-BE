@@ -1,0 +1,478 @@
+{
+  "info": {
+    "name": "Official Broadcast Management",
+    "description": "API collection for Official Broadcast Management feature.\nRole: School Representative | Service: Communication Service\n\nSetup:\n1. Login as School Representative to get JWT token\n2. Set base_url, actor_id (StaffId of Rep) in Collection Variables\n3. Run '00. Login as Rep' first to auto-fill jwt_token",
+    "_postman_id": "official-broadcast-mgmt-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",       "value": "http://localhost:8083",  "type": "string", "description": "Communication service base URL" },
+    { "key": "actor_id",       "value": "4",                      "type": "string", "description": "StaffId of School Representative" },
+    { "key": "jwt_token",      "value": "",                       "type": "string", "description": "Auto-filled by Login request" },
+    { "key": "broadcast_id",   "value": "1",                      "type": "string", "description": "Set after creating a broadcast" }
+  ],
+  "item": [
+    {
+      "name": "00. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/api/communication/health", "host": ["{{base_url}}"], "path": ["api","communication","health"] }
+      },
+      "response": []
+    },
+    {
+      "name": "01. Create Broadcast – All Audience (SUCCESS 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('Has campaign ID', () => pm.expect(body.notification_campaign_id).to.be.a('number'));",
+              "pm.test('Status is PUBLISHED', () => pm.expect(body.status).to.eql('PUBLISHED'));",
+              "pm.test('CampaignType is OFFICIAL_BROADCAST', () => pm.expect(body.campaign_type).to.eql('OFFICIAL_BROADCAST'));",
+              "pm.collectionVariables.set('broadcast_id', body.notification_campaign_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Thông báo chính thức từ Trường\",\n  \"body\": \"Nhà trường thông báo lịch nghỉ Tết Nguyên Đán 2026. Sinh viên chú ý sắp xếp kế hoạch cá nhân.\",\n  \"audienceType\": \"ALL\",\n  \"deliveryChannels\": \"IN_APP\",\n  \"isMandatory\": true\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "02. Create Broadcast – Campus Filter (SUCCESS 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('AudienceType is CAMPUS', () => pm.expect(body.audience_type).to.eql('CAMPUS'));",
+              "pm.test('TargetCampusId is set', () => pm.expect(body.target_campus_id).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Thông báo riêng cơ sở Hà Nội\",\n  \"body\": \"Thông tin dành riêng cho sinh viên cơ sở Hà Nội.\",\n  \"audienceType\": \"CAMPUS\",\n  \"targetCampusId\": 1,\n  \"deliveryChannels\": \"IN_APP\",\n  \"isMandatory\": false\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "03. Create Broadcast – Major Filter (SUCCESS 201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Thông báo ngành Công nghệ thông tin\",\n  \"body\": \"Thông báo dành cho sinh viên ngành CNTT.\",\n  \"audienceType\": \"MAJOR\",\n  \"targetMajorId\": 1,\n  \"deliveryChannels\": \"IN_APP\",\n  \"isMandatory\": false\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "04. Create Broadcast – Specialization Filter (SUCCESS 201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Thông báo chuyên ngành SE\",\n  \"body\": \"Thông báo dành cho sinh viên chuyên ngành Software Engineering.\",\n  \"audienceType\": \"SPECIALIZATION\",\n  \"targetSpecializationId\": 1,\n  \"deliveryChannels\": \"IN_APP\",\n  \"isMandatory\": false\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "05. Create Broadcast – Missing Auth (FAIL 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test\",\n  \"body\": \"Body\",\n  \"audienceType\": \"ALL\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "06. Create Broadcast – Title Too Short (FAIL 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"AB\",\n  \"body\": \"Body\",\n  \"audienceType\": \"ALL\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "07. Create Broadcast – CAMPUS missing targetCampusId (FAIL 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Valid Title\",\n  \"body\": \"Body\",\n  \"audienceType\": \"CAMPUS\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts"] }
+      },
+      "response": []
+    },
+    {
+      "name": "08. View Broadcasts List – All (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Has items array', () => pm.expect(body.items).to.be.an('array'));",
+              "pm.test('Has total_count', () => pm.expect(body.total_count).to.be.a('number'));",
+              "pm.test('Has page_number', () => pm.expect(body.page_number).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/broadcasts?page=1&page_size=10",
+          "host": ["{{base_url}}"],
+          "path": ["api","communication","broadcasts"],
+          "query": [
+            { "key": "page",      "value": "1" },
+            { "key": "page_size", "value": "10" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09. View Broadcasts List – Filter by PUBLISHED (SUCCESS 200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/broadcasts?status=PUBLISHED&page=1&page_size=20",
+          "host": ["{{base_url}}"],
+          "path": ["api","communication","broadcasts"],
+          "query": [
+            { "key": "status",    "value": "PUBLISHED" },
+            { "key": "page",      "value": "1" },
+            { "key": "page_size", "value": "20" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10. View Broadcasts List – Search by title (SUCCESS 200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/broadcasts?search=thông báo&page=1&page_size=10",
+          "host": ["{{base_url}}"],
+          "path": ["api","communication","broadcasts"],
+          "query": [
+            { "key": "search",    "value": "thông báo" },
+            { "key": "page",      "value": "1" },
+            { "key": "page_size", "value": "10" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11. View Broadcast Detail (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Has campaign ID', () => pm.expect(body.notification_campaign_id).to.be.a('number'));",
+              "pm.test('CampaignType is OFFICIAL_BROADCAST', () => pm.expect(body.campaign_type).to.eql('OFFICIAL_BROADCAST'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "12. View Broadcast Detail – Not Found (FAIL 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"] }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/999999", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","999999"] }
+      },
+      "response": []
+    },
+    {
+      "name": "13. Update Broadcast – Title & Body (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Title updated', () => pm.expect(body.title).to.eql('Tiêu đề cập nhật mới'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Tiêu đề cập nhật mới\",\n  \"body\": \"Nội dung đã được cập nhật với thông tin mới nhất.\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "14. Update Broadcast – Unpublish (DRAFT) (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Status is DRAFT', () => pm.expect(body.status).to.eql('DRAFT'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DRAFT\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "15. Update Broadcast – Re-publish (PUBLISHED) (SUCCESS 200)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"PUBLISHED\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "16. Update Broadcast – Try set DELETED via Update (FAIL 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"] }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "X-User-Id",     "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type",  "value": "staff" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DELETED\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "17. Delete Broadcast (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Success message', () => pm.expect(body.message).to.eql('broadcast deleted successfully'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "18. Delete Broadcast – Already Deleted (FAIL 409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));"] }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/{{broadcast_id}}", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","{{broadcast_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "19. Delete Broadcast – Not Found (FAIL 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"] }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id",    "value": "{{actor_id}}" },
+          { "key": "X-Actor-Type", "value": "staff" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/999999", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","999999"] }
+      },
+      "response": []
+    },
+    {
+      "name": "20. Delete Broadcast – No Auth (FAIL 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"] }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{base_url}}/api/communication/broadcasts/1", "host": ["{{base_url}}"], "path": ["api","communication","broadcasts","1"] }
+      },
+      "response": []
+    }
+  ]
+}
