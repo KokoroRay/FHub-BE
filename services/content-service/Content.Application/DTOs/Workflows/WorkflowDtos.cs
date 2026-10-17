@@ -11,7 +11,8 @@ public sealed record CreateWorkflowRequest(
     string? Summary,
     long? CourseId,
     IReadOnlyList<WorkflowStepRequest> Steps,
-    long[]? SemanticTagIds = null);
+    long[]? SemanticTagIds = null,
+    string Status = "DRAFT");
 
 /// <summary>
 /// Payload for updating an existing workflow post.

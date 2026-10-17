@@ -24,7 +24,10 @@ public sealed class WorkflowCommandHandlers(
 
     public async Task<WorkflowDetailDto> Handle(CreateWorkflowCommand request, CancellationToken ct)
     {
-        var req = request.Request;
+        if (request.AuthorUserId <= 0)
+            throw new WorkflowException("VALIDATION_ERROR", "AuthorUserId must be a positive integer.");
+
+        var req = request.Request ?? throw new WorkflowException("VALIDATION_ERROR", "Request payload is required.");
 
         // Validate title
         if (!WorkflowTextRules.IsTitleValid(req.Title, out var titleError))
@@ -33,6 +36,19 @@ public sealed class WorkflowCommandHandlers(
         // Validate summary
         if (!WorkflowTextRules.IsSummaryValid(req.Summary, out var summaryError))
             throw new WorkflowException("VALIDATION_ERROR", summaryError);
+
+        // Validate status (defaults to DRAFT if not specified)
+        var rawStatus = req.Status ?? "DRAFT";
+        if (!WorkflowTextRules.IsStatusValid(rawStatus, out var statusError))
+            throw new WorkflowException("VALIDATION_ERROR", statusError);
+
+        // Validate courseId
+        if (!WorkflowTextRules.IsCourseIdValid(req.CourseId, out var courseError))
+            throw new WorkflowException("VALIDATION_ERROR", courseError);
+
+        // Validate semanticTagIds
+        if (!WorkflowTextRules.AreSemanticTagsValid(req.SemanticTagIds, out var tagsError))
+            throw new WorkflowException("VALIDATION_ERROR", tagsError);
 
         // Validate steps
         var stepTuples = (req.Steps ?? [])
@@ -43,6 +59,7 @@ public sealed class WorkflowCommandHandlers(
             throw new WorkflowException("VALIDATION_ERROR", stepsError);
 
         var now = Now;
+        var normalizedStatus = rawStatus.Trim().ToUpperInvariant();
 
         var workflow = new Workflow
         {
@@ -52,8 +69,8 @@ public sealed class WorkflowCommandHandlers(
             Summary = string.IsNullOrWhiteSpace(req.Summary) ? null : req.Summary.Trim(),
             IsPinned = false,
             AreCommentsLocked = false,
-            Status = "DRAFT",
-            PublishedAt = null,
+            Status = normalizedStatus,
+            PublishedAt = normalizedStatus == "PUBLISHED" ? now : null,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -84,6 +101,9 @@ public sealed class WorkflowCommandHandlers(
 
     public async Task<WorkflowDetailDto> Handle(UpdateWorkflowCommand request, CancellationToken ct)
     {
+        if (request.RequestingUserId <= 0 || request.WorkflowId <= 0)
+            throw new WorkflowException("VALIDATION_ERROR", "RequestingUserId and WorkflowId must be positive integers.");
+
         var workflow = await repository.FindAsync(request.WorkflowId, ct);
 
         if (workflow is null || workflow.DeletedAt.HasValue)
@@ -92,7 +112,10 @@ public sealed class WorkflowCommandHandlers(
         if (workflow.AuthorUserId != request.RequestingUserId)
             throw new WorkflowException("FORBIDDEN", "Only the author can update this workflow.");
 
-        var req = request.Request;
+        if (workflow.Status is not ("DRAFT" or "PUBLISHED"))
+            throw new WorkflowException("INVALID_STATE", "This workflow cannot be edited in its current moderation state.");
+
+        var req = request.Request ?? throw new WorkflowException("VALIDATION_ERROR", "Request payload is required.");
 
         // Validate title
         if (!WorkflowTextRules.IsTitleValid(req.Title, out var titleError))
@@ -105,6 +128,14 @@ public sealed class WorkflowCommandHandlers(
         // Validate status
         if (!WorkflowTextRules.IsStatusValid(req.Status, out var statusError))
             throw new WorkflowException("VALIDATION_ERROR", statusError);
+
+        // Validate courseId
+        if (!WorkflowTextRules.IsCourseIdValid(req.CourseId, out var courseError))
+            throw new WorkflowException("VALIDATION_ERROR", courseError);
+
+        // Validate semanticTagIds
+        if (!WorkflowTextRules.AreSemanticTagsValid(req.SemanticTagIds, out var tagsError))
+            throw new WorkflowException("VALIDATION_ERROR", tagsError);
 
         // Validate steps
         var stepTuples = (req.Steps ?? [])
@@ -156,6 +187,9 @@ public sealed class WorkflowCommandHandlers(
 
     public async Task Handle(DeleteWorkflowCommand request, CancellationToken ct)
     {
+        if (request.RequestingUserId <= 0 || request.WorkflowId <= 0)
+            throw new WorkflowException("VALIDATION_ERROR", "RequestingUserId and WorkflowId must be positive integers.");
+
         var workflow = await repository.FindAsync(request.WorkflowId, ct);
 
         if (workflow is null || workflow.DeletedAt.HasValue)
