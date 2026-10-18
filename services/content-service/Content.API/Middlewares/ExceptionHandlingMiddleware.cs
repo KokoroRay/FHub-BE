@@ -52,6 +52,18 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                     "CONFLICT" or "INVALID_STATE" or "DISCUSSION_LOCKED" => 409,
                     _ => 400
                 }, q.Code, q.Message),
+                AnswerException ans => (ans.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "CONFLICT" or "INVALID_STATE" or "QUESTION_LOCKED" => 409,
+                    _ => 400
+                }, ans.Code, ans.Message),
+                SeriesException ser => (ser.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "CONFLICT" or "INVALID_STATE" => 409,
+                    _ => 400
+                }, ser.Code, ser.Message),
                 DbUpdateConcurrencyException => (412, "VERSION_CONFLICT", "The article changed. Reload it before retrying."),
                 DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => (409, "CONFLICT", "A record with these details already exists."),
                 BadHttpRequestException bad => (bad.StatusCode, "INVALID_REQUEST", "Invalid request."),

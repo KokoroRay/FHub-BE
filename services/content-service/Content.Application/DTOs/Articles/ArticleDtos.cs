@@ -1,7 +1,8 @@
 namespace Content.Application.DTOs.Articles;
 
 public sealed record ArticleRequest(string Title, string Content, string? Summary = null,
-    string? CoverImageUrl = null, string Status = "DRAFT", long[]? SemanticTagIds = null);
+    string? CoverImageUrl = null, string Status = "DRAFT", long[]? SemanticTagIds = null,
+    string ArticleType = "ARTICLE");
 
 public sealed record ArticleDto(long ArticleId, long? AuthorUserId, string Title, string? Summary,
     string Content, string? CoverImageUrl, string Status, bool AreCommentsLocked,
