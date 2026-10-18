@@ -39,6 +39,14 @@ jobs:
           JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
           JWT_ISSUER: ${{ secrets.JWT_ISSUER || 'https://api.fhub.com.vn' }}
           JWT_AUDIENCE: ${{ secrets.JWT_AUDIENCE || 'https://fhub.com.vn' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp-relay.brevo.com' }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER || 'b18608001@smtp-brevo.com' }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD || 'xsmtpsib-ad94ed4a4fbabfa6db6aab2f4b5d31a6d219fe51e62bfb156c0f9f6f1c0595ee-sbg1q0NL8jioxk1k' }}
+          SMTP_FROM_EMAIL: ${{ secrets.SMTP_FROM_EMAIL || 'contact@fhub.com.vn' }}
+          SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME || 'FHub Education Network' }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || '286107558257-opd8v8nqnogitdmkvidvei0h691rpr15.apps.googleusercontent.com' }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || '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' }}
           SHORT_SHA: ${{ github.sha }}
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass gettext-base

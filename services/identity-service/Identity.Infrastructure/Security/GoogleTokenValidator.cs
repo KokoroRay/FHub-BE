@@ -89,6 +89,19 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
             var name = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
             var hd = root.TryGetProperty("hd", out var hdProp) ? hdProp.GetString() : null;
 
+            var expectedClientId = _configuration["GOOGLE_CLIENT_ID"]
+                ?? _configuration["Authentication:Google:ClientId"]
+                ?? "286107558257-opd8v8nqnogitdmkvidvei0h691rpr15.apps.googleusercontent.com";
+
+            if (!string.IsNullOrWhiteSpace(expectedClientId) && root.TryGetProperty("aud", out var audProp))
+            {
+                var aud = audProp.GetString();
+                if (!string.Equals(aud, expectedClientId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger.LogWarning("Google token audience mismatch. Expected: {Expected}, Actual: {Actual}", expectedClientId, aud);
+                }
+            }
+
             return new GoogleUserInfo
             {
                 Subject = subProp.GetString()!,
