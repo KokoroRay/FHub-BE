@@ -90,7 +90,7 @@ jobs:
           # 6. Update Docker Hub Image Registry in Service Manifests (if configured)
           if [ -n "$DOCKERHUB_USER" ]; then
             for file in k8s/services/*.yaml; do
-              sed -i -E "s|([a-zA-Z0-9_.-]+/)?fhub-|${DOCKERHUB_USER}/fhub-|g" "$file"
+              sed -i -E "s|image:\s*([a-zA-Z0-9_.-]+/)?fhub-|image: ${DOCKERHUB_USER}/fhub-|g" "$file"
             done
           fi
 

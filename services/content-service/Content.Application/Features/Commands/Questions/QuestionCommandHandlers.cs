@@ -1,0 +1,184 @@
+using Content.Application.DTOs.Questions;
+using Content.Application.Interfaces;
+using Content.Domain.Entities;
+using Content.Domain.Exceptions;
+using MediatR;
+
+namespace Content.Application.Features.Commands.Questions;
+
+public sealed class QuestionCommandHandlers(
+    IQuestionRepository repository,
+    TimeProvider clock) :
+    IRequestHandler<CreateQuestionCommand, QuestionDetailDto>,
+    IRequestHandler<UpdateQuestionCommand, QuestionDetailDto>,
+    IRequestHandler<DeleteQuestionCommand>
+{
+    private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
+
+    public async Task<QuestionDetailDto> Handle(CreateQuestionCommand request, CancellationToken ct)
+    {
+        var question = new Question
+        {
+            AuthorUserId = request.UserId,
+            Title = request.Request.Title.Trim(),
+            Body = request.Request.Body.Trim(),
+            CourseId = request.Request.CourseId,
+            IsAnonymous = request.Request.IsAnonymous,
+            IsPinned = false,
+            AreCommentsLocked = false,
+            Status = "OPEN",
+            ViewCount = 0,
+            CreatedAt = Now,
+            UpdatedAt = Now
+        };
+
+        ApplyTags(question, request.Request.SemanticTagIds, request.UserId);
+        repository.AddQuestion(question);
+        await repository.SaveQuestionAsync(question, ct);
+
+        return MapDetail(question, request.UserId, isPrivileged: false);
+    }
+
+    public async Task<QuestionDetailDto> Handle(UpdateQuestionCommand request, CancellationToken ct)
+    {
+        var question = await repository.FindQuestionAsync(request.QuestionId, ct);
+        if (question is null || question.DeletedAt.HasValue)
+        {
+            throw new QuestionException("NOT_FOUND", "Question not found.");
+        }
+
+        if (question.AuthorUserId != request.UserId && !request.IsPrivileged)
+        {
+            throw new QuestionException("FORBIDDEN", "Only the author or authorized staff can update this question.");
+        }
+
+        if (question.Status == "CLOSED" && !request.IsPrivileged)
+        {
+            throw new QuestionException("INVALID_STATE", "Closed questions cannot be modified.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Request.Title))
+        {
+            question.Title = request.Request.Title.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Request.Body))
+        {
+            question.Body = request.Request.Body.Trim();
+        }
+
+        if (request.Request.CourseId.HasValue)
+        {
+            question.CourseId = request.Request.CourseId.Value;
+        }
+
+        if (request.Request.IsAnonymous.HasValue)
+        {
+            question.IsAnonymous = request.Request.IsAnonymous.Value;
+        }
+
+        if (request.Request.SemanticTagIds != null)
+        {
+            ApplyTags(question, request.Request.SemanticTagIds, request.UserId);
+        }
+
+        question.UpdatedAt = Now;
+        await repository.SaveQuestionAsync(question, ct);
+
+        return MapDetail(question, request.UserId, request.IsPrivileged);
+    }
+
+    public async Task Handle(DeleteQuestionCommand request, CancellationToken ct)
+    {
+        var question = await repository.FindQuestionAsync(request.QuestionId, ct);
+        if (question is null || question.DeletedAt.HasValue)
+        {
+            throw new QuestionException("NOT_FOUND", "Question not found.");
+        }
+
+        if (question.AuthorUserId != request.UserId && !request.IsPrivileged)
+        {
+            throw new QuestionException("FORBIDDEN", "Only the author or authorized staff can delete this question.");
+        }
+
+        question.DeletedAt = Now;
+        question.UpdatedAt = Now;
+
+        await repository.SaveQuestionAsync(question, ct);
+    }
+
+    private void ApplyTags(Question question, long[]? tagIds, long userId)
+    {
+        var ids = tagIds ?? [];
+        foreach (var tag in question.ContentTags.Where(t => !ids.Contains(t.SemanticTagId)).ToArray())
+        {
+            question.ContentTags.Remove(tag);
+        }
+
+        foreach (var id in ids.Where(id => question.ContentTags.All(t => t.SemanticTagId != id)))
+        {
+            question.ContentTags.Add(new ContentTag
+            {
+                SemanticTagId = id,
+                AssignedByUserId = userId,
+                AssignedAt = Now
+            });
+        }
+    }
+
+    public static QuestionDetailDto MapDetail(Question q, long? currentUserId = null, bool isPrivileged = false)
+    {
+        var isAuthor = currentUserId.HasValue && currentUserId.Value == q.AuthorUserId;
+        var canViewAuthor = !q.IsAnonymous || isAuthor || isPrivileged;
+        var authorId = canViewAuthor ? (long?)q.AuthorUserId : null;
+        var authorName = canViewAuthor ? null : "Sinh viên ẩn danh";
+
+        var tagIds = q.ContentTags.Select(t => t.SemanticTagId).Order().ToArray();
+        var answerCount = q.Answers.Count(a => a.DeletedAt == null);
+        var commentCount = q.Comments.Count(c => c.DeletedAt == null);
+
+        AnswerDto? bestAnswerDto = null;
+        if (q.BestAnswer != null && q.BestAnswer.DeletedAt == null)
+        {
+            var isBestAuthor = currentUserId.HasValue && currentUserId.Value == q.BestAnswer.AuthorUserId;
+            var canViewBestAuthor = !q.BestAnswer.IsAnonymous || isBestAuthor || isPrivileged;
+            bestAnswerDto = new AnswerDto(
+                q.BestAnswer.AnswerId,
+                q.BestAnswer.QuestionId,
+                canViewBestAuthor ? q.BestAnswer.AuthorUserId : null,
+                canViewBestAuthor ? null : "Sinh viên ẩn danh",
+                q.BestAnswer.Body,
+                q.BestAnswer.IsAnonymous,
+                q.BestAnswer.IsModeratorVerified,
+                q.BestAnswer.VerifiedByStaffId,
+                q.BestAnswer.VerifiedAt,
+                q.BestAnswer.Status,
+                true,
+                q.BestAnswer.CreatedAt,
+                q.BestAnswer.UpdatedAt,
+                q.BestAnswer.Comments.Count(c => c.DeletedAt == null));
+        }
+
+        return new QuestionDetailDto(
+            q.QuestionId,
+            authorId,
+            authorName,
+            q.CourseId,
+            q.Title,
+            q.Body,
+            q.IsAnonymous,
+            q.IsPinned,
+            q.AreCommentsLocked,
+            q.Status,
+            q.ViewCount,
+            answerCount,
+            commentCount,
+            q.BestAnswerId != null,
+            q.BestAnswerId,
+            q.ResolvedAt,
+            q.CreatedAt,
+            q.UpdatedAt,
+            tagIds,
+            bestAnswerDto);
+    }
+}

@@ -46,6 +46,12 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                     "CONFLICT" or "INVALID_STATE" => 409,
                     _ => 400
                 }, w.Code, w.Message),
+                QuestionException q => (q.Code switch
+                {
+                    "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
+                    "CONFLICT" or "INVALID_STATE" or "DISCUSSION_LOCKED" => 409,
+                    _ => 400
+                }, q.Code, q.Message),
                 AnswerException ans => (ans.Code switch
                 {
                     "NOT_FOUND" => 404, "FORBIDDEN" => 403, "UNAUTHORIZED" => 401,
