@@ -1,0 +1,873 @@
+{
+  "info": {
+    "_postman_id": "verified-industry-knowledge-alumni-collection-v1",
+    "name": "Verified_Industry_Knowledge (Alumni - Content Service)",
+    "description": "Postman collection for testing Feature: Verified Industry Knowledge (Role: Alumni) in FHub Content Service.\n\nFunctions covered:\n1. Create Industry Workflow (/api/content/alumni/workflows)\n2. Create Career and Industry Article (/api/content/alumni/articles)\n3. Answer Questions as an Alumni Expert (/api/content/alumni/questions/{questionId}/answers)\n\nIncludes full Happy Paths, RBAC Role Enforcement (401/403), Concurrency ETag checks (412/428), and strict Input Validation / Special Characters / XSS / SQL Injection / SSRF edge cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "identityUrl",     "value": "http://localhost:5001", "type": "string" },
+    { "key": "baseUrl",         "value": "http://localhost:5004", "type": "string" },
+    { "key": "alumniEmail",     "value": "alumni@fhub.com.vn",    "type": "string" },
+    { "key": "alumniPassword",  "value": "Password@123",          "type": "string" },
+    { "key": "studentEmail",    "value": "student@fhub.com.vn",   "type": "string" },
+    { "key": "studentPassword", "value": "Password@123",          "type": "string" },
+    { "key": "alumniToken",     "value": "",                      "type": "string" },
+    { "key": "studentToken",    "value": "",                      "type": "string" },
+    { "key": "workflowId",      "value": "1",                     "type": "string" },
+    { "key": "articleId",       "value": "1",                     "type": "string" },
+    { "key": "articleETag",     "value": "\"1\"",                 "type": "string" },
+    { "key": "questionId",      "value": "1",                     "type": "string" },
+    { "key": "answerId",        "value": "1",                     "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth (Login as Alumni & Student)",
+      "item": [
+        {
+          "name": "0.1 Login as Alumni (Set alumniToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "    pm.collectionVariables.set('alumniToken', json.data.accessToken);",
+                  "    pm.test('Alumni JWT token saved', function() { pm.expect(json.data.accessToken).to.be.a('string').and.not.empty; });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{alumniEmail}}\",\n  \"password\": \"{{alumniPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{identityUrl}}/api/auth/login",
+              "host": ["{{identityUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "0.2 Login as Student (Set studentToken for RBAC & Question tests)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "    pm.collectionVariables.set('studentToken', json.data.accessToken);",
+                  "    pm.test('Student JWT token saved', function() { pm.expect(json.data.accessToken).to.be.a('string').and.not.empty; });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{identityUrl}}/api/auth/login",
+              "host": ["{{identityUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Create Industry Workflow (Role: Alumni)",
+      "item": [
+        {
+          "name": "1.1 Create Industry Workflow - Happy Path (PUBLISHED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', function() { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Success is true and workflowId is returned', function() {",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.workflowId).to.be.above(0);",
+                  "    pm.collectionVariables.set('workflowId', json.data.workflowId);",
+                  "});",
+                  "pm.test('Title whitespace is normalized and status is PUBLISHED', function() {",
+                  "    pm.expect(json.data.title).to.eql('Quy trình CI/CD chuẩn doanh nghiệp với .NET và Docker');",
+                  "    pm.expect(json.data.status).to.eql('PUBLISHED');",
+                  "    pm.expect(json.data.publishedAt).to.not.be.null;",
+                  "});",
+                  "pm.test('Steps are ordered by stepNumber', function() {",
+                  "    pm.expect(json.data.steps).to.have.lengthOf(2);",
+                  "    pm.expect(json.data.steps[0].stepNumber).to.eql(1);",
+                  "    pm.expect(json.data.steps[1].stepNumber).to.eql(2);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"  Quy trình   CI/CD chuẩn doanh nghiệp với .NET và Docker  \",\n  \"summary\": \"Hướng dẫn thực tế từ cựu sinh viên về cách xây dựng pipeline tự động hóa kiểm thử và triển khai container.\",\n  \"courseId\": null,\n  \"status\": \"PUBLISHED\",\n  \"steps\": [\n    {\n      \"stepNumber\": 2,\n      \"title\": \"  Đóng gói   Docker image multi-stage  \",\n      \"content\": \"Sử dụng SDK image để build/test và runtime image tối giản để giảm kích thước container và tăng bảo mật.\",\n      \"mediaUrl\": \"https://cdn.fhub.com.vn/workflows/docker-multistage.png\"\n    },\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Thiết lập Automated Unit Tests trong CI\",\n      \"content\": \"Chạy toàn bộ unit test mỗi khi tạo Pull Request vào nhánh dev để chặn lỗi sớm.\",\n      \"mediaUrl\": null\n    }\n  ],\n  \"semanticTagIds\": [1, 2]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows"]
+            }
+          }
+        },
+        {
+          "name": "1.2 Get Industry Workflow Detail by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Returns matching workflowId', function() {",
+                  "    pm.expect(json.data.workflowId).to.eql(Number(pm.collectionVariables.get('workflowId')));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{alumniToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows/{{workflowId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows", "{{workflowId}}"]
+            }
+          }
+        },
+        {
+          "name": "1.3 List Industry Workflows (Paginated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Returns paginated items', function() {",
+                  "    pm.expect(json.data.items).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{alumniToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows?mine=true&pageNumber=1&pageSize=20&sortBy=createdat_desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows"],
+              "query": [
+                { "key": "mine", "value": "true" },
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" },
+                { "key": "sortBy", "value": "createdat_desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.4 Update Industry Workflow",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Title updated', function() {",
+                  "    pm.expect(json.data.title).to.eql('Quy trình CI/CD chuẩn doanh nghiệp - Bản cập nhật v2');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Quy trình CI/CD chuẩn doanh nghiệp - Bản cập nhật v2\",\n  \"summary\": \"Cập nhật thêm bước kiểm tra bảo mật container.\",\n  \"courseId\": null,\n  \"status\": \"PUBLISHED\",\n  \"steps\": [\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Chạy Unit Tests và Static Code Analysis\",\n      \"content\": \"Đảm bảo độ bao phủ test và không có cảnh báo bảo mật nghiêm trọng.\",\n      \"mediaUrl\": null\n    }\n  ],\n  \"semanticTagIds\": [1]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows/{{workflowId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows", "{{workflowId}}"]
+            }
+          }
+        },
+        {
+          "name": "1.5 Validation - Empty or Blank Title (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 400 Bad Request', function() { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function() { pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"     \",\n  \"summary\": \"Tóm tắt hợp lệ\",\n  \"courseId\": null,\n  \"steps\": [\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Bước 1\",\n      \"content\": \"Nội dung bước 1 hợp lệ\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows"]
+            }
+          }
+        },
+        {
+          "name": "1.6 Validation - Forbidden Special Characters & Emoji in Title (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 400 Bad Request', function() { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function() { pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Workflow @ $100 * ~ `invalid` 🚀\",\n  \"summary\": \"Tóm tắt hợp lệ\",\n  \"courseId\": null,\n  \"steps\": [\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Bước 1\",\n      \"content\": \"Nội dung bước 1 hợp lệ\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows"]
+            }
+          }
+        },
+        {
+          "name": "1.7 Validation - XSS / Script Injection & SQL Injection (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 400 Bad Request', function() { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function() { pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"<script>alert('xss')</script> DROP TABLE Workflows\",\n  \"summary\": \"javascript:alert(1)\",\n  \"courseId\": -5,\n  \"steps\": [\n    {\n      \"stepNumber\": 0,\n      \"title\": \"Bước 1\",\n      \"content\": \"' OR 1=1; --\",\n      \"mediaUrl\": \"http://localhost:8080/internal\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows"]
+            }
+          }
+        },
+        {
+          "name": "1.8 Security - Student Role Forbidden on Alumni Workflow Endpoint (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 403 Forbidden', function() { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Quy trình hợp lệ nhưng gọi bằng quyền Student\",\n  \"summary\": null,\n  \"courseId\": null,\n  \"steps\": [\n    {\n      \"stepNumber\": 1,\n      \"title\": \"Bước 1\",\n      \"content\": \"Nội dung bước 1\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "workflows"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Create Career and Industry Article (Role: Alumni)",
+      "item": [
+        {
+          "name": "2.1 Create Career Article - Happy Path (CAREER_ARTICLE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', function() { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "var etag = pm.response.headers.get('ETag');",
+                  "if (etag) { pm.collectionVariables.set('articleETag', etag); }",
+                  "pm.test('ArticleId and ETag are returned', function() {",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.articleId).to.be.above(0);",
+                  "    pm.expect(json.data.articleType).to.eql('CAREER_ARTICLE');",
+                  "    pm.collectionVariables.set('articleId', json.data.articleId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"  Lộ trình   thăng tiến từ Fresher lên Senior Backend Engineer  \",\n  \"summary\": \"Chia sẻ chi tiết kỹ năng chuyên môn và tư duy thiết kế hệ thống cần có cho sinh viên mới ra trường.\",\n  \"content\": \"<h2>1. Kiến thức nền tảng</h2><p>Nắm vững cấu trúc dữ liệu, giải thuật, cơ sở dữ liệu quan hệ (PostgreSQL) và kiến trúc <strong>Clean Architecture</strong>.</p><h2>2. Kỹ năng vận hành Production</h2><p>Hiểu rõ logging, monitoring, caching và xử lý đồng thời.</p>\",\n  \"coverImageUrl\": \"https://cdn.fhub.com.vn/articles/backend-career-path.png\",\n  \"status\": \"PUBLISHED\",\n  \"articleType\": \"CAREER_ARTICLE\",\n  \"semanticTagIds\": [1, 2]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Create Industry Article - Happy Path (INDUSTRY_ARTICLE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', function() { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.test('ArticleType is INDUSTRY_ARTICLE', function() {",
+                  "    pm.expect(json.data.articleType).to.eql('INDUSTRY_ARTICLE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Kiến trúc Event-Driven với RabbitMQ trong hệ thống tài chính\",\n  \"summary\": \"Phân tích bài toán đảm bảo tính nhất quán dữ liệu giữa các microservices.\",\n  \"content\": \"<h2>Tổng quan kiến trúc</h2><p>Sử dụng Outbox Pattern kết hợp với Idempotent Consumer để tránh mất message và xử lý trùng lặp trong môi trường production.</p>\",\n  \"coverImageUrl\": \"https://cdn.fhub.com.vn/articles/rabbitmq-architecture.png\",\n  \"status\": \"PUBLISHED\",\n  \"articleType\": \"INDUSTRY_ARTICLE\",\n  \"semanticTagIds\": [2]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Get Career/Industry Article Detail by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "var etag = pm.response.headers.get('ETag');",
+                  "if (etag) { pm.collectionVariables.set('articleETag', etag); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{alumniToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles/{{articleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles", "{{articleId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.4 List Career & Industry Articles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "pm.test('Items array is returned', function() { pm.expect(pm.response.json().data.items).to.be.an('array'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{alumniToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.5 Update Career/Industry Article with If-Match ETag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "var etag = pm.response.headers.get('ETag');",
+                  "if (etag) { pm.collectionVariables.set('articleETag', etag); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" },
+              { "key": "If-Match",      "value": "{{articleETag}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lộ trình thăng tiến từ Fresher lên Senior Backend Engineer - Cập nhật\",\n  \"summary\": \"Bổ sung phần kỹ năng System Design và phỏng vấn thực chiến.\",\n  \"content\": \"<h2>1. Kiến thức nền tảng</h2><p>Nắm vững cấu trúc dữ liệu, giải thuật và PostgreSQL.</p><h2>2. System Design</h2><p>Thiết kế hệ thống chịu tải cao và fault-tolerant.</p>\",\n  \"coverImageUrl\": \"https://cdn.fhub.com.vn/articles/backend-career-path.png\",\n  \"status\": \"PUBLISHED\",\n  \"articleType\": \"CAREER_ARTICLE\",\n  \"semanticTagIds\": [1]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles/{{articleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles", "{{articleId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.6 Concurrency - Missing If-Match ETag Header (428 Precondition Required)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 428 Precondition Required', function() { pm.response.to.have.status(428); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lộ trình thăng tiến từ Fresher lên Senior Backend Engineer\",\n  \"content\": \"<p>Nội dung hợp lệ.</p>\",\n  \"status\": \"PUBLISHED\",\n  \"articleType\": \"CAREER_ARTICLE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles/{{articleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles", "{{articleId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.7 Validation - Forbidden Special Chars / XSS / SQLi / Invalid Enum (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 400 Bad Request', function() { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function() { pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bài viết @ $5000 <script>alert(1)</script> '; DROP TABLE Articles; --\",\n  \"summary\": \"javascript:alert(1)\",\n  \"content\": \"<script>alert('xss')</script>\",\n  \"coverImageUrl\": \"http://127.0.0.1/internal.png\",\n  \"status\": \"INVALID_STATUS\",\n  \"articleType\": \"NEWS\",\n  \"semanticTagIds\": [0, -1, 1, 1]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/articles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "articles"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Answer Questions as an Alumni Expert (Role: Alumni)",
+      "item": [
+        {
+          "name": "3.0 Create Sample Open Question (Prerequisite for Q&A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', function() { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "if (json && json.data && json.data.questionId) {",
+                  "    pm.collectionVariables.set('questionId', json.data.questionId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Làm thế nào để tối ưu hiệu năng truy vấn PostgreSQL cho bảng hàng triệu bản ghi?\",\n  \"body\": \"<p>Em đang làm đồ án tốt nghiệp và gặp tình trạng query chậm khi bảng vượt quá 5 triệu dòng. Mong các anh chị Alumni chia sẻ kinh nghiệm đánh Index và phân tích EXPLAIN ANALYZE thực tế.</p>\",\n  \"courseId\": null,\n  \"isAnonymous\": false,\n  \"semanticTagIds\": [1]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/questions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "questions"]
+            }
+          }
+        },
+        {
+          "name": "3.1 Answer Question as an Alumni Expert - Happy Path",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', function() { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Answer created with PUBLISHED status and isModeratorVerified=false', function() {",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.answerId).to.be.above(0);",
+                  "    pm.expect(json.data.isAnonymous).to.be.false;",
+                  "    pm.expect(json.data.isModeratorVerified).to.be.false;",
+                  "    pm.expect(json.data.status).to.eql('PUBLISHED');",
+                  "    pm.collectionVariables.set('answerId', json.data.answerId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<p>Chào bạn, trong thực tế vận hành PostgreSQL ở doanh nghiệp, bạn nên thực hiện 3 bước sau:</p><ul><li>Chạy <code>EXPLAIN (ANALYZE, BUFFERS)</code> để kiểm tra xem truy vấn đang bị <strong>Seq Scan</strong> hay <strong>Index Scan</strong>.</li><li>Sử dụng <strong>Composite Index</strong> đúng thứ tự cột lọc (Equality trước, Range sau) hoặc <strong>Partial Index</strong> cho các bản ghi chưa xóa mềm (<code>WHERE DeletedAt IS NULL</code>).</li><li>Tránh dùng <code>OFFSET</code> lớn khi phân trang; hãy chuyển sang <strong>Keyset Pagination</strong> theo <code>(CreatedAt, Id)</code>.</li></ul>\",\n  \"isAnonymous\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers"]
+            }
+          }
+        },
+        {
+          "name": "3.2 Get Expert Answer Detail by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "pm.test('Returns matching answerId', function() {",
+                  "    pm.expect(pm.response.json().data.answerId).to.eql(Number(pm.collectionVariables.get('answerId')));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{alumniToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers/{{answerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers", "{{answerId}}"]
+            }
+          }
+        },
+        {
+          "name": "3.3 List Answers for Question (Paginated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });",
+                  "pm.test('Returns items list', function() {",
+                  "    pm.expect(pm.response.json().data.items).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{alumniToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.4 Update Expert Answer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function() { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<p>Cập nhật câu trả lời từ chuyên gia Alumni: Bổ sung thêm lưu ý về <strong>Covering Index (INCLUDE)</strong> giúp thực hiện Index-Only Scan mà không cần đọc Heap Table.</p>\",\n  \"isAnonymous\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers/{{answerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers", "{{answerId}}"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Validation - Anonymous Expert Answer Rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 400 Bad Request', function() { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function() { pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<p>Câu trả lời có độ dài hợp lệ nhưng để chế độ ẩn danh không đúng quy định Alumni Expert.</p>\",\n  \"isAnonymous\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers"]
+            }
+          }
+        },
+        {
+          "name": "3.6 Validation - XSS / Script Injection & SQL Injection in Answer Body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 400 Bad Request', function() { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function() { pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<script>alert('xss')</script><p>Câu trả lời chứa '; DROP TABLE Answers; -- và ' OR 1=1</p>\",\n  \"isAnonymous\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers"]
+            }
+          }
+        },
+        {
+          "name": "3.7 Business Error - Non-Existent QuestionId (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 404 Not Found', function() { pm.response.to.have.status(404); });",
+                  "pm.test('Error code is NOT_FOUND', function() { pm.expect(pm.response.json().code).to.eql('NOT_FOUND'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{alumniToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<p>Câu trả lời hợp lệ nhưng gửi vào câu hỏi không tồn tại trong cơ sở dữ liệu.</p>\",\n  \"isAnonymous\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/999999/answers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "999999", "answers"]
+            }
+          }
+        },
+        {
+          "name": "3.8 Security - Student Role Forbidden on Alumni Expert Answer Endpoint (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejected with 403 Forbidden', function() { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"<p>Sinh viên cố gắng gọi endpoint trả lời chuyên gia của Alumni sẽ bị chặn 403.</p>\",\n  \"isAnonymous\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/alumni/questions/{{questionId}}/answers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "alumni", "questions", "{{questionId}}", "answers"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+

@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkflowRepository, WorkflowRepository>();
         services.AddScoped<ISeriesRepository, SeriesRepository>();
         services.AddScoped<ICourseReviewRepository, CourseReviewRepository>();
+        services.AddScoped<IAnswerRepository, AnswerRepository>();
         services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.LocalFileStorageService>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
