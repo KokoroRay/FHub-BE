@@ -11,7 +11,7 @@ public sealed class StoragePathResolverTests
     [InlineData("../../../etc/passwd", "passwd")]
     [InlineData("..\\windows\\system32\\cmd.exe", "cmd.exe")]
     [InlineData("normal_file.docx", "normal_file.docx")]
-    [InlineData("special!@#$%^&*()_+={}|[]:;\"'<>,?.zip", "special_.zip")]
+    [InlineData("special!@#$%^&*()_+={}|[]:;\"'<>,?.zip", "special.zip")]
     public void SanitizeFileName_cleans_dangerous_and_url_breaking_characters(string input, string expectedEnding)
     {
         var sanitized = StoragePathResolver.SanitizeFileName(input);

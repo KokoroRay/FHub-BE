@@ -28,21 +28,35 @@ public static class StoragePathResolver
 
     public static string SanitizeFileName(string fileName)
     {
-        var rawName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return "unnamed_file";
+        }
+
+        var normalized = fileName.Replace('\\', '/');
+        var rawName = Path.GetFileName(normalized);
         if (string.IsNullOrWhiteSpace(rawName))
         {
             return "unnamed_file";
         }
 
-        var invalidChars = Path.GetInvalidFileNameChars();
-        var clean = new string(rawName.Where(c => !invalidChars.Contains(c)).ToArray()).Trim();
+        var ext = Path.GetExtension(rawName);
+        var nameWithoutExt = Path.GetFileNameWithoutExtension(rawName);
 
         // Keep letters (including Unicode like Vietnamese), numbers, dots, hyphens, and underscores
-        clean = Regex.Replace(clean, @"[^\p{L}\p{N}.\-_]+", "_");
-        clean = Regex.Replace(clean, @"_+", "_");
-        clean = clean.Trim('_');
+        var cleanName = Regex.Replace(nameWithoutExt, @"[^\p{L}\p{N}.\-_]+", "_");
+        cleanName = Regex.Replace(cleanName, @"\.{2,}", ".");
+        cleanName = Regex.Replace(cleanName, @"_+", "_");
+        cleanName = cleanName.Trim('_', '.');
 
-        return string.IsNullOrWhiteSpace(clean) ? "unnamed_file" : clean;
+        if (string.IsNullOrWhiteSpace(cleanName))
+        {
+            cleanName = "unnamed_file";
+        }
+
+        var cleanExt = Regex.Replace(ext, @"[^\p{L}\p{N}._-]+", "");
+
+        return cleanName + cleanExt;
     }
 
     public static string ResolveContentType(string fileName, string? providedContentType)
