@@ -64,6 +64,32 @@ spec:
               value: "https://api.fhub.com.vn"
             - name: JWT_AUDIENCE
               value: "https://fhub.com.vn"
+            # Cloudflare R2 Object Storage
+            - name: R2_ACCOUNT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: R2_ACCOUNT_ID
+            - name: R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: R2_ACCESS_KEY_ID
+            - name: R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: R2_SECRET_ACCESS_KEY
+            - name: R2_BUCKET_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: R2_BUCKET_NAME
+            - name: R2_PUBLIC_URL
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: R2_PUBLIC_URL
           resources:
             requests:
               cpu: 50m
