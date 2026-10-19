@@ -34,8 +34,10 @@ public sealed class ArticleRepository(ContentDbContext db) : IArticleRepository
 
     public async Task<ArticlePage> ListAsync(GetArticlesQuery request, CancellationToken ct)
     {
-        // Lọc ngay từ đầu các bài viết chưa bị soft-delete và tuân thủ đúng ArticleType (ARTICLE hoặc NEWS)
-        var query = db.Articles.AsNoTracking().Where(a => a.DeletedAt == null && a.ArticleType == request.ArticleType);
+        // Lọc ngay từ đầu các bài viết chưa bị soft-delete và tuân thủ đúng ArticleType (ARTICLE, CAREER_ARTICLE, INDUSTRY_ARTICLE hoặc NEWS)
+        var query = request.ArticleType == "ALUMNI_ALL"
+            ? db.Articles.AsNoTracking().Where(a => a.DeletedAt == null && (a.ArticleType == "CAREER_ARTICLE" || a.ArticleType == "INDUSTRY_ARTICLE" || a.ArticleType == "ARTICLE"))
+            : db.Articles.AsNoTracking().Where(a => a.DeletedAt == null && a.ArticleType == request.ArticleType);
         
         if (request.Mine)
         {

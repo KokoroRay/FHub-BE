@@ -27,6 +27,11 @@ func SetupRouter(
 
 	if campaignHandler != nil {
 		mux.HandleFunc("POST /api/communication/broadcasts", campaignHandler.CreateBroadcast)
+		// Lưu ý: GET /broadcasts (list) phải đăng ký TRƯỚC GET /broadcasts/{id}
+		// Go ServeMux 1.22+ ưu tiên route cụ thể hơn wildcard tự động
+		mux.HandleFunc("GET /api/communication/broadcasts", campaignHandler.ListBroadcasts)
+		mux.HandleFunc("GET /api/communication/broadcasts/{id}", campaignHandler.GetBroadcastDetail)
+		mux.HandleFunc("PUT /api/communication/broadcasts/{id}", campaignHandler.UpdateBroadcast)
 		mux.HandleFunc("DELETE /api/communication/broadcasts/{id}", campaignHandler.DeleteBroadcast)
 	}
 

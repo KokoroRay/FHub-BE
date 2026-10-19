@@ -17,7 +17,7 @@ namespace Content.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/content/workflows")]
-[Authorize(Roles = "Student")]
+[Authorize(Roles = "Student,Alumni")]
 [Produces("application/json")]
 public sealed class WorkflowsController(IMediator mediator) : ControllerBase
 {
