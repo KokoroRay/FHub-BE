@@ -17,7 +17,6 @@ namespace Taxonomy.API.Controllers;
 [Route("api/courses")]
 [Route("api/course-nodes")]
 [Route("api/taxonomy/courses")]
-[Route("api/course-nodes")]
 [Produces("application/json")]
 public class CoursesController : ControllerBase
 {
