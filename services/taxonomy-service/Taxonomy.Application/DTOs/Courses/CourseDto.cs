@@ -13,4 +13,8 @@ public sealed class CourseDto
     public bool IsActive { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
+
+    public bool IsFollowing { get; init; }
+    public int FollowersCount { get; init; }
+    public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
 }

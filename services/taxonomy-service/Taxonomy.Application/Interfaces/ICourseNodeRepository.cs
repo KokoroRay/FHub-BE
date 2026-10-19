@@ -1,4 +1,4 @@
-﻿using Taxonomy.Domain.Entities;
+using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Application.Interfaces;
 
@@ -23,6 +23,22 @@ public interface ICourseNodeRepository
     Task<(IReadOnlyList<CourseNode> Items, int TotalCount)> GetPagedAsync(
         string? searchTerm,
         bool? isActive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns a page of CourseNodes with rich student filters, tag includes, followers counts, and follow status.
+    /// </summary>
+    Task<(IReadOnlyList<CourseNode> Items, int TotalCount, Dictionary<long, int> FollowersCounts, HashSet<long> FollowedCourseIds)> GetPagedWithFiltersAsync(
+        string? searchTerm,
+        long? campusId,
+        long? majorId,
+        short? semesterNumber,
+        long? tagId,
+        string? tagName,
+        bool? isActive,
+        long? currentUserId,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default);
