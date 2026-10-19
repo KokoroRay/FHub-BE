@@ -77,7 +77,9 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
                 Key = storageKey,
                 InputStream = stream,
                 ContentType = mime,
-                AutoCloseStream = false
+                AutoCloseStream = false,
+                DisablePayloadSigning = true,
+                DisableDefaultChecksumValidation = true
             };
 
             // Publicly accessible media assets benefit from long-lived cache headers
