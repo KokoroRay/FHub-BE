@@ -2,7 +2,14 @@ name: FHub Backend CD (Deploy to K8s via Docker Hub)
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - release
+      - 'release/**'
+      - hotfix
+      - 'hotfix/**'
+      - hostfix
+      - 'hostfix/**'
   workflow_dispatch:
 
 jobs:
