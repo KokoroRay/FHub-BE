@@ -42,7 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<ITwoFactorService, TotpTwoFactorService>();
         services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>();
-        services.AddScoped<IEmailService, LoggingEmailService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IdentityDataSeeder>();
 
         return services;
