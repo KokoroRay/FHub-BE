@@ -52,7 +52,12 @@ func main() {
 	notificationSvc := services.NewNotificationService(notificationRepo)
 	notificationHandler := handlers.NewNotificationHandler(notificationSvc)
 
-	router := handlers.SetupRouter(campaignHandler, deliveryHandler, notificationHandler)
+	// Initialize Block components (Student – User Blocking Management - WBS 10.7, 10.8, 10.9)
+	blockRepo := repositories.NewBlockRepository(db)
+	blockSvc := services.NewBlockService(blockRepo)
+	blockHandler := handlers.NewBlockHandler(blockSvc)
+
+	router := handlers.SetupRouter(campaignHandler, deliveryHandler, notificationHandler, blockHandler)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,

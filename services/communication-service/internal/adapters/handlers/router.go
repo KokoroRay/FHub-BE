@@ -9,6 +9,7 @@ func SetupRouter(
 	campaignHandler *CampaignHandler,
 	deliveryHandler *DeliveryHandler,
 	notificationHandler *NotificationHandler,
+	blockHandler *BlockHandler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -48,6 +49,13 @@ func SetupRouter(
 		mux.HandleFunc("PATCH /api/communication/notifications/read-all", notificationHandler.MarkAllAsRead)
 		mux.HandleFunc("PATCH /api/communication/notifications/{id}/read", notificationHandler.MarkOneAsRead)
 		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
+	}
+
+	// ─── User Blocking Management (Student - WBS 10.7, 10.8, 10.9) ─────────────
+	if blockHandler != nil {
+		mux.HandleFunc("GET /api/communication/blocks", blockHandler.ListBlockedUsers)
+		mux.HandleFunc("POST /api/communication/blocks", blockHandler.BlockUser)
+		mux.HandleFunc("DELETE /api/communication/blocks/{id}", blockHandler.UnblockUser)
 	}
 
 	return withCORS(mux)
