@@ -1,0 +1,649 @@
+{
+  "info": {
+    "_postman_id": "fhub-content-course-evaluation-management",
+    "name": "FHub Content Service - Course Evaluation Management",
+    "description": "# FHub Content Service — Course Evaluation Management API Collection\n\n**Feature**: FE-06 / UC10 / WBS 6: Course Evaluation Management\n**Actor**: Student (Alumni, School Representative, Community Moderator, Admin)\n**Service**: Content Service (.NET 10 / Clean Architecture / CQRS MediatR)\n\n## 5 Functions Covered:\n1. **UC10.1 (6.1) - Create Course Evaluation** (`POST /api/content/course-reviews`)\n2. **UC10.2 (6.2) - View Course Evaluations List** (`GET /api/content/course-reviews`)\n3. **UC10.3 (6.3) - View Course Evaluation Detail** (`GET /api/content/course-reviews/:id`)\n4. **UC10.4 (6.4) - Update Course Evaluation** (`PUT /api/content/course-reviews/:id`)\n5. **UC10.5 (6.5) - Delete Course Evaluation** (`DELETE /api/content/course-reviews/:id`)\n\n## Production & Enterprise Constraints:\n- Ownership Authorization BR-25 (Students can only update/delete their own reviews: 403 Forbidden)\n- Anti-Spam / Unique Constraint (1 review per student per course per semester: 409 Conflict)\n- Multi-tier Anonymous Masking (IsAnonymous masks AuthorUserId for regular viewers, visible to author and staff)\n- Soft-deletion via DeletedAt (Deleted reviews excluded from lists and return 404 Not Found)\n- Input validation: Ratings 1-5, Workload 0-168h, SemesterCode regex, XSS/HTML prevention",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5121",
+      "type": "string"
+    },
+    {
+      "key": "studentToken",
+      "value": "YOUR_STUDENT_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "otherStudentToken",
+      "value": "ANOTHER_STUDENT_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "moderatorToken",
+      "value": "MODERATOR_OR_ADMIN_JWT_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "courseId",
+      "value": "101",
+      "type": "string"
+    },
+    {
+      "key": "courseReviewId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create Course Evaluation (UC10.1 / WBS 6.1)",
+      "item": [
+        {
+          "name": "01. Create Evaluation - Success",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Response has success envelope with CourseReviewDto\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property(\"courseReviewId\");",
+                  "    pm.expect(json.data.overallRating).to.eql(5);",
+                  "    pm.collectionVariables.set(\"courseReviewId\", json.data.courseReviewId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"semesterCode\": \"FALL2026\",\n  \"academicYear\": 2026,\n  \"overallRating\": 5,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 3,\n  \"workloadHoursPerWeek\": 12.5,\n  \"reviewContent\": \"Mon hoc OOP rat hay, can lam nhieu lab va assignment dung deadline.\",\n  \"survivalTips\": \"Nen hoc truoc cac design patterns va luyen coding tren LeetCode.\",\n  \"isAnonymous\": false,\n  \"semanticTagIds\": [1, 2]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"]
+            }
+          }
+        },
+        {
+          "name": "02. Create Evaluation - Success (Anonymous)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Response shows isAnonymous is true\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.isAnonymous).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"semesterCode\": \"SUMMER2026\",\n  \"academicYear\": 2026,\n  \"overallRating\": 4,\n  \"difficultyRating\": 3,\n  \"workloadRating\": 3,\n  \"workloadHoursPerWeek\": 10.0,\n  \"reviewContent\": \"Danh gia an danh giup sinh vien thoai mai chia se goc nhin chan thuc.\",\n  \"survivalTips\": \"Can than voi bai thi cuoi ky.\",\n  \"isAnonymous\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"]
+            }
+          }
+        },
+        {
+          "name": "03. Create Evaluation - 409 Conflict (Duplicate)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409 Conflict\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"Error code is CONFLICT\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql(\"CONFLICT\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"semesterCode\": \"FALL2026\",\n  \"academicYear\": 2026,\n  \"overallRating\": 5,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"]
+            }
+          }
+        },
+        {
+          "name": "04. Create Evaluation - 400 Bad Request (Rating > 5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"semesterCode\": \"FALL2026\",\n  \"academicYear\": 2026,\n  \"overallRating\": 6,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"]
+            }
+          }
+        },
+        {
+          "name": "05. Create Evaluation - 400 Bad Request (Workload > 168h)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"semesterCode\": \"FALL2026\",\n  \"academicYear\": 2026,\n  \"overallRating\": 5,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 3,\n  \"workloadHoursPerWeek\": 200.0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"]
+            }
+          }
+        },
+        {
+          "name": "06. Create Evaluation - 401 Unauthorized (Missing Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"semesterCode\": \"FALL2026\",\n  \"academicYear\": 2026,\n  \"overallRating\": 5,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. View Course Evaluations List (UC10.2 / WBS 6.2)",
+      "item": [
+        {
+          "name": "01. List Evaluations - Success (All)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response has paged items\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property(\"items\");",
+                  "    pm.expect(json.data).to.have.property(\"totalCount\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "02. List Evaluations - Filter by Course & Semester",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews?courseId={{courseId}}&semesterCode=FALL2026&sortBy=rating_desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"],
+              "query": [
+                { "key": "courseId", "value": "{{courseId}}" },
+                { "key": "semesterCode", "value": "FALL2026" },
+                { "key": "sortBy", "value": "rating_desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "03. List Evaluations - Filter Mine (Authenticated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews?mine=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"],
+              "query": [
+                { "key": "mine", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04. List Evaluations - Filter Mine (401 Unauthorized without Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews?mine=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews"],
+              "query": [
+                { "key": "mine", "value": "true" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. View Course Evaluation Detail (UC10.3 / WBS 6.3)",
+      "item": [
+        {
+          "name": "01. Get Evaluation Detail - Success",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Detail data contains ratings and tips\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data).to.have.property(\"overallRating\");",
+                  "    pm.expect(json.data).to.have.property(\"difficultyRating\");",
+                  "    pm.expect(json.data).to.have.property(\"survivalTips\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        },
+        {
+          "name": "02. Get Evaluation Detail - 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "999999"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Update Course Evaluation (UC10.4 / WBS 6.4)",
+      "item": [
+        {
+          "name": "01. Update Evaluation - Success (Author)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response reflects updated ratings and content\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.data.overallRating).to.eql(4);",
+                  "    pm.expect(json.data.workloadHoursPerWeek).to.eql(15.0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overallRating\": 4,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 4,\n  \"workloadHoursPerWeek\": 15.0,\n  \"reviewContent\": \"Cap nhat nhan xet sau khi hoan thanh do an mon hoc.\",\n  \"survivalTips\": \"Cap nhat bi kip thi cuoi ky: xem lai quiz tuan 5 va 9.\",\n  \"isAnonymous\": false,\n  \"semanticTagIds\": [1, 2, 3]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        },
+        {
+          "name": "02. Update Evaluation - 403 Forbidden (Different Student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Error code is FORBIDDEN\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql(\"FORBIDDEN\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{otherStudentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overallRating\": 1,\n  \"difficultyRating\": 1,\n  \"workloadRating\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        },
+        {
+          "name": "03. Update Evaluation - 400 Bad Request (Invalid Rating)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overallRating\": 0,\n  \"difficultyRating\": 4,\n  \"workloadRating\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Delete Course Evaluation (UC10.5 / WBS 6.5)",
+      "item": [
+        {
+          "name": "01. Delete Evaluation - 403 Forbidden (Different Student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Error code is FORBIDDEN\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql(\"FORBIDDEN\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{otherStudentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        },
+        {
+          "name": "02. Delete Evaluation - Success (Author Soft Delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Success message returned\", function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        },
+        {
+          "name": "03. Verify Deleted Evaluation - 404 Not Found in Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{studentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/content/course-reviews/{{courseReviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "content", "course-reviews", "{{courseReviewId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

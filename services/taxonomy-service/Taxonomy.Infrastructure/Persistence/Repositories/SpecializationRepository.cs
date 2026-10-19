@@ -68,11 +68,11 @@ public class SpecializationRepository : ISpecializationRepository
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            var term = searchTerm.Trim().ToLower();
+            var pattern = $"%{searchTerm.Trim()}%";
             query = query.Where(s =>
-                s.SpecializationCode.ToLower().Contains(term) ||
-                s.SpecializationName.ToLower().Contains(term) ||
-                (s.Major != null && (s.Major.MajorCode.ToLower().Contains(term) || s.Major.MajorName.ToLower().Contains(term))));
+                EF.Functions.ILike(s.SpecializationCode, pattern) ||
+                EF.Functions.ILike(s.SpecializationName, pattern) ||
+                (s.Major != null && (EF.Functions.ILike(s.Major.MajorCode, pattern) || EF.Functions.ILike(s.Major.MajorName, pattern))));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

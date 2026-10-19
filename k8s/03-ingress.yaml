@@ -18,15 +18,11 @@ metadata:
       if ($http_origin ~* "^http://(localhost:3000|localhost:5173|ops\.localhost:5173)$") {
         set $cors_origin $http_origin;
       }
-      add_header 'Access-Control-Allow-Origin' $cors_origin always;
-      add_header 'Access-Control-Allow-Credentials' 'true' always;
-      add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, PATCH, OPTIONS' always;
-      add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id' always;
       if ($request_method = 'OPTIONS') {
-        add_header 'Access-Control-Allow-Origin' $cors_origin;
-        add_header 'Access-Control-Allow-Credentials' 'true';
-        add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, PATCH, OPTIONS';
-        add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id';
+        add_header 'Access-Control-Allow-Origin' $cors_origin always;
+        add_header 'Access-Control-Allow-Credentials' 'true' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, PATCH, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id' always;
         add_header 'Access-Control-Max-Age' 86400;
         add_header 'Content-Type' 'text/plain; charset=utf-8';
         add_header 'Content-Length' 0;
@@ -39,7 +35,7 @@ spec:
       http:
         paths:
           # ====================================================================
-          # 1. Identity Service (Auth, Users, Tokens)
+          # 1. Identity Service (Auth, Users, Staff, Tokens)
           # ====================================================================
           - path: /api/auth
             pathType: Prefix
@@ -56,6 +52,13 @@ spec:
                 port:
                   number: 8080
           - path: /api/users
+            pathType: Prefix
+            backend:
+              service:
+                name: identity-service
+                port:
+                  number: 8080
+          - path: /api/staff
             pathType: Prefix
             backend:
               service:
@@ -96,7 +99,7 @@ spec:
                   number: 8080
 
           # ====================================================================
-          # 3. Taxonomy Service (Campuses, Majors, Course Nodes)
+          # 3. Taxonomy Service (Campuses, Majors, Specializations, Courses)
           # ====================================================================
           - path: /api/campuses
             pathType: Prefix
@@ -112,7 +115,28 @@ spec:
                 name: taxonomy-service
                 port:
                   number: 8080
+          - path: /api/specializations
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
+          - path: /api/courses
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
           - path: /api/course-nodes
+            pathType: Prefix
+            backend:
+              service:
+                name: taxonomy-service
+                port:
+                  number: 8080
+          - path: /api/semantic-tags
             pathType: Prefix
             backend:
               service:
@@ -160,7 +184,7 @@ spec:
                   number: 8080
 
           # ====================================================================
-          # 5. Governance Service (Admin Dashboard, Logs, Tickets, Moderation)
+          # 5. Governance Service (Moderation, Dashboard, Tickets, Audits)
           # ====================================================================
           - path: /api/governance
             pathType: Prefix
@@ -184,6 +208,13 @@ spec:
                 port:
                   number: 8080
           - path: /api/support-tickets
+            pathType: Prefix
+            backend:
+              service:
+                name: governance-service
+                port:
+                  number: 8080
+          - path: /api/student
             pathType: Prefix
             backend:
               service:
@@ -220,9 +251,16 @@ spec:
                   number: 8080
 
           # ====================================================================
-          # 6. Interaction Service (Go - Reputation, Badges, Bookmarks)
+          # 6. Interaction Service (Badges, Reputation, Votes, Bookmarks)
           # ====================================================================
           - path: /api/interaction
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
+          - path: /api/interactions
             pathType: Prefix
             backend:
               service:
@@ -264,6 +302,13 @@ spec:
                 name: interaction-service
                 port:
                   number: 8080
+          - path: /api/votes
+            pathType: Prefix
+            backend:
+              service:
+                name: interaction-service
+                port:
+                  number: 8080
           - path: /api/health/interaction
             pathType: Prefix
             backend:
@@ -273,7 +318,7 @@ spec:
                   number: 8080
 
           # ====================================================================
-          # 7. Communication Service (Go - Chat, Notifications, Broadcasts)
+          # 7. Communication Service (Notifications, Realtime Messages)
           # ====================================================================
           - path: /api/communication
             pathType: Prefix

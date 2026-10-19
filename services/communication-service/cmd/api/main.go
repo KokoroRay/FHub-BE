@@ -52,7 +52,29 @@ func main() {
 	notificationSvc := services.NewNotificationService(notificationRepo)
 	notificationHandler := handlers.NewNotificationHandler(notificationSvc)
 
-	router := handlers.SetupRouter(campaignHandler, deliveryHandler, notificationHandler)
+	// Initialize Block components (Student – User Blocking Management - WBS 10.7, 10.8, 10.9)
+	blockRepo := repositories.NewBlockRepository(db)
+	blockSvc := services.NewBlockService(blockRepo)
+	blockHandler := handlers.NewBlockHandler(blockSvc)
+
+	// Initialize Conversation components (Student – Conversation Management - WBS 10.1, 10.2, 10.3)
+	conversationRepo := repositories.NewConversationRepository(db)
+	conversationSvc := services.NewConversationService(conversationRepo, blockRepo)
+	conversationHandler := handlers.NewConversationHandler(conversationSvc)
+
+	// Initialize Message components (Student – Message Management - WBS 10.4, 10.5, 10.6)
+	messageRepo := repositories.NewMessageRepository(db)
+	messageSvc := services.NewMessageService(messageRepo, conversationRepo, blockRepo)
+	messageHandler := handlers.NewMessageHandler(messageSvc)
+
+	router := handlers.SetupRouter(
+		campaignHandler,
+		deliveryHandler,
+		notificationHandler,
+		blockHandler,
+		conversationHandler,
+		messageHandler,
+	)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
