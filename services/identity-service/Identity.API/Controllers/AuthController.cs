@@ -8,6 +8,7 @@ using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
 using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
 using Identity.Application.Features.Commands.ProcessLogoutSession;
 using Identity.Application.Features.Commands.ProcessRefreshToken;
+using Identity.Application.Features.Commands.RegisterUser;
 using Identity.Application.Features.Commands.RequestPasswordRecovery;
 using Identity.Application.Features.Commands.ResetPassword;
 using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
@@ -25,6 +26,33 @@ public sealed class AuthController : ControllerBase
     public AuthController(IMediator mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// 0. Register new student / guest account via Email & Password.
+    /// </summary>
+    [HttpPost("register")]
+    public async Task<ActionResult<ApiResponse<LoginResponseDto>>> Register(
+        [FromBody] RegisterRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new RegisterUserCommand(
+            Email: request.Email,
+            Password: request.Password,
+            FullName: request.FullName,
+            StudentCode: request.StudentCode ?? request.StudentId,
+            Campus: request.Campus,
+            DeviceFingerprint: request.DeviceFingerprint,
+            DeviceName: request.DeviceName,
+            DeviceType: request.DeviceType,
+            OperatingSystem: request.OperatingSystem,
+            Browser: request.Browser,
+            IpAddress: GetClientIpAddress(),
+            UserAgent: Request.Headers.UserAgent.ToString()
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, ApiResponse<LoginResponseDto>.Created(result, "Account registered successfully."));
     }
 
     /// <summary>
@@ -263,6 +291,20 @@ public sealed class AuthController : ControllerBase
 }
 
 // ── Request Models ─────────────────────────────────────────────────────────────
+
+public record RegisterRequest(
+    string Email,
+    string Password,
+    string FullName,
+    string? StudentCode = null,
+    string? StudentId = null,
+    string? Campus = null,
+    string? DeviceFingerprint = null,
+    string? DeviceName = null,
+    string? DeviceType = null,
+    string? OperatingSystem = null,
+    string? Browser = null
+);
 
 public record LegacyLoginRequest(
     string Email,

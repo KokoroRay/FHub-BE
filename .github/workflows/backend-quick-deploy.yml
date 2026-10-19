@@ -39,6 +39,14 @@ jobs:
           JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
           JWT_ISSUER: ${{ secrets.JWT_ISSUER || 'https://api.fhub.com.vn' }}
           JWT_AUDIENCE: ${{ secrets.JWT_AUDIENCE || 'https://fhub.com.vn' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM_EMAIL: ${{ secrets.SMTP_FROM_EMAIL }}
+          SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME }}
+          GOOGLE_CLIENT_ID: ${{ secrets.IDENTITY_GOOGLE_CLIENT_ID || secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.IDENTITY_GOOGLE_CLIENT_SECRET || secrets.GOOGLE_CLIENT_SECRET }}
           SHORT_SHA: ${{ github.sha }}
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass gettext-base
