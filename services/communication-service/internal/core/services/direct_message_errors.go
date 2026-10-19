@@ -7,6 +7,9 @@ var (
 	// ErrCannotBlockSelf trả về khi người dùng tự chặn chính mình.
 	ErrCannotBlockSelf = errors.New("cannot block yourself")
 
+	// ErrCannotMessageSelf trả về khi người dùng tự tạo cuộc trò chuyện với chính mình.
+	ErrCannotMessageSelf = errors.New("cannot create conversation with yourself")
+
 	// ErrAlreadyBlocked trả về khi đối phương đã nằm trong danh sách chặn.
 	ErrAlreadyBlocked = errors.New("user is already blocked")
 

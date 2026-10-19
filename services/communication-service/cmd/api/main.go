@@ -57,7 +57,12 @@ func main() {
 	blockSvc := services.NewBlockService(blockRepo)
 	blockHandler := handlers.NewBlockHandler(blockSvc)
 
-	router := handlers.SetupRouter(campaignHandler, deliveryHandler, notificationHandler, blockHandler)
+	// Initialize Conversation components (Student – Conversation Management - WBS 10.1, 10.2, 10.3)
+	conversationRepo := repositories.NewConversationRepository(db)
+	conversationSvc := services.NewConversationService(conversationRepo, blockRepo)
+	conversationHandler := handlers.NewConversationHandler(conversationSvc)
+
+	router := handlers.SetupRouter(campaignHandler, deliveryHandler, notificationHandler, blockHandler, conversationHandler)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
