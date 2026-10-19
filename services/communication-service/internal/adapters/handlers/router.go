@@ -11,6 +11,7 @@ func SetupRouter(
 	notificationHandler *NotificationHandler,
 	blockHandler *BlockHandler,
 	conversationHandler *ConversationHandler,
+	messageHandler *MessageHandler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -64,6 +65,13 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/communication/conversations", conversationHandler.CreateConversation)
 		mux.HandleFunc("GET /api/communication/conversations", conversationHandler.ListConversations)
 		mux.HandleFunc("GET /api/communication/conversations/{id}", conversationHandler.GetConversationDetail)
+	}
+
+	// ─── Message Management (Student - WBS 10.4, 10.5, 10.6) ──────────────────
+	if messageHandler != nil {
+		mux.HandleFunc("POST /api/communication/conversations/{id}/messages", messageHandler.SendMessage)
+		mux.HandleFunc("GET /api/communication/conversations/{id}/messages", messageHandler.ListMessages)
+		mux.HandleFunc("DELETE /api/communication/conversations/{id}/messages/{messageId}", messageHandler.DeleteMessage)
 	}
 
 	return withCORS(mux)
