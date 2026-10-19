@@ -210,6 +210,33 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
     }
 
     /// <inheritdoc/>
+    public async Task<CourseFollower?> GetFollowerAsync(
+        long courseId,
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.CourseFollowers
+            .FirstOrDefaultAsync(cf => cf.CourseId == courseId && cf.UserId == userId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task AddFollowerAsync(
+        CourseFollower follower,
+        CancellationToken cancellationToken = default)
+    {
+        await _context.CourseFollowers.AddAsync(follower, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> GetFollowersCountAsync(
+        long courseId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.CourseFollowers
+            .CountAsync(cf => cf.CourseId == courseId && cf.UnfollowedAt == null, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return await _context.SaveChangesAsync(cancellationToken);

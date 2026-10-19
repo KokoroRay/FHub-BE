@@ -49,6 +49,15 @@ public interface ICourseNodeRepository
     /// <summary>Persists changes to an existing CourseNode.</summary>
     Task UpdateAsync(CourseNode courseNode, CancellationToken cancellationToken = default);
 
+    /// <summary>Retrieves a CourseFollower record for a given course and user, or null if never followed.</summary>
+    Task<CourseFollower?> GetFollowerAsync(long courseId, long userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Persists a new CourseFollower record.</summary>
+    Task AddFollowerAsync(CourseFollower follower, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the count of active followers for a given course.</summary>
+    Task<int> GetFollowersCountAsync(long courseId, CancellationToken cancellationToken = default);
+
     /// <summary>Saves all pending changes to the database.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

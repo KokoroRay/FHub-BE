@@ -86,6 +86,51 @@ public class CoursesController : ControllerBase
     }
 
     /// <summary>
+    /// UC18.3 / WBS 16.6: Sinh viên theo dõi không gian môn học (Follow Course Node).
+    /// </summary>
+    [HttpPost("{id:long}/follow")]
+    [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<CourseFollowResponse>>> FollowCourse(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue || userId.Value <= 0)
+        {
+            return Unauthorized(ApiResponse.Fail("Yêu cầu xác thực tài khoản sinh viên hợp lệ."));
+        }
+
+        var command = new FollowCourseCommand(id, userId.Value);
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
+    }
+
+    /// <summary>
+    /// UC18.3 / WBS 16.6: Sinh viên hủy theo dõi không gian môn học (Unfollow Course Node).
+    /// </summary>
+    [HttpDelete("{id:long}/follow")]
+    [HttpPost("{id:long}/unfollow")]
+    [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<CourseFollowResponse>>> UnfollowCourse(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue || userId.Value <= 0)
+        {
+            return Unauthorized(ApiResponse.Fail("Yêu cầu xác thực tài khoản sinh viên hợp lệ."));
+        }
+
+        var command = new UnfollowCourseCommand(id, userId.Value);
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
+    }
+
+    /// <summary>
     /// Admin tạo môn học mới.
     /// </summary>
     [HttpPost]

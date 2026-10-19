@@ -7,6 +7,7 @@ using Moq;
 using Taxonomy.API.Controllers;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.Courses;
+using Taxonomy.Application.Features.Commands.Courses;
 using Taxonomy.Application.Features.Queries.Courses;
 using Xunit;
 
@@ -188,5 +189,99 @@ public class CoursesControllerTests
         apiResponse.Data.FollowersCount.Should().Be(30);
         apiResponse.Data.Tags.Should().Contain("project");
         apiResponse.Data.Curricula.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task FollowCourse_AuthenticatedUser_ReturnsOkWithResponse()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "999";
+
+        var followResponse = new CourseFollowResponse
+        {
+            CourseId = 5,
+            CourseCode = "SWP391",
+            UserId = 999,
+            IsFollowing = true,
+            FollowersCount = 31,
+            Message = "You are now following this Course Node."
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<FollowCourseCommand>(c => c.CourseId == 5 && c.UserId == 999), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(followResponse);
+
+        // Act
+        var result = await _controller.FollowCourse(5, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<CourseFollowResponse>>().Subject;
+        apiResponse.Success.Should().BeTrue();
+        apiResponse.Data.IsFollowing.Should().BeTrue();
+        apiResponse.Data.FollowersCount.Should().Be(31);
+        apiResponse.Message.Should().Be("You are now following this Course Node.");
+    }
+
+    [Fact]
+    public async Task FollowCourse_UnauthenticatedUser_ReturnsUnauthorized()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+        _controller.ControllerContext.HttpContext.Request.Headers.Clear();
+
+        // Act
+        var result = await _controller.FollowCourse(5, CancellationToken.None);
+
+        // Assert
+        var unauthorizedResult = result.Result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
+        var apiResponse = unauthorizedResult.Value.Should().BeOfType<ApiResponse>().Subject;
+        apiResponse.Success.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UnfollowCourse_AuthenticatedUser_ReturnsOkWithResponse()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "999";
+
+        var followResponse = new CourseFollowResponse
+        {
+            CourseId = 5,
+            CourseCode = "SWP391",
+            UserId = 999,
+            IsFollowing = false,
+            FollowersCount = 30,
+            Message = "You have unfollowed this Course Node."
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<UnfollowCourseCommand>(c => c.CourseId == 5 && c.UserId == 999), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(followResponse);
+
+        // Act
+        var result = await _controller.UnfollowCourse(5, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<CourseFollowResponse>>().Subject;
+        apiResponse.Success.Should().BeTrue();
+        apiResponse.Data.IsFollowing.Should().BeFalse();
+        apiResponse.Data.FollowersCount.Should().Be(30);
+        apiResponse.Message.Should().Be("You have unfollowed this Course Node.");
+    }
+
+    [Fact]
+    public async Task UnfollowCourse_UnauthenticatedUser_ReturnsUnauthorized()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+        _controller.ControllerContext.HttpContext.Request.Headers.Clear();
+
+        // Act
+        var result = await _controller.UnfollowCourse(5, CancellationToken.None);
+
+        // Assert
+        var unauthorizedResult = result.Result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
+        var apiResponse = unauthorizedResult.Value.Should().BeOfType<ApiResponse>().Subject;
+        apiResponse.Success.Should().BeFalse();
     }
 }
