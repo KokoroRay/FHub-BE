@@ -9,6 +9,9 @@ func SetupRouter(
 	campaignHandler *CampaignHandler,
 	deliveryHandler *DeliveryHandler,
 	notificationHandler *NotificationHandler,
+	blockHandler *BlockHandler,
+	conversationHandler *ConversationHandler,
+	messageHandler *MessageHandler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -48,6 +51,27 @@ func SetupRouter(
 		mux.HandleFunc("PATCH /api/communication/notifications/read-all", notificationHandler.MarkAllAsRead)
 		mux.HandleFunc("PATCH /api/communication/notifications/{id}/read", notificationHandler.MarkOneAsRead)
 		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
+	}
+
+	// ─── User Blocking Management (Student - WBS 10.7, 10.8, 10.9) ─────────────
+	if blockHandler != nil {
+		mux.HandleFunc("GET /api/communication/blocks", blockHandler.ListBlockedUsers)
+		mux.HandleFunc("POST /api/communication/blocks", blockHandler.BlockUser)
+		mux.HandleFunc("DELETE /api/communication/blocks/{id}", blockHandler.UnblockUser)
+	}
+
+	// ─── Conversation Management (Student - WBS 10.1, 10.2, 10.3) ─────────────
+	if conversationHandler != nil {
+		mux.HandleFunc("POST /api/communication/conversations", conversationHandler.CreateConversation)
+		mux.HandleFunc("GET /api/communication/conversations", conversationHandler.ListConversations)
+		mux.HandleFunc("GET /api/communication/conversations/{id}", conversationHandler.GetConversationDetail)
+	}
+
+	// ─── Message Management (Student - WBS 10.4, 10.5, 10.6) ──────────────────
+	if messageHandler != nil {
+		mux.HandleFunc("POST /api/communication/conversations/{id}/messages", messageHandler.SendMessage)
+		mux.HandleFunc("GET /api/communication/conversations/{id}/messages", messageHandler.ListMessages)
+		mux.HandleFunc("DELETE /api/communication/conversations/{id}/messages/{messageId}", messageHandler.DeleteMessage)
 	}
 
 	return withCORS(mux)

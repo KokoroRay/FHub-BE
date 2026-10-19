@@ -1,0 +1,610 @@
+{
+  "info": {
+    "name": "Direct Message Management (FE-10 / WBS 10 / UC13)",
+    "description": "Postman Collection for FE-10: Direct Message Management.\nActor: Student, Alumni, School Representative | Service: Communication Service (Go / Schema Communication)\n\nFeatures covered (9 Sub-Use Cases):\n1. UC13.1 (WBS 10.1): Create Conversation\n2. UC13.2 (WBS 10.2): View Conversations List (with preview & unread count)\n3. UC13.3 (WBS 10.3): View Conversation Detail\n4. UC13.4 (WBS 10.4): View Conversation Messages List (auto mark read)\n5. UC13.5 (WBS 10.5): Send Real-Time Message\n6. UC13.6 (WBS 10.6): Delete Message (soft-delete / revoke)\n7. UC13.7 (WBS 10.7): View Blocked Users List\n8. UC13.8 (WBS 10.8): Block User\n9. UC13.9 (WBS 10.9): Unblock User",
+    "_postman_id": "direct-message-mgmt-fe10-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8083", "type": "string", "description": "Base URL of communication-service" },
+    { "key": "student_user_id", "value": "1", "type": "string", "description": "UserId of Student 1 (Identity Users table)" },
+    { "key": "target_user_id", "value": "2", "type": "string", "description": "UserId of Target Student 2 / Alumni" },
+    { "key": "target_account_id", "value": "2", "type": "string", "description": "CommunicationAccountId of target account" },
+    { "key": "conversation_id", "value": "1", "type": "string", "description": "Set automatically after creating a conversation" },
+    { "key": "message_id", "value": "1", "type": "string", "description": "Set automatically after sending a message" },
+    { "key": "unauthorized_user_id", "value": "99", "type": "string", "description": "UserId not participant in conversation" }
+  ],
+  "item": [
+    {
+      "name": "00. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/api/communication/health", "host": ["{{base_url}}"], "path": ["api", "communication", "health"] }
+      },
+      "response": []
+    },
+    {
+      "name": "01. User Blocking - Block User (SUCCESS 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "const res = pm.response.json();",
+              "pm.test('Has success message', () => pm.expect(res.message).to.eql('User has been blocked successfully.'));",
+              "pm.test('Has block object', () => pm.expect(res.block).to.be.an('object'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": {{target_user_id}},\n  \"reason\": \"Quấy rối và gửi tin nhắn spam\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/blocks", "host": ["{{base_url}}"], "path": ["api", "communication", "blocks"] }
+      },
+      "response": []
+    },
+    {
+      "name": "02. User Blocking - Block User (CONFLICT 409 - Already Blocked)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
+              "const res = pm.response.json();",
+              "pm.test('Error is user is already blocked', () => pm.expect(res.error).to.eql('user is already blocked'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": {{target_user_id}},\n  \"reason\": \"Chặn lại lần nữa\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/blocks", "host": ["{{base_url}}"], "path": ["api", "communication", "blocks"] }
+      },
+      "response": []
+    },
+    {
+      "name": "03. User Blocking - Block Self (BAD REQUEST 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+              "const res = pm.response.json();",
+              "pm.test('Error cannot block yourself', () => pm.expect(res.error).to.eql('cannot block yourself'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": {{student_user_id}},\n  \"reason\": \"Tự chặn chính mình\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/blocks", "host": ["{{base_url}}"], "path": ["api", "communication", "blocks"] }
+      },
+      "response": []
+    },
+    {
+      "name": "04. User Blocking - View Blocked Users List (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "pm.test('Has items array', () => pm.expect(res.items).to.be.an('array'));",
+              "pm.test('TotalCount >= 1', () => pm.expect(res.total_count).to.be.at.least(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/blocks?page=1&page_size=20",
+          "host": ["{{base_url}}"],
+          "path": ["api", "communication", "blocks"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "page_size", "value": "20" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05. User Blocking - Unblock User (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "pm.test('Has success message', () => pm.expect(res.message).to.eql('User has been unblocked successfully.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/blocks/{{target_account_id}}", "host": ["{{base_url}}"], "path": ["api", "communication", "blocks", "{{target_account_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "06. User Blocking - Unblock User (NOT FOUND 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/blocks/999999", "host": ["{{base_url}}"], "path": ["api", "communication", "blocks", "999999"] }
+      },
+      "response": []
+    },
+    {
+      "name": "07. Conversation - Create Conversation (SUCCESS 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "const res = pm.response.json();",
+              "pm.test('Has conversation ID', () => pm.expect(res.conversation_id).to.be.a('number'));",
+              "pm.test('ConversationType is DIRECT', () => pm.expect(res.conversation_type).to.eql('DIRECT'));",
+              "pm.test('Has 2 participants', () => pm.expect(res.participants.length).to.eql(2));",
+              "pm.collectionVariables.set('conversation_id', res.conversation_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": {{target_user_id}}\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations"] }
+      },
+      "response": []
+    },
+    {
+      "name": "08. Conversation - Create Conversation Anti-Duplicate (SUCCESS 201 Reuses Existing)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created (reused)', () => pm.response.to.have.status(201));",
+              "const res = pm.response.json();",
+              "const prevId = pm.collectionVariables.get('conversation_id');",
+              "pm.test('Reuses existing conversationId', () => pm.expect(String(res.conversation_id)).to.eql(String(prevId)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": {{target_user_id}}\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations"] }
+      },
+      "response": []
+    },
+    {
+      "name": "09. Conversation - Create Conversation with Self (BAD REQUEST 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+              "const res = pm.response.json();",
+              "pm.test('Error cannot message self', () => pm.expect(res.error).to.eql('cannot create conversation with yourself'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_user_id\": {{student_user_id}}\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations"] }
+      },
+      "response": []
+    },
+    {
+      "name": "10. Conversation - View Conversations List (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "pm.test('Has items array', () => pm.expect(res.items).to.be.an('array'));",
+              "pm.test('Has pagination metadata', () => {",
+              "  pm.expect(res.page_number).to.be.a('number');",
+              "  pm.expect(res.page_size).to.be.a('number');",
+              "  pm.expect(res.total_count).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/conversations?page=1&page_size=20",
+          "host": ["{{base_url}}"],
+          "path": ["api", "communication", "conversations"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "page_size", "value": "20" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11. Conversation - View Conversation Detail (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "pm.test('Matches conversationId', () => pm.expect(String(res.conversation_id)).to.eql(String(pm.collectionVariables.get('conversation_id'))));",
+              "pm.test('Has participants list', () => pm.expect(res.participants).to.be.an('array'));",
+              "pm.test('Has is_blocked boolean', () => pm.expect(res.is_blocked).to.be.a('boolean'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "12. Conversation - View Detail Not Participant (FORBIDDEN 403 - BR-35)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));",
+              "const res = pm.response.json();",
+              "pm.test('Error not participant', () => pm.expect(res.error).to.eql('you are not a participant of this conversation'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id", "value": "{{unauthorized_user_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "13. Message - Send Real-Time Text Message (SUCCESS 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "const res = pm.response.json();",
+              "pm.test('Has message ID', () => pm.expect(res.message_id).to.be.a('number'));",
+              "pm.test('Status is SENT', () => pm.expect(res.status).to.eql('SENT'));",
+              "pm.test('MessageType is TEXT', () => pm.expect(res.message_type).to.eql('TEXT'));",
+              "pm.collectionVariables.set('message_id', res.message_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_type\": \"TEXT\",\n  \"body\": \"Chào bạn! Bạn có tài liệu ôn tập môn SWP391 kỳ này không cho mình xin với!\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages"] }
+      },
+      "response": []
+    },
+    {
+      "name": "14. Message - Send Message with Attachment (SUCCESS 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "const res = pm.response.json();",
+              "pm.test('MessageType is FILE', () => pm.expect(res.message_type).to.eql('FILE'));",
+              "pm.test('Has attachment URL', () => pm.expect(res.attachment_url).to.not.be.null);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_type\": \"FILE\",\n  \"body\": \"Gửi bạn slide bài giảng tuần 1\",\n  \"attachment_url\": \"https://fhub.com.vn/uploads/swp391_lecture1.pdf\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages"] }
+      },
+      "response": []
+    },
+    {
+      "name": "15. Message - Send Empty Message (BAD REQUEST 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+              "const res = pm.response.json();",
+              "pm.test('Error validation', () => pm.expect(res.error).to.eql('message body or attachment is required'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_type\": \"TEXT\",\n  \"body\": \"   \"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages"] }
+      },
+      "response": []
+    },
+    {
+      "name": "16. Message - View Messages List & Auto Mark Read (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "pm.test('Has items array', () => pm.expect(res.items).to.be.an('array'));",
+              "pm.test('TotalCount >= 1', () => pm.expect(res.total_count).to.be.at.least(1));",
+              "pm.test('Has is_mine flag', () => pm.expect(res.items[0].is_mine).to.be.a('boolean'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages?page=1&page_size=50",
+          "host": ["{{base_url}}"],
+          "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "page_size", "value": "50" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17. Message - Delete Other User Message (FORBIDDEN 403 - BR-37)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));",
+              "const res = pm.response.json();",
+              "pm.test('Error unauthorized delete', () => pm.expect(res.error).to.eql('you can only delete your own messages'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id", "value": "{{target_user_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages/{{message_id}}", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages", "{{message_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "18. Message - Delete Own Message Soft-Delete (SUCCESS 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "pm.test('Has success message', () => pm.expect(res.message).to.eql('Message deleted successfully.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages/{{message_id}}", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages", "{{message_id}}"] }
+      },
+      "response": []
+    },
+    {
+      "name": "19. Message - View Messages After Soft-Delete (SUCCESS 200 Show Revoked Placeholder)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "const deletedItem = res.items.find(i => String(i.message_id) === String(pm.collectionVariables.get('message_id')));",
+              "pm.test('Found deleted message', () => pm.expect(deletedItem).to.not.be.undefined);",
+              "pm.test('Status is DELETED', () => pm.expect(deletedItem.status).to.eql('DELETED'));",
+              "pm.test('Body replaced with placeholder', () => pm.expect(deletedItem.body).to.eql('[Tin nhắn đã được thu hồi]'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages?page=1&page_size=50",
+          "host": ["{{base_url}}"],
+          "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "page_size", "value": "50" }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "20. Business Rule - Send Message When Blocked (FORBIDDEN 403 - BR-36 MSG-32)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Chặn target user trước khi gửi tin nhắn",
+              "pm.sendRequest({",
+              "  url: pm.variables.get('base_url') + '/api/communication/blocks',",
+              "  method: 'POST',",
+              "  header: {",
+              "    'Content-Type': 'application/json',",
+              "    'X-User-Id': pm.variables.get('student_user_id')",
+              "  },",
+              "  body: {",
+              "    mode: 'raw',",
+              "    raw: JSON.stringify({ target_user_id: Number(pm.variables.get('target_user_id')) })",
+              "  }",
+              "}, function (err, res) {});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));",
+              "const res = pm.response.json();",
+              "pm.test('Error MSG-32', () => pm.expect(res.error).to.eql('You cannot send messages to this user.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-User-Id", "value": "{{student_user_id}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Tin nhắn này phải bị chặn bởi BR-36\"\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/communication/conversations/{{conversation_id}}/messages", "host": ["{{base_url}}"], "path": ["api", "communication", "conversations", "{{conversation_id}}", "messages"] }
+      },
+      "response": []
+    }
+  ]
+}
