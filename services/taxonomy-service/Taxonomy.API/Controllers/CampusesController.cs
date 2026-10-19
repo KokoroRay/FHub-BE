@@ -72,7 +72,7 @@ public class CampusesController : ControllerBase
     /// View Campus detail by Id (Accessible by Community Moderator and Admin)
     /// </summary>
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")]
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -88,7 +88,7 @@ public class CampusesController : ControllerBase
     /// View Campus list with pagination and optional search filter (Accessible by Community Moderator and Admin)
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")]
     [ProducesResponseType(typeof(PagedResult<CampusDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
