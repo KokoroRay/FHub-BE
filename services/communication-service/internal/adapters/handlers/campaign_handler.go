@@ -13,7 +13,7 @@ import (
 )
 
 // CampaignHandler xử lý các HTTP request liên quan đến Official Broadcast
-// dành cho School Representative.
+// dành cho cả School Representative và Student.
 type CampaignHandler struct {
 	service ports.ICampaignService
 }
@@ -26,12 +26,8 @@ func NewCampaignHandler(service ports.ICampaignService) *CampaignHandler {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 // extractActorID trích xuất ID của actor từ Bearer token hoặc X-User-Id header.
-func extractActorID(r *http.Request) (int64, bool) {
-	id, err := auth.ExtractUserIdFromRequest(r)
-	if err != nil || id <= 0 {
-		return 0, false
-	}
-	return id, true
+func extractActorID(r *http.Request) (int64, error) {
+	return auth.ExtractUserIdFromRequest(r)
 }
 
 // extractActorType đọc X-Actor-Type header.
@@ -44,6 +40,38 @@ func extractActorType(r *http.Request) string {
 	return "user"
 }
 
+func parseOptionalInt64(val string) *int64 {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return nil
+	}
+	if id, err := strconv.ParseInt(val, 10, 64); err == nil && id > 0 {
+		return &id
+	}
+	return nil
+}
+
+func extractCampusID(r *http.Request) *int64 {
+	if id := parseOptionalInt64(r.Header.Get("X-Campus-Id")); id != nil {
+		return id
+	}
+	return parseOptionalInt64(r.URL.Query().Get("campusId"))
+}
+
+func extractMajorID(r *http.Request) *int64 {
+	if id := parseOptionalInt64(r.Header.Get("X-Major-Id")); id != nil {
+		return id
+	}
+	return parseOptionalInt64(r.URL.Query().Get("majorId"))
+}
+
+func extractSpecializationID(r *http.Request) *int64 {
+	if id := parseOptionalInt64(r.Header.Get("X-Specialization-Id")); id != nil {
+		return id
+	}
+	return parseOptionalInt64(r.URL.Query().Get("specializationId"))
+}
+
 // mapBroadcastError dịch sentinel error thành HTTP status code chuẩn hoá.
 func mapBroadcastError(w http.ResponseWriter, err error) {
 	switch {
@@ -51,6 +79,8 @@ func mapBroadcastError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "broadcast not found")
 	case errors.Is(err, services.ErrBroadcastAlreadyDeleted):
 		writeError(w, http.StatusConflict, "broadcast has already been deleted")
+	case errors.Is(err, services.ErrForbiddenAction):
+		writeError(w, http.StatusForbidden, "forbidden: student is not allowed to perform management actions on broadcasts")
 	case errors.Is(err, services.ErrBroadcastValidation):
 		// Giữ nguyên message từ service để client biết field nào sai
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -68,12 +98,18 @@ func mapBroadcastError(w http.ResponseWriter, err error) {
 // CreateBroadcast tạo Official Broadcast mới với audience filter.
 // Header bắt buộc: X-User-Id (StaffId của Rep), X-Actor-Type: staff
 func (h *CampaignHandler) CreateBroadcast(w http.ResponseWriter, r *http.Request) {
-	actorID, ok := extractActorID(r)
-	if !ok {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
 		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
 		return
 	}
 	actorType := extractActorType(r)
+
+	// BR-39: Chỉ staff mới được tạo broadcast
+	if !strings.EqualFold(actorType, "staff") {
+		writeError(w, http.StatusForbidden, "forbidden: student is not allowed to create broadcasts")
+		return
+	}
 
 	var req ports.CreateBroadcastReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -92,15 +128,20 @@ func (h *CampaignHandler) CreateBroadcast(w http.ResponseWriter, r *http.Request
 
 // ─── GET /api/communication/broadcasts ────────────────────────────────────────
 
-// ListBroadcasts trả về danh sách broadcast của Rep (phân trang, lọc).
-// Query params: status (string), search (string), page (int), page_size (int)
+// ListBroadcasts trả về danh sách broadcast (Rep hoặc Student).
 func (h *CampaignHandler) ListBroadcasts(w http.ResponseWriter, r *http.Request) {
-	actorID, ok := extractActorID(r)
-	if !ok {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
 		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
 		return
 	}
 	actorType := extractActorType(r)
+
+	// Nếu actor là student (user) -> chuyển tiếp sang ListStudentBroadcasts
+	if !strings.EqualFold(actorType, "staff") {
+		h.ListStudentBroadcasts(w, r)
+		return
+	}
 
 	q := r.URL.Query()
 	filter := ports.BroadcastFilter{
@@ -139,14 +180,20 @@ func (h *CampaignHandler) ListBroadcasts(w http.ResponseWriter, r *http.Request)
 
 // ─── GET /api/communication/broadcasts/{id} ───────────────────────────────────
 
-// GetBroadcastDetail lấy chi tiết một broadcast theo ID (chỉ chủ sở hữu).
+// GetBroadcastDetail lấy chi tiết một broadcast theo ID.
 func (h *CampaignHandler) GetBroadcastDetail(w http.ResponseWriter, r *http.Request) {
-	actorID, ok := extractActorID(r)
-	if !ok {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
 		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
 		return
 	}
 	actorType := extractActorType(r)
+
+	// Nếu actor là student (user) -> chuyển tiếp sang GetStudentBroadcastDetail
+	if !strings.EqualFold(actorType, "staff") {
+		h.GetStudentBroadcastDetail(w, r)
+		return
+	}
 
 	idStr := r.PathValue("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
@@ -166,14 +213,20 @@ func (h *CampaignHandler) GetBroadcastDetail(w http.ResponseWriter, r *http.Requ
 
 // ─── PUT /api/communication/broadcasts/{id} ───────────────────────────────────
 
-// UpdateBroadcast cập nhật nội dung / metadata của một broadcast (partial update).
+// UpdateBroadcast cập nhật nội dung / metadata của một broadcast (School Representative).
 func (h *CampaignHandler) UpdateBroadcast(w http.ResponseWriter, r *http.Request) {
-	actorID, ok := extractActorID(r)
-	if !ok {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
 		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
 		return
 	}
 	actorType := extractActorType(r)
+
+	// BR-39: Chỉ staff mới được sửa broadcast
+	if !strings.EqualFold(actorType, "staff") {
+		writeError(w, http.StatusForbidden, "forbidden: student is not allowed to update broadcasts")
+		return
+	}
 
 	idStr := r.PathValue("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
@@ -199,14 +252,20 @@ func (h *CampaignHandler) UpdateBroadcast(w http.ResponseWriter, r *http.Request
 
 // ─── DELETE /api/communication/broadcasts/{id} ────────────────────────────────
 
-// DeleteBroadcast xoá mềm một broadcast (Status = DELETED).
+// DeleteBroadcast xoá mềm một broadcast (School Representative).
 func (h *CampaignHandler) DeleteBroadcast(w http.ResponseWriter, r *http.Request) {
-	actorID, ok := extractActorID(r)
-	if !ok {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
 		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
 		return
 	}
 	actorType := extractActorType(r)
+
+	// BR-39: Chỉ staff mới được xóa broadcast
+	if !strings.EqualFold(actorType, "staff") {
+		writeError(w, http.StatusForbidden, "forbidden: student is not allowed to delete broadcasts")
+		return
+	}
 
 	idStr := r.PathValue("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
@@ -221,4 +280,117 @@ func (h *CampaignHandler) DeleteBroadcast(w http.ResponseWriter, r *http.Request
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"message": "broadcast deleted successfully"})
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Student Handlers (FE-11 / UC19 / WBS 11.10 - 11.11)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ListStudentBroadcasts trả về danh sách bản tin chính thức dành cho sinh viên (UC19.2 / WBS 11.10).
+// Tự động sàng lọc đối tượng (BR-40) dựa vào CampusId / MajorId và trạng thái IsRead.
+func (h *CampaignHandler) ListStudentBroadcasts(w http.ResponseWriter, r *http.Request) {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
+		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
+		return
+	}
+
+	q := r.URL.Query()
+	filter := ports.StudentBroadcastFilter{
+		CampusID:         extractCampusID(r),
+		MajorID:          extractMajorID(r),
+		SpecializationID: extractSpecializationID(r),
+		Search:           strings.TrimSpace(q.Get("search")),
+		PageNumber:       1,
+		PageSize:         20,
+	}
+
+	if manStr := q.Get("isMandatory"); manStr != "" {
+		if b, err := strconv.ParseBool(manStr); err == nil {
+			filter.IsMandatory = &b
+		}
+	}
+
+	if readStr := q.Get("isRead"); readStr != "" {
+		if b, err := strconv.ParseBool(readStr); err == nil {
+			filter.IsRead = &b
+		}
+	}
+
+	if pageStr := q.Get("page"); pageStr != "" {
+		p, err := strconv.Atoi(pageStr)
+		if err != nil || p < 1 {
+			writeError(w, http.StatusBadRequest, "invalid page parameter; must be a positive integer")
+			return
+		}
+		filter.PageNumber = p
+	}
+
+	if sizeStr := q.Get("page_size"); sizeStr != "" {
+		s, err := strconv.Atoi(sizeStr)
+		if err != nil || s < 1 || s > 100 {
+			writeError(w, http.StatusBadRequest, "invalid page_size parameter; must be between 1 and 100")
+			return
+		}
+		filter.PageSize = s
+	}
+
+	result, err := h.service.ListBroadcastsForStudent(r.Context(), actorID, filter)
+	if err != nil {
+		mapBroadcastError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, result)
+}
+
+// GetStudentBroadcastDetail xem chi tiết bản tin và tự động đánh dấu đã đọc (UC19.1 / WBS 11.11).
+func (h *CampaignHandler) GetStudentBroadcastDetail(w http.ResponseWriter, r *http.Request) {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
+		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
+		return
+	}
+
+	idStr := r.PathValue("id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid broadcast id")
+		return
+	}
+
+	campusID := extractCampusID(r)
+	majorID := extractMajorID(r)
+	specID := extractSpecializationID(r)
+
+	detail, err := h.service.GetBroadcastDetailForStudent(r.Context(), id, actorID, campusID, majorID, specID)
+	if err != nil {
+		mapBroadcastError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, detail)
+}
+
+// MarkStudentBroadcastAsRead đánh dấu thủ công bản tin là đã đọc (PATCH /api/communication/student/broadcasts/{id}/read).
+func (h *CampaignHandler) MarkStudentBroadcastAsRead(w http.ResponseWriter, r *http.Request) {
+	actorID, err := extractActorID(r)
+	if err != nil || actorID <= 0 {
+		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
+		return
+	}
+
+	idStr := r.PathValue("id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid broadcast id")
+		return
+	}
+
+	if err := h.service.MarkBroadcastAsReadForStudent(r.Context(), id, actorID); err != nil {
+		mapBroadcastError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"message": "broadcast marked as read successfully"})
 }

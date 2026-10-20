@@ -31,6 +31,9 @@ var (
 
 	// ErrInvalidStatusTransition trả về khi client cố set Status = DELETED qua Update.
 	ErrInvalidStatusTransition = errors.New("invalid status: only DRAFT and PUBLISHED are allowed via update")
+
+	// ErrForbiddenAction trả về khi sinh viên cố tình thực hiện thao tác quản trị bản tin (BR-39).
+	ErrForbiddenAction = errors.New("forbidden: student is not allowed to create, update, or delete official broadcasts")
 )
 
 // validAudienceTypes tập hợp các AudienceType hợp lệ.
@@ -77,7 +80,7 @@ func (s *campaignService) resolveActorAccount(ctx context.Context, actorID int64
 	return acc.CommunicationAccountId, nil
 }
 
-// ─── Validation ───────────────────────────────────────────────────────────────
+// ─── Validation ──────────────────────────────────────────────────────────────
 
 // validateCreateReq kiểm tra tính hợp lệ của CreateBroadcastReq.
 func validateCreateReq(req ports.CreateBroadcastReq) error {
@@ -112,6 +115,11 @@ func (s *campaignService) CreateOfficialBroadcast(
 	actorID int64,
 	actorType string,
 ) (*domain.NotificationCampaign, error) {
+	// BR-39: Chỉ School Representative (staff) hoặc Admin mới được tạo broadcast
+	if !strings.EqualFold(actorType, "staff") {
+		return nil, ErrForbiddenAction
+	}
+
 	accountID, err := s.resolveActorAccount(ctx, actorID, actorType)
 	if err != nil {
 		return nil, err
@@ -151,7 +159,7 @@ func (s *campaignService) CreateOfficialBroadcast(
 	return campaign, nil
 }
 
-// ─── List Broadcasts ──────────────────────────────────────────────────────────
+// ─── List Broadcasts (School Representative) ──────────────────────────────────
 
 func (s *campaignService) ListBroadcasts(
 	ctx context.Context,
@@ -164,16 +172,7 @@ func (s *campaignService) ListBroadcasts(
 		return nil, err
 	}
 
-	// Gán OwnerAccountID sau khi đã xác minh actor
 	filter.OwnerAccountID = accountID
-
-	// Chuẩn hoá phân trang
-	if filter.PageNumber < 1 {
-		filter.PageNumber = 1
-	}
-	if filter.PageSize < 1 || filter.PageSize > 100 {
-		filter.PageSize = 20
-	}
 
 	items, total, err := s.repo.List(ctx, filter)
 	if err != nil {
@@ -181,15 +180,24 @@ func (s *campaignService) ListBroadcasts(
 		return nil, fmt.Errorf("listing broadcasts: %w", err)
 	}
 
+	page := filter.PageNumber
+	if page < 1 {
+		page = 1
+	}
+	size := filter.PageSize
+	if size < 1 {
+		size = 20
+	}
+
 	return &ports.BroadcastListResult{
 		Items:      items,
 		TotalCount: total,
-		PageNumber: filter.PageNumber,
-		PageSize:   filter.PageSize,
+		PageNumber: page,
+		PageSize:   size,
 	}, nil
 }
 
-// ─── Get Broadcast Detail ─────────────────────────────────────────────────────
+// ─── Get Broadcast Detail (School Representative) ─────────────────────────────
 
 func (s *campaignService) GetBroadcastDetail(
 	ctx context.Context,
@@ -228,6 +236,11 @@ func (s *campaignService) UpdateBroadcast(
 	actorType string,
 	req ports.UpdateBroadcastReq,
 ) (*domain.NotificationCampaign, error) {
+	// BR-39: Chỉ School Representative (staff) mới được sửa broadcast
+	if !strings.EqualFold(actorType, "staff") {
+		return nil, ErrForbiddenAction
+	}
+
 	accountID, err := s.resolveActorAccount(ctx, actorID, actorType)
 	if err != nil {
 		return nil, err
@@ -288,7 +301,7 @@ func (s *campaignService) UpdateBroadcast(
 		campaign.IsMandatory = *req.IsMandatory
 	}
 
-	// State machine: chỉ cho DRAFT ↔ PUBLISHED; DELETED chỉ qua DELETE endpoint
+	// State machine: chỉ cho DRAFT → PUBLISHED; DELETED chỉ qua DELETE endpoint
 	if req.Status != nil {
 		newStatus := strings.ToUpper(strings.TrimSpace(*req.Status))
 		if newStatus != "DRAFT" && newStatus != "PUBLISHED" {
@@ -316,6 +329,11 @@ func (s *campaignService) DeleteOfficialBroadcast(
 	actorID int64,
 	actorType string,
 ) error {
+	// BR-39: Chỉ School Representative (staff) mới được xóa broadcast
+	if !strings.EqualFold(actorType, "staff") {
+		return ErrForbiddenAction
+	}
+
 	accountID, err := s.resolveActorAccount(ctx, actorID, actorType)
 	if err != nil {
 		return err
@@ -348,4 +366,107 @@ func (s *campaignService) DeleteOfficialBroadcast(
 
 	logger.Info(fmt.Sprintf("Broadcast soft-deleted | campaignID: %d | actorID: %d | actorType: %s", id, actorID, actorType))
 	return nil
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Student Broadcast Operations (FE-11 / UC19 / WBS 11.10 - 11.11)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ListBroadcastsForStudent trả về danh sách broadcast dành cho sinh viên kèm trạng thái đọc (UC19.2 / WBS 11.10).
+func (s *campaignService) ListBroadcastsForStudent(
+	ctx context.Context,
+	userID int64,
+	filter ports.StudentBroadcastFilter,
+) (*ports.StudentBroadcastListResult, error) {
+	if userID <= 0 {
+		return nil, ErrBroadcastValidation
+	}
+
+	var accountID int64
+	acc, err := s.repo.GetAccountByUserID(ctx, userID)
+	if err == nil && acc != nil {
+		accountID = acc.CommunicationAccountId
+	}
+	filter.AccountID = accountID
+
+	items, total, unread, err := s.repo.ListForStudent(ctx, filter)
+	if err != nil {
+		logger.Error(fmt.Sprintf("ListBroadcastsForStudent failed | userID: %d | err: %v", userID, err))
+		return nil, fmt.Errorf("listing broadcasts for student: %w", err)
+	}
+
+	page := filter.PageNumber
+	if page < 1 {
+		page = 1
+	}
+	size := filter.PageSize
+	if size < 1 {
+		size = 20
+	}
+
+	return &ports.StudentBroadcastListResult{
+		Items:       items,
+		TotalCount:  total,
+		PageNumber:  page,
+		PageSize:    size,
+		UnreadCount: unread,
+	}, nil
+}
+
+// GetBroadcastDetailForStudent lấy chi tiết broadcast cho sinh viên và tự động đánh dấu đã đọc (UC19.1 / WBS 11.11).
+func (s *campaignService) GetBroadcastDetailForStudent(
+	ctx context.Context,
+	id int64,
+	userID int64,
+	campusID, majorID, specID *int64,
+) (*ports.StudentBroadcastDetailDto, error) {
+	if id <= 0 {
+		return nil, ErrBroadcastNotFound
+	}
+
+	var accountID int64
+	acc, err := s.repo.GetAccountByUserID(ctx, userID)
+	if err == nil && acc != nil {
+		accountID = acc.CommunicationAccountId
+	}
+
+	detail, err := s.repo.GetDetailForStudent(ctx, id, accountID, campusID, majorID, specID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrBroadcastNotFound
+		}
+		logger.Error(fmt.Sprintf("GetBroadcastDetailForStudent failed | id: %d | userID: %d | err: %v", id, userID, err))
+		return nil, fmt.Errorf("getting broadcast detail for student: %w", err)
+	}
+
+	// Tự động đánh dấu đã đọc khi sinh viên xem chi tiết bản tin
+	if accountID > 0 && !detail.IsRead {
+		now := time.Now()
+		_ = s.repo.MarkAsReadForStudent(ctx, id, accountID)
+		detail.IsRead = true
+		detail.ReadAt = &now
+	}
+
+	return detail, nil
+}
+
+// MarkBroadcastAsReadForStudent đánh dấu thủ công sinh viên đã đọc broadcast.
+func (s *campaignService) MarkBroadcastAsReadForStudent(
+	ctx context.Context,
+	id int64,
+	userID int64,
+) error {
+	if id <= 0 {
+		return ErrBroadcastNotFound
+	}
+
+	acc, err := s.repo.GetAccountByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrActorAccountNotFound
+		}
+		return fmt.Errorf("resolving account for mark read: %w", err)
+	}
+
+	return s.repo.MarkAsReadForStudent(ctx, id, acc.CommunicationAccountId)
 }
