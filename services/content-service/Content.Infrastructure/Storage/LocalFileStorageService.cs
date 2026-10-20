@@ -7,6 +7,7 @@ namespace Content.Infrastructure.Storage;
 public sealed class LocalFileStorageService : IFileStorageService
 {
     private readonly string _basePath;
+    private readonly string _publicBaseUrl;
 
     public LocalFileStorageService(IConfiguration configuration)
     {
@@ -14,6 +15,10 @@ public sealed class LocalFileStorageService : IFileStorageService
         _basePath = !string.IsNullOrWhiteSpace(configPath)
             ? Path.GetFullPath(configPath)
             : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "storage", "materials"));
+
+        _publicBaseUrl = configuration["FileStorage:PublicUrl"]
+            ?? configuration["R2:PublicUrl"]
+            ?? "http://localhost:5004/storage";
 
         if (!Directory.Exists(_basePath))
         {
@@ -23,14 +28,20 @@ public sealed class LocalFileStorageService : IFileStorageService
 
     public async Task<(string StorageKey, long FileSizeBytes)> SaveFileAsync(Stream stream, string originalFileName, CancellationToken ct)
     {
-        var sanitizedFileName = Path.GetFileName(originalFileName);
-        foreach (var c in Path.GetInvalidFileNameChars())
-        {
-            sanitizedFileName = sanitizedFileName.Replace(c, '_');
-        }
+        var result = await UploadAsync(stream, originalFileName, "materials", null, null, ct);
+        return (result.StorageKey, result.FileSizeBytes);
+    }
 
-        var datePrefix = DateTime.UtcNow.ToString("yyyyMM");
-        var storageKey = Path.Combine(datePrefix, $"{Guid.NewGuid():N}_{sanitizedFileName}").Replace('\\', '/');
+    public async Task<StorageUploadResult> UploadAsync(
+        Stream stream,
+        string originalFileName,
+        string resourceType,
+        string? scopeId = null,
+        string? contentType = null,
+        CancellationToken ct = default)
+    {
+        var storageKey = StoragePathResolver.GenerateStorageKey(resourceType, originalFileName, scopeId);
+        var mime = StoragePathResolver.ResolveContentType(originalFileName, contentType);
         var fullPath = ResolveFullPath(storageKey);
 
         var directory = Path.GetDirectoryName(fullPath);
@@ -43,7 +54,10 @@ public sealed class LocalFileStorageService : IFileStorageService
         await stream.CopyToAsync(fileStream, ct);
         var size = fileStream.Length;
 
-        return (storageKey, size);
+        var publicUrl = GetPublicUrl(storageKey);
+        var fileName = Path.GetFileName(storageKey);
+
+        return new StorageUploadResult(storageKey, publicUrl, size, mime, fileName);
     }
 
     public Task<Stream> OpenReadStreamAsync(string storageKey, CancellationToken ct)
@@ -72,6 +86,13 @@ public sealed class LocalFileStorageService : IFileStorageService
             File.Delete(fullPath);
         }
         return Task.CompletedTask;
+    }
+
+    public string GetPublicUrl(string storageKey)
+    {
+        var trimmedBase = _publicBaseUrl.TrimEnd('/');
+        var trimmedKey = storageKey.TrimStart('/');
+        return $"{trimmedBase}/{trimmedKey}";
     }
 
     private string ResolveFullPath(string storageKey)
@@ -106,4 +127,3 @@ public sealed class LocalFileStorageService : IFileStorageService
         return fullPath;
     }
 }
-

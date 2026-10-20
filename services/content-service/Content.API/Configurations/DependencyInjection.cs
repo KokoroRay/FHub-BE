@@ -42,7 +42,15 @@ public static class DependencyInjection
         services.AddScoped<ICourseReviewRepository, CourseReviewRepository>();
         services.AddScoped<IQuestionRepository, QuestionRepository>();
         services.AddScoped<IAnswerRepository, AnswerRepository>();
-        services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.LocalFileStorageService>();
+        var r2AccountId = configuration["R2_ACCOUNT_ID"] ?? configuration["R2:AccountId"];
+        if (!string.IsNullOrWhiteSpace(r2AccountId))
+        {
+            services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.CloudflareR2StorageService>();
+        }
+        else
+        {
+            services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.LocalFileStorageService>();
+        }
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 

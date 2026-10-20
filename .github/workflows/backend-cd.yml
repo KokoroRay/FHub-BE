@@ -2,7 +2,14 @@ name: FHub Backend CD (Deploy to K8s via Docker Hub)
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - release
+      - 'release/**'
+      - hotfix
+      - 'hotfix/**'
+      - hostfix
+      - 'hostfix/**'
   workflow_dispatch:
 
 jobs:
@@ -113,6 +120,11 @@ jobs:
           SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME }}
           GOOGLE_CLIENT_ID: ${{ secrets.IDENTITY_GOOGLE_CLIENT_ID || secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.IDENTITY_GOOGLE_CLIENT_SECRET || secrets.GOOGLE_CLIENT_SECRET }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME || 'fhub-storage' }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL || 'https://cdn.fhub.com.vn' }}
           SHORT_SHA: ${{ github.sha }}
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass gettext-base

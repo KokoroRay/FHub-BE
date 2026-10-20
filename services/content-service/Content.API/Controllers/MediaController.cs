@@ -1,0 +1,108 @@
+using System.Security.Claims;
+using Content.Application.DTOs.Articles;
+using Content.Application.Interfaces;
+using Content.Domain.Exceptions;
+using Content.Infrastructure.Storage;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Content.API.Controllers;
+
+[ApiController]
+[Route("api/content/media")]
+public sealed class MediaController(IFileStorageService storageService) : ControllerBase
+{
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"
+    };
+
+    private static readonly HashSet<string> AllowedDocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".rar", ".7z", ".txt"
+    };
+
+    private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
+        ? id : throw new StudyMaterialException("UNAUTHORIZED", "A valid subject claim is required.");
+
+    private long? OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : null;
+
+    [HttpPost("upload")]
+    [Authorize]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(52_428_800)] // 50MB max
+    public async Task<IActionResult> Upload(
+        IFormFile? file,
+        [FromForm] string? resourceType = "media",
+        [FromForm] string? scopeId = null,
+        CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+        {
+            throw new StudyMaterialException("VALIDATION_ERROR", "A non-empty file must be provided.");
+        }
+
+        var ext = Path.GetExtension(file.FileName);
+        var type = resourceType?.ToLowerInvariant() ?? "media";
+
+        // Security check: If uploading avatars or question/answer images, enforce image extension
+        var isImageUpload = type is "avatars" or "avatar" or "questions" or "question" or "answers" or "answer" or "articles" or "article";
+        if (isImageUpload)
+        {
+            if (string.IsNullOrEmpty(ext) || !AllowedImageExtensions.Contains(ext))
+            {
+                throw new StudyMaterialException("VALIDATION_ERROR",
+                    $"Invalid image format '{ext}'. Allowed image extensions are: {string.Join(", ", AllowedImageExtensions)}");
+            }
+
+            if (file.Length > 10_485_760) // 10 MB for images
+            {
+                throw new StudyMaterialException("FILE_TOO_LARGE", "Image size must not exceed 10 MB.");
+            }
+        }
+        else
+        {
+            var isAllowedDoc = !string.IsNullOrEmpty(ext) && (AllowedImageExtensions.Contains(ext) || AllowedDocumentExtensions.Contains(ext));
+            if (!isAllowedDoc)
+            {
+                throw new StudyMaterialException("VALIDATION_ERROR", $"Disallowed file extension '{ext}'.");
+            }
+        }
+
+        var effectiveScope = !string.IsNullOrWhiteSpace(scopeId) ? scopeId : UserId.ToString();
+        await using var stream = file.OpenReadStream();
+
+        var result = await storageService.UploadAsync(
+            stream,
+            file.FileName,
+            type,
+            effectiveScope,
+            file.ContentType,
+            ct);
+
+        return Ok(new ApiResponse<StorageUploadResult>(true, "File uploaded successfully.", result));
+    }
+
+    [HttpGet("{*storageKey}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Get(string storageKey, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey))
+        {
+            return NotFound(new ApiResponse<object>(false, "Storage key is required.", null));
+        }
+
+        var exists = await storageService.ExistsAsync(storageKey, ct);
+        if (!exists)
+        {
+            return NotFound(new ApiResponse<object>(false, "The requested file was not found.", null));
+        }
+
+        var stream = await storageService.OpenReadStreamAsync(storageKey, ct);
+        var contentType = StoragePathResolver.ResolveContentType(storageKey, null);
+        var fileName = Path.GetFileName(storageKey);
+
+        return File(stream, contentType, fileName);
+    }
+}
