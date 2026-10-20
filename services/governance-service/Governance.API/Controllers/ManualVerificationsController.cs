@@ -47,7 +47,7 @@ public sealed class ManualVerificationsController : ControllerBase
     // Admin: Xem danh sách yêu cầu xác minh tài khoản
     // ══════════════════════════════════════════════════════════════════════════
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManualVerificationRequestDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetList(
         [FromQuery] string? status,
@@ -65,7 +65,7 @@ public sealed class ManualVerificationsController : ControllerBase
     // Xem yêu cầu xác minh gần nhất của user
     // ══════════════════════════════════════════════════════════════════════════
     [HttpGet("user/{userId:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto?>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByUserId(
         long userId,
@@ -82,7 +82,7 @@ public sealed class ManualVerificationsController : ControllerBase
     // Xem chi tiết yêu cầu xác minh theo ID
     // ══════════════════════════════════════════════════════════════════════════
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
@@ -140,7 +140,7 @@ public sealed class ManualVerificationsController : ControllerBase
 
     /// <summary>Admin duyệt hoặc từ chối yêu cầu. Chỉ xử lý yêu cầu PENDING.</summary>
     [HttpPut("{id:long}/process")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]

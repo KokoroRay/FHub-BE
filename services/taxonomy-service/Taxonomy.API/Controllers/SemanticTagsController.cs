@@ -72,7 +72,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.1 / UC31.1: Tạo mới một thẻ ngữ nghĩa (Admin, Community Moderator).
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<SemanticTagDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
@@ -100,7 +100,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.3 / UC31.3: Chỉnh sửa thông tin thẻ ngữ nghĩa (Admin, Community Moderator).
     /// </summary>
     [HttpPut("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<SemanticTagDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -127,7 +127,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.4 / UC31.4: Gộp các thẻ ngữ nghĩa nguồn vào thẻ đích (Admin, Community Moderator) theo nghiệp vụ BR-56.
     /// </summary>
     [HttpPost("merge")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<MergeSemanticTagsResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -150,7 +150,7 @@ public class SemanticTagsController : ControllerBase
     /// WBS 18.5 / UC31.5: Vô hiệu hóa / Xóa mềm thẻ ngữ nghĩa (Admin, Community Moderator).
     /// </summary>
     [HttpDelete("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
