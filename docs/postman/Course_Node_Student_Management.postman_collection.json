@@ -1,0 +1,503 @@
+{
+  "info": {
+    "_postman_id": "c045e16-student-course-nodes-taxonomy",
+    "name": "FE-16: Course Node Student Management (Taxonomy Service)",
+    "description": "Postman collection covering all Student Course Node features (UC18 / UC16 / WBS 16):\n- UC18.1 / WBS 16.2: View Course Nodes List with rich filters & IsFollowing status\n- UC18.2 / WBS 16.3: View Course Node Detail with Syllabus, Curricula, Tags & Hub Stats\n- UC18.3 / WBS 16.6: Process Follow / Unfollow Course Node with Reactivation & Toast Messages (MSG-28, MSG-29)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5255",
+      "type": "string"
+    },
+    {
+      "key": "courseId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "studentId",
+      "value": "100",
+      "type": "string"
+    },
+    {
+      "key": "campusId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "majorId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "semester",
+      "value": "5",
+      "type": "string"
+    },
+    {
+      "key": "tag",
+      "value": "dotnet",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. View Course Nodes List (UC18.1 / WBS 16.2)",
+      "item": [
+        {
+          "name": "1.1 Get Course Nodes List (Default)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            },
+            "description": "Lấy danh sách các môn học đang hoạt động có phân trang mặc định."
+          }
+        },
+        {
+          "name": "1.2 Search Course Nodes by Code (PRN211)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?search=PRN211",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "search", "value": "PRN211" }
+              ]
+            },
+            "description": "Tìm kiếm môn học theo CourseCode (ví dụ PRN211)."
+          }
+        },
+        {
+          "name": "1.3 Search Course Nodes by Name (Programming)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?search=Programming",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "search", "value": "Programming" }
+              ]
+            },
+            "description": "Tìm kiếm môn học theo tên môn học (CourseName)."
+          }
+        },
+        {
+          "name": "1.4 Filter Course Nodes by Campus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?campusId={{campusId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "campusId", "value": "{{campusId}}" }
+              ]
+            },
+            "description": "Lọc danh sách môn học được giảng dạy tại cơ sở (Campus)."
+          }
+        },
+        {
+          "name": "1.5 Filter Course Nodes by Major",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?majorId={{majorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "majorId", "value": "{{majorId}}" }
+              ]
+            },
+            "description": "Lọc danh sách môn học thuộc chương trình ngành (Major)."
+          }
+        },
+        {
+          "name": "1.6 Filter Course Nodes by Semester",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?semester={{semester}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "semester", "value": "{{semester}}" }
+              ]
+            },
+            "description": "Lọc danh sách môn học theo kỳ học (SemesterNumber)."
+          }
+        },
+        {
+          "name": "1.7 Filter Course Nodes by Semantic Tag",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?tag={{tag}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "tag", "value": "{{tag}}" }
+              ]
+            },
+            "description": "Lọc danh sách môn học theo thẻ ngữ nghĩa SemanticTag (ví dụ dotnet, java, ai)."
+          }
+        },
+        {
+          "name": "1.8 Combined Filters (Campus + Major + Semester + Search)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?campusId={{campusId}}&majorId={{majorId}}&semester={{semester}}&search=PRN",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "campusId", "value": "{{campusId}}" },
+                { "key": "majorId", "value": "{{majorId}}" },
+                { "key": "semester", "value": "{{semester}}" },
+                { "key": "search", "value": "PRN" }
+              ]
+            },
+            "description": "Kết hợp đa tiêu chí lọc đồng thời."
+          }
+        },
+        {
+          "name": "1.9 Pagination Test (pageNumber=2, pageSize=10)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses?pageNumber=2&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"],
+              "query": [
+                { "key": "pageNumber", "value": "2" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            },
+            "description": "Kiểm tra phân trang danh sách môn học."
+          }
+        },
+        {
+          "name": "1.10 View Course Nodes with Student Follow Status (X-User-Id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses"]
+            },
+            "description": "Gửi kèm thông tin định danh sinh viên để tính toán cờ is_following trên từng môn học."
+          }
+        },
+        {
+          "name": "1.11 Alias Route: GET /api/course-nodes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/course-nodes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "course-nodes"]
+            },
+            "description": "Kiểm tra route alias chuẩn RESTful tương thích /api/course-nodes."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. View Course Node Detail (UC18.2 / WBS 16.3)",
+      "item": [
+        {
+          "name": "2.1 Get Course Node Detail by ID (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}"]
+            },
+            "description": "Lấy thông tin chi tiết không gian môn học: Metadata, Syllabus, Curricula, Tags, Hub Stats."
+          }
+        },
+        {
+          "name": "2.2 Get Course Node Detail with Student Auth (IsFollowing check)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}"]
+            },
+            "description": "Lấy chi tiết môn học kèm kiểm tra trạng thái sinh viên hiện tại đã follow môn học này hay chưa."
+          }
+        },
+        {
+          "name": "2.3 Alias Route: GET /api/course-nodes/{id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/course-nodes/{{courseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "course-nodes", "{{courseId}}"]
+            },
+            "description": "Kiểm tra alias route GET /api/course-nodes/{id}."
+          }
+        },
+        {
+          "name": "2.4 Error Case: Course Not Found (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "999999"]
+            },
+            "description": "Kiểm tra phản hồi lỗi khi truy vấn Course ID không tồn tại trong hệ thống."
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Follow Course Node (UC18.3 / WBS 16.6)",
+      "item": [
+        {
+          "name": "3.1 Follow Course Node (First Time -> MSG-28)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Sinh viên bấm theo dõi môn học lần đầu. Trả về thông báo MSG-28: 'You are now following this Course Node.'"
+          }
+        },
+        {
+          "name": "3.2 Follow Course Node (Idempotent -> MSG-28)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Kiểm tra tính Idempotent khi bấm Follow lại môn học đang theo dõi (không sinh lỗi DB duplicate)."
+          }
+        },
+        {
+          "name": "3.3 Follow Course Node Alias Route (POST /api/course-nodes/{id}/follow)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/course-nodes/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "course-nodes", "{{courseId}}", "follow"]
+            },
+            "description": "Kiểm tra follow qua alias route /api/course-nodes/{id}/follow."
+          }
+        },
+        {
+          "name": "3.4 Error Case: Follow Without Authentication (401 Unauthorized)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Kiểm tra chặn truy cập 401 khi không truyền thông tin danh tính xác thực sinh viên."
+          }
+        },
+        {
+          "name": "3.5 Error Case: Follow Non-existent Course (404 Not Found)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/999999/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "999999", "follow"]
+            },
+            "description": "Kiểm tra phản hồi 404 khi cố gắng follow một môn học không tồn tại."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Unfollow Course Node (UC18.3 / WBS 16.6)",
+      "item": [
+        {
+          "name": "4.1 Unfollow Course Node (DELETE /api/courses/{id}/follow -> MSG-29)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Sinh viên hủy theo dõi môn học qua phương thức DELETE. Trả về thông báo MSG-29: 'You have unfollowed this Course Node.'"
+          }
+        },
+        {
+          "name": "4.2 Unfollow Course Node (Idempotent DELETE -> MSG-29)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Kiểm tra tính Idempotent khi bấm hủy follow môn học đã được hủy trước đó."
+          }
+        },
+        {
+          "name": "4.3 Unfollow Course Node (POST /api/courses/{id}/unfollow -> MSG-29)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/unfollow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "unfollow"]
+            },
+            "description": "Kiểm tra phương thức thuận tiện POST /unfollow tương thích cả hai chuẩn REST."
+          }
+        },
+        {
+          "name": "4.4 Reactivate Follow After Unfollow (POST follow -> MSG-28)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Kiểm tra cơ chế Reactivate: Sinh viên follow lại sau khi đã unfollow, bản ghi UnfollowedAt được set về null."
+          }
+        },
+        {
+          "name": "4.5 Error Case: Unfollow Without Authentication (401 Unauthorized)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "follow"]
+            },
+            "description": "Kiểm tra chặn truy cập 401 khi không truyền danh tính xác thực sinh viên."
+          }
+        },
+        {
+          "name": "4.6 Error Case: Unfollow Non-existent Course (404 Not Found)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{studentId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/999999/follow",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "999999", "follow"]
+            },
+            "description": "Kiểm tra phản hồi 404 khi hủy theo dõi môn học không tồn tại."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -17,7 +17,6 @@ namespace Taxonomy.API.Controllers;
 [Route("api/courses")]
 [Route("api/course-nodes")]
 [Route("api/taxonomy/courses")]
-[Route("api/course-nodes")]
 [Produces("application/json")]
 public class CoursesController : ControllerBase
 {
@@ -29,37 +28,106 @@ public class CoursesController : ControllerBase
     }
 
     /// <summary>
-    /// Lấy danh sách môn học có phân trang.
+    /// UC18.1 / WBS 16.2: Khám phá danh sách không gian môn học (Course Nodes) có phân trang và bộ lọc phong phú.
+    /// Hỗ trợ tìm kiếm theo Mã môn (CourseCode), Tên môn, Campus, Major, Semester, Tags.
+    /// Trả về trạng thái is_following nếu sinh viên đã đăng nhập.
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CourseDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<CourseDto>>>> GetCourses(
         [FromQuery] string? search,
+        [FromQuery] long? campusId,
+        [FromQuery] long? majorId,
+        [FromQuery] short? semester,
+        [FromQuery] long? tagId,
+        [FromQuery] string? tag,
         [FromQuery] bool? isActive,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetCoursesQuery(search, isActive, pageNumber, pageSize);
+        var currentUserId = GetCurrentUserId();
+        // Mặc định sinh viên chỉ xem môn học đang hoạt động nếu không truyền isActive
+        var effectiveIsActive = isActive ?? true;
+
+        var query = new GetCoursesQuery(
+            SearchTerm: search,
+            IsActive: effectiveIsActive,
+            PageNumber: pageNumber,
+            PageSize: pageSize,
+            CampusId: campusId,
+            MajorId: majorId,
+            SemesterNumber: semester,
+            TagId: tagId,
+            TagName: tag,
+            CurrentUserId: currentUserId
+        );
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse<PagedResult<CourseDto>>.Ok(result, $"Lấy thành công {result.Items.Count} môn học."));
     }
 
     /// <summary>
-    /// Lấy thông tin chi tiết một môn học theo ID.
+    /// UC18.2 / WBS 16.3: Xem chi tiết không gian môn học (Course Node Detail).
+    /// Hiển thị metadata môn học, tags, chương trình đào tạo & ngành học liên kết, số lượng followers và trạng thái theo dõi.
     /// </summary>
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<CourseDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<CourseDetailDto>>> GetCourseById(
         long id,
         CancellationToken cancellationToken)
     {
-        var query = new GetCourseByIdQuery(id);
+        var currentUserId = GetCurrentUserId();
+        var query = new GetCourseByIdQuery(id, currentUserId);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse<CourseDetailDto>.Ok(result, $"Lấy thông tin môn học {id} thành công."));
+    }
+
+    /// <summary>
+    /// UC18.3 / WBS 16.6: Sinh viên theo dõi không gian môn học (Follow Course Node).
+    /// </summary>
+    [HttpPost("{id:long}/follow")]
+    [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<CourseFollowResponse>>> FollowCourse(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue || userId.Value <= 0)
+        {
+            return Unauthorized(ApiResponse.Fail("Yêu cầu xác thực tài khoản sinh viên hợp lệ."));
+        }
+
+        var command = new FollowCourseCommand(id, userId.Value);
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
+    }
+
+    /// <summary>
+    /// UC18.3 / WBS 16.6: Sinh viên hủy theo dõi không gian môn học (Unfollow Course Node).
+    /// </summary>
+    [HttpDelete("{id:long}/follow")]
+    [HttpPost("{id:long}/unfollow")]
+    [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<CourseFollowResponse>>> UnfollowCourse(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue || userId.Value <= 0)
+        {
+            return Unauthorized(ApiResponse.Fail("Yêu cầu xác thực tài khoản sinh viên hợp lệ."));
+        }
+
+        var command = new UnfollowCourseCommand(id, userId.Value);
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
     }
 
     /// <summary>
@@ -146,12 +214,20 @@ public class CoursesController : ControllerBase
     {
         var claimVal = User.FindFirst("sub")?.Value 
             ?? User.FindFirst("staff_id")?.Value 
+            ?? User.FindFirst("user_id")?.Value
             ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
         if (long.TryParse(claimVal, out var parsedId))
         {
             return parsedId;
         }
+
+        if (Request.Headers.TryGetValue("X-User-Id", out var headerVal) &&
+            long.TryParse(headerVal.FirstOrDefault(), out var headerUserId))
+        {
+            return headerUserId;
+        }
+
         return null;
     }
 }
