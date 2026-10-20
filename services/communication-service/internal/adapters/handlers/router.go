@@ -36,6 +36,11 @@ func SetupRouter(
 		mux.HandleFunc("GET /api/communication/broadcasts/{id}", campaignHandler.GetBroadcastDetail)
 		mux.HandleFunc("PUT /api/communication/broadcasts/{id}", campaignHandler.UpdateBroadcast)
 		mux.HandleFunc("DELETE /api/communication/broadcasts/{id}", campaignHandler.DeleteBroadcast)
+
+		// Student Official Broadcasts Endpoints (FE-11 / UC19 / WBS 11.10 - 11.11)
+		mux.HandleFunc("GET /api/communication/student/broadcasts", campaignHandler.ListStudentBroadcasts)
+		mux.HandleFunc("GET /api/communication/student/broadcasts/{id}", campaignHandler.GetStudentBroadcastDetail)
+		mux.HandleFunc("PATCH /api/communication/student/broadcasts/{id}/read", campaignHandler.MarkStudentBroadcastAsRead)
 	}
 
 	if deliveryHandler != nil {
