@@ -11,7 +11,7 @@ Báo cáo giải quyết yêu cầu cải thiện tỉ lệ bao phủ kiểm th�
 
 ## 2. Bảng Thống Kê So Sánh Trước & Sau Khi Cải Thiện
 
-### Taxonomy Service (`Taxonomy.UnitTests`)
+### Taxonomy Service (`Taxonomy.Tests`)
 
 | Tầng Kiến Trúc / Package | Line Coverage Trước | Line Coverage Sau | Branch Coverage Trước | Branch Coverage Sau | Tổng Test Cases | Trạng Thái |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -25,6 +25,25 @@ Báo cáo giải quyết yêu cầu cải thiện tỉ lệ bao phủ kiểm th�
 - **Số lượng Test Cases**: Tăng từ **67** lên **85 test cases** (100% Passed).
 - **Identity.Application Line Coverage**: Đạt **84.72%** (trước: 67.35%).
 - **Identity.Domain Line Coverage**: Đạt **81.81%** (trước: 75.66%).
+
+### Communication Service (Go 1.25)
+- **Số lượng Test Cases**: **204 test cases (100% Passed)**
+- **Các thành phần bao phủ**:
+  - `pkg/auth` (JWT Verification, User ID extraction): **91.9%**
+  - `internal/config`: **90.9%**
+  - `pkg/logger`: **80.0%**
+  - `internal/adapters/handlers` (Notification, Delivery, Campaign, Block, Conversation, Message): **78.9%**
+  - `internal/core/services` (Notification, Delivery, Campaign, Block, Conversation, Message): **75.4%**
+
+### Interaction Service (Go 1.25)
+- **Số lượng Test Cases**: **251 test cases (100% Passed)**
+- **Các thành phần bao phủ**:
+  - `pkg/auth` (JWT RFC 7519 Verification): **91.9%**
+  - `internal/config`: **90.9%**
+  - `internal/core/services` (Vote, Badge, Bookmark, Reputation): **80.4%**
+  - `pkg/logger`: **80.0%**
+  - `internal/adapters/messaging` (RabbitMQ Publisher): **76.7%**
+  - `internal/adapters/handlers` (Vote, Badge, Bookmark, Reputation): **68.6%**
 
 ---
 
