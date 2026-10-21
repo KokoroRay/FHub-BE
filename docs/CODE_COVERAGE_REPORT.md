@@ -22,9 +22,24 @@ Báo cáo giải quyết yêu cầu cải thiện tỉ lệ bao phủ kiểm th�
 | **TỔNG HỢP TAXONOMY SERVICE** | **41.26%** | **97.72%** (1,246 / 1,275 dòng) | **22.60%** | **86.81%** (158 / 182 nhánh) | **262 / 262 Passed** | **ĐẠT CHUẨN PRODUCTION** |
 
 ### Identity Service (`Identity.Tests`)
-- **Số lượng Test Cases**: Tăng từ **67** lên **85 test cases** (100% Passed).
-- **Identity.Application Line Coverage**: Đạt **84.72%** (trước: 67.35%).
-- **Identity.Domain Line Coverage**: Đạt **81.81%** (trước: 75.66%).
+- **Số lượng Test Cases**: Tăng từ **67** lên **88 test cases** (100% Passed).
+- **Identity.Application Line Coverage**: Đạt **84.72%**.
+- **Identity.Domain Line Coverage**: Đạt **81.00%**.
+- **Identity.Infrastructure Line Coverage**: Đạt **55.80%** (trong đó `IdentityDbContext` đạt 99%, `ExternalLoginRepository` 100%, `AuthTokenRepository` 79.1%, `StaffRepository` 71.1%, `UserRepository` 64.8%).
+- **Overall Line Coverage**: **68.70%** (2,803 / 4,080 dòng).
+
+### Profile Service (`Profile.Tests`)
+- **Số lượng Test Cases**: **54 test cases** (100% Passed).
+- **Overall Line Coverage**: **96.20%** (416 / 432 dòng).
+- **Overall Branch Coverage**: **86.60%** (52 / 60 nhánh).
+- **Profile.Application Line Coverage**: **97.80%** | Branch: **86.60%**.
+- **Profile.Domain Line Coverage**: **85.70%**.
+
+### Governance Service (`Governance.Tests`)
+- **Số lượng Test Cases**: **363 test cases** (100% Passed).
+- **Overall Line Coverage**: **61.90%** (2,353 / 3,801 dòng).
+- **Governance.Domain Line Coverage**: **92.80%**.
+- **Governance.Infrastructure Line Coverage**: **25.80%** (trong đó `GovernanceDbContext` đạt 99.3%, `VerificationRequestRepository` 100%, `GovernanceActionRepository` 100%, `GovernanceAccountRepository` 92.8%, `AuditLogRepository` 55.4%, `SupportTicketRepository` 54.4%).
 
 ### Communication Service (Go 1.25)
 - **Số lượng Test Cases**: **204 test cases (100% Passed)**

@@ -5,7 +5,7 @@ using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Interfaces;
 using Xunit;
 
-namespace Taxonomy.UnitTests.Handlers;
+namespace Taxonomy.Tests.Handlers;
 
 public class GetCampusListQueryHandlerTests
 {

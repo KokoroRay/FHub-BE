@@ -11,7 +11,7 @@ using Taxonomy.Domain.Exceptions;
 using Taxonomy.Domain.Interfaces;
 using Xunit;
 
-namespace Taxonomy.UnitTests.Handlers;
+namespace Taxonomy.Tests.Handlers;
 
 public class SpecializationHandlersTests
 {
