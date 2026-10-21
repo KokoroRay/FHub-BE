@@ -284,4 +284,81 @@ public class CoursesControllerTests
         var apiResponse = unauthorizedResult.Value.Should().BeOfType<ApiResponse>().Subject;
         apiResponse.Success.Should().BeFalse();
     }
+    [Fact]
+    public async Task CreateCourse_ValidRequest_ReturnsCreatedAtAction()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "1";
+        var request = new CreateCourseRequest("PRN231", "Building Cross-Platform .NET Apps", "PRN231 Desc", 3);
+        var courseDto = new CourseDto
+        {
+            CourseId = 50,
+            CourseCode = "PRN231",
+            CourseName = "Building Cross-Platform .NET Apps",
+            Description = "PRN231 Desc",
+            CreditCount = 3,
+            IsActive = true
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<CreateCourseCommand>(cmd => cmd.CourseCode == "PRN231"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(courseDto);
+
+        // Act
+        var result = await _controller.CreateCourse(request, CancellationToken.None);
+
+        // Assert
+        var createdResult = result.Result.Should().BeOfType<CreatedAtActionResult>().Subject;
+        createdResult.ActionName.Should().Be(nameof(CoursesController.GetCourseById));
+        var apiResponse = createdResult.Value.Should().BeOfType<ApiResponse<CourseDto>>().Subject;
+        apiResponse.Data.CourseId.Should().Be(50);
+        apiResponse.Data.CourseCode.Should().Be("PRN231");
+    }
+
+    [Fact]
+    public async Task UpdateCourse_ValidRequest_ReturnsOk()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "1";
+        var request = new UpdateCourseRequest("PRN231", "Updated .NET Apps", "Updated Desc", 4, true);
+        var courseDto = new CourseDto
+        {
+            CourseId = 50,
+            CourseCode = "PRN231",
+            CourseName = "Updated .NET Apps",
+            Description = "Updated Desc",
+            CreditCount = 4,
+            IsActive = true
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<UpdateCourseCommand>(cmd => cmd.CourseId == 50), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(courseDto);
+
+        // Act
+        var result = await _controller.UpdateCourse(50, request, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<CourseDto>>().Subject;
+        apiResponse.Data.CourseName.Should().Be("Updated .NET Apps");
+        apiResponse.Data.CreditCount.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task DeleteCourse_ValidId_ReturnsOk()
+    {
+        // Arrange
+        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "1";
+        var deleteResponse = ApiResponse.Ok("Xóa môn học thành công.");
+
+        _mediatorMock.Setup(m => m.Send(It.Is<DeleteCourseCommand>(cmd => cmd.CourseId == 50), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(deleteResponse);
+
+        // Act
+        var result = await _controller.DeleteCourse(50, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse>().Subject;
+        apiResponse.Success.Should().BeTrue();
+    }
 }

@@ -137,4 +137,75 @@ public class SpecializationsControllerTests
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
         okResult.Value.Should().BeOfType<ApiResponse>();
     }
+    [Fact]
+    public async Task GetList_WithDefaultParameters_ShouldReturnOk()
+    {
+        // Arrange
+        var pagedResult = PagedResult<SpecializationDto>.Create(
+            new List<SpecializationDto>(),
+            0, 1, 20
+        );
+
+        _mediatorMock.Setup(m => m.Send(It.Is<GetSpecializationsListQuery>(q => q.SearchTerm == null && q.MajorId == null && q.IsActive == null), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(pagedResult);
+
+        // Act
+        var result = await _controller.GetList(null, null, null, 1, 20, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<PagedResult<SpecializationDto>>>().Subject;
+        apiResponse.Data.TotalCount.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("sub", "88")]
+    [InlineData("staff_id", "77")]
+    [InlineData("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier", "66")]
+    public async Task Create_WithVariousClaims_ShouldExtractStaffId(string claimType, string claimValue)
+    {
+        // Arrange
+        var user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(new[]
+        {
+            new System.Security.Claims.Claim(claimType, claimValue)
+        }));
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = user }
+        };
+
+        var request = new CreateSpecializationRequest(1, "SE_AI", "AI Systems", "Desc", true);
+        var createdDto = new SpecializationDto { SpecializationId = 20, SpecializationCode = "SE_AI" };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<CreateSpecializationCommand>(c => c.AdminStaffId == long.Parse(claimValue)), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(createdDto);
+
+        // Act
+        var result = await _controller.Create(request, CancellationToken.None);
+
+        // Assert
+        result.Should().BeOfType<CreatedAtActionResult>();
+    }
+
+    [Fact]
+    public async Task Create_WithoutUserClaims_ShouldPassNullAdminStaffId()
+    {
+        // Arrange
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+
+        var request = new CreateSpecializationRequest(1, "SE_ML", "ML Systems", "Desc", true);
+        var createdDto = new SpecializationDto { SpecializationId = 21, SpecializationCode = "SE_ML" };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<CreateSpecializationCommand>(c => c.AdminStaffId == null), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(createdDto);
+
+        // Act
+        var result = await _controller.Create(request, CancellationToken.None);
+
+        // Assert
+        result.Should().BeOfType<CreatedAtActionResult>();
+    }
 }

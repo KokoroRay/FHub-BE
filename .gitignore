@@ -462,3 +462,6 @@ TestResults/
 *.sql
 deploy/*.sql
 
+
+# Directory junction for doc alias
+doc/

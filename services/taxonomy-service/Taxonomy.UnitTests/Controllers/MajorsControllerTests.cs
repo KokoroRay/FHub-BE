@@ -1,3 +1,6 @@
+using Taxonomy.Application.Features.Majors.Queries.GetMajorByCode;
+using Taxonomy.Application.Features.Majors.Commands.AddCourseToSemester;
+using Taxonomy.Application.Features.Majors.Commands.RemoveCourseFromSemester;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -170,5 +173,84 @@ public class MajorsControllerTests
 
         var apiResponse = okResult.Value.Should().BeOfType<ApiResponse>().Subject;
         apiResponse.Success.Should().BeTrue();
+    }
+    [Fact]
+    public async Task GetByCode_ValidCode_ShouldReturnOkWithDetail()
+    {
+        // Arrange
+        var detailDto = new MajorDetailDto
+        {
+            MajorId = 1,
+            MajorCode = "SE",
+            MajorName = "Software Engineering",
+            Description = "SE Desc",
+            IsActive = true
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<GetMajorByCodeQuery>(q => q.MajorCode == "SE"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(detailDto);
+
+        // Act
+        var result = await _controller.GetByCode("SE", CancellationToken.None);
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<MajorDetailDto>>().Subject;
+        apiResponse.Data.MajorCode.Should().Be("SE");
+    }
+
+    [Fact]
+    public async Task AddCourseToSemester_ValidRequest_ShouldReturnOk()
+    {
+        // Arrange
+        var request = new AddCourseToSemesterRequest(
+            SemesterNumber: 3,
+            CourseCode: "PRN211",
+            CourseTitle: "Basic .NET",
+            Credits: 3,
+            Prerequisites: new List<string> { "PRF192" },
+            IsMandatory: true
+        );
+
+        var detailDto = new MajorDetailDto
+        {
+            MajorId = 1,
+            MajorCode = "SE",
+            MajorName = "Software Engineering"
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<AddCourseToSemesterCommand>(cmd => cmd.MajorId == 1 && cmd.CourseCode == "PRN211"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(detailDto);
+
+        // Act
+        var result = await _controller.AddCourseToSemester(1, request, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<MajorDetailDto>>().Subject;
+        apiResponse.Data.MajorId.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RemoveCourseFromSemester_ValidRequest_ShouldReturnOk()
+    {
+        // Arrange
+        var detailDto = new MajorDetailDto
+        {
+            MajorId = 1,
+            MajorCode = "SE",
+            MajorName = "Software Engineering"
+        };
+
+        _mediatorMock.Setup(m => m.Send(It.Is<RemoveCourseFromSemesterCommand>(cmd => cmd.MajorId == 1 && cmd.CourseCode == "PRN211"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(detailDto);
+
+        // Act
+        var result = await _controller.RemoveCourseFromSemester(1, "PRN211", 3, CancellationToken.None);
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiResponse = okResult.Value.Should().BeOfType<ApiResponse<MajorDetailDto>>().Subject;
+        apiResponse.Data.MajorId.Should().Be(1);
     }
 }
