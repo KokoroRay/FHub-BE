@@ -22,7 +22,7 @@ public static class DependencyInjection
         {
             var host = configuration["DB_HOST"] ?? "localhost";
             var port = configuration["DB_PORT"] ?? "5432";
-            var db = configuration["POSTGRES_DB"] ?? "fhub_db";
+            var db = configuration["POSTGRES_DB"] ?? "postgres";
             var user = configuration["POSTGRES_USER"] ?? "postgres";
             var pass = configuration["POSTGRES_PASSWORD"] ?? "123456";
             rawConn = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Content";
