@@ -1,48 +1,106 @@
 name: fhub-backend-prod
 
 # ==============================================================================
-# Production Docker Compose Override for LXC Database Deployment
+# Production Docker Compose Override for Proxmox LXC Database Nodes
 # ==============================================================================
 # Usage:
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
+# Description:
+#   In Production, database workloads are partitioned between 2 Proxmox LXC nodes:
+#   - LXC 1 (High Throughput): Identity, Profile, Governance (db: postgres)
+#   - LXC 3 (IAM & Master):   Taxonomy, Content, Interaction, Communication (db: postgres)
+#
 # Note:
-#   PostgreSQL container is excluded by default via COMPOSE_PROFILES=prod.
-#   All microservices connect directly to the external LXC database specified in .env.
+#   Running without `-f docker-compose.prod.yml` defaults strictly to your Local
+#   PostgreSQL instance (host.docker.internal:5432 / localhost:5432, db: postgres).
 # ==============================================================================
 
 services:
+  # ----------------------------------------------------------------------------
+  # LXC 1: High-Throughput Node (Identity, Profile, Governance)
+  # ----------------------------------------------------------------------------
   identity-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1};Port=${DB_HIGH_THROUGHPUT_PORT:-5432};Database=${DB_HIGH_THROUGHPUT_NAME:-postgres};Username=${DB_HIGH_THROUGHPUT_USER:-postgres};Password=${DB_HIGH_THROUGHPUT_PASSWORD:-123456};SearchPath=Identity
+      - DB_HOST=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1}
+      - DB_PORT=${DB_HIGH_THROUGHPUT_PORT:-5432}
+      - POSTGRES_USER=${DB_HIGH_THROUGHPUT_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_HIGH_THROUGHPUT_PASSWORD:-123456}
+      - POSTGRES_DB=${DB_HIGH_THROUGHPUT_NAME:-postgres}
 
   profile-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-
-  taxonomy-service:
-    restart: always
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-
-  content-service:
-    restart: always
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1};Port=${DB_HIGH_THROUGHPUT_PORT:-5432};Database=${DB_HIGH_THROUGHPUT_NAME:-postgres};Username=${DB_HIGH_THROUGHPUT_USER:-postgres};Password=${DB_HIGH_THROUGHPUT_PASSWORD:-123456};SearchPath=Profile
+      - DB_HOST=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1}
+      - DB_PORT=${DB_HIGH_THROUGHPUT_PORT:-5432}
+      - POSTGRES_USER=${DB_HIGH_THROUGHPUT_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_HIGH_THROUGHPUT_PASSWORD:-123456}
+      - POSTGRES_DB=${DB_HIGH_THROUGHPUT_NAME:-postgres}
 
   governance-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1};Port=${DB_HIGH_THROUGHPUT_PORT:-5432};Database=${DB_HIGH_THROUGHPUT_NAME:-postgres};Username=${DB_HIGH_THROUGHPUT_USER:-postgres};Password=${DB_HIGH_THROUGHPUT_PASSWORD:-123456};SearchPath=Governance
+      - DB_HOST=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1}
+      - DB_PORT=${DB_HIGH_THROUGHPUT_PORT:-5432}
+      - POSTGRES_USER=${DB_HIGH_THROUGHPUT_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_HIGH_THROUGHPUT_PASSWORD:-123456}
+      - POSTGRES_DB=${DB_HIGH_THROUGHPUT_NAME:-postgres}
+
+  # ----------------------------------------------------------------------------
+  # LXC 3: IAM & Master Node (Taxonomy, Content, Interaction, Communication)
+  # ----------------------------------------------------------------------------
+  taxonomy-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=${DB_IAM_MASTER_HOST:-10.10.10.3};Port=${DB_IAM_MASTER_PORT:-5432};Database=${DB_IAM_MASTER_NAME:-postgres};Username=${DB_IAM_MASTER_USER:-postgres};Password=${DB_IAM_MASTER_PASSWORD:-123456};SearchPath=Taxonomy
+      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
+      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
+      - POSTGRES_USER=${DB_IAM_MASTER_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
+      - POSTGRES_DB=${DB_IAM_MASTER_NAME:-postgres}
+
+  content-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=${DB_IAM_MASTER_HOST:-10.10.10.3};Port=${DB_IAM_MASTER_PORT:-5432};Database=${DB_IAM_MASTER_NAME:-postgres};Username=${DB_IAM_MASTER_USER:-postgres};Password=${DB_IAM_MASTER_PASSWORD:-123456};SearchPath=Content
+      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
+      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
+      - POSTGRES_USER=${DB_IAM_MASTER_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
+      - POSTGRES_DB=${DB_IAM_MASTER_NAME:-postgres}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-fhub-storage}
+      - R2_PUBLIC_URL=${R2_PUBLIC_URL:-/api/content/media}
 
   interaction-service:
     restart: always
     environment:
       - ENV=production
+      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
+      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
+      - DB_USER=${DB_IAM_MASTER_USER:-postgres}
+      - DB_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
+      - DB_NAME=${DB_IAM_MASTER_NAME:-postgres}
+      - DB_SCHEMA=Interaction
 
   communication-service:
     restart: always
     environment:
       - ENV=production
+      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
+      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
+      - DB_USER=${DB_IAM_MASTER_USER:-postgres}
+      - DB_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
+      - DB_NAME=${DB_IAM_MASTER_NAME:-postgres}
+      - DB_SCHEMA=Communication

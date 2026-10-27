@@ -38,7 +38,7 @@ public class ProcessGoogleSsoLoginCommandHandlerTests
         var googleInfo = new GoogleUserInfo
         {
             Subject = "google-sub-123",
-            Email = "student@fhub.com.vn",
+            Email = "student@fpt.edu.vn",
             EmailVerified = true,
             Name = "FPT Student"
         };
@@ -54,7 +54,7 @@ public class ProcessGoogleSsoLoginCommandHandlerTests
         var user = new User
         {
             UserId = 20,
-            Email = "student@fhub.com.vn",
+            Email = "student@fpt.edu.vn",
             AccountStatus = AccountStatusConstants.Active
         };
 
@@ -131,5 +131,24 @@ public class ProcessGoogleSsoLoginCommandHandlerTests
 
         var ex = await Assert.ThrowsAsync<UnauthorizedException>(() => _handler.Handle(command, CancellationToken.None));
         Assert.Contains("not verified", ex.Message);
+    }
+
+    [Fact]
+    public async Task Handle_NonFptGoogleEmail_ThrowsUnauthorizedException()
+    {
+        var googleInfo = new GoogleUserInfo
+        {
+            Subject = "sub-gmail",
+            Email = "student.k19@gmail.com",
+            EmailVerified = true
+        };
+
+        _googleValidatorMock.Setup(g => g.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(googleInfo);
+
+        var command = new ProcessGoogleSsoLoginCommand("token");
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.Contains("@fpt.edu.vn", ex.Message);
     }
 }

@@ -13,7 +13,7 @@ namespace Content.API.Controllers;
 
 [ApiController]
 [Route("api/content/study-materials")]
-[Authorize(Roles = "Student")]
+[Authorize(Roles = "Student,Alumni,SchoolRepresentative,CommunityModerator,Admin")]
 public sealed class StudyMaterialsController(IMediator mediator) : ControllerBase
 {
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0

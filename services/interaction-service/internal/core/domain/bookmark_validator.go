@@ -15,6 +15,9 @@ var AllowedTargetTypes = map[string]string{
 	"ANSWER":        "Answer",
 	"COURSEREVIEW":  "CourseReview",
 	"STUDYMATERIAL": "StudyMaterial",
+	"STUDY_MATERIAL": "StudyMaterial",
+	"MATERIAL": "StudyMaterial",
+	"WORKFLOW": "Workflow",
 	"SERIES":        "Series",
 }
 

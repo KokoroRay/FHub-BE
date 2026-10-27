@@ -57,6 +57,12 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             throw new UnauthorizedException("Google account email is not verified.");
         }
 
+        if (!googleUser.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase))
+        {
+            await RecordAttemptAsync(null, googleUser.Email, false, "EMAIL_DOMAIN_NOT_ALLOWED", request, cancellationToken);
+            throw new UnauthorizedException("Chỉ tài khoản Google có đuôi email @fpt.edu.vn mới được phép đăng nhập hoặc đăng ký qua Google.");
+        }
+
         var normalizedEmail = googleUser.Email.Trim().ToUpperInvariant();
         var externalLogin = await _externalLoginRepository.GetByProviderAndProviderUserIdAsync("GOOGLE", googleUser.Subject, cancellationToken);
 

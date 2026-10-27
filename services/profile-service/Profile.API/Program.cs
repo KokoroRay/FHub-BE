@@ -38,11 +38,8 @@ builder.Services.AddCors(options =>
 
 // ── Authentication (JWT Bearer) ────────────────────────────────────────────────
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var jwtKey = !string.IsNullOrWhiteSpace(builder.Configuration["JWT_SECRET_KEY"])
-    ? builder.Configuration["JWT_SECRET_KEY"]!
-    : (!string.IsNullOrWhiteSpace(jwtSection["Key"])
-        ? jwtSection["Key"]!
-        : "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!");
+var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
+    ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
 var jwtIssuer = builder.Configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "https://api.fhub.com.vn";
 var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "https://fhub.com.vn";
 

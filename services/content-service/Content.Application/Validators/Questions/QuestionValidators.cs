@@ -128,7 +128,7 @@ public sealed class GetQuestionsListQueryValidator : AbstractValidator<GetQuesti
 {
     private static readonly HashSet<string> AllowedSort = new(StringComparer.OrdinalIgnoreCase)
     {
-        "newest", "oldest", "views", "answers", "createdat_desc", "createdat_asc"
+        "newest", "oldest", "views", "answers", "createdat_desc", "createdat_asc", "created_at", "created_at_desc", "created_at_asc", "upvotes", "unanswered"
     };
 
     public GetQuestionsListQueryValidator()
