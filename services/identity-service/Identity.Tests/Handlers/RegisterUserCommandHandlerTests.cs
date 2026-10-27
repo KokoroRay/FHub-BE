@@ -78,17 +78,75 @@ public class RegisterUserCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ValidK19Gmail_RegistersUserSuccessfully()
+    {
+        // Arrange
+        var command = new RegisterUserCommand(
+            Email: "TanLT.CE190370@gmail.com",
+            Password: "Password@123",
+            FullName: "Le Thanh Tan"
+        );
+
+        _userRepoMock.Setup(r => r.GetByNormalizedEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+
+        _userRepoMock.Setup(r => r.GetRolesByUserIdAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<string> { RoleConstants.Student });
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.NotNull(result.User);
+        Assert.Equal("TanLT.CE190370@gmail.com", result.User.Email);
+        Assert.Equal("CE190370", result.User.StudentCode);
+
+        _userRepoMock.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_InvalidNonFptEmail_ThrowsValidationException()
+    {
+        // Arrange
+        var command = new RegisterUserCommand(
+            Email: "random.user@gmail.com",
+            Password: "Password@123",
+            FullName: "Random User"
+        );
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<IdentityValidationException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.True(ex.Errors.ContainsKey("Email"));
+    }
+
+    [Fact]
+    public async Task Handle_K18OnGmail_ThrowsValidationException()
+    {
+        // Arrange - K18 cannot use gmail format, must use @fpt.edu.vn
+        var command = new RegisterUserCommand(
+            Email: "TanLT.CE180370@gmail.com",
+            Password: "Password@123",
+            FullName: "Le Thanh Tan"
+        );
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<IdentityValidationException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.True(ex.Errors.ContainsKey("Email"));
+    }
+
+    [Fact]
     public async Task Handle_DuplicateEmail_ThrowsConflictException()
     {
         // Arrange
         var command = new RegisterUserCommand(
-            Email: "existing@fhub.com.vn",
+            Email: "existing@fpt.edu.vn",
             Password: "Password@123",
             FullName: "Existing User"
         );
 
-        _userRepoMock.Setup(r => r.GetByNormalizedEmailAsync("EXISTING@FHUB.COM.VN", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new User { UserId = 1, Email = "existing@fhub.com.vn" });
+        _userRepoMock.Setup(r => r.GetByNormalizedEmailAsync("EXISTING@FPT.EDU.VN", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User { UserId = 1, Email = "existing@fpt.edu.vn" });
 
         // Act & Assert
         await Assert.ThrowsAsync<ConflictException>(() => _handler.Handle(command, CancellationToken.None));

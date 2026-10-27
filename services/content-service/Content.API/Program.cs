@@ -41,7 +41,7 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var jwt = builder.Configuration.GetSection("Jwt");
-var key = builder.Configuration["JWT_SECRET_KEY"] ?? (!string.IsNullOrWhiteSpace(jwt["Key"]) ? jwt["Key"] : "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!");
+var key = builder.Configuration["JWT_SECRET_KEY"] ?? jwt["Key"];
 var issuer = builder.Configuration["JWT_ISSUER"] ?? jwt["Issuer"] ?? "https://api.fhub.com.vn";
 var audience = builder.Configuration["JWT_AUDIENCE"] ?? jwt["Audience"] ?? "https://fhub.com.vn";
 if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32

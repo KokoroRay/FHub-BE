@@ -18,7 +18,7 @@ func NewEngagementTargetRepository(db *gorm.DB) ports.IEngagementTargetRepositor
 
 func (r *engagementTargetRepository) GetByExternalIdAndType(ctx context.Context, externalTargetId int64, targetType string) (*domain.EngagementTarget, error) {
 	var target domain.EngagementTarget
-	err := r.db.WithContext(ctx).Where("ExternalTargetId = ? AND TargetType = ?", externalTargetId, targetType).First(&target).Error
+	err := r.db.WithContext(ctx).Where(`"ExternalTargetId" = ? AND "TargetType" = ?`, externalTargetId, targetType).First(&target).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil

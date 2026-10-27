@@ -34,6 +34,11 @@ function Run-DotnetTest {
     $CoverageResultsDir = "$ServicePath/coverage-results"
     $ReportDir = "coverage-report-$Service"
 
+    # Clean old coverage results to avoid stale multi-report aggregation
+    if (Test-Path $CoverageResultsDir) {
+        Remove-Item -Recurse -Force $CoverageResultsDir -ErrorAction SilentlyContinue
+    }
+
     Write-Host "Executing dotnet test..." -ForegroundColor Yellow
     dotnet test $ServicePath --collect:"XPlat Code Coverage" --results-directory $CoverageResultsDir
 
@@ -43,8 +48,8 @@ function Run-DotnetTest {
         reportgenerator -reports:"$CoverageResultsDir/**/*.xml" `
                           -targetdir:$ReportDir `
                           -reporttypes:"Html;MarkdownSummary" `
-                          -filefilters:"-*Migrations*;-*Program.cs;-*.g.cs;-*Dto.cs;-*DTO.cs" `
-                          -classfilters:"-*Migrations*;-*Program;-*Dto;-*DTO"
+                          -filefilters:"-*Migrations*;-*Program.cs;-*.g.cs;-*Dto.cs;-*DTO.cs;-*.generated.cs;-*OpenApi*" `
+                          -classfilters:"-*Migrations*;-*Program*;-*Dto*;-*DTO*;-Microsoft.AspNetCore.OpenApi.Generated*;-System.Runtime.CompilerServices*"
         
         $IndexPath = Join-Path $ReportDir "index.html"
         if (Test-Path $IndexPath) {
@@ -68,14 +73,21 @@ function Run-GoTest {
         return
     }
 
+    $ReportDir = "coverage-report-$Service"
+    if (!(Test-Path $ReportDir)) {
+        New-Item -ItemType Directory -Path $ReportDir -Force | Out-Null
+    }
+
     Push-Location $ServicePath
     try {
         Write-Host "Executing go test..." -ForegroundColor Yellow
-        go test -v -coverprofile=coverage.out ./...
-        go tool cover -func=coverage.out
-        go tool cover -html=coverage.out -o coverage.html
-        Write-Host "SUCCESS! HTML report generated at: $ServicePath/coverage.html" -ForegroundColor Green
-        try { Start-Process coverage.html } catch {}
+        go test -v "-coverprofile=coverage.out" ./...
+        go tool cover "-func=coverage.out"
+        
+        $IndexPath = Join-Path $PSScriptRoot "$ReportDir/index.html"
+        go tool cover "-html=coverage.out" "-o=$IndexPath"
+        Write-Host "SUCCESS! HTML report generated at: $IndexPath" -ForegroundColor Green
+        try { Start-Process $IndexPath } catch {}
     } finally {
         Pop-Location
     }

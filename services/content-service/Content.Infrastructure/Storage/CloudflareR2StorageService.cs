@@ -41,6 +41,11 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
             ?? configuration["R2:PublicUrl"]
             ?? $"https://{_bucketName}.{accountId}.r2.dev";
 
+        if (string.IsNullOrWhiteSpace(_publicUrl) || _publicUrl.Contains(".r2.cloudflarestorage.com", StringComparison.OrdinalIgnoreCase))
+        {
+            _publicUrl = "/api/content/media";
+        }
+
         var s3Config = new AmazonS3Config
         {
             ServiceURL = $"https://{accountId}.r2.cloudflarestorage.com",

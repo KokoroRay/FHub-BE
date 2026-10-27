@@ -13,13 +13,13 @@ public static class EnvLoader
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".env")
         };
 
-        foreach (var path in candidates)
+        // Load files from root candidates first, so more specific local .env can override
+        for (var i = candidates.Length - 1; i >= 0; i--)
         {
-            var fullPath = Path.GetFullPath(path);
+            var fullPath = Path.GetFullPath(candidates[i]);
             if (File.Exists(fullPath))
             {
                 LoadFile(fullPath);
-                break;
             }
         }
     }

@@ -217,7 +217,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Role: Alumni
     /// </summary>
     [HttpPost("api/content/alumni/questions/{questionId:long}/answers")]
-    [HttpPost("api/content/questions/{questionId:long}/answers")]
+
     [Authorize(Roles = "Alumni")]
     [ProducesResponseType(typeof(ApiResponse<AnswerDetailDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -242,7 +242,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Role: Alumni, Student
     /// </summary>
     [HttpGet("api/content/alumni/questions/{questionId:long}/answers")]
-    [HttpGet("api/content/questions/{questionId:long}/answers")]
+
     [Authorize(Roles = "Alumni,Student")]
     [ProducesResponseType(typeof(ApiResponse<AnswerPage>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListQuestionAnswers(
@@ -260,7 +260,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Role: Alumni, Student
     /// </summary>
     [HttpGet("api/content/alumni/questions/{questionId:long}/answers/{answerId:long}")]
-    [HttpGet("api/content/questions/{questionId:long}/answers/{answerId:long}")]
+
     [Authorize(Roles = "Alumni,Student")]
     [ProducesResponseType(typeof(ApiResponse<AnswerDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -278,7 +278,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Role: Alumni
     /// </summary>
     [HttpPut("api/content/alumni/questions/{questionId:long}/answers/{answerId:long}")]
-    [HttpPut("api/content/questions/{questionId:long}/answers/{answerId:long}")]
+
     [Authorize(Roles = "Alumni")]
     [ProducesResponseType(typeof(ApiResponse<AnswerDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateExpertAnswer(
@@ -296,7 +296,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Role: Alumni
     /// </summary>
     [HttpDelete("api/content/alumni/questions/{questionId:long}/answers/{answerId:long}")]
-    [HttpDelete("api/content/questions/{questionId:long}/answers/{answerId:long}")]
+
     [Authorize(Roles = "Alumni")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteExpertAnswer(
@@ -314,7 +314,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Create a new Question in the Q&amp;A knowledge base.
     /// Role: Student, Alumni
     /// </summary>
-    [HttpPost("api/content/questions")]
+    [HttpPost("api/content/alumni/questions")]
     [Authorize(Roles = "Student,Alumni")]
     [ProducesResponseType(typeof(ApiResponse<QuestionDetailDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateQuestion(
@@ -329,7 +329,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     /// Get Question detail by ID.
     /// Role: Student, Alumni
     /// </summary>
-    [HttpGet("api/content/questions/{questionId:long}")]
+    [HttpGet("api/content/alumni/questions/{questionId:long}")]
     [Authorize(Roles = "Student,Alumni")]
     [ProducesResponseType(typeof(ApiResponse<QuestionDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQuestionById(long questionId, CancellationToken ct = default)

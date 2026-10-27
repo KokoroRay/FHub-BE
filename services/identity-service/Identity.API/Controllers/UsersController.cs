@@ -21,7 +21,7 @@ namespace Identity.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Route("api/identity/users")]
-[Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+[Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
 [Produces("application/json")]
 public class UsersController : ControllerBase
 {

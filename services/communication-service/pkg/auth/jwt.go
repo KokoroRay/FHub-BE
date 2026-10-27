@@ -29,7 +29,7 @@ type JWTClaims struct {
 func GetSecretKey() string {
 	key := os.Getenv("JWT_SECRET_KEY")
 	if key == "" {
-		key = "FHub_Enterprise_Identity_Secret_Key_For_Jwt_Signing_Must_Be_Long_Enough_2026!"
+		key = os.Getenv("JWT_SECRET")
 	}
 	return key
 }

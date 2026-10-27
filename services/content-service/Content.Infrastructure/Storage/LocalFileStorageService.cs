@@ -18,7 +18,7 @@ public sealed class LocalFileStorageService : IFileStorageService
 
         _publicBaseUrl = configuration["FileStorage:PublicUrl"]
             ?? configuration["R2:PublicUrl"]
-            ?? "http://localhost:5004/storage";
+            ?? "/api/content/media";
 
         if (!Directory.Exists(_basePath))
         {

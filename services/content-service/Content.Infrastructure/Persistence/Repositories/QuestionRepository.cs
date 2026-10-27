@@ -94,8 +94,8 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
 
         var sortedQuery = (request.SortBy?.ToLowerInvariant()) switch
         {
-            "oldest" or "createdat_asc" => query.OrderByDescending(q => q.IsPinned).ThenBy(q => q.CreatedAt).ThenBy(q => q.QuestionId),
-            "views" => query.OrderByDescending(q => q.IsPinned).ThenByDescending(q => q.ViewCount).ThenByDescending(q => q.CreatedAt),
+            "oldest" or "createdat_asc" or "created_at_asc" => query.OrderByDescending(q => q.IsPinned).ThenBy(q => q.CreatedAt).ThenBy(q => q.QuestionId),
+            "views" or "upvotes" => query.OrderByDescending(q => q.IsPinned).ThenByDescending(q => q.ViewCount).ThenByDescending(q => q.CreatedAt),
             "answers" => query.OrderByDescending(q => q.IsPinned).ThenByDescending(q => q.Answers.Count(a => a.DeletedAt == null)).ThenByDescending(q => q.CreatedAt),
             _ => query.OrderByDescending(q => q.IsPinned).ThenByDescending(q => q.CreatedAt).ThenByDescending(q => q.QuestionId)
         };
