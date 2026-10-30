@@ -1,8 +1,26 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0, Mandatory=$false)]
-    [string]$ServiceName
+    [string]$ServiceName,
+    [switch]$OpenReport,
+    [switch]$WithPostgres
 )
+
+$ErrorActionPreference = 'Stop'
+if ($WithPostgres -and [string]::IsNullOrWhiteSpace($env:TEST_POSTGRES_ADMIN)) {
+    # Explicit local integration mode; credentials never appear in command output.
+    $settings = @{}
+    $envFile = Join-Path $PSScriptRoot '.env'
+    if (!(Test-Path -LiteralPath $envFile)) { throw 'Set TEST_POSTGRES_ADMIN or create the local .env file.' }
+    Get-Content -LiteralPath $envFile | ForEach-Object {
+        if ($_ -match '^([A-Z_]+)=(.*)$') { $settings[$matches[1]] = $matches[2].Trim('"', "'") }
+    }
+    if (!$settings['POSTGRES_PASSWORD']) { throw 'POSTGRES_PASSWORD is missing from the local .env file.' }
+    $user = if ($settings['POSTGRES_USER']) { $settings['POSTGRES_USER'] } else { 'postgres' }
+    $port = if ($settings['DB_PORT']) { $settings['DB_PORT'] } else { '5432' }
+    $escapedPassword = $settings['POSTGRES_PASSWORD'].Replace('"', '""')
+    $env:TEST_POSTGRES_ADMIN = "Host=localhost;Port=$port;Database=postgres;Username=$user;Password=`"$escapedPassword`""
+}
 
 $DotnetServices = @(
     "identity-service",
@@ -25,39 +43,35 @@ function Run-DotnetTest {
     Write-Host " Running Tests & Coverage for .NET: $Service" -ForegroundColor Green
     Write-Host "==========================================" -ForegroundColor Cyan
 
-    $ServicePath = "services/$Service"
+    $ServicePath = Join-Path $PSScriptRoot "services/$Service"
     if (!(Test-Path $ServicePath)) {
-        Write-Host "Error: Directory '$ServicePath' not found." -ForegroundColor Red
-        return
+        throw "Directory '$ServicePath' not found."
     }
 
-    $CoverageResultsDir = "$ServicePath/coverage-results"
-    $ReportDir = "coverage-report-$Service"
-
-    # Clean old coverage results to avoid stale multi-report aggregation
-    if (Test-Path $CoverageResultsDir) {
-        Remove-Item -Recurse -Force $CoverageResultsDir -ErrorAction SilentlyContinue
-    }
+    $CoverageResultsDir = Join-Path $ServicePath "coverage-results/$([Guid]::NewGuid().ToString('N'))"
+    $ReportDir = Join-Path $PSScriptRoot "coverage-report-$Service"
 
     Write-Host "Executing dotnet test..." -ForegroundColor Yellow
     dotnet test $ServicePath --collect:"XPlat Code Coverage" --results-directory $CoverageResultsDir
+    if ($LASTEXITCODE -ne 0) { throw "Tests failed for $Service; coverage report was not updated." }
 
-    $XmlFiles = Get-ChildItem -Path $CoverageResultsDir -Filter "*.xml" -Recurse -ErrorAction SilentlyContinue
+    $XmlFiles = Get-ChildItem -Path $CoverageResultsDir -Filter "coverage.cobertura.xml" -Recurse -ErrorAction SilentlyContinue
     if ($XmlFiles) {
         Write-Host "Generating HTML Coverage Report with ReportGenerator..." -ForegroundColor Yellow
-        reportgenerator -reports:"$CoverageResultsDir/**/*.xml" `
+        reportgenerator -reports:($XmlFiles.FullName -join ';') `
                           -targetdir:$ReportDir `
                           -reporttypes:"Html;MarkdownSummary" `
                           -filefilters:"-*Migrations*;-*Program.cs;-*.g.cs;-*Dto.cs;-*DTO.cs;-*.generated.cs;-*OpenApi*" `
                           -classfilters:"-*Migrations*;-*Program*;-*Dto*;-*DTO*;-Microsoft.AspNetCore.OpenApi.Generated*;-System.Runtime.CompilerServices*"
+        if ($LASTEXITCODE -ne 0) { throw "Report generation failed for $Service." }
         
         $IndexPath = Join-Path $ReportDir "index.html"
         if (Test-Path $IndexPath) {
             Write-Host "SUCCESS! Coverage report generated at: $IndexPath" -ForegroundColor Green
-            try { Start-Process $IndexPath } catch {}
+            if ($OpenReport) { Start-Process $IndexPath }
         }
     } else {
-        Write-Host "No coverage XML files generated (No unit test projects yet for $Service)." -ForegroundColor Yellow
+        throw "No coverage XML files generated for $Service."
     }
 }
 
@@ -67,13 +81,12 @@ function Run-GoTest {
     Write-Host " Running Tests & Coverage for Go: $Service" -ForegroundColor Green
     Write-Host "==========================================" -ForegroundColor Cyan
 
-    $ServicePath = "services/$Service"
+    $ServicePath = Join-Path $PSScriptRoot "services/$Service"
     if (!(Test-Path $ServicePath)) {
-        Write-Host "Error: Directory '$ServicePath' not found." -ForegroundColor Red
-        return
+        throw "Directory '$ServicePath' not found."
     }
 
-    $ReportDir = "coverage-report-$Service"
+    $ReportDir = Join-Path $PSScriptRoot "coverage-report-$Service"
     if (!(Test-Path $ReportDir)) {
         New-Item -ItemType Directory -Path $ReportDir -Force | Out-Null
     }
@@ -81,13 +94,18 @@ function Run-GoTest {
     Push-Location $ServicePath
     try {
         Write-Host "Executing go test..." -ForegroundColor Yellow
-        go test -v "-coverprofile=coverage.out" ./...
+        go test -v -count=1 -covermode=atomic "-coverprofile=coverage.out" ./...
+        if ($LASTEXITCODE -ne 0) { throw "Tests failed for $Service; coverage report was not updated." }
         go tool cover "-func=coverage.out"
+        if ($LASTEXITCODE -ne 0) { throw "Coverage summary failed for $Service." }
         
-        $IndexPath = Join-Path $PSScriptRoot "$ReportDir/index.html"
+        $IndexPath = Join-Path $ReportDir 'index.html'
         go tool cover "-html=coverage.out" "-o=$IndexPath"
+        if ($LASTEXITCODE -ne 0) { throw "HTML coverage generation failed for $Service." }
+        go run (Join-Path $PSScriptRoot 'scripts/go-coverage-summary.go') coverage.out $IndexPath
+        if ($LASTEXITCODE -ne 0) { throw "Coverage summary generation failed for $Service." }
         Write-Host "SUCCESS! HTML report generated at: $IndexPath" -ForegroundColor Green
-        try { Start-Process $IndexPath } catch {}
+        if ($OpenReport) { Start-Process $IndexPath }
     } finally {
         Pop-Location
     }
@@ -125,6 +143,5 @@ if ($ServiceName -eq "all") {
         Run-GoTest -Service $matchedService
     }
 } else {
-    Write-Host "Unknown service '$ServiceName'. Available services:" -ForegroundColor Red
-    $AllServices | ForEach-Object { Write-Host " - $_" }
+    throw "Unknown service '$ServiceName'. Available services: $($AllServices -join ', ')"
 }

@@ -120,7 +120,7 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
         {
             // Execute raw query against Content.ContentTags if table exists
             var countObj = await _context.Database.SqlQueryRaw<int>(
-                @"SELECT COUNT(*)::int AS ""Value"" FROM ""Content"".""ContentTags"" WHERE ""SemanticTagId"" = {0}",
+                @"SELECT COUNT(*)::int AS ""Value"" FROM ""Taxonomy"".""Read_Content_ContentTags"" WHERE ""SemanticTagId"" = {0}",
                 semanticTagId
             ).ToListAsync(cancellationToken);
 
@@ -214,57 +214,9 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
-            // B. Content.ContentTags Deduplication & Remapping (Cross-schema)
-            try
-            {
-                var sourceIdsCsv = string.Join(",", distinctSourceIds);
-                var deleteDupSql = $@"
-                    DELETE FROM ""Content"".""ContentTags"" s
-                    WHERE s.""SemanticTagId"" IN ({sourceIdsCsv})
-                      AND (
-                           (s.""QuestionId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""QuestionId"" = s.""QuestionId""))
-                        OR (s.""ArticleId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""ArticleId"" = s.""ArticleId""))
-                        OR (s.""WorkflowId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""WorkflowId"" = s.""WorkflowId""))
-                        OR (s.""CourseReviewId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""CourseReviewId"" = s.""CourseReviewId""))
-                        OR (s.""StudyMaterialId"" IS NOT NULL AND EXISTS (SELECT 1 FROM ""Content"".""ContentTags"" d WHERE d.""SemanticTagId"" = {destinationTagId} AND d.""StudyMaterialId"" = s.""StudyMaterialId""))
-                      );";
-                await _context.Database.ExecuteSqlRawAsync(deleteDupSql, cancellationToken);
-
-                var updateContentSql = $@"
-                    UPDATE ""Content"".""ContentTags""
-                    SET ""SemanticTagId"" = {destinationTagId}
-                    WHERE ""SemanticTagId"" IN ({sourceIdsCsv});";
-                affectedContentTags = await _context.Database.ExecuteSqlRawAsync(updateContentSql, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Content.ContentTags could not be updated or does not exist in local database.");
-            }
-
-            // C. Profile.MutedTags Deduplication & Remapping (Cross-schema)
-            try
-            {
-                var sourceIdsCsv = string.Join(",", distinctSourceIds);
-                var deleteDupMutedSql = $@"
-                    DELETE FROM ""Profile"".""MutedTags"" s
-                    WHERE s.""SemanticTagId"" IN ({sourceIdsCsv})
-                      AND EXISTS (
-                          SELECT 1 FROM ""Profile"".""MutedTags"" d 
-                          WHERE d.""SemanticTagId"" = {destinationTagId} 
-                            AND d.""ProfileId"" = s.""ProfileId""
-                      );";
-                await _context.Database.ExecuteSqlRawAsync(deleteDupMutedSql, cancellationToken);
-
-                var updateMutedSql = $@"
-                    UPDATE ""Profile"".""MutedTags""
-                    SET ""SemanticTagId"" = {destinationTagId}
-                    WHERE ""SemanticTagId"" IN ({sourceIdsCsv});";
-                affectedMutedTags = await _context.Database.ExecuteSqlRawAsync(updateMutedSql, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Profile.MutedTags could not be updated or does not exist in local database.");
-            }
+            // Each owning service remaps its own rows after consuming the event.
+            await _context.EnqueueCommand("tags.merged", destinationTagId.ToString(),
+                new { sourceIds = distinctSourceIds, destinationId = destinationTagId }, cancellationToken);
 
             // D. Deactivate source tags and update audit info
             var mergeNote = $"[Merged into #{destinationTagId}: {destTag.TagName}]";
@@ -292,7 +244,7 @@ public sealed class SemanticTagRepository : ISemanticTagRepository
                 AffectedCourseNodeTags = affectedCourseNodeTags,
                 AffectedContentTags = affectedContentTags,
                 AffectedMutedTags = affectedMutedTags,
-                Message = $"Gộp thành công {distinctSourceIds.Count} thẻ nguồn vào thẻ '{destTag.TagName}'."
+                Message = $"Đã gộp {distinctSourceIds.Count} thẻ nguồn vào thẻ '{destTag.TagName}'. Dữ liệu liên quan đang được cập nhật."
             };
         }
         catch (Exception)

@@ -27,4 +27,5 @@
     <ProjectReference Include="..\Taxonomy.Domain\Taxonomy.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup><ProjectReference Include="../../../shared/FHub.Messaging/FHub.Messaging.csproj" /></ItemGroup>
 </Project>

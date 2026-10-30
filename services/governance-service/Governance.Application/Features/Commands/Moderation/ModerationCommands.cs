@@ -92,7 +92,7 @@ public sealed class ModerationCommandHandlers :
         var actionType = request.IsLocked ? "LOCK_DISCUSSION" : "UNLOCK_DISCUSSION";
         return new ModerationActionResponseDto(
             Success: true,
-            Message: $"Discussion {request.DiscussionId} has been {(request.IsLocked ? "locked" : "unlocked")} successfully.",
+            Message: $"Request accepted: discussion {request.DiscussionId} will be {(request.IsLocked ? "locked" : "unlocked")}.",
             TargetId: request.DiscussionId,
             TargetType: "DISCUSSION",
             ActionType: actionType,
@@ -119,7 +119,7 @@ public sealed class ModerationCommandHandlers :
         var actionType = request.IsHidden ? "HIDE_CONTENT" : "UNHIDE_CONTENT";
         return new ModerationActionResponseDto(
             Success: true,
-            Message: $"Content {request.TargetType} #{request.TargetId} has been {(request.IsHidden ? "hidden" : "unhidden")} successfully.",
+            Message: $"Request accepted: content {request.TargetType} #{request.TargetId} will be {(request.IsHidden ? "hidden" : "unhidden")}.",
             TargetId: request.TargetId,
             TargetType: request.TargetType.ToUpperInvariant(),
             ActionType: actionType,
@@ -147,7 +147,7 @@ public sealed class ModerationCommandHandlers :
         var nodeSuffix = request.CourseNodeId.HasValue ? $" to course node {request.CourseNodeId.Value}" : string.Empty;
         return new ModerationActionResponseDto(
             Success: true,
-            Message: $"Discussion {request.DiscussionId} has been {(request.IsPinned ? "pinned" : "unpinned")}{nodeSuffix} successfully.",
+            Message: $"Request accepted: discussion {request.DiscussionId} will be {(request.IsPinned ? "pinned" : "unpinned")}{nodeSuffix}.",
             TargetId: request.DiscussionId,
             TargetType: "DISCUSSION",
             ActionType: actionType,

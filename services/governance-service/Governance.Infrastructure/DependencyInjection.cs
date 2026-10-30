@@ -1,3 +1,4 @@
+using FHub.Messaging;
 using Governance.Application.Interfaces;
 using Governance.Infrastructure.Persistence.Context;
 using Governance.Infrastructure.Persistence.Repositories;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<ICommunityModerationRepository, CommunityModerationRepository>();
 
+        services.AddIntegrationEvents<GovernanceDbContext, Governance.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "governance-service", "Governance", "identity-service", "profile-service", "content-service");
         return services;
     }
 }

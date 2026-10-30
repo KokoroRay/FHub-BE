@@ -24,6 +24,25 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         _db = db;
     }
 
+    private async Task<bool> ContentExists(string targetType, long id, CancellationToken ct)
+    {
+        var (table, key) = targetType switch
+        {
+            "QUESTION" or "DISCUSSION" => ("Questions", "QuestionId"), "ARTICLE" => ("Articles", "ArticleId"),
+            "ANSWER" => ("Answers", "AnswerId"), "COMMENT" => ("Comments", "CommentId"),
+            "WORKFLOW" => ("Workflows", "WorkflowId"), _ => throw new ArgumentException("Unsupported content target")
+        };
+        var wasClosed = _db.Database.GetDbConnection().State == ConnectionState.Closed;
+        if (wasClosed) await _db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            var value = await FHub.Messaging.Sql.Scalar((Npgsql.NpgsqlConnection)_db.Database.GetDbConnection(), null,
+                $"SELECT count(*) FROM {FHub.Messaging.Sql.ReadTable("Governance", "Content", table)} WHERE {FHub.Messaging.Sql.Name(key)}=@p0", ct, id);
+            return Convert.ToInt64(value) > 0;
+        }
+        finally { if (wasClosed) await _db.Database.CloseConnectionAsync(); }
+    }
+
     public async Task<bool> LockUnlockDiscussionAsync(
         long discussionId,
         bool isLocked,
@@ -31,11 +50,10 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         string? reason,
         CancellationToken ct = default)
     {
-        var rows = await _db.Database.ExecuteSqlRawAsync(
-            @"UPDATE ""Content"".""Questions"" 
-              SET ""AreCommentsLocked"" = {0}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-              WHERE ""QuestionId"" = {1};",
-            new object[] { isLocked, discussionId }, ct);
+        var rows = await ContentExists("QUESTION", discussionId, ct) ? 1 : 0;
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        if (rows > 0) await _db.EnqueueCommand("content.moderation.requested", discussionId.ToString(),
+            new { targetType = "QUESTION", targetId = discussionId, action = isLocked ? "LOCK_DISCUSSION" : "UNLOCK_DISCUSSION" }, ct);
 
         if (rows > 0)
         {
@@ -64,6 +82,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
             }, ct);
 
             await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             return true;
         }
 
@@ -79,44 +98,10 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         CancellationToken ct = default)
     {
         var normalizedType = targetType.Trim().ToUpperInvariant();
-        int rows = 0;
-
-        DateTime? deletedAt = isHidden ? DateTime.UtcNow : null;
-        string questionStatus = isHidden ? "HIDDEN" : "OPEN";
-        string articleStatus = isHidden ? "HIDDEN" : "PUBLISHED";
-
-        if (normalizedType is "QUESTION" or "DISCUSSION")
-        {
-            rows = await _db.Database.ExecuteSqlRawAsync(
-                @"UPDATE ""Content"".""Questions"" 
-                  SET ""Status"" = {0}, ""DeletedAt"" = {1}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-                  WHERE ""QuestionId"" = {2};",
-                new object?[] { questionStatus, deletedAt, targetId }, ct);
-        }
-        else if (normalizedType is "ARTICLE")
-        {
-            rows = await _db.Database.ExecuteSqlRawAsync(
-                @"UPDATE ""Content"".""Articles"" 
-                  SET ""Status"" = {0}, ""DeletedAt"" = {1}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-                  WHERE ""ArticleId"" = {2};",
-                new object?[] { articleStatus, deletedAt, targetId }, ct);
-        }
-        else if (normalizedType is "ANSWER")
-        {
-            rows = await _db.Database.ExecuteSqlRawAsync(
-                @"UPDATE ""Content"".""Answers"" 
-                  SET ""DeletedAt"" = {0}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-                  WHERE ""AnswerId"" = {1};",
-                new object?[] { deletedAt, targetId }, ct);
-        }
-        else if (normalizedType is "COMMENT")
-        {
-            rows = await _db.Database.ExecuteSqlRawAsync(
-                @"UPDATE ""Content"".""Comments"" 
-                  SET ""DeletedAt"" = {0}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-                  WHERE ""CommentId"" = {1};",
-                new object?[] { deletedAt, targetId }, ct);
-        }
+        var rows = await ContentExists(normalizedType, targetId, ct) ? 1 : 0;
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        if (rows > 0) await _db.EnqueueCommand("content.moderation.requested", targetId.ToString(),
+            new { targetType = normalizedType, targetId, action = isHidden ? "HIDE_CONTENT" : "UNHIDE_CONTENT" }, ct);
 
         if (rows > 0)
         {
@@ -145,6 +130,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
             }, ct);
 
             await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             return true;
         }
 
@@ -159,24 +145,10 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         long? courseNodeId = null,
         CancellationToken ct = default)
     {
-        string updateSql;
-        object[] sqlParams;
-        if (isPinned && courseNodeId.HasValue && courseNodeId.Value > 0)
-        {
-            updateSql = @"UPDATE ""Content"".""Questions"" 
-                          SET ""IsPinned"" = {0}, ""CourseId"" = {1}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-                          WHERE ""QuestionId"" = {2};";
-            sqlParams = new object[] { isPinned, courseNodeId.Value, discussionId };
-        }
-        else
-        {
-            updateSql = @"UPDATE ""Content"".""Questions"" 
-                          SET ""IsPinned"" = {0}, ""UpdatedAt"" = CURRENT_TIMESTAMP 
-                          WHERE ""QuestionId"" = {1};";
-            sqlParams = new object[] { isPinned, discussionId };
-        }
-
-        var rows = await _db.Database.ExecuteSqlRawAsync(updateSql, sqlParams, ct);
+        var rows = await ContentExists("QUESTION", discussionId, ct) ? 1 : 0;
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        if (rows > 0) await _db.EnqueueCommand("content.moderation.requested", discussionId.ToString(),
+            new { targetType = "QUESTION", targetId = discussionId, action = isPinned ? "PIN_CONTENT" : "UNPIN_CONTENT", courseId = courseNodeId }, ct);
 
         if (rows > 0)
         {
@@ -206,6 +178,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
             }, ct);
 
             await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             return true;
         }
 
@@ -288,7 +261,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
             }
 
             var artWhereSql = artWhereClauses.Count > 0 ? "WHERE " + string.Join(" AND ", artWhereClauses) : "";
-            var countSql = $@"SELECT COUNT(*) FROM ""Content"".""Articles"" a {artWhereSql};";
+            var countSql = $@"SELECT COUNT(*) FROM ""Governance"".""Read_Content_Articles"" a {artWhereSql};";
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = countSql;
@@ -314,7 +287,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
                     COALESCE(r.""ReportCount"", 0) AS ""ReportCount"",
                     a.""CreatedAt"",
                     a.""UpdatedAt""
-                FROM ""Content"".""Articles"" a
+                FROM ""Governance"".""Read_Content_Articles"" a
                 LEFT JOIN (
                     SELECT ""TargetId"", COUNT(*) AS ""ReportCount""
                     FROM ""Governance"".""ContentReports""
@@ -380,7 +353,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         var whereSql = whereClauses.Count > 0 ? "WHERE " + string.Join(" AND ", whereClauses) : "";
 
         // Count query
-        var qCountSql = $@"SELECT COUNT(*) FROM ""Content"".""Questions"" q {whereSql};";
+        var qCountSql = $@"SELECT COUNT(*) FROM ""Governance"".""Read_Content_Questions"" q {whereSql};";
         using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = qCountSql;
@@ -408,14 +381,14 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
                 COALESCE(r.""ReportCount"", 0) AS ""ReportCount"",
                 q.""CreatedAt"",
                 q.""UpdatedAt""
-            FROM ""Content"".""Questions"" q
+            FROM ""Governance"".""Read_Content_Questions"" q
             LEFT JOIN (
                 SELECT ""TargetId"", COUNT(*) AS ""ReportCount""
                 FROM ""Governance"".""ContentReports""
                 WHERE ""TargetType"" IN ('QUESTION', 'DISCUSSION') AND ""Status"" = 'PENDING'
                 GROUP BY ""TargetId""
             ) r ON q.""QuestionId"" = r.""TargetId""
-            LEFT JOIN ""Profile"".""UserProfiles"" p ON q.""AuthorUserId"" = p.""UserId""
+            LEFT JOIN ""Governance"".""Read_Profile_UserProfiles"" p ON q.""AuthorUserId"" = p.""UserId""
             {whereSql}
             ORDER BY q.""IsPinned"" DESC, q.""CreatedAt"" DESC
             LIMIT @pageSize OFFSET @offset;";
@@ -490,8 +463,8 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
                     q.""ViewCount"",
                     q.""CreatedAt"",
                     q.""UpdatedAt""
-                FROM ""Content"".""Questions"" q
-                LEFT JOIN ""Profile"".""UserProfiles"" p ON q.""AuthorUserId"" = p.""UserId""
+                FROM ""Governance"".""Read_Content_Questions"" q
+                LEFT JOIN ""Governance"".""Read_Profile_UserProfiles"" p ON q.""AuthorUserId"" = p.""UserId""
                 WHERE q.""QuestionId"" = @targetId;";
 
             using var cmd = conn.CreateCommand();
@@ -537,7 +510,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
                     a.""ViewCount"",
                     a.""CreatedAt"",
                     a.""UpdatedAt""
-                FROM ""Content"".""Articles"" a
+                FROM ""Governance"".""Read_Content_Articles"" a
                 WHERE a.""ArticleId"" = @targetId;";
 
             using var cmd = conn.CreateCommand();
@@ -583,8 +556,8 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
                     0 AS ""ViewCount"",
                     a.""CreatedAt"",
                     a.""UpdatedAt""
-                FROM ""Content"".""Answers"" a
-                LEFT JOIN ""Profile"".""UserProfiles"" p ON a.""AuthorUserId"" = p.""UserId""
+                FROM ""Governance"".""Read_Content_Answers"" a
+                LEFT JOIN ""Governance"".""Read_Profile_UserProfiles"" p ON a.""AuthorUserId"" = p.""UserId""
                 WHERE a.""AnswerId"" = @targetId;";
 
             using var cmd = conn.CreateCommand();
@@ -630,8 +603,8 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
                     0 AS ""ViewCount"",
                     c.""CreatedAt"",
                     c.""UpdatedAt""
-                FROM ""Content"".""Comments"" c
-                LEFT JOIN ""Profile"".""UserProfiles"" p ON c.""AuthorUserId"" = p.""UserId""
+                FROM ""Governance"".""Read_Content_Comments"" c
+                LEFT JOIN ""Governance"".""Read_Profile_UserProfiles"" p ON c.""AuthorUserId"" = p.""UserId""
                 WHERE c.""CommentId"" = @targetId;";
 
             using var cmd = conn.CreateCommand();

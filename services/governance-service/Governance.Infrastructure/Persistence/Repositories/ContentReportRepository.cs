@@ -118,100 +118,18 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
 
     public async Task<bool> ApplyContentModerationActionAsync(string targetType, long targetId, string actionType, CancellationToken ct = default)
     {
-        var normTarget = targetType.Trim().ToUpperInvariant();
-        var normAction = actionType.Trim().ToUpperInvariant();
-
-        try
-        {
-            if (normAction == "HIDE_CONTENT")
-            {
-                if (normTarget is "QUESTION" or "DISCUSSION")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Questions"" SET ""Status"" = 'HIDDEN', ""DeletedAt"" = CURRENT_TIMESTAMP, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""QuestionId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "ARTICLE")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Articles"" SET ""Status"" = 'HIDDEN', ""DeletedAt"" = CURRENT_TIMESTAMP, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""ArticleId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "ANSWER")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Answers"" SET ""DeletedAt"" = CURRENT_TIMESTAMP, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""AnswerId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "COMMENT")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Comments"" SET ""DeletedAt"" = CURRENT_TIMESTAMP, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""CommentId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "WORKFLOW")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Workflows"" SET ""Status"" = 'HIDDEN', ""DeletedAt"" = CURRENT_TIMESTAMP, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""WorkflowId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                return true;
-            }
-            else if (normAction == "UNHIDE_CONTENT")
-            {
-                if (normTarget is "QUESTION" or "DISCUSSION")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Questions"" SET ""Status"" = 'OPEN', ""DeletedAt"" = NULL, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""QuestionId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "ARTICLE")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Articles"" SET ""Status"" = 'PUBLISHED', ""DeletedAt"" = NULL, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""ArticleId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "ANSWER")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Answers"" SET ""DeletedAt"" = NULL, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""AnswerId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "COMMENT")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Comments"" SET ""DeletedAt"" = NULL, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""CommentId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                else if (normTarget is "WORKFLOW")
-                {
-                    await db.Database.ExecuteSqlRawAsync(
-                        @"UPDATE ""Content"".""Workflows"" SET ""Status"" = 'PUBLISHED', ""DeletedAt"" = NULL, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""WorkflowId"" = {0};",
-                        new object[] { targetId }, ct);
-                }
-                return true;
-            }
-            else if (normAction == "LOCK_DISCUSSION")
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    @"UPDATE ""Content"".""Questions"" SET ""AreCommentsLocked"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""QuestionId"" = {0};",
-                    new object[] { targetId }, ct);
-                return true;
-            }
-            else if (normAction == "UNLOCK_DISCUSSION")
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    @"UPDATE ""Content"".""Questions"" SET ""AreCommentsLocked"" = FALSE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""QuestionId"" = {0};",
-                    new object[] { targetId }, ct);
-                return true;
-            }
-        }
-        catch
-        {
-            // Fallback for tests or disconnected DB
-        }
-
-        return true;
+        var target = targetType.Trim().ToUpperInvariant();
+        var action = actionType.Trim().ToUpperInvariant();
+        if (target is not ("QUESTION" or "DISCUSSION" or "ARTICLE" or "ANSWER" or "COMMENT" or "WORKFLOW")) return false;
+        if (action is not ("HIDE_CONTENT" or "UNHIDE_CONTENT" or "LOCK_DISCUSSION" or "UNLOCK_DISCUSSION")) return false;
+        if (action is "LOCK_DISCUSSION" or "UNLOCK_DISCUSSION" && target is not ("QUESTION" or "DISCUSSION")) return false;
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
+        // The tracked report decision and outgoing command must commit together.
+        await db.SaveChangesAsync(ct);
+        await db.EnqueueCommand("content.moderation.requested", targetId.ToString(), new { targetType = target, targetId, action }, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return true; // accepted; Content consumes and performs the write with its own DB login
     }
 
     public Task UpdateAsync(ContentReport report, CancellationToken ct = default)
@@ -243,35 +161,35 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
             {
                 sql = @"
                     SELECT ""QuestionId"", ""AuthorUserId"", ""Title"", ""Body"", ""Status"", ""DeletedAt"", ""AreCommentsLocked"", ""CreatedAt""
-                    FROM ""Content"".""Questions""
+                    FROM ""Governance"".""Read_Content_Questions""
                     WHERE ""QuestionId"" = @id;";
             }
             else if (norm is "ARTICLE")
             {
                 sql = @"
-                    SELECT ""ArticleId"", ""AuthorUserId"", ""Title"", COALESCE(""Content"", ""Excerpt"") AS ""Body"", ""Status"", ""DeletedAt"", NULL::BOOLEAN AS ""AreCommentsLocked"", ""CreatedAt""
-                    FROM ""Content"".""Articles""
+                    SELECT ""ArticleId"", ""AuthorUserId"", ""Title"", COALESCE(""Content"", ""Summary"") AS ""Body"", ""Status"", ""DeletedAt"", NULL::BOOLEAN AS ""AreCommentsLocked"", ""CreatedAt""
+                    FROM ""Governance"".""Read_Content_Articles""
                     WHERE ""ArticleId"" = @id;";
             }
             else if (norm is "ANSWER")
             {
                 sql = @"
                     SELECT ""AnswerId"", ""AuthorUserId"", NULL::VARCHAR AS ""Title"", ""Body"", (CASE WHEN ""DeletedAt"" IS NOT NULL THEN 'HIDDEN' ELSE 'ACTIVE' END) AS ""Status"", ""DeletedAt"", NULL::BOOLEAN AS ""AreCommentsLocked"", ""CreatedAt""
-                    FROM ""Content"".""Answers""
+                    FROM ""Governance"".""Read_Content_Answers""
                     WHERE ""AnswerId"" = @id;";
             }
             else if (norm is "COMMENT")
             {
                 sql = @"
                     SELECT ""CommentId"", ""AuthorUserId"", NULL::VARCHAR AS ""Title"", ""Body"", (CASE WHEN ""DeletedAt"" IS NOT NULL THEN 'HIDDEN' ELSE 'ACTIVE' END) AS ""Status"", ""DeletedAt"", NULL::BOOLEAN AS ""AreCommentsLocked"", ""CreatedAt""
-                    FROM ""Content"".""Comments""
+                    FROM ""Governance"".""Read_Content_Comments""
                     WHERE ""CommentId"" = @id;";
             }
             else if (norm is "WORKFLOW")
             {
                 sql = @"
                     SELECT ""WorkflowId"", ""AuthorUserId"", ""Title"", ""Description"" AS ""Body"", ""Status"", ""DeletedAt"", NULL::BOOLEAN AS ""AreCommentsLocked"", ""CreatedAt""
-                    FROM ""Content"".""Workflows""
+                    FROM ""Governance"".""Read_Content_Workflows""
                     WHERE ""WorkflowId"" = @id;";
             }
             else

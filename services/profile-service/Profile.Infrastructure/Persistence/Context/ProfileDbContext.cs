@@ -3,9 +3,9 @@ using Profile.Domain.Entities;
 
 namespace Profile.Infrastructure.Persistence.Context;
 
-public class ProfileDbContext : DbContext
+public class ProfileDbContext : FHub.Messaging.IntegrationDbContext
 {
-    public ProfileDbContext(DbContextOptions<ProfileDbContext> options) : base(options)
+    public ProfileDbContext(DbContextOptions<ProfileDbContext> options) : base(options, "Profile")
     {
     }
 

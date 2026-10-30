@@ -1,3 +1,4 @@
+using FHub.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,7 @@ public static class DependencyInjection
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 
+        services.AddIntegrationEvents<ContentDbContext, Content.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "content-service", "Content", "governance-service", "taxonomy-service");
         return services;
     }
 

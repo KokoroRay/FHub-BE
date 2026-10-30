@@ -3,9 +3,9 @@ using Governance.Domain.Entities;
 
 namespace Governance.Infrastructure.Persistence.Context;
 
-public class GovernanceDbContext : DbContext
+public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
 {
-    public GovernanceDbContext(DbContextOptions<GovernanceDbContext> options) : base(options)
+    public GovernanceDbContext(DbContextOptions<GovernanceDbContext> options) : base(options, "Governance")
     {
     }
 

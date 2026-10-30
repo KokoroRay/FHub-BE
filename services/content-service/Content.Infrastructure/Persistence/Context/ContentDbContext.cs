@@ -3,9 +3,9 @@ using Content.Domain.Entities;
 
 namespace Content.Infrastructure.Persistence.Context;
 
-public class ContentDbContext : DbContext
+public class ContentDbContext : FHub.Messaging.IntegrationDbContext
 {
-    public ContentDbContext(DbContextOptions<ContentDbContext> options) : base(options)
+    public ContentDbContext(DbContextOptions<ContentDbContext> options) : base(options, "Content")
     {
     }
 

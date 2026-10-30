@@ -17,14 +17,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify-data-sync:
-    uses: ./.github/workflows/data-sync-tests.yml
+  verify-native-events:
+    uses: ./.github/workflows/native-events-tests.yml
   # ============================================================================
   # 1. BUILD AND PUSH 7 MICROSERVICES TO DOCKER HUB
   # ============================================================================
   build-and-push:
     name: Build & Push (${{ matrix.service }})
-    needs: verify-data-sync
+    needs: verify-native-events
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,8 +46,6 @@ jobs:
             path: services/interaction-service
           - service: communication-service
             path: services/communication-service
-          - service: data-sync
-            path: services/data-sync
 
     steps:
       - name: Checkout Source Code
@@ -74,7 +72,7 @@ jobs:
       - name: Build and Push Docker Image to Docker Hub
         uses: docker/build-push-action@v5
         with:
-          context: ./${{ matrix.path }}
+          context: ${{ (startsWith(matrix.service, 'interaction-') || startsWith(matrix.service, 'communication-')) && format('./{0}', matrix.path) || '.' }}
           file: ./${{ matrix.path }}/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -236,10 +234,16 @@ jobs:
             kubectl apply -f /root/fhub-k8s/06-kafka.yaml
             kubectl rollout status statefulset/kafka -n backend --timeout=300s
             kubectl wait --for=condition=complete job/kafka-topics-init -n backend --timeout=300s
-            # Owners initialize their schemas before data-sync refreshes foreign tables.
+            # Every service has its own DB login and runs its own Kafka producer/consumer.
             for svc in identity-service profile-service taxonomy-service content-service governance-service interaction-service communication-service; do
+              kubectl get secret fhub-${svc%-service}-db -n backend >/dev/null
+              before=$(kubectl get deployment/$svc -n backend -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)
               kubectl apply -f /root/fhub-k8s/services/$svc.yaml
-              kubectl rollout restart deployment/$svc -n backend
+              after=$(kubectl get deployment/$svc -n backend -o jsonpath='{.spec.template.spec.containers[0].image}')
+              # A new SHA already starts a rollout; same-SHA manual runs refresh env once.
+              if [ "$before" = "$after" ]; then
+                kubectl rollout restart deployment/$svc -n backend
+              fi
             done
 
             if [ -f /root/fhub-k8s/05-cloudflared.yaml ]; then
@@ -251,9 +255,11 @@ jobs:
             for svc in identity-service profile-service taxonomy-service content-service governance-service interaction-service communication-service; do
               kubectl rollout status deployment/$svc -n backend --timeout=300s
             done
-            kubectl apply -f /root/fhub-k8s/services/data-sync.yaml
-            kubectl rollout restart deployment/data-sync -n backend
-            kubectl rollout status deployment/data-sync -n backend --timeout=300s
+            # Only retire the previous bridge after all seven native services are healthy.
+            kubectl delete deployment data-sync -n backend --ignore-not-found --wait=true
+            kubectl delete job retire-central-sync -n backend --ignore-not-found --wait=true
+            kubectl apply -f /root/fhub-k8s/07-retire-central-sync.yaml
+            kubectl wait --for=condition=complete job/retire-central-sync -n backend --timeout=180s
 
             echo "==> Deployment Summary:"
             kubectl get pods,svc,ingress -n backend
@@ -261,5 +267,5 @@ jobs:
 
       - name: Deployment Success Notification
         run: |
-          echo "FHub services, Kafka and data-sync have successfully deployed to Kubernetes."
+          echo "All seven services deployed with native Kafka producers/consumers and isolated DB logins."
           echo "API URL: https://api.fhub.com.vn"

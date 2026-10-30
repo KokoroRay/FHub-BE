@@ -1,152 +1,124 @@
-# Đồng bộ dữ liệu trên production
+# Kafka: mỗi service tự xử lý event và DB của mình
 
-## Cấu hình triển khai ngày 30/10/2026
+## Kiến trúc
 
-- Bastion/Proxmox: `100.69.92.109`.
-- Kubernetes master/worker: `10.10.10.60` / `10.10.10.61`.
-- LXC 101 (`10.10.10.51`, database `postgres`): sở hữu Identity, Profile, Governance.
-- LXC 103 (`10.10.10.53`, database `postgres`): sở hữu Taxonomy, Content, Interaction, Communication.
-- Kafka: namespace `backend`, bootstrap `kafka.backend.svc.cluster.local:9092`.
-- Kafka KRaft một broker; dữ liệu lưu tại `/var/lib/fhub-kafka` trên worker.
+```text
+Request -> Service A -> transaction DB A: dữ liệu + IntegrationOutbox
+                    -> producer trong A -> Kafka
+Kafka -> consumer trong B -> transaction DB B: IntegrationInbox + dữ liệu B
+      -> consumer trong C -> transaction DB C: IntegrationInbox + dữ liệu C
+```
 
-Không lưu mật khẩu SSH/DB trong mã nguồn. Worker lấy cấu hình từ
-`fhub-common-config` và Secret `fhub-backend-secrets`.
+Không có worker `data-sync`, CDC trigger, FDW hoặc kết nối DB của service khác
+trong ứng dụng. `shared/FHub.Messaging` là thư viện dùng trong process của các
+service .NET, không phải một service/deployment riêng.
 
-## Hai cơ chế phục vụ hai nhu cầu
+Event được tạo từ code xử lý request/SaveChanges. Outbox trong schema của bên phát
+giữ event cùng transaction với thay đổi entity; producer chỉ đánh dấu đã gửi sau
+Kafka ACK. Consumer chỉ commit offset sau transaction trên DB của chính nó.
+Inbox chống xử lý trùng; version theo entity ngăn event cũ ghi đè trạng thái mới.
+Nếu consumer gặp lỗi, nó thử lại cùng record thay vì bỏ qua. Vận chuyển at-least-once,
+không phải transaction phân tán giữa các DB.
 
-### Liên kết các bảng thuộc DB khác
+Thay đổi trực tiếp bằng SQL ngoài service **không tự phát event**. Khi sửa dữ liệu,
+dùng API của service sở hữu; trường hợp migration cần phát lại snapshot từ chính
+service sở hữu và có kế hoạch đối soát.
 
-Mã nguồn hiện dùng SQL liên schema, ví dụ Governance đọc/kiểm duyệt Content và
-Taxonomy cập nhật Profile.MutedTags. PostgreSQL không tự tìm các schema này trên
-LXC khác. `postgres_fdw` liên kết 58 bảng, giữ mỗi bảng tại DB sở hữu:
+## Các luồng
 
-- LXC 101 liên kết 38 bảng Taxonomy, Content, Interaction, Communication.
-- LXC 103 liên kết 20 bảng Identity, Profile, Governance.
-- Chỉ ánh xạ cho DB login đang dùng; không tạo user mapping cho PUBLIC.
-- Không sao chép bảng, không ghi đè bảng thật nếu phát hiện xung đột sở hữu.
-- Init container tạo bảng liên kết còn thiếu, cập nhật cột thêm mới/đổi kiểu và
-  cập nhật user mapping khi credential đổi. Xóa cột cần migration tường minh.
+| Service phát | Event | Service nhận và tự ghi DB |
+| --- | --- | --- |
+| Identity | Users/Staff changed, profile.requested | Profile, Governance, Interaction, Communication |
+| Profile | UserProfiles changed | Identity/Governance cập nhật bản chiếu đọc |
+| Content | Entity changed | Governance cập nhật bản chiếu nội dung; Taxonomy cập nhật bản chiếu ContentTags |
+| Governance | content.moderation.requested | Content thực hiện ẩn/hiện, khóa/mở hoặc ghim/bỏ ghim |
+| Taxonomy | tags.merged | Content remap ContentTags; Profile remap MutedTags |
 
-Đọc/ghi qua liên kết tác động bảng gốc, nên các truy vấn hiện có thấy dữ liệu
-hiện tại của DB sở hữu. DB từ xa phải truy cập được. Transaction có nhiều DB
-không có bảo đảm atomic commit hai pha; tránh thiết kế nghiệp vụ mới phụ thuộc
-vào đặc tính này. Xem [tài liệu PostgreSQL 15](https://www.postgresql.org/docs/15/postgres-fdw.html).
+Bản chiếu ở schema của bên nhận, ví dụ `Governance.Read_Content_Questions`,
+`Identity.Read_Profile_UserProfiles`. Chúng không có foreign table hay quyền ghi
+ngược bảng gốc. API kiểm duyệt thông báo yêu cầu được tiếp nhận; thay đổi hiển thị
+sau khi consumer xử lý. Merge tag trả `crossServiceSyncPending=true`; số lượng
+cập nhật bên nhận không phải xác nhận hoàn tất khi trả response.
 
-### Đồng bộ vòng đời tài khoản qua Kafka
+Topic: `fhub.<service-name>.events.v2` cho Identity, Profile, Governance, Content,
+Taxonomy. Consumer group độc lập: `fhub.<service-name>.v2` cho cả 7 service.
+Broker nội bộ: `kafka.backend.svc.cluster.local:9092`.
 
-Các bảng sau là những thực thể khác nhau, cần tạo/cập nhật theo Identity:
+Contract version 2 gồm source, sequence, kind, schema/table/key, dữ liệu public và
+metadata cột cho bản chiếu. Không xuất password hash, secret MFA, token hay lịch sử
+đăng nhập. Bootstrap ban đầu chạy một lần trong từng service sở hữu. Không có
+vòng quét DB của service khác hoặc đồng bộ hai chiều toàn bộ bảng.
 
-| Nguồn | Bảng nhận |
-| --- | --- |
-| Identity.Users | Profile.UserProfiles, Interaction.EngagementAccounts, Communication.CommunicationAccounts |
-| Identity.Staff | Governance.GovernanceAccounts, Communication.CommunicationAccounts |
+## Cô lập DB
 
-Trigger AFTER INSERT/UPDATE/DELETE ghi `Sync.Outbox` trong cùng transaction với
-Identity. Thay đổi login/session/password không tạo sự kiện; thay đổi trạng thái
-và xóa tài khoản có tạo sự kiện. Topic `identity.account-changed.v1` có 3 partition,
-key là `user:<id>` hoặc `staff:<id>` để phân biệt hai loại ID.
+- LXC 101 `10.10.10.51`: Identity, Profile, Governance.
+- LXC 103 `10.10.10.53`: Taxonomy, Content, Interaction, Communication.
+- Mỗi service dùng role `fhub_<name>_service`, chỉ sở hữu schema của mình.
+- Credential ở Secret `fhub-<name>-db`, khóa `username`, `password`.
+- Mỗi container chỉ nhận credential của service đó; không có superuser, CREATEDB,
+  CREATEROLE hoặc USAGE trên schema service khác.
+- Không ghi password vào Git. Role/Secret được cấp một lần bởi operator; CI/CD
+  không tạo lại hoặc reset password ở mỗi lần deploy.
+- Seeder Identity chỉ tạo tài khoản còn thiếu, không reset password, trạng thái,
+  lockout, vai trò hay MFA của tài khoản đã tồn tại khi rollout.
 
-Worker `data-sync` chỉ đánh dấu PublishedAt sau ACK của Kafka. Consumer chỉ commit
-offset sau khi transaction trên cả hai DB hoàn tất. `Sync.ProjectionVersions`
-trên mỗi DB bỏ qua sự kiện trùng/cũ; lỗi giữa hai lần commit sẽ được thử lại.
-Đây là at-least-once với ghi đích idempotent, không phải distributed transaction.
-Xem [hướng dẫn consumer/producer](https://docs.confluent.io/kafka-clients/python/current/overview.html).
-
-Sự kiện chỉ có loại/ID tài khoản, trạng thái hoạt động và thời điểm xóa. Không có
-password hash, token, email hay nội dung hồ sơ. Upsert giữ nguyên tên hồ sơ đã có,
-điểm uy tín, ID và tùy chọn thông báo. Hồ sơ thiếu tên được tạo với `User <id>`;
-luồng đăng ký hiện tại vẫn ghi tên thật do người dùng cung cấp.
-
-Snapshot ban đầu chỉ chạy một lần; đối soát tài khoản nguồn hiện có chạy mỗi giờ.
-Soft-delete và hard-delete đều được capture. Outbox được giữ để phục vụ điều tra
-và replay. Không tự xóa hàng nghiệp vụ không khớp: cần xác định chủ sở hữu trước.
+Cụm mới cần operator tạo 7 schema/role, chuyển ownership bảng/sequence đúng service
+và tạo 7 Secret trước khi deploy. Migration sau này dùng role của service sở hữu.
+Nếu operator tạo bảng bằng admin, chuyển ownership về service trước khi sử dụng.
 
 ## CI/CD
 
-- `data-sync-tests.yml` chạy integration test PostgreSQL 15, được gọi từ CI và CD.
-- CD chỉ build sau khi test sync đạt; build thêm image `fhub-data-sync`.
-- Image dịch vụ được pin theo `sha-<7 ký tự commit>`.
-- Chuẩn hóa khoảng trắng thừa trong cấu hình DB trước khi tạo Secret. Cụm thực tế
-  có khoảng trắng thừa ở DB_HIGH_THROUGHPUT_PASSWORD và DB_IAM_MASTER_HOST;
-  đã sửa hai giá trị này mà không đổi mật khẩu DB.
-- Triển khai Kafka và đợi tạo topic trước; đợi các dịch vụ sở hữu schema rollout
-  xong rồi mới triển khai/khởi động lại data-sync để refresh liên kết.
-- Rollout thất bại làm job thất bại. Các lần triển khai production được tuần tự hóa.
+- `native-events-tests.yml`: PostgreSQL 15 riêng cho kiểm thử transaction, outbox,
+  inbox, bản chiếu, receiving handler và bảo toàn tài khoản khi seeding.
+- `scripts/check-service-boundaries.py` chặn SQL tham chiếu schema khác, FDW,
+  credential DB chéo và folder worker trung tâm.
+- Build đúng 7 image. .NET dùng context gốc để đưa thư viện shared vào image;
+  Go giữ context riêng của từng service. Image được pin theo SHA.
+- Kafka/topic phải sẵn sàng trước khi rollout service.
+- Cả 7 service phải rollout thành công trước khi xóa deployment cũ `data-sync`.
+- Job `07-retire-central-sync.yaml` gỡ trigger, bảng Sync, foreign server/table
+  metadata và schema liên kết cũ; không xóa dữ liệu tại DB sở hữu.
+- Job gỡ bỏ là migration quản trị dùng admin credential, không phải runtime đồng bộ.
 
-Lần cài đặt trực tiếp dùng image `docker.io/library/fhub-data-sync:repair-20261030-v2`,
-đã import vào containerd trên cả hai node. Bản tar được giữ tại Bastion:
-`/root/fhub-sync-repair/data-sync-v2.tar`. CD sau khi push thay đổi sẽ dùng image
-Docker Hub theo SHA và không cần bản tar này.
-
-## Kiểm tra vận hành
-
-Chạy từ master:
+## Vận hành
 
 ```sh
 kubectl get pods -n backend
-kubectl logs deployment/data-sync -n backend -c migrate --tail=30
-kubectl logs deployment/data-sync -n backend -c data-sync --tail=60
-kubectl exec deployment/data-sync -n backend -c data-sync -- python worker.py health
+kubectl logs deployment/identity-service -n backend --tail=60
+kubectl logs deployment/content-service -n backend --tail=60
 kubectl exec kafka-0 -n backend -- /opt/kafka/bin/kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 --describe --group fhub-account-projections-v1
+  --bootstrap-server localhost:9092 --all-groups --describe
 ```
 
-Kiểm tra backlog trên DB nguồn:
+Với login của từng service, kiểm tra các bảng trong schema sở hữu:
 
 ```sql
-SELECT count(*) FROM "Sync"."Outbox" WHERE "PublishedAt" IS NULL;
-SELECT "ActorType", "ActorId", "EventId", "AppliedAt"
-FROM "Sync"."ProjectionVersions" ORDER BY "AppliedAt" DESC;
+SELECT current_user;
+SELECT count(*) FROM "<Schema>"."IntegrationOutbox" WHERE "PublishedAt" IS NULL;
+SELECT count(*) FROM "<Schema>"."IntegrationInbox";
+SELECT * FROM "<Schema>"."IntegrationVersions";
 ```
 
-Đối soát lại các tài khoản đang có trong Identity mà không sửa dữ liệu nguồn:
+Interaction/Communication chỉ cần inbox/version cho luồng Identity hiện tại.
+Theo dõi retry, backlog, lag và dung lượng event tables. Không xóa inbox/version
+để dọn dung lượng vì chúng bảo vệ chống replay cũ. Không reset offset/purge event
+khi chưa đối soát.
 
-```sh
-kubectl exec deployment/data-sync -n backend -c data-sync -- python worker.py reconcile
-```
+Kafka hiện có một broker, lưu tại `/var/lib/fhub-kafka` trên worker, chưa có HA.
+Giữ outbox để replay nếu broker mất ổ hoặc consumer dừng quá retention. Replay
+theo service nguồn, không dùng worker có credential đến nhiều DB.
 
-Kafka retention là 7 ngày, tối đa khoảng 256 MiB mỗi partition, segment 64 MiB.
-Nếu consumer dừng lâu hơn retention hoặc mất ổ Kafka, cần replay outbox được giữ
-lại, đặc biệt với tài khoản đã hard-delete (không còn trong snapshot nguồn).
-Chỉ sau khi xác định khoảng sự kiện cần phục hồi, đặt PublishedAt=NULL cho các
-EventId tương ứng. Version guard giúp replay không ghi đè trạng thái mới hơn.
+## Chuyển đổi và backup
 
-Theo dõi backlog, consumer lag, log retry, dung lượng outbox và ổ worker.
-Kafka một broker và hostPath **chưa có HA**. Worker/node hoặc DB ngừng hoạt động
-sẽ ảnh hưởng chức năng phụ thuộc; mở rộng HA cần thêm broker/node và storage phù hợp.
+Backup trước chuyển đổi nằm trên Bastion `100.69.92.109`, thư mục
+`/root/fhub-backups/native-events-20261030/`: hai custom dump và
+`backend-before.yaml` có Secret, chỉ root đọc.
 
-## Bằng chứng kiểm tra trực tiếp
+Đã kiểm tra bằng HTTP tạo/suspend/activate/delete user/staff; Content cập nhật
+Governance qua event; Governance gửi yêu cầu kiểm duyệt về Content; Taxonomy
+merge tag đến Content/Profile. Login mỗi service bị từ chối khi truy cập schema
+khác. Dọn các hàng thử theo ID riêng; giữ version/inbox và Kafka log theo retention.
 
-- 10 integration test đạt: atomic outbox, retry/ACK, duplicate/stale event,
-  rollback đích, phân biệt user/staff trùng ID, giữ dữ liệu riêng, reconciliation,
-  FDW đọc/ghi/rollback và bảo vệ bảng thật.
-- Tạo user thử ID 9 và staff thử ID 7 bằng email `example.invalid`, không có password.
-  Tạo mới → SUSPENDED → ACTIVE → DELETED → hard-delete đều đến đủ hai DB;
-  các hàng thử đã được dọn, giữ version tombstone chống replay.
-- Dừng Kafka, xếp 14 sự kiện vào outbox, bật lại Kafka: backlog về 0,
-  version trên cả hai DB khớp; lag cả 3 partition bằng 0. Topic/offset tồn tại
-  sau khi pod Kafka được tạo lại.
-- Số bản ghi qua cả 58 liên kết khớp DB sở hữu.
-- Không có profile/governance/engagement/communication account mồ côi;
-  CampusId/MajorId trên profile không tham chiếu ID thiếu.
-- Sau dọn dữ liệu thử: Users=8, Staff=6, UserProfiles=8,
-  GovernanceAccounts=6, EngagementAccounts=8, CommunicationAccounts=14.
-- Cả 7 endpoint `/health` trả HTTP 200. Probe worker có timeout 5 giây
-  để đủ thời gian khởi động Python dưới CPU limit; bản cấu hình cuối không restart.
-
-## Backup và rollback
-
-Backup trước thay đổi nằm trên Bastion, thư mục chỉ root truy cập:
-`/root/fhub-backups/kafka-sync-20261030/`:
-
-- `lxc-101.dump`, `lxc-103.dump`: pg_dump custom format.
-- `backend-before.yaml`: cấu hình Kubernetes trước thay đổi, có chứa Secret.
-
-Không tải các file này vào Git. Trước khi restore DB phải xác định dữ liệu phát
-sinh sau backup; không restore đè mặc định.
-
-Để dừng đồng bộ mà giữ dữ liệu hiện có, scale deployment/data-sync về 0.
-Trigger vẫn ghi outbox để có thể tiếp tục sau. Muốn tháo bỏ hoàn toàn, dừng worker,
-gỡ hai trigger `trg_sync_identity_users`/`trg_sync_identity_staff` rồi xử lý các
-foreign schema/server theo dependency. Không DROP schema sở hữu bảng thật và
-không xóa `/var/lib/fhub-kafka` khi chỉ rollback ứng dụng.
+Rollback phải đồng bộ code, quyền DB và event version. Không quay lại image cũ
+dùng SQL liên schema sau khi gỡ FDW. Không restore đè DB nếu chưa đánh giá dữ liệu
+phát sinh sau backup.
