@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fhub/communication-service/internal/adapters/handlers"
+	"github.com/fhub/communication-service/internal/adapters/messaging"
 	"github.com/fhub/communication-service/internal/adapters/repositories"
 	"github.com/fhub/communication-service/internal/config"
 	"github.com/fhub/communication-service/internal/core/services"
@@ -41,6 +42,12 @@ func main() {
 	campaignRepo := repositories.NewCampaignRepository(db)
 	campaignSvc := services.NewCampaignService(campaignRepo)
 	campaignHandler := handlers.NewCampaignHandler(campaignSvc)
+
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	defer workerCancel()
+	if err := messaging.StartIdentityConsumer(workerCtx, db); err != nil {
+		logger.Fatal(fmt.Sprintf("Identity consumer startup failed: %v", err))
+	}
 
 	// Initialize Delivery components
 	deliveryRepo := repositories.NewDeliveryRepository(db)

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.11" />
+    <ProjectReference Include="../FHub.Messaging/FHub.Messaging.csproj" />
+    <ProjectReference Include="../../services/profile-service/Profile.Infrastructure/Profile.Infrastructure.csproj" />
+    <ProjectReference Include="../../services/content-service/Content.Infrastructure/Content.Infrastructure.csproj" />
+    <ProjectReference Include="../../services/identity-service/Identity.Infrastructure/Identity.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

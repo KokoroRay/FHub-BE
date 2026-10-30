@@ -1,3 +1,4 @@
+using FHub.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<Taxonomy.Application.Interfaces.ICourseNodeRepository, CourseNodeRepository>();
         services.AddScoped<Taxonomy.Application.Interfaces.ISemanticTagRepository, SemanticTagRepository>();
 
+        services.AddIntegrationEvents<TaxonomyDbContext, Taxonomy.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "taxonomy-service", "Taxonomy", "content-service");
         return services;
     }
 }

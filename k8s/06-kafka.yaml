@@ -181,7 +181,10 @@ spec:
               done
               for t in identity.user-registered identity.user-updated identity.user-deleted \
                        identity.staff-created identity.staff-updated identity.staff-deleted \
-                       identity.account-changed.v1 fhub.dead-letter; do
+                       identity.account-changed.v1 fhub.dead-letter \
+                       fhub.identity-service.events.v2 fhub.profile-service.events.v2 \
+                       fhub.governance-service.events.v2 fhub.content-service.events.v2 \
+                       fhub.taxonomy-service.events.v2; do
                 /opt/kafka/bin/kafka-topics.sh --bootstrap-server $BS --create --if-not-exists \
                   --topic $t --partitions 3 --replication-factor 1
               done

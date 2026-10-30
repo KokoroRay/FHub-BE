@@ -27,13 +27,14 @@ services:
   identity-service:
     container_name: fhub-identity-service
     build:
-      context: ./services/identity-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/identity-service/Dockerfile
     ports:
       - "5111:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-postgres};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Identity
       - DB_HOST=${DB_HOST:-host.docker.internal}
@@ -57,13 +58,14 @@ services:
   profile-service:
     container_name: fhub-profile-service
     build:
-      context: ./services/profile-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/profile-service/Dockerfile
     ports:
       - "5267:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-postgres};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Profile
       - DB_HOST=${DB_HOST:-host.docker.internal}
@@ -87,13 +89,14 @@ services:
   taxonomy-service:
     container_name: fhub-taxonomy-service
     build:
-      context: ./services/taxonomy-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/taxonomy-service/Dockerfile
     ports:
       - "5255:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-postgres};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Taxonomy
       - DB_HOST=${DB_HOST:-host.docker.internal}
@@ -120,13 +123,14 @@ services:
   content-service:
     container_name: fhub-content-service
     build:
-      context: ./services/content-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/content-service/Dockerfile
     ports:
       - "5121:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-postgres};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Content
       - DB_HOST=${DB_HOST:-host.docker.internal}
@@ -158,13 +162,14 @@ services:
   governance-service:
     container_name: fhub-governance-service
     build:
-      context: ./services/governance-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/governance-service/Dockerfile
     ports:
       - "5249:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-}
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ConnectionStrings__DefaultConnection=Host=${DB_HOST:-host.docker.internal};Port=${DB_PORT:-5432};Database=${POSTGRES_DB:-postgres};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-123456};SearchPath=Governance
       - DB_HOST=${DB_HOST:-host.docker.internal}

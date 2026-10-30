@@ -3,9 +3,9 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Infrastructure.Persistence.Context;
 
-public class TaxonomyDbContext : DbContext
+public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
 {
-    public TaxonomyDbContext(DbContextOptions<TaxonomyDbContext> options) : base(options)
+    public TaxonomyDbContext(DbContextOptions<TaxonomyDbContext> options) : base(options, "Taxonomy")
     {
     }
 

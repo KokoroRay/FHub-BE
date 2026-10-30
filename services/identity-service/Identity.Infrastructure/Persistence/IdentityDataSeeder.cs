@@ -115,19 +115,7 @@ public sealed class IdentityDataSeeder
                 await _context.Users.AddAsync(user);
                 await _context.SaveChangesAsync();
             }
-            else
-            {
-                user.PasswordHash = _passwordHasher.HashPassword(item.Password);
-                user.AccountStatus = AccountStatusConstants.Active;
-                user.FailedLoginCount = 0;
-                user.LockedUntil = null;
-                user.EmailVerifiedAt ??= DateTime.UtcNow;
-                user.VerificationStatus = "VERIFIED";
-                user.TwoFactorEnabled = item.TwoFactorEnabled;
-                user.TwoFactorMethod = item.TwoFactorMethod;
-                user.TwoFactorSecretEncrypted = item.TwoFactorSecret;
-                await _context.SaveChangesAsync();
-            }
+            // Existing credentials, status, lockout and MFA belong to the account owner.
 
             var isStaffRole = item.RoleCode == RoleConstants.Admin ||
                               item.RoleCode == RoleConstants.CommunityModerator ||
@@ -162,19 +150,7 @@ public sealed class IdentityDataSeeder
                         });
                         await _context.SaveChangesAsync();
                     }
-                    else
-                    {
-                        staff.RoleId = role.RoleId;
-                        staff.PasswordHash = user.PasswordHash;
-                        staff.AccountStatus = AccountStatusConstants.Active;
-                        staff.FailedLoginCount = 0;
-                        staff.LockedUntil = null;
-                        staff.DeletedAt = null;
-                        staff.TwoFactorEnabled = item.TwoFactorEnabled;
-                        staff.TwoFactorMethod = item.TwoFactorMethod;
-                        staff.TwoFactorSecretEncrypted = item.TwoFactorSecret;
-                        await _context.SaveChangesAsync();
-                    }
+                    // Never reset existing staff roles, status or credentials during deployment.
                 }
             }
         }

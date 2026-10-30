@@ -53,6 +53,7 @@ public sealed class MergeSemanticTagsRequest
 
 public sealed class MergeSemanticTagsResultDto
 {
+    public bool CrossServiceSyncPending { get; init; } = true;
     public long DestinationTagId { get; init; }
     public string DestinationTagName { get; init; } = string.Empty;
     public IReadOnlyList<long> MergedSourceTagIds { get; init; } = Array.Empty<long>();

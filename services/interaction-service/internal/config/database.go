@@ -38,8 +38,12 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	}
 
 	if cfg.Schema != "" {
-		if err := db.Exec(fmt.Sprintf(`CREATE SCHEMA IF NOT EXISTS "%s";`, cfg.Schema)).Error; err != nil {
-			log.Printf("Warning: failed to create schema %s: %v", cfg.Schema, err)
+		var exists bool
+		if err := db.Raw("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname=?)", cfg.Schema).Scan(&exists).Error; err != nil {
+			return nil, err
+		}
+		if !exists {
+			return nil, fmt.Errorf("service schema %s must be provisioned by the operator", cfg.Schema)
 		}
 	}
 
