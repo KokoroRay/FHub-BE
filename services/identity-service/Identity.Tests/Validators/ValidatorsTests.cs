@@ -3,6 +3,7 @@ using Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
 using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
 using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
 using Identity.Application.Features.Commands.ProcessLogoutSession;
+using Identity.Application.Features.Commands.RegisterUser;
 using Identity.Application.Features.Commands.RequestPasswordRecovery;
 using Identity.Application.Features.Commands.ResetPassword;
 using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
@@ -12,6 +13,41 @@ namespace Identity.Tests.Validators;
 
 public class ValidatorsTests
 {
+    [Fact]
+    public void RegisterUserValidator_Tests()
+    {
+        var validator = new RegisterUserValidator();
+
+        // 1. Missing fields
+        var empty = new RegisterUserCommand("", "", "");
+        var emptyRes = validator.TestValidate(empty);
+        emptyRes.ShouldHaveValidationErrorFor(x => x.Email);
+        emptyRes.ShouldHaveValidationErrorFor(x => x.Password);
+        emptyRes.ShouldHaveValidationErrorFor(x => x.FullName);
+
+        // 2. Invalid non-FPT email
+        var nonFpt = new RegisterUserCommand("random.user@gmail.com", "Password@123", "User");
+        var nonFptRes = validator.TestValidate(nonFpt);
+        nonFptRes.ShouldHaveValidationErrorFor(x => x.Email);
+
+        // 3. K18 on Gmail format (invalid, must use @fpt.edu.vn)
+        var k18Gmail = new RegisterUserCommand("TanLT.CE180370@gmail.com", "Password@123", "User");
+        var k18Res = validator.TestValidate(k18Gmail);
+        k18Res.ShouldHaveValidationErrorFor(x => x.Email);
+
+        // 4. Valid FPT @fpt.edu.vn email
+        var validFpt = new RegisterUserCommand("student@fpt.edu.vn", "Password@123", "Student");
+        validator.TestValidate(validFpt).ShouldNotHaveAnyValidationErrors();
+
+        // 5. Valid FE @fe.edu.vn email
+        var validFe = new RegisterUserCommand("teacher@fe.edu.vn", "Password@123", "Teacher");
+        validator.TestValidate(validFe).ShouldNotHaveAnyValidationErrors();
+
+        // 6. Valid K19+ Gmail format
+        var validK19 = new RegisterUserCommand("TanLT.CE190370@gmail.com", "Password@123", "Tan Le");
+        validator.TestValidate(validK19).ShouldNotHaveAnyValidationErrors();
+    }
+
     [Fact]
     public void ProcessLegacyEmailLoginValidator_Tests()
     {

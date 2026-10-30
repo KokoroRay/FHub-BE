@@ -5,6 +5,7 @@ using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;
+using Identity.Application.Validators;
 
 namespace Identity.Application.Features.Commands.RegisterUser;
 
@@ -50,6 +51,11 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         if (string.IsNullOrWhiteSpace(request.Email))
         {
             throw new IdentityValidationException(nameof(request.Email), "Email is required.");
+        }
+
+        if (!RegisterUserValidator.IsValidFptEmail(request.Email))
+        {
+            throw new IdentityValidationException(nameof(request.Email), "Chỉ cho phép đăng ký tài khoản bằng email FPT (@fpt.edu.vn, @fe.edu.vn) hoặc định dạng Gmail K19+ ([Ten].[MSSV]@gmail.com).");
         }
 
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)

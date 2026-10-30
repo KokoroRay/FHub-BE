@@ -72,7 +72,7 @@ public sealed class UploadStudyMaterialFileCommandValidator : AbstractValidator<
             .NotEmpty().WithMessage("FileName is required.")
             .MaximumLength(255).WithMessage("FileName must not exceed 255 characters.")
             .Must(StudyMaterialTextRules.IsAllowedExtension)
-            .WithMessage("File extension is not allowed. Supported formats: .pdf, .docx, .doc, .pptx, .ppt, .xlsx, .xls, .txt, .zip.");
+            .WithMessage("File extension is not allowed. Supported formats: .pdf, .docx, .doc, .pptx, .ppt, .xlsx, .xls, .txt, .zip, .rar, .7z, .cs, .java, .py, .cpp, .c, .sql, .json, .md.");
 
         RuleFor(x => x.FileSizeBytes)
             .GreaterThan(0).WithMessage("File cannot be empty.")

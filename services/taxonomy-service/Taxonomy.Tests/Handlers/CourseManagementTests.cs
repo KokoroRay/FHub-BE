@@ -119,8 +119,8 @@ public class CourseManagementTests
         var query = new GetCoursesQuery(null, true, 1, 10);
         
         var mockList = new List<CourseNode> { new CourseNode { CourseNodeId = 1, CourseCode = "SSL101", IsActive = true } };
-        _repoMock.Setup(r => r.GetPagedAsync(null, true, 1, 10, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((mockList, 1));
+        _repoMock.Setup(r => r.GetPagedWithFiltersAsync(null, null, null, null, null, null, true, null, 1, 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((mockList, 1, new Dictionary<long, int>(), new HashSet<long>()));
 
         var result = await handler.Handle(query, CancellationToken.None);
 
@@ -128,5 +128,130 @@ public class CourseManagementTests
         Assert.Single(result.Items);
         Assert.Equal(1, result.TotalCount);
         Assert.Equal("SSL101", result.Items[0].CourseCode);
+    }
+
+    [Fact]
+    public async Task GetCoursesQuery_WithStudentFilters_ComputesFollowStatusAndTags()
+    {
+        var handler = new GetCoursesQueryHandler(_repoMock.Object);
+        var query = new GetCoursesQuery(
+            SearchTerm: "PRN",
+            IsActive: true,
+            PageNumber: 1,
+            PageSize: 10,
+            CampusId: 1,
+            MajorId: 2,
+            SemesterNumber: 5,
+            TagId: 10,
+            TagName: "csharp",
+            CurrentUserId: 100
+        );
+
+        var semanticTag = new SemanticTag { SemanticTagId = 10, TagName = "csharp" };
+        var course = new CourseNode
+        {
+            CourseNodeId = 5,
+            CourseCode = "PRN211",
+            CourseName = "Basic Cross-Platform Application Programming With .NET",
+            CreditCount = 3,
+            IsActive = true,
+            CourseTags = new List<CourseTag>
+            {
+                new CourseTag { CourseId = 5, SemanticTagId = 10, SemanticTag = semanticTag }
+            }
+        };
+
+        var mockList = new List<CourseNode> { course };
+        var followersCounts = new Dictionary<long, int> { { 5, 42 } };
+        var followedIds = new HashSet<long> { 5 };
+
+        _repoMock.Setup(r => r.GetPagedWithFiltersAsync("PRN", 1, 2, 5, 10, "csharp", true, 100, 1, 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((mockList, 1, followersCounts, followedIds));
+
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Single(result.Items);
+        var item = result.Items[0];
+        Assert.Equal("PRN211", item.CourseCode);
+        Assert.True(item.IsFollowing);
+        Assert.Equal(42, item.FollowersCount);
+        Assert.Single(item.Tags);
+        Assert.Equal("csharp", item.Tags[0]);
+    }
+
+    [Fact]
+    public async Task GetCourseByIdQuery_ReturnsDetailedCourseWithCurriculaAndFollowStatus()
+    {
+        var handler = new GetCourseByIdQueryHandler(_repoMock.Object);
+        var query = new GetCourseByIdQuery(CourseId: 5, CurrentUserId: 100);
+
+        var semanticTag = new SemanticTag { SemanticTagId = 10, TagName = "dotnet" };
+        var major = new Major { MajorId = 1, MajorCode = "SE", MajorName = "Software Engineering" };
+        var spec = new Specialization { SpecializationId = 2, SpecializationCode = "SE", SpecializationName = "Software Engineering", Major = major };
+        var curr = new Curriculum { CurriculumId = 3, CurriculumCode = "SE_2024", CurriculumName = "Software Engineering 2024", Specialization = spec };
+
+        var course = new CourseNode
+        {
+            CourseNodeId = 5,
+            CourseCode = "PRN211",
+            CourseName = "Basic Cross-Platform Application Programming With .NET",
+            Description = "Syllabus description for PRN211",
+            CreditCount = 3,
+            IsActive = true,
+            CourseTags = new List<CourseTag>
+            {
+                new CourseTag { CourseId = 5, SemanticTagId = 10, SemanticTag = semanticTag }
+            },
+            CurriculumCourses = new List<CurriculumCourse>
+            {
+                new CurriculumCourse { CurriculumCourseId = 1, CourseId = 5, CurriculumId = 3, Curriculum = curr, SemesterNumber = 5, IsRequired = true }
+            },
+            CourseFollowers = new List<CourseFollower>
+            {
+                new CourseFollower { CourseFollowerId = 1, CourseId = 5, UserId = 100, FollowedAt = DateTime.UtcNow, UnfollowedAt = null },
+                new CourseFollower { CourseFollowerId = 2, CourseId = 5, UserId = 200, FollowedAt = DateTime.UtcNow, UnfollowedAt = null },
+                new CourseFollower { CourseFollowerId = 3, CourseId = 5, UserId = 300, FollowedAt = DateTime.UtcNow, UnfollowedAt = DateTime.UtcNow } // unfollowed
+            }
+        };
+
+        _repoMock.Setup(r => r.GetByIdWithDetailsAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(course);
+
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(5, result.CourseId);
+        Assert.Equal("PRN211", result.CourseCode);
+        Assert.True(result.IsFollowing);
+        Assert.Equal(2, result.FollowersCount); // 2 active followers
+        Assert.Single(result.Tags);
+        Assert.Equal("dotnet", result.Tags[0]);
+        Assert.Single(result.Curricula);
+        Assert.Equal("SE_2024", result.Curricula[0].CurriculumCode);
+        Assert.Equal("SE", result.Curricula[0].MajorCode);
+        Assert.Equal(5, result.Curricula[0].SemesterNumber);
+        Assert.True(result.Curricula[0].IsRequired);
+    }
+
+    [Fact]
+    public async Task GetCourseByIdQuery_CourseNotFound_ThrowsNotFoundException()
+    {
+        var handler = new GetCourseByIdQueryHandler(_repoMock.Object);
+        var query = new GetCourseByIdQuery(CourseId: 999);
+
+        _repoMock.Setup(r => r.GetByIdWithDetailsAsync(999, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((CourseNode?)null);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(query, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetCourseByIdQuery_InvalidId_ThrowsValidationException()
+    {
+        var handler = new GetCourseByIdQueryHandler(_repoMock.Object);
+        var query = new GetCourseByIdQuery(CourseId: 0);
+
+        await Assert.ThrowsAsync<ValidationException>(() => handler.Handle(query, CancellationToken.None));
     }
 }

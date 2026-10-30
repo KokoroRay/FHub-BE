@@ -100,7 +100,8 @@ public static class StudyMaterialTextRules
 
     public static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".txt", ".zip"
+        ".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".txt", ".zip", ".rar", ".7z",
+        ".cs", ".java", ".py", ".cpp", ".c", ".sql", ".json", ".md"
     };
 
     public static readonly HashSet<string> BlockedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -138,7 +139,13 @@ public static class StudyMaterialTextRules
                       headerBytes[2] == 0x11 && headerBytes[3] == 0xE0 &&
                       headerBytes[4] == 0xA1 && headerBytes[5] == 0xB1 &&
                       headerBytes[6] == 0x1A && headerBytes[7] == 0xE1, // OLE compound file
-            ".txt" => !headerBytes.Contains((byte)0), // Plain text should not have null bytes
+            ".rar" => headerBytes.Length >= 4 &&
+                      headerBytes[0] == 0x52 && headerBytes[1] == 0x61 &&
+                      headerBytes[2] == 0x72 && headerBytes[3] == 0x21, // Rar!
+            ".7z" => headerBytes.Length >= 4 &&
+                     headerBytes[0] == 0x37 && headerBytes[1] == 0x7A &&
+                     headerBytes[2] == 0xBC && headerBytes[3] == 0xAF, // 7z
+            ".txt" or ".cs" or ".java" or ".py" or ".cpp" or ".c" or ".sql" or ".json" or ".md" => !headerBytes.Contains((byte)0), // Plain text should not have null bytes
             _ => false
         };
     }

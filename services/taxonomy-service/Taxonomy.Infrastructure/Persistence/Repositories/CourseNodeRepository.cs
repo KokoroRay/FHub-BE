@@ -37,7 +37,11 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
     {
         return await _context.Courses
             .Include(cn => cn.CourseTags)
+                .ThenInclude(ct => ct.SemanticTag)
             .Include(cn => cn.CurriculumCourses)
+                .ThenInclude(cc => cc.Curriculum)
+                    .ThenInclude(c => c.Specialization)
+                        .ThenInclude(s => s.Major)
             .Include(cn => cn.CourseFollowers)
             .AsNoTracking()
             .FirstOrDefaultAsync(cn => cn.CourseId == courseNodeId, cancellationToken);
@@ -88,6 +92,106 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
     }
 
     /// <inheritdoc/>
+    public async Task<(IReadOnlyList<CourseNode> Items, int TotalCount, Dictionary<long, int> FollowersCounts, HashSet<long> FollowedCourseIds)> GetPagedWithFiltersAsync(
+        string? searchTerm,
+        long? campusId,
+        long? majorId,
+        short? semesterNumber,
+        long? tagId,
+        string? tagName,
+        bool? isActive,
+        long? currentUserId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Courses.AsNoTracking().AsQueryable();
+
+        // 1. Lọc theo trạng thái hoạt động (mặc định cho sinh viên là true)
+        if (isActive.HasValue)
+            query = query.Where(cn => cn.IsActive == isActive.Value);
+
+        // 2. Tìm kiếm theo mã hoặc tên môn học
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var pattern = $"%{searchTerm.Trim()}%";
+            query = query.Where(cn =>
+                EF.Functions.ILike(cn.CourseCode, pattern) ||
+                EF.Functions.ILike(cn.CourseName, pattern));
+        }
+
+        // 3. Lọc theo Campus
+        if (campusId.HasValue && campusId.Value > 0)
+        {
+            query = query.Where(cn => cn.CurriculumCourses.Any(cc =>
+                cc.Curriculum.Specialization.Major.CampusMajors.Any(cm => cm.CampusId == campusId.Value && cm.IsActive)));
+        }
+
+        // 4. Lọc theo Major
+        if (majorId.HasValue && majorId.Value > 0)
+        {
+            query = query.Where(cn => cn.CurriculumCourses.Any(cc =>
+                cc.Curriculum.Specialization.MajorId == majorId.Value));
+        }
+
+        // 5. Lọc theo học kỳ (Semester)
+        if (semesterNumber.HasValue && semesterNumber.Value > 0)
+        {
+            query = query.Where(cn => cn.CurriculumCourses.Any(cc =>
+                cc.SemesterNumber == semesterNumber.Value));
+        }
+
+        // 6. Lọc theo SemanticTag ID
+        if (tagId.HasValue && tagId.Value > 0)
+        {
+            query = query.Where(cn => cn.CourseTags.Any(ct => ct.SemanticTagId == tagId.Value));
+        }
+
+        // 7. Lọc theo SemanticTag Tên
+        if (!string.IsNullOrWhiteSpace(tagName))
+        {
+            var tagPattern = $"%{tagName.Trim()}%";
+            query = query.Where(cn => cn.CourseTags.Any(ct =>
+                EF.Functions.ILike(ct.SemanticTag.TagName, tagPattern) ||
+                EF.Functions.ILike(ct.SemanticTag.NormalizedName, tagPattern)));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .Include(cn => cn.CourseTags)
+                .ThenInclude(ct => ct.SemanticTag)
+            .OrderByDescending(cn => cn.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var courseIds = items.Select(i => i.CourseId).ToList();
+        var followersCounts = new Dictionary<long, int>();
+        var followedCourseIds = new HashSet<long>();
+
+        if (courseIds.Count > 0)
+        {
+            followersCounts = await _context.CourseFollowers
+                .Where(cf => courseIds.Contains(cf.CourseId) && cf.UnfollowedAt == null)
+                .GroupBy(cf => cf.CourseId)
+                .Select(g => new { CourseId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.CourseId, x => x.Count, cancellationToken);
+
+            if (currentUserId.HasValue && currentUserId.Value > 0)
+            {
+                var followedIds = await _context.CourseFollowers
+                    .Where(cf => courseIds.Contains(cf.CourseId) && cf.UserId == currentUserId.Value && cf.UnfollowedAt == null)
+                    .Select(cf => cf.CourseId)
+                    .ToListAsync(cancellationToken);
+                followedCourseIds = new HashSet<long>(followedIds);
+            }
+        }
+
+        return (items.AsReadOnly(), totalCount, followersCounts, followedCourseIds);
+    }
+
+    /// <inheritdoc/>
     public async Task<CourseNode> AddAsync(
         CourseNode courseNode,
         CancellationToken cancellationToken = default)
@@ -103,6 +207,33 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
     {
         _context.Courses.Update(courseNode);
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public async Task<CourseFollower?> GetFollowerAsync(
+        long courseId,
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.CourseFollowers
+            .FirstOrDefaultAsync(cf => cf.CourseId == courseId && cf.UserId == userId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task AddFollowerAsync(
+        CourseFollower follower,
+        CancellationToken cancellationToken = default)
+    {
+        await _context.CourseFollowers.AddAsync(follower, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> GetFollowersCountAsync(
+        long courseId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.CourseFollowers
+            .CountAsync(cf => cf.CourseId == courseId && cf.UnfollowedAt == null, cancellationToken);
     }
 
     /// <inheritdoc/>

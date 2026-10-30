@@ -19,7 +19,7 @@ namespace Governance.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/governance/moderation")]
-[Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+[Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
 [Produces("application/json")]
 public sealed class ModerationController : ControllerBase
 {

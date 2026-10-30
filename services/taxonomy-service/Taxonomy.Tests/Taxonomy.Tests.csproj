@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Taxonomy.Application\Taxonomy.Application.csproj" />
     <ProjectReference Include="..\Taxonomy.Domain\Taxonomy.Domain.csproj" />
     <ProjectReference Include="..\Taxonomy.Infrastructure\Taxonomy.Infrastructure.csproj" />
+    <ProjectReference Include="..\Taxonomy.API\Taxonomy.API.csproj" />
   </ItemGroup>
 
 </Project>

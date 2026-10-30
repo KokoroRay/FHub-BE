@@ -10,7 +10,7 @@ namespace Governance.API.Controllers;
 
 [ApiController]
 [Route("api/support-tickets")]
-[Authorize(Roles = "Admin,CommunityModerator,Moderator")]
+[Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
 [Produces("application/json")]
 public sealed class SupportTicketsController : ControllerBase
 {

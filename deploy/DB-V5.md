@@ -7,7 +7,7 @@ curricula, courses, curriculum courses and course tags.
 For a fresh development database, run schema first, then seed:
 
 ```powershell
-psql -v ON_ERROR_STOP=1 -f deploy/init-db.sql -f deploy/seed-real-data.sql
+psql -v ON_ERROR_STOP=1 -f deploy/init-db.sql -f deploy/seed-real-data.sql -f deploy/seed-5users-comprehensive-activity.sql
 ```
 
 These are initialization scripts, not a migration from V4. `CREATE TABLE IF NOT EXISTS`

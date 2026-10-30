@@ -27,7 +27,7 @@
       "type": "string"
     },
     {
-      "key": "courseNodeId",
+      "key": "courseId",
       "value": "1",
       "type": "string"
     },
@@ -87,8 +87,8 @@
                   "src": ""
                 },
                 {
-                  "key": "courseNodeId",
-                  "value": "{{courseNodeId}}",
+                  "key": "courseId",
+                  "value": "{{courseId}}",
                   "type": "text"
                 },
                 {
@@ -151,8 +151,8 @@
               "mode": "formdata",
               "formdata": [
                 {
-                  "key": "courseNodeId",
-                  "value": "{{courseNodeId}}",
+                  "key": "courseId",
+                  "value": "{{courseId}}",
                   "type": "text"
                 },
                 {
@@ -196,8 +196,8 @@
               "mode": "formdata",
               "formdata": [
                 {
-                  "key": "courseNodeId",
-                  "value": "{{courseNodeId}}",
+                  "key": "courseId",
+                  "value": "{{courseId}}",
                   "type": "text"
                 },
                 {
@@ -241,8 +241,8 @@
               "mode": "formdata",
               "formdata": [
                 {
-                  "key": "courseNodeId",
-                  "value": "{{courseNodeId}}",
+                  "key": "courseId",
+                  "value": "{{courseId}}",
                   "type": "text"
                 },
                 {
@@ -286,8 +286,8 @@
               "mode": "formdata",
               "formdata": [
                 {
-                  "key": "courseNodeId",
-                  "value": "{{courseNodeId}}",
+                  "key": "courseId",
+                  "value": "{{courseId}}",
                   "type": "text"
                 },
                 {
@@ -345,7 +345,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courseNodeId\": {{courseNodeId}},\n  \"title\": \"Slide bài giảng Cấu trúc dữ liệu và Giải thuật 2026\",\n  \"description\": \"Link Google Drive bài giảng chính thức\",\n  \"externalUrl\": \"https://drive.google.com/file/d/1234567890abcdef/view\",\n  \"semanticTagIds\": [3, 4]\n}"
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"title\": \"Slide bài giảng Cấu trúc dữ liệu và Giải thuật 2026\",\n  \"description\": \"Link Google Drive bài giảng chính thức\",\n  \"externalUrl\": \"https://drive.google.com/file/d/1234567890abcdef/view\",\n  \"semanticTagIds\": [3, 4]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/content/study-materials/link",
@@ -383,7 +383,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courseNodeId\": {{courseNodeId}},\n  \"title\": \"FTP Link không hợp lệ\",\n  \"externalUrl\": \"ftp://ftp.example.com/files/lecture.pdf\"\n}"
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"title\": \"FTP Link không hợp lệ\",\n  \"externalUrl\": \"ftp://ftp.example.com/files/lecture.pdf\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/content/study-materials/link",
@@ -421,7 +421,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courseNodeId\": {{courseNodeId}},\n  \"title\": \"Cố tình SSRF vào localhost\",\n  \"externalUrl\": \"http://localhost:5432/db\"\n}"
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"title\": \"Cố tình SSRF vào localhost\",\n  \"externalUrl\": \"http://localhost:5432/db\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/content/study-materials/link",
@@ -483,7 +483,7 @@
           }
         },
         {
-          "name": "02. View List - Filter by CourseNodeId",
+          "name": "02. View List - Filter by CourseId",
           "event": [
             {
               "listen": "test",
@@ -506,13 +506,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/content/study-materials?courseNodeId={{courseNodeId}}",
+              "raw": "{{baseUrl}}/api/content/study-materials?courseId={{courseId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "content", "study-materials"],
               "query": [
                 {
-                  "key": "courseNodeId",
-                  "value": "{{courseNodeId}}"
+                  "key": "courseId",
+                  "value": "{{courseId}}"
                 }
               ]
             }
@@ -1101,4 +1101,3 @@
     }
   ]
 }
-

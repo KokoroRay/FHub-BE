@@ -14,9 +14,9 @@ import (
 // ─── Stub Repository ──────────────────────────────────────────────────────────
 
 type campaignRepoStub struct {
-	userAccount    *domain.CommunicationAccount
-	userAccountErr error
-	staffAccount   *domain.CommunicationAccount
+	userAccount     *domain.CommunicationAccount
+	userAccountErr  error
+	staffAccount    *domain.CommunicationAccount
 	staffAccountErr error
 
 	saved     *domain.NotificationCampaign
@@ -30,6 +30,17 @@ type campaignRepoStub struct {
 	listItems []*domain.NotificationCampaign
 	listTotal int64
 	listErr   error
+
+	listStudentItems  []*ports.StudentBroadcastItemDto
+	listStudentTotal  int64
+	listStudentUnread int64
+	listStudentErr    error
+
+	studentDetail    *ports.StudentBroadcastDetailDto
+	studentDetailErr error
+
+	markReadErr  error
+	markedReadID int64
 }
 
 func (r *campaignRepoStub) GetAccountByUserID(_ context.Context, _ int64) (*domain.CommunicationAccount, error) {
@@ -56,10 +67,24 @@ func (r *campaignRepoStub) Update(_ context.Context, campaign *domain.Notificati
 func (r *campaignRepoStub) List(_ context.Context, _ ports.BroadcastFilter) ([]*domain.NotificationCampaign, int64, error) {
 	return r.listItems, r.listTotal, r.listErr
 }
+func (r *campaignRepoStub) ListForStudent(_ context.Context, _ ports.StudentBroadcastFilter) ([]*ports.StudentBroadcastItemDto, int64, int64, error) {
+	return r.listStudentItems, r.listStudentTotal, r.listStudentUnread, r.listStudentErr
+}
+func (r *campaignRepoStub) GetDetailForStudent(_ context.Context, _ int64, _ int64, _, _, _ *int64) (*ports.StudentBroadcastDetailDto, error) {
+	return r.studentDetail, r.studentDetailErr
+}
+func (r *campaignRepoStub) MarkAsReadForStudent(_ context.Context, campaignID int64, _ int64) error {
+	r.markedReadID = campaignID
+	return r.markReadErr
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 func staffAccount(id int64) *domain.CommunicationAccount {
+	return &domain.CommunicationAccount{CommunicationAccountId: id, IsActive: true}
+}
+
+func userAccount(id int64) *domain.CommunicationAccount {
 	return &domain.CommunicationAccount{CommunicationAccountId: id, IsActive: true}
 }
 
@@ -107,6 +132,17 @@ func TestCreateOfficialBroadcast_Success_StaffActor(t *testing.T) {
 	}
 	if campaign.SentAt == nil {
 		t.Error("expected SentAt to be set on PUBLISHED broadcast")
+	}
+}
+
+func TestCreateOfficialBroadcast_StudentActor_Forbidden(t *testing.T) {
+	repo := &campaignRepoStub{userAccount: userAccount(20)}
+	svc := NewCampaignService(repo)
+
+	req := ports.CreateBroadcastReq{Title: "Hack Broadcast", Body: "Body", AudienceType: "ALL"}
+	_, err := svc.CreateOfficialBroadcast(context.Background(), req, 5, "user")
+	if !errors.Is(err, ErrForbiddenAction) {
+		t.Errorf("expected ErrForbiddenAction for student actor (BR-39), got %v", err)
 	}
 }
 
@@ -287,7 +323,6 @@ func TestListBroadcasts_DefaultPagination(t *testing.T) {
 	}
 	svc := NewCampaignService(repo)
 
-	// PageNumber=0, PageSize=0 → phải được chuẩn hoá thành 1 và 20
 	result, err := svc.ListBroadcasts(context.Background(), 4, "staff", ports.BroadcastFilter{PageNumber: 0, PageSize: 0})
 	if err != nil {
 		t.Fatal(err)
@@ -332,10 +367,9 @@ func TestGetBroadcastDetail_NotFound(t *testing.T) {
 }
 
 func TestGetBroadcastDetail_IDORAttack_ReturnsNotFound(t *testing.T) {
-	// Actor account = 10, nhưng broadcast thuộc về account 99
 	repo := &campaignRepoStub{
 		staffAccount: staffAccount(10),
-		found:        publishedCampaign(1, 99), // chủ sở hữu khác
+		found:        publishedCampaign(1, 99),
 	}
 	svc := NewCampaignService(repo)
 
@@ -380,6 +414,16 @@ func TestUpdateBroadcast_Success_TitleAndBody(t *testing.T) {
 	}
 	if campaign.Status != "DRAFT" {
 		t.Errorf("expected status DRAFT, got %s", campaign.Status)
+	}
+}
+
+func TestUpdateBroadcast_StudentActor_Forbidden(t *testing.T) {
+	repo := &campaignRepoStub{userAccount: userAccount(20)}
+	svc := NewCampaignService(repo)
+
+	_, err := svc.UpdateBroadcast(context.Background(), 1, 5, "user", ports.UpdateBroadcastReq{Title: "Modified"})
+	if !errors.Is(err, ErrForbiddenAction) {
+		t.Errorf("expected ErrForbiddenAction for student actor (BR-39), got %v", err)
 	}
 }
 
@@ -457,7 +501,7 @@ func TestUpdateBroadcast_CampusWithoutCampusId(t *testing.T) {
 func TestUpdateBroadcast_IDORAttack_ReturnsNotFound(t *testing.T) {
 	repo := &campaignRepoStub{
 		staffAccount: staffAccount(10),
-		found:        publishedCampaign(1, 99), // chủ sở hữu khác
+		found:        publishedCampaign(1, 99),
 	}
 	svc := NewCampaignService(repo)
 
@@ -482,6 +526,16 @@ func TestDeleteOfficialBroadcast_Success(t *testing.T) {
 	}
 	if repo.saved == nil || repo.saved.Status != "DELETED" {
 		t.Error("expected Status to be set to DELETED after delete")
+	}
+}
+
+func TestDeleteOfficialBroadcast_StudentActor_Forbidden(t *testing.T) {
+	repo := &campaignRepoStub{userAccount: userAccount(20)}
+	svc := NewCampaignService(repo)
+
+	err := svc.DeleteOfficialBroadcast(context.Background(), 1, 5, "user")
+	if !errors.Is(err, ErrForbiddenAction) {
+		t.Errorf("expected ErrForbiddenAction for student actor (BR-39), got %v", err)
 	}
 }
 
@@ -516,7 +570,7 @@ func TestDeleteOfficialBroadcast_AlreadyDeleted(t *testing.T) {
 func TestDeleteOfficialBroadcast_IDORAttack_ReturnsNotFound(t *testing.T) {
 	repo := &campaignRepoStub{
 		staffAccount: staffAccount(10),
-		found:        publishedCampaign(1, 99), // chủ sở hữu khác
+		found:        publishedCampaign(1, 99),
 	}
 	svc := NewCampaignService(repo)
 
@@ -533,5 +587,127 @@ func TestDeleteOfficialBroadcast_ActorAccountNotFound(t *testing.T) {
 	err := svc.DeleteOfficialBroadcast(context.Background(), 1, 99, "staff")
 	if !errors.Is(err, ErrActorAccountNotFound) {
 		t.Errorf("expected ErrActorAccountNotFound, got %v", err)
+	}
+}
+
+// ─── Student Broadcasts Tests (UC19.1 & UC19.2) ───────────────────────────────
+
+func TestListBroadcastsForStudent_Success(t *testing.T) {
+	campusID := int64(1)
+	items := []*ports.StudentBroadcastItemDto{
+		{
+			NotificationCampaignId: 101,
+			Title:                  "Thông báo toàn trường",
+			AudienceType:           "ALL",
+			Status:                 "PUBLISHED",
+			IsRead:                 false,
+		},
+		{
+			NotificationCampaignId: 102,
+			Title:                  "Thông báo Campus Hòa Lạc",
+			AudienceType:           "CAMPUS",
+			TargetCampusId:         &campusID,
+			Status:                 "PUBLISHED",
+			IsRead:                 true,
+		},
+	}
+
+	repo := &campaignRepoStub{
+		userAccount:       userAccount(25),
+		listStudentItems:  items,
+		listStudentTotal:  2,
+		listStudentUnread: 1,
+	}
+	svc := NewCampaignService(repo)
+
+	res, err := svc.ListBroadcastsForStudent(context.Background(), 5, ports.StudentBroadcastFilter{
+		CampusID:   &campusID,
+		PageNumber: 1,
+		PageSize:   20,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.TotalCount != 2 {
+		t.Errorf("expected TotalCount=2, got %d", res.TotalCount)
+	}
+	if res.UnreadCount != 1 {
+		t.Errorf("expected UnreadCount=1, got %d", res.UnreadCount)
+	}
+	if len(res.Items) != 2 {
+		t.Errorf("expected 2 items, got %d", len(res.Items))
+	}
+}
+
+func TestListBroadcastsForStudent_InvalidUserID(t *testing.T) {
+	repo := &campaignRepoStub{}
+	svc := NewCampaignService(repo)
+
+	_, err := svc.ListBroadcastsForStudent(context.Background(), 0, ports.StudentBroadcastFilter{})
+	if !errors.Is(err, ErrBroadcastValidation) {
+		t.Errorf("expected ErrBroadcastValidation, got %v", err)
+	}
+}
+
+func TestGetBroadcastDetailForStudent_Success_AutoMarksAsRead(t *testing.T) {
+	repo := &campaignRepoStub{
+		userAccount: userAccount(25),
+		studentDetail: &ports.StudentBroadcastDetailDto{
+			NotificationCampaignId: 101,
+			Title:                  "Thông báo Học vụ",
+			Body:                   "Nội dung thông báo chi tiết",
+			AudienceType:           "ALL",
+			Status:                 "PUBLISHED",
+			IsRead:                 false,
+		},
+	}
+	svc := NewCampaignService(repo)
+
+	detail, err := svc.GetBroadcastDetailForStudent(context.Background(), 101, 5, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !detail.IsRead {
+		t.Error("expected detail.IsRead to be automatically marked true on view (BR-41)")
+	}
+	if detail.ReadAt == nil {
+		t.Error("expected detail.ReadAt to be populated on auto-read")
+	}
+	if repo.markedReadID != 101 {
+		t.Errorf("expected MarkAsReadForStudent to be called for campaign 101, got %d", repo.markedReadID)
+	}
+}
+
+func TestGetBroadcastDetailForStudent_IDOR_AudienceMismatch_ReturnsNotFound(t *testing.T) {
+	repo := &campaignRepoStub{
+		userAccount:      userAccount(25),
+		studentDetailErr: gorm.ErrRecordNotFound,
+	}
+	svc := NewCampaignService(repo)
+
+	campusID := int64(1)
+	_, err := svc.GetBroadcastDetailForStudent(context.Background(), 999, 5, &campusID, nil, nil)
+	if !errors.Is(err, ErrBroadcastNotFound) {
+		t.Errorf("expected ErrBroadcastNotFound for IDOR / audience mismatch, got %v", err)
+	}
+}
+
+func TestMarkBroadcastAsReadForStudent_Success(t *testing.T) {
+	repo := &campaignRepoStub{
+		userAccount: userAccount(25),
+		studentDetail: &ports.StudentBroadcastDetailDto{
+			NotificationCampaignId: 105,
+			Title:                  "Broadcast 105",
+			Status:                 "PUBLISHED",
+		},
+	}
+	svc := NewCampaignService(repo)
+
+	err := svc.MarkBroadcastAsReadForStudent(context.Background(), 105, 5)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if repo.markedReadID != 105 {
+		t.Errorf("expected markedReadID=105, got %d", repo.markedReadID)
 	}
 }
