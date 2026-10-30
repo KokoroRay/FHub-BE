@@ -461,6 +461,8 @@ TestResults/
 # ------------------------------------------------------------------------------
 *.sql
 deploy/*.sql
+!services/data-sync/source.sql
+!services/data-sync/target.sql
 
 
 # Directory junction for doc alias

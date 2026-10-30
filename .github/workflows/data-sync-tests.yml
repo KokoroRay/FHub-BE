@@ -1,0 +1,31 @@
+name: Data sync integration tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: fhub_sync_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r services/data-sync/requirements.txt
+      - name: Verify atomic capture, retry and idempotent projections
+        working-directory: services/data-sync
+        env:
+          SYNC_TEST_DSN: postgresql://postgres:test-only-password@localhost:5432/fhub_sync_test
+        run: python -m unittest -v test_sync
