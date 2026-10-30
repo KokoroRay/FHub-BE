@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 
-SERVICE_NAME="$1"
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+SERVICE_NAME="${1:-}"
 
 DOTNET_SERVICES=(
     "identity-service"
@@ -26,26 +29,30 @@ run_dotnet_test() {
     local service_path="services/$service"
     if [ ! -d "$service_path" ]; then
         echo "Error: Directory '$service_path' not found."
-        return
+        return 1
     fi
 
-    local coverage_results_dir="$service_path/coverage-results"
+    mkdir -p "$service_path/coverage-results"
+    local coverage_results_dir
+    coverage_results_dir="$(mktemp -d "$SCRIPT_DIR/$service_path/coverage-results/run-XXXXXXXX")"
     local report_dir="coverage-report-$service"
 
     echo "Executing dotnet test..."
     dotnet test "$service_path" --collect:"XPlat Code Coverage" --results-directory "$coverage_results_dir"
 
-    xml_files=$(find "$coverage_results_dir" -name "*.xml" 2>/dev/null || true)
+    local xml_files
+    xml_files=$(find "$coverage_results_dir" -name "coverage.cobertura.xml")
     if [ -n "$xml_files" ]; then
         echo "Generating HTML Coverage Report with ReportGenerator..."
-        reportgenerator -reports:"$coverage_results_dir/**/*.xml" \
+        reportgenerator -reports:"$coverage_results_dir/**/coverage.cobertura.xml" \
                           -targetdir:"$report_dir" \
                           -reporttypes:"Html;MarkdownSummary" \
-                          -filefilters:"-*Migrations*;-*Program.cs;-*.g.cs;-*Dto.cs;-*DTO.cs" \
-                          -classfilters:"-*Migrations*;-*Program;-*Dto;-*DTO"
+                          -filefilters:"-*Migrations*;-*Program.cs;-*.g.cs;-*Dto.cs;-*DTO.cs;-*.generated.cs;-*OpenApi*" \
+                          -classfilters:"-*Migrations*;-*Program*;-*Dto*;-*DTO*;-Microsoft.AspNetCore.OpenApi.Generated*;-System.Runtime.CompilerServices*"
         echo "SUCCESS! Coverage report generated at: $report_dir/index.html"
     else
-        echo "No coverage XML files generated (No unit test projects yet for $service)."
+        echo "No coverage XML files generated for $service." >&2
+        return 1
     fi
 }
 
@@ -58,16 +65,19 @@ run_go_test() {
     local service_path="services/$service"
     if [ ! -d "$service_path" ]; then
         echo "Error: Directory '$service_path' not found."
-        return
+        return 1
     fi
 
+    local report_dir="$SCRIPT_DIR/coverage-report-$service"
+    mkdir -p "$report_dir"
     (
         cd "$service_path" || exit
         echo "Executing go test..."
-        go test -v -coverprofile=coverage.out ./...
+        go test -v -count=1 -covermode=atomic -coverprofile=coverage.out ./...
         go tool cover -func=coverage.out
-        go tool cover -html=coverage.out -o coverage.html
-        echo "SUCCESS! HTML report generated at: $service_path/coverage.html"
+        go tool cover -html=coverage.out -o "$report_dir/index.html"
+        go run "$SCRIPT_DIR/scripts/go-coverage-summary.go" coverage.out "$report_dir/index.html"
+        echo "SUCCESS! HTML report generated at: $report_dir/index.html"
     )
 }
 
@@ -121,5 +131,6 @@ else
     else
         echo "Unknown service '$SERVICE_NAME'. Available services:"
         for s in "${ALL_SERVICES[@]}"; do echo " - $s"; done
+        exit 1
     fi
 fi
