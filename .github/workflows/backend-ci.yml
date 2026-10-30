@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
 
 jobs:
+  data-sync-ci:
+    name: Data sync PostgreSQL integration tests
+    uses: ./.github/workflows/data-sync-tests.yml
+
   # ============================================================================
   # 1. CI FOR 5 .NET 10 MICROSERVICES
   # ============================================================================

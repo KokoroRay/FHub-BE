@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-sync
+  namespace: backend
+  labels:
+    app: data-sync
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: data-sync
+  template:
+    metadata:
+      labels:
+        app: data-sync
+    spec:
+      terminationGracePeriodSeconds: 45
+      imagePullSecrets:
+        - name: dockerhub-secret
+      initContainers:
+        - name: migrate
+          image: kokororay156/fhub-data-sync:latest
+          command: ["python", "worker.py", "migrate"]
+          envFrom:
+            - configMapRef:
+                name: fhub-common-config
+            - secretRef:
+                name: fhub-backend-secrets
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      containers:
+        - name: data-sync
+          image: kokororay156/fhub-data-sync:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: fhub-common-config
+            - secretRef:
+                name: fhub-backend-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 30m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          readinessProbe:
+            exec:
+              command: ["python", "worker.py", "health"]
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["python", "worker.py", "health"]
+            initialDelaySeconds: 100
+            periodSeconds: 30
+            failureThreshold: 4
+            timeoutSeconds: 5
