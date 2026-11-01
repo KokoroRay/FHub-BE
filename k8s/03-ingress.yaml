@@ -22,12 +22,21 @@ metadata:
         add_header 'Access-Control-Allow-Origin' $cors_origin always;
         add_header 'Access-Control-Allow-Credentials' 'true' always;
         add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, PATCH, OPTIONS' always;
-        add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id' always;
         add_header 'Access-Control-Max-Age' 86400;
         add_header 'Content-Type' 'text/plain; charset=utf-8';
         add_header 'Content-Length' 0;
         return 204;
       }
+      # Security Hardening (R01, R07)
+      proxy_set_header X-User-Id "";
+      proxy_set_header X-User-Role "";
+      proxy_set_header X-Role "";
+      add_header 'X-Content-Type-Options' 'nosniff' always;
+      add_header 'X-Frame-Options' 'SAMEORIGIN' always;
+      add_header 'Strict-Transport-Security' 'max-age=31536000; includeSubDomains; preload' always;
+      add_header 'Referrer-Policy' 'strict-origin-when-cross-origin' always;
+      add_header 'Content-Security-Policy' "frame-ancestors 'self' https://fhub.com.vn https://ops.fhub.com.vn https://admin.fhub.com.vn;" always;
 spec:
   ingressClassName: nginx
   rules:

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"flag"
 	"net/http"
 	"os"
 	"strconv"
@@ -76,24 +77,43 @@ func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 	return &claims, nil
 }
 
-// ExtractUserIdFromRequest extracts the user ID from either JWT Authorization header or X-User-Id header
+func isHeaderAuthPermitted(r *http.Request) bool {
+	// Permitted during unit/integration tests
+	if flag.Lookup("test.v") != nil || os.Getenv("ALLOW_TEST_HEADER_AUTH") == "true" {
+		return true
+	}
+	// Permitted for trusted internal microservice calls with shared secret
+	internalSecret := strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_SECRET"))
+	if internalSecret != "" && r.Header.Get("X-Internal-Secret") == internalSecret {
+		return true
+	}
+	return false
+}
+
+// ExtractUserIdFromRequest extracts the user ID from JWT Authorization header, or internal context
 func ExtractUserIdFromRequest(r *http.Request) (int64, error) {
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
 	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
 		tokenString := strings.TrimSpace(authHeader[7:])
 		claims, err := VerifyToken(tokenString, GetSecretKey())
-		if err == nil && claims != nil && claims.Subject != "" {
+		if err != nil {
+			return 0, err
+		}
+		if claims != nil && claims.Subject != "" {
 			if userId, err := strconv.ParseInt(claims.Subject, 10, 64); err == nil && userId > 0 {
 				return userId, nil
 			}
 		}
+		return 0, ErrInvalidToken
 	}
 
-	// Fallback to internal gateway header
-	headerUserId := strings.TrimSpace(r.Header.Get("X-User-Id"))
-	if headerUserId != "" {
-		if userId, err := strconv.ParseInt(headerUserId, 10, 64); err == nil && userId > 0 {
-			return userId, nil
+	// Reject external client-supplied X-User-Id unless running in authorized test or internal context
+	if isHeaderAuthPermitted(r) {
+		headerUserId := strings.TrimSpace(r.Header.Get("X-User-Id"))
+		if headerUserId != "" {
+			if userId, err := strconv.ParseInt(headerUserId, 10, 64); err == nil && userId > 0 {
+				return userId, nil
+			}
 		}
 	}
 
