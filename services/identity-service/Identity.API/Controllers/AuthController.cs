@@ -10,6 +10,7 @@ using Identity.Application.Features.Commands.ProcessLogoutSession;
 using Identity.Application.Features.Commands.ProcessRefreshToken;
 using Identity.Application.Features.Commands.RegisterUser;
 using Identity.Application.Features.Commands.RequestPasswordRecovery;
+using Identity.Application.Features.Commands.RequestRegisterOtp;
 using Identity.Application.Features.Commands.ResetPassword;
 using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
 using Identity.Domain.Exceptions;
@@ -29,7 +30,24 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// 0. Register new student / guest account via Email & Password.
+    /// 0A. Request registration verification OTP for a new student account.
+    /// </summary>
+    [HttpPost("register/request-otp")]
+    public async Task<ActionResult<ApiResponse<RegisterOtpResponseDto>>> RequestRegisterOtp(
+        [FromBody] RegisterOtpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new RequestRegisterOtpCommand(
+            Email: request.Email,
+            IpAddress: GetClientIpAddress()
+        );
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(ApiResponse<RegisterOtpResponseDto>.Ok(result, result.Message));
+    }
+
+    /// <summary>
+    /// 0B. Register new student / guest account via Email & Password with OTP verification.
     /// </summary>
     [HttpPost("register")]
     public async Task<ActionResult<ApiResponse<LoginResponseDto>>> Register(
@@ -48,7 +66,8 @@ public sealed class AuthController : ControllerBase
             OperatingSystem: request.OperatingSystem,
             Browser: request.Browser,
             IpAddress: GetClientIpAddress(),
-            UserAgent: Request.Headers.UserAgent.ToString()
+            UserAgent: Request.Headers.UserAgent.ToString(),
+            OtpCode: request.OtpCode
         );
 
         var result = await _mediator.Send(command, cancellationToken);
@@ -303,7 +322,12 @@ public record RegisterRequest(
     string? DeviceName = null,
     string? DeviceType = null,
     string? OperatingSystem = null,
-    string? Browser = null
+    string? Browser = null,
+    string? OtpCode = null
+);
+
+public record RegisterOtpRequest(
+    string Email
 );
 
 public record LegacyLoginRequest(
@@ -356,4 +380,3 @@ public record ResetPasswordRequest(
 public record RefreshTokenRequest(
     string RefreshToken
 );
-

@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<ITwoFactorService, TotpTwoFactorService>();
+        services.AddSingleton<IRegistrationOtpService, InMemoryRegistrationOtpService>();
         services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IdentityDataSeeder>();

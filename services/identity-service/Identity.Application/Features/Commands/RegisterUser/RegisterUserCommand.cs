@@ -21,7 +21,8 @@ public sealed record RegisterUserCommand(
     string? OperatingSystem = null,
     string? Browser = null,
     string? IpAddress = null,
-    string? UserAgent = null
+    string? UserAgent = null,
+    string? OtpCode = null
 ) : IRequest<LoginResponseDto>;
 
 public sealed partial class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, LoginResponseDto>
@@ -31,19 +32,22 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
     private readonly IUserDeviceRepository _deviceRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IRegistrationOtpService? _registrationOtpService;
 
     public RegisterUserCommandHandler(
         IUserRepository userRepository,
         IUserSessionRepository sessionRepository,
         IUserDeviceRepository deviceRepository,
         IPasswordHasher passwordHasher,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        IRegistrationOtpService? registrationOtpService = null)
     {
         _userRepository = userRepository;
         _sessionRepository = sessionRepository;
         _deviceRepository = deviceRepository;
         _passwordHasher = passwordHasher;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _registrationOtpService = registrationOtpService;
     }
 
     public async Task<LoginResponseDto> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
@@ -69,6 +73,26 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         }
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
+
+        // Validate registration OTP if OTP service is available
+        if (_registrationOtpService != null)
+        {
+            if (string.IsNullOrWhiteSpace(request.OtpCode))
+            {
+                if (_registrationOtpService.HasActiveOtp(normalizedEmail))
+                {
+                    throw new IdentityValidationException(nameof(request.OtpCode), "Vui lòng nhập mã OTP xác thực đã được gửi đến email của bạn.");
+                }
+            }
+            else
+            {
+                if (!_registrationOtpService.ValidateAndConsumeOtp(normalizedEmail, request.OtpCode.Trim()))
+                {
+                    throw new IdentityValidationException(nameof(request.OtpCode), "Mã OTP không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại.");
+                }
+            }
+        }
+
         var existing = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         var now = DateTime.UtcNow;
         var passwordHash = _passwordHasher.HashPassword(request.Password.Trim());
@@ -79,7 +103,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         {
             if (!string.IsNullOrEmpty(existing.PasswordHash))
             {
-                throw new ConflictException($"User with email '{request.Email}' already exists.");
+                throw new ConflictException("Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng quay lại đăng nhập hoặc dùng tính năng Quên mật khẩu.");
             }
 
             // User previously registered/logged in via Google SSO without a password.

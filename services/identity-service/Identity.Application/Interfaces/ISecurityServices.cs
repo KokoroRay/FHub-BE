@@ -49,4 +49,12 @@ public interface IEmailService
 {
     Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default);
     Task SendTwoFactorOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default);
+    Task SendRegistrationOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default);
+}
+
+public interface IRegistrationOtpService
+{
+    void StoreOtp(string email, string plainOtp, string otpHash, TimeSpan? expiry = null);
+    bool ValidateAndConsumeOtp(string email, string otpCode);
+    bool HasActiveOtp(string email);
 }

@@ -77,3 +77,13 @@ public record PasswordRecoveryResponseDto
     /// </summary>
     public string? DevResetToken { get; init; }
 }
+
+public record RegisterOtpResponseDto
+{
+    public string Email { get; init; } = string.Empty;
+    public string Message { get; init; } = string.Empty;
+    /// <summary>
+    /// Included in development/test environments for convenient verification.
+    /// </summary>
+    public string? DevOtp { get; init; }
+}
