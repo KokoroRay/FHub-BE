@@ -110,7 +110,13 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             throw new ForbiddenException($"Account status is {staff.AccountStatus}. Please contact support.");
         }
 
-        if (string.IsNullOrEmpty(staff.PasswordHash) || !_passwordHasher.VerifyPassword(request.Password, staff.PasswordHash))
+        if (string.IsNullOrEmpty(staff.PasswordHash))
+        {
+            await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "NO_PASSWORD_SET", request, cancellationToken);
+            throw new UnauthorizedException("Tài khoản nhân viên này chưa thiết lập mật khẩu đăng nhập trực tiếp. Vui lòng liên hệ quản trị viên hoặc dùng tính năng 'Quên mật khẩu'.");
+        }
+
+        if (!_passwordHasher.VerifyPassword(request.Password, staff.PasswordHash))
         {
             staff.RecordFailedLogin(maxFailedAttempts: 5, lockoutMinutes: 15);
             await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "INVALID_PASSWORD", request, cancellationToken);
@@ -270,7 +276,13 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             throw new ForbiddenException($"Account status is {user.AccountStatus}. Please contact support.");
         }
 
-        if (string.IsNullOrEmpty(user.PasswordHash) || !_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
+        if (string.IsNullOrEmpty(user.PasswordHash))
+        {
+            await RecordAttemptAsync(user.UserId, null, request.Email, false, "NO_PASSWORD_SET_SSO_USER", request, cancellationToken);
+            throw new UnauthorizedException("Tài khoản này được đăng ký qua Google SSO và chưa thiết lập mật khẩu. Vui lòng đăng nhập bằng Google hoặc bấm 'Quên mật khẩu' để tạo mật khẩu đăng nhập.");
+        }
+
+        if (!_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
         {
             user.RecordFailedLogin(maxFailedAttempts: 5, lockoutMinutes: 15);
             await RecordAttemptAsync(user.UserId, null, request.Email, false, "INVALID_PASSWORD", request, cancellationToken);

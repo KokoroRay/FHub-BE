@@ -70,42 +70,68 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
         var existing = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
+        var now = DateTime.UtcNow;
+        var passwordHash = _passwordHasher.HashPassword(request.Password.Trim());
+
+        User user;
+
         if (existing != null)
         {
-            throw new ConflictException($"User with email '{request.Email}' already exists.");
+            if (!string.IsNullOrEmpty(existing.PasswordHash))
+            {
+                throw new ConflictException($"User with email '{request.Email}' already exists.");
+            }
+
+            // User previously registered/logged in via Google SSO without a password.
+            // Allow setting their password and completing profile setup seamlessly!
+            existing.PasswordHash = passwordHash;
+            existing.PasswordChangedAt = now;
+            existing.UpdatedAt = now;
+            if (existing.DeletedAt != null)
+            {
+                existing.DeletedAt = null;
+            }
+            existing.AccountStatus = AccountStatusConstants.Active;
+
+            if (string.IsNullOrEmpty(existing.StudentCode) && !string.IsNullOrWhiteSpace(request.StudentCode))
+            {
+                existing.StudentCode = request.StudentCode.Trim().ToUpperInvariant();
+            }
+
+            user = existing;
+            await _userRepository.SaveChangesAsync(cancellationToken);
         }
-
-        // Student code resolution
-        var studentCode = !string.IsNullOrWhiteSpace(request.StudentCode)
-            ? request.StudentCode.Trim().ToUpperInvariant()
-            : ExtractStudentCode(request.Email);
-
-        var isFptEmail = request.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase)
-            || request.Email.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase);
-
-        var passwordHash = _passwordHasher.HashPassword(request.Password.Trim());
-        var now = DateTime.UtcNow;
-
-        var user = new User
+        else
         {
-            Email = request.Email.Trim(),
-            NormalizedEmail = normalizedEmail,
-            PasswordHash = passwordHash,
-            StudentCode = studentCode,
-            AccountStatus = AccountStatusConstants.Active,
-            VerificationStatus = isFptEmail ? "VERIFIED" : "UNVERIFIED",
-            VerificationMethod = isFptEmail ? "UNIVERSITY_EMAIL" : "SELF_REGISTRATION",
-            EmailVerifiedAt = isFptEmail ? now : null,
-            VerifiedAt = isFptEmail ? now : null,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
+            // Student code resolution
+            var studentCode = !string.IsNullOrWhiteSpace(request.StudentCode)
+                ? request.StudentCode.Trim().ToUpperInvariant()
+                : ExtractStudentCode(request.Email);
 
-        // Determine alumni status if student code is older cohort
-        user.DetermineAlumniStatus();
+            var isFptEmail = request.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase)
+                || request.Email.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase);
 
-        await _userRepository.AddAsync(user, cancellationToken);
-        await _userRepository.SaveChangesAsync(cancellationToken);
+            user = new User
+            {
+                Email = request.Email.Trim(),
+                NormalizedEmail = normalizedEmail,
+                PasswordHash = passwordHash,
+                StudentCode = studentCode,
+                AccountStatus = AccountStatusConstants.Active,
+                VerificationStatus = isFptEmail ? "VERIFIED" : "UNVERIFIED",
+                VerificationMethod = isFptEmail ? "UNIVERSITY_EMAIL" : "SELF_REGISTRATION",
+                EmailVerifiedAt = isFptEmail ? now : null,
+                VerifiedAt = isFptEmail ? now : null,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            // Determine alumni status if student code is older cohort
+            user.DetermineAlumniStatus();
+
+            await _userRepository.AddAsync(user, cancellationToken);
+            await _userRepository.SaveChangesAsync(cancellationToken);
+        }
 
         // Assign role: Student (base university role, also automatically inherits if Alumni)
         var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
