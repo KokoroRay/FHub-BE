@@ -129,7 +129,9 @@ public sealed class UserRepository : IUserRepository
         => Task.CompletedTask;
 
     public Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default)
-        => _context.EnqueueCommand("profile.requested", userId.ToString(), new { userId, fullName }, cancellationToken);
+        => _context.MessagingEnabled
+            ? _context.EnqueueCommand("profile.requested", userId.ToString(), new { userId, fullName }, cancellationToken)
+            : Task.CompletedTask;
 
     public async Task<(List<UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
         string? search,
