@@ -50,7 +50,7 @@ public sealed class RequestPasswordRecoveryCommandHandler : IRequestHandler<Requ
                     t.Revoke();
                 }
 
-                var (plainStaffToken, tokenStaffHash) = _twoFactorService.GenerateChallengeToken();
+                var (plainStaffToken, tokenStaffHash) = _twoFactorService.GeneratePasswordResetOtp();
                 var resetStaffToken = new AuthToken
                 {
                     StaffId = staff.StaffId,
@@ -94,7 +94,7 @@ public sealed class RequestPasswordRecoveryCommandHandler : IRequestHandler<Requ
         }
 
         // Generate reset token (15-minute validity)
-        var (plainToken, tokenHash) = _twoFactorService.GenerateChallengeToken();
+        var (plainToken, tokenHash) = _twoFactorService.GeneratePasswordResetOtp();
 
         var resetToken = new AuthToken
         {

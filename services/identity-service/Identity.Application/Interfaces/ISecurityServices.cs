@@ -23,6 +23,12 @@ public interface ITwoFactorService
     bool ValidateTotpCode(string secret, string code);
     string GenerateEmailOtp();
     (string PlainToken, string TokenHash) GenerateChallengeToken();
+    (string PlainOtp, string OtpHash) GeneratePasswordResetOtp()
+    {
+        var otp = GenerateEmailOtp();
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(otp))).ToLowerInvariant();
+        return (otp, hash);
+    }
 }
 
 public record GoogleUserInfo

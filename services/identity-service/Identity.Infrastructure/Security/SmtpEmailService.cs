@@ -20,7 +20,7 @@ public sealed class SmtpEmailService : IEmailService
 
     public async Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default)
     {
-        var subject = "[FHub] Yêu cầu đặt lại mật khẩu tài khoản của bạn";
+        var subject = "[FHub] Mã OTP đặt lại mật khẩu tài khoản của bạn";
         var htmlBody = $@"
 <!DOCTYPE html>
 <html lang=""vi"">
@@ -51,12 +51,12 @@ public sealed class SmtpEmailService : IEmailService
                                 Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản FHub liên kết với email <strong>{toEmail}</strong>.
                             </p>
                             <p style=""margin: 0 0 12px 0; font-size: 14px; line-height: 1.6; color: #475569;"">
-                                Dưới đây là mã xác thực (Reset Token / OTP) của bạn để hoàn tất đặt lại mật khẩu mới:
+                                Dưới đây là mã xác thực OTP (6 chữ số) của bạn để hoàn tất đặt lại mật khẩu mới:
                             </p>
                             
                             <!-- Token / OTP Box -->
                             <div style=""background-color: #f8fafc; border: 2px dashed #0076D1; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0;"">
-                                <span style=""display: inline-block; font-family: 'Courier New', Courier, monospace; font-size: 24px; font-weight: 800; color: #0076D1; letter-spacing: 2px;"">
+                                <span style=""display: inline-block; font-family: 'Courier New', Courier, monospace; font-size: 32px; font-weight: 800; color: #0076D1; letter-spacing: 6px;"">
                                     {resetToken}
                                 </span>
                             </div>

@@ -54,7 +54,7 @@ public class PasswordRecoveryAndResetCommandHandlerTests
             .ReturnsAsync(user);
         _tokenRepoMock.Setup(t => t.GetActiveTokensByUserIdAsync(40, AuthTokenTypes.PasswordReset, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<AuthToken>());
-        _twoFactorMock.Setup(t => t.GenerateChallengeToken())
+        _twoFactorMock.Setup(t => t.GeneratePasswordResetOtp())
             .Returns(("plain-reset-token", "hashed-reset-token"));
 
         var command = new RequestPasswordRecoveryCommand("user@fhub.com.vn");
