@@ -45,6 +45,12 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
+      - SMTP_HOST=${SMTP_HOST:-smtp-relay.brevo.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-contact@fhub.com.vn}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-FHub Education Network}
     depends_on:
       redis:
         condition: service_healthy
@@ -76,6 +82,12 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
+      - SMTP_HOST=${SMTP_HOST:-smtp-relay.brevo.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-contact@fhub.com.vn}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-FHub Education Network}
     depends_on:
       redis:
         condition: service_healthy
@@ -107,6 +119,12 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
+      - SMTP_HOST=${SMTP_HOST:-smtp-relay.brevo.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-contact@fhub.com.vn}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-FHub Education Network}
       - Jwt__Key=${JWT_SECRET_KEY}
       - Jwt__Issuer=${JWT_ISSUER:-FHub.IdentityService}
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}
@@ -141,6 +159,12 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
+      - SMTP_HOST=${SMTP_HOST:-smtp-relay.brevo.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-contact@fhub.com.vn}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-FHub Education Network}
       - Jwt__Key=${JWT_SECRET_KEY}
       - Jwt__Issuer=${JWT_ISSUER:-FHub.IdentityService}
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}
@@ -180,6 +204,12 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - JWT_ISSUER=${JWT_ISSUER:-FHub.IdentityService}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-FHub.Clients}
+      - SMTP_HOST=${SMTP_HOST:-smtp-relay.brevo.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-contact@fhub.com.vn}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-FHub Education Network}
       - Jwt__Key=${JWT_SECRET_KEY}
       - Jwt__Issuer=${JWT_ISSUER:-FHub.IdentityService}
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}

@@ -140,7 +140,7 @@ public sealed class PasswordResetBranchTests
         if (isStaff) staff.Setup(x => x.GetByNormalizedEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(employee);
         tokens.Setup(x => x.GetActiveTokensByUserIdAsync(42, AuthTokenTypes.PasswordReset, It.IsAny<CancellationToken>())).ReturnsAsync(previous);
         tokens.Setup(x => x.GetActiveTokensByStaffIdAsync(24, AuthTokenTypes.PasswordReset, It.IsAny<CancellationToken>())).ReturnsAsync(previous);
-        twoFactor.Setup(x => x.GenerateChallengeToken()).Returns(("plain", "hashed"));
+        twoFactor.Setup(x => x.GeneratePasswordResetOtp()).Returns(("plain", "hashed"));
         var handler = new RequestPasswordRecoveryCommandHandler(users.Object, tokens.Object, twoFactor.Object, email.Object, staff.Object);
         var before = DateTime.UtcNow;
         var result = await handler.Handle(new(" user@test.local ", "127.0.0.1"), default);
