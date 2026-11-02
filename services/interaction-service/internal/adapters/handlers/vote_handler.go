@@ -119,11 +119,8 @@ func (h *VoteHandler) RemoveVote(w http.ResponseWriter, r *http.Request) {
 // GetVoteStats handles GET /api/votes/stats/{targetType}/{targetId}
 // Returns aggregated upvote/downvote counts and the caller's own vote value.
 func (h *VoteHandler) GetVoteStats(w http.ResponseWriter, r *http.Request) {
-	userId, err := extractUserId(r)
-	if err != nil {
-		respondWithError(w, http.StatusUnauthorized, "Unauthorized: missing or invalid X-User-Id header")
-		return
-	}
+	// Optional user ID: unauthenticated users can still view vote statistics with userId = 0
+	userId, _ := extractUserId(r)
 
 	targetType := r.PathValue("targetType")
 	targetIdStr := r.PathValue("targetId")
