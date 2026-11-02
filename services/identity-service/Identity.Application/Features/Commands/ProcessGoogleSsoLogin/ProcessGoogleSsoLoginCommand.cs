@@ -5,6 +5,7 @@ using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;
+using Identity.Application.Validators;
 
 namespace Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
 
@@ -57,10 +58,11 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             throw new UnauthorizedException("Google account email is not verified.");
         }
 
-        if (!googleUser.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase))
+        var (isValidEmail, emailError) = RegisterUserValidator.ValidateFptEmail(googleUser.Email);
+        if (!isValidEmail)
         {
             await RecordAttemptAsync(null, googleUser.Email, false, "EMAIL_DOMAIN_NOT_ALLOWED", request, cancellationToken);
-            throw new UnauthorizedException("Chỉ tài khoản Google có đuôi email @fpt.edu.vn mới được phép đăng nhập hoặc đăng ký qua Google.");
+            throw new UnauthorizedException(emailError ?? "Email không thuộc hệ thống FPT. Vui lòng dùng email @fpt.edu.vn (K18 trở về trước) hoặc mẫu [Ten][HoLot].[MSSV]@gmail.com (K19 trở đi).");
         }
 
         var normalizedEmail = googleUser.Email.Trim().ToUpperInvariant();
@@ -163,6 +165,8 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                     UpdatedAt = DateTime.UtcNow
                 };
 
+                user.DetermineAlumniStatus();
+
                 await _userRepository.AddAsync(user, cancellationToken);
                 await _userRepository.SaveChangesAsync(cancellationToken);
 
@@ -249,6 +253,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                 UserId = user.UserId,
                 Email = user.Email,
                 StudentCode = user.StudentCode,
+                FullName = googleUser.Name ?? user.Email.Split('@')[0],
                 Roles = effectiveRoles,
                 AccountStatus = user.AccountStatus,
                 EmailVerified = true

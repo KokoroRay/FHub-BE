@@ -24,16 +24,20 @@ public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUs
             .MaximumLength(150).WithMessage("Full name must not exceed 150 characters.");
     }
 
-    public static bool IsValidFptEmail(string? email)
+    public static (bool IsValid, string? ErrorMessage) ValidateFptEmail(string? email)
     {
-        if (string.IsNullOrWhiteSpace(email)) return false;
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return (false, "Vui lòng nhập địa chỉ email hợp lệ.");
+        }
+
         var trimmed = email.Trim();
 
-        // 1. Edu email: @fpt.edu.vn or @fe.edu.vn
+        // 1. Edu email: @fpt.edu.vn or @fe.edu.vn (K18 trở về trước hoặc Cán bộ/Giảng viên/Alumni)
         if (trimmed.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase) ||
             trimmed.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase))
         {
-            return true;
+            return (true, null);
         }
 
         // 2. K19+ Gmail format: [Name].[Campus][Major][Cohort>=19][4digits]@gmail.com
@@ -41,14 +45,26 @@ public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUs
         var match = K19EmailRegex().Match(trimmed);
         if (match.Success)
         {
-            if (int.TryParse(match.Groups[4].Value, out var cohort) && cohort >= 19)
+            if (int.TryParse(match.Groups[4].Value, out var cohort))
             {
-                return true;
+                if (cohort >= 19)
+                {
+                    return (true, null);
+                }
+
+                return (false, $"Khóa K{cohort} (trước K19) bắt buộc phải sử dụng email trường định dạng @fpt.edu.vn theo quy định.");
             }
         }
 
-        return false;
+        if (trimmed.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, "Sinh viên từ K19 trở đi dùng Gmail theo định dạng chuẩn của trường: [Tên][HọLót].[MãSV]@gmail.com (Ví dụ: TanLT.CE190370@gmail.com).");
+        }
+
+        return (false, "Email không thuộc hệ thống FPT. Vui lòng dùng email @fpt.edu.vn (K18 trở về trước) hoặc mẫu [Ten][HoLot].[MSSV]@gmail.com (K19 trở đi).");
     }
+
+    public static bool IsValidFptEmail(string? email) => ValidateFptEmail(email).IsValid;
 
     [GeneratedRegex(@"^([A-Za-z0-9_-]+)\.([CHSDQchsdq])([A-Za-z])(\d{2})(\d{4})@gmail\.com$", RegexOptions.IgnoreCase)]
     private static partial Regex K19EmailRegex();
