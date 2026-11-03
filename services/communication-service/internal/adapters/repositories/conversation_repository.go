@@ -131,6 +131,17 @@ func (r *conversationRepository) ListConversationsForAccount(ctx context.Context
 			if lastMsg.DeletedAt != nil {
 				revoked := "[Tin nhắn đã được thu hồi]"
 				item.LastMessageBody = &revoked
+			} else if lastMsg.Body != nil && *lastMsg.Body != "" {
+				item.LastMessageBody = lastMsg.Body
+			} else if lastMsg.MessageType == "GIF" {
+				gifSnippet := "[Ảnh GIF]"
+				item.LastMessageBody = &gifSnippet
+			} else if lastMsg.MessageType == "IMAGE" {
+				imgSnippet := "[Hình ảnh]"
+				item.LastMessageBody = &imgSnippet
+			} else if lastMsg.AttachmentUrl != nil && *lastMsg.AttachmentUrl != "" {
+				fileSnippet := "[Tệp đính kèm]"
+				item.LastMessageBody = &fileSnippet
 			} else {
 				item.LastMessageBody = lastMsg.Body
 			}
