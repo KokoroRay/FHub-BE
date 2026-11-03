@@ -86,3 +86,14 @@ type IUserBadgeRepository interface {
 	Revoke(ctx context.Context, userBadgeId int64, revokedAt time.Time) error
 	CountByBadgeId(ctx context.Context, badgeId int64) (int64, error)
 }
+
+// IFollowRepository defines database operations for Follows
+type IFollowRepository interface {
+	Follow(ctx context.Context, accountId int64, targetId int64) error
+	Unfollow(ctx context.Context, accountId int64, targetId int64) error
+	IsFollowing(ctx context.Context, accountId int64, targetId int64) (bool, error)
+	GetFollowersCount(ctx context.Context, targetId int64) (int64, error)
+	GetFollowingCount(ctx context.Context, accountId int64) (int64, error)
+	GetFollowers(ctx context.Context, targetId int64, page int, pageSize int) ([]domain.FollowUserItem, int64, error)
+	GetFollowing(ctx context.Context, accountId int64, page int, pageSize int) ([]domain.FollowUserItem, int64, error)
+}
