@@ -143,3 +143,46 @@ func (h *ConversationHandler) GetConversationDetail(w http.ResponseWriter, r *ht
 
 	writeJSON(w, http.StatusOK, detail)
 }
+func (h *ConversationHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
+	userID, ok := extractUserID(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
+		return
+	}
+
+	idStr := r.PathValue("id")
+	convID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || convID <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid conversation id")
+		return
+	}
+
+	if err := h.service.DeleteConversation(r.Context(), userID, convID); err != nil {
+		mapConversationError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "conversation deleted successfully",
+	})
+}
+
+func (h *ConversationHandler) ClearAllConversations(w http.ResponseWriter, r *http.Request) {
+	userID, ok := extractUserID(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "missing or invalid X-User-Id header")
+		return
+	}
+
+	if err := h.service.ClearAllConversations(r.Context(), userID); err != nil {
+		mapConversationError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "all conversations cleared successfully",
+	})
+}
+

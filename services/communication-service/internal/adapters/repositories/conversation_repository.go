@@ -218,3 +218,21 @@ func (r *conversationRepository) IsParticipant(ctx context.Context, conversation
 	}
 	return count > 0, nil
 }
+// DeleteConversationForAccount ẩn cuộc trò chuyện bằng cách đánh dấu LeftAt cho thành viên.
+func (r *conversationRepository) DeleteConversationForAccount(ctx context.Context, conversationId int64, accountId int64) error {
+	now := time.Now()
+	return r.db.WithContext(ctx).
+		Model(&domain.ConversationParticipant{}).
+		Where("\"ConversationId\" = ? AND \"CommunicationAccountId\" = ?", conversationId, accountId).
+		Update("LeftAt", &now).Error
+}
+
+// ClearAllConversationsForAccount ẩn toàn bộ cuộc trò chuyện của tài khoản.
+func (r *conversationRepository) ClearAllConversationsForAccount(ctx context.Context, accountId int64) error {
+	now := time.Now()
+	return r.db.WithContext(ctx).
+		Model(&domain.ConversationParticipant{}).
+		Where("\"CommunicationAccountId\" = ? AND \"LeftAt\" IS NULL", accountId).
+		Update("LeftAt", &now).Error
+}
+

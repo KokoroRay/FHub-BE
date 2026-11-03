@@ -211,3 +211,19 @@ func (s *conversationService) GetConversationDetail(
 
 	return s.buildConversationDetail(ctx, conv, userAcc.CommunicationAccountId)
 }
+func (s *conversationService) DeleteConversation(ctx context.Context, userID int64, conversationId int64) error {
+	acc, err := s.blockRepo.GetOrCreateAccountByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.convRepo.DeleteConversationForAccount(ctx, conversationId, acc.CommunicationAccountId)
+}
+
+func (s *conversationService) ClearAllConversations(ctx context.Context, userID int64) error {
+	acc, err := s.blockRepo.GetOrCreateAccountByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.convRepo.ClearAllConversationsForAccount(ctx, acc.CommunicationAccountId)
+}
+
