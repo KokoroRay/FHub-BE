@@ -20,6 +20,8 @@ type mockConversationRepository struct {
 	getConversationByIDFn             func(ctx context.Context, conversationId int64) (*domain.Conversation, error)
 	getParticipantsByConversationIDFn func(ctx context.Context, conversationId int64) ([]*domain.ConversationParticipant, error)
 	isParticipantFn                   func(ctx context.Context, conversationId int64, accountId int64) (bool, error)
+	deleteConversationForAccountFn    func(ctx context.Context, conversationId int64, accountId int64) error
+	clearAllConversationsForAccountFn func(ctx context.Context, accountId int64) error
 }
 
 func (m *mockConversationRepository) FindDirectConversationBetween(ctx context.Context, accountId1, accountId2 int64) (*domain.Conversation, error) {
@@ -63,6 +65,20 @@ func (m *mockConversationRepository) IsParticipant(ctx context.Context, conversa
 		return m.isParticipantFn(ctx, conversationId, accountId)
 	}
 	return false, nil
+}
+
+func (m *mockConversationRepository) DeleteConversationForAccount(ctx context.Context, conversationId int64, accountId int64) error {
+	if m.deleteConversationForAccountFn != nil {
+		return m.deleteConversationForAccountFn(ctx, conversationId, accountId)
+	}
+	return nil
+}
+
+func (m *mockConversationRepository) ClearAllConversationsForAccount(ctx context.Context, accountId int64) error {
+	if m.clearAllConversationsForAccountFn != nil {
+		return m.clearAllConversationsForAccountFn(ctx, accountId)
+	}
+	return nil
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

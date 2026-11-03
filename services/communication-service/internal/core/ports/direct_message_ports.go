@@ -72,12 +72,16 @@ type IConversationRepository interface {
 	GetConversationByID(ctx context.Context, conversationId int64) (*domain.Conversation, error)
 	GetParticipantsByConversationID(ctx context.Context, conversationId int64) ([]*domain.ConversationParticipant, error)
 	IsParticipant(ctx context.Context, conversationId int64, accountId int64) (bool, error)
+	DeleteConversationForAccount(ctx context.Context, conversationId int64, accountId int64) error
+	ClearAllConversationsForAccount(ctx context.Context, accountId int64) error
 }
 
 type IConversationService interface {
 	CreateConversation(ctx context.Context, userID int64, req CreateConversationRequest) (*ConversationDetailResult, error)
 	ListConversations(ctx context.Context, userID int64, pageNumber, pageSize int) (*ConversationListResult, error)
 	GetConversationDetail(ctx context.Context, userID int64, conversationId int64) (*ConversationDetailResult, error)
+	DeleteConversation(ctx context.Context, userID int64, conversationId int64) error
+	ClearAllConversations(ctx context.Context, userID int64) error
 }
 
 type CreateConversationRequest struct {

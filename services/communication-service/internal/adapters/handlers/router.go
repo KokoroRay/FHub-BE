@@ -82,6 +82,8 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/communication/conversations", conversationHandler.CreateConversation)
 		mux.HandleFunc("GET /api/communication/conversations", conversationHandler.ListConversations)
 		mux.HandleFunc("GET /api/communication/conversations/{id}", conversationHandler.GetConversationDetail)
+		mux.HandleFunc("DELETE /api/communication/conversations/{id}", conversationHandler.DeleteConversation)
+		mux.HandleFunc("DELETE /api/communication/conversations", conversationHandler.ClearAllConversations)
 	}
 
 	// ─── Message Management (Student - WBS 10.4, 10.5, 10.6) ──────────────────
