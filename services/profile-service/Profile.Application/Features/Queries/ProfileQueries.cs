@@ -25,24 +25,26 @@ public class GetPublicProfileQueryHandler : IRequestHandler<GetPublicProfileQuer
             throw new ProfileForbiddenException("This profile is private.");
         }
 
+        var detailedProfile = await _repo.GetByProfileIdWithDetailsAsync(profile.ProfileId, cancellationToken) ?? profile;
+
         return new UserProfileDto(
-            profile.ProfileId,
-            profile.UserId,
-            profile.FullName,
-            profile.DisplayName,
-            profile.Bio,
-            profile.AvatarUrl,
-            profile.CampusId,
-            profile.MajorId,
-            profile.SpecializationId,
-            profile.CurrentSemester,
-            profile.GraduationYear,
-            profile.ProfileVisibility,
-            profile.ShowVoteHistory,
-            profile.ShowContributionHistory,
-            profile.AllowSearchEngineIndexing,
-            profile.FeedPreferenceJson,
-            new List<ProfileLinkDto>(), // Could load links if using GetByProfileIdWithDetailsAsync
+            detailedProfile.ProfileId,
+            detailedProfile.UserId,
+            detailedProfile.FullName,
+            detailedProfile.DisplayName,
+            detailedProfile.Bio,
+            detailedProfile.AvatarUrl,
+            detailedProfile.CampusId,
+            detailedProfile.MajorId,
+            detailedProfile.SpecializationId,
+            detailedProfile.CurrentSemester,
+            detailedProfile.GraduationYear,
+            detailedProfile.ProfileVisibility,
+            detailedProfile.ShowVoteHistory,
+            detailedProfile.ShowContributionHistory,
+            detailedProfile.AllowSearchEngineIndexing,
+            detailedProfile.FeedPreferenceJson,
+            detailedProfile.ProfileLinks?.Select(l => new ProfileLinkDto(l.ProfileLinkId, l.PlatformName, l.Url, l.DisplayOrder)).ToList() ?? new List<ProfileLinkDto>(),
             new List<MutedTagDto>()
         );
     }
