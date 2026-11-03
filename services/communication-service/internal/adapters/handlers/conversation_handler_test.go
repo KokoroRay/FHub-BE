@@ -19,6 +19,8 @@ type mockConversationService struct {
 	createConversationFn    func(ctx context.Context, userID int64, req ports.CreateConversationRequest) (*ports.ConversationDetailResult, error)
 	listConversationsFn     func(ctx context.Context, userID int64, pageNumber, pageSize int) (*ports.ConversationListResult, error)
 	getConversationDetailFn func(ctx context.Context, userID int64, conversationId int64) (*ports.ConversationDetailResult, error)
+	deleteConversationFn    func(ctx context.Context, userID int64, conversationId int64) error
+	clearAllConversationsFn func(ctx context.Context, userID int64) error
 }
 
 func (m *mockConversationService) CreateConversation(ctx context.Context, userID int64, req ports.CreateConversationRequest) (*ports.ConversationDetailResult, error) {
@@ -40,6 +42,20 @@ func (m *mockConversationService) GetConversationDetail(ctx context.Context, use
 		return m.getConversationDetailFn(ctx, userID, conversationId)
 	}
 	return &ports.ConversationDetailResult{ConversationId: conversationId, ConversationType: "DIRECT"}, nil
+}
+
+func (m *mockConversationService) DeleteConversation(ctx context.Context, userID int64, conversationId int64) error {
+	if m.deleteConversationFn != nil {
+		return m.deleteConversationFn(ctx, userID, conversationId)
+	}
+	return nil
+}
+
+func (m *mockConversationService) ClearAllConversations(ctx context.Context, userID int64) error {
+	if m.clearAllConversationsFn != nil {
+		return m.clearAllConversationsFn(ctx, userID)
+	}
+	return nil
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
