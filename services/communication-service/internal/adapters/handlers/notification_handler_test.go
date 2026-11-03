@@ -19,6 +19,7 @@ type mockNotificationService struct {
 	markNotificationReadFn     func(ctx context.Context, userID int64, notificationID int64) error
 	markAllNotificationsReadFn func(ctx context.Context, userID int64) (int64, error)
 	deleteNotificationFn       func(ctx context.Context, userID int64, notificationID int64) error
+	createNotificationFn func(ctx context.Context, req ports.CreateNotificationRequest) (*domain.Notification, error)
 }
 
 func (m *mockNotificationService) GetNotifications(ctx context.Context, userID int64, filter ports.NotificationFilter) (*ports.NotificationListResult, error) {
@@ -40,6 +41,14 @@ func (m *mockNotificationService) MarkAllNotificationsRead(ctx context.Context, 
 		return m.markAllNotificationsReadFn(ctx, userID)
 	}
 	return 0, nil
+}
+
+
+func (m *mockNotificationService) CreateNotification(ctx context.Context, req ports.CreateNotificationRequest) (*domain.Notification, error) {
+	if m.createNotificationFn != nil {
+		return m.createNotificationFn(ctx, req)
+	}
+	return &domain.Notification{}, nil
 }
 
 func (m *mockNotificationService) DeleteNotification(ctx context.Context, userID int64, notificationID int64) error {

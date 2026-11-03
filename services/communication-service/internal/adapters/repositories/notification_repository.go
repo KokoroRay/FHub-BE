@@ -155,3 +155,27 @@ func (r *notificationRepository) CountUnread(ctx context.Context, accountID int6
 		Count(&count).Error
 	return count, err
 }
+
+// GetOrCreateAccountByUserID retrieves or creates a communication account for the user.
+func (r *notificationRepository) GetOrCreateAccountByUserID(ctx context.Context, userID int64) (*domain.CommunicationAccount, error) {
+	acc, err := r.GetAccountByUserID(ctx, userID)
+	if err == nil && acc != nil {
+		return acc, nil
+	}
+	userIdPtr := userID
+	newAcc := domain.CommunicationAccount{
+		UserId:    &userIdPtr,
+		IsActive:  true,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+	if err := r.db.WithContext(ctx).Create(&newAcc).Error; err != nil {
+		return nil, err
+	}
+	return &newAcc, nil
+}
+
+// CreateNotification inserts a new notification into the database.
+func (r *notificationRepository) CreateNotification(ctx context.Context, notif *domain.Notification) error {
+	return r.db.WithContext(ctx).Create(notif).Error
+}

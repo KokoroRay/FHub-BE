@@ -64,6 +64,7 @@ func SetupRouter(
 	// để Go ServeMux ưu tiên khớp chính xác trước khi dùng wildcard.
 	if notificationHandler != nil {
 		mux.HandleFunc("GET /api/communication/notifications", notificationHandler.ListNotifications)
+		mux.HandleFunc("POST /api/communication/notifications", notificationHandler.CreateNotification)
 		mux.HandleFunc("PATCH /api/communication/notifications/read-all", notificationHandler.MarkAllAsRead)
 		mux.HandleFunc("PATCH /api/communication/notifications/{id}/read", notificationHandler.MarkOneAsRead)
 		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
