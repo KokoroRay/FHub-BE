@@ -215,3 +215,32 @@ func (h *NotificationHandler) DeleteNotification(w http.ResponseWriter, r *http.
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/communication/notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+func (h *NotificationHandler) CreateNotification(w http.ResponseWriter, r *http.Request) {
+	var req ports.CreateNotificationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+
+	if req.RecipientUserID <= 0 {
+		writeError(w, http.StatusBadRequest, "recipient_user_id must be a positive integer")
+		return
+	}
+	if strings.TrimSpace(req.Title) == "" || strings.TrimSpace(req.Message) == "" {
+		writeError(w, http.StatusBadRequest, "title and message are required")
+		return
+	}
+
+	notif, err := h.service.CreateNotification(r.Context(), req)
+	if err != nil {
+		mapServiceError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, notif)
+}

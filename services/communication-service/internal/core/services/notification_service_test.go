@@ -56,6 +56,20 @@ func (m *MockNotificationRepository) MarkAllAsRead(ctx context.Context, accountI
 	return args.Get(0).(int64), args.Error(1)
 }
 
+
+func (m *MockNotificationRepository) GetOrCreateAccountByUserID(ctx context.Context, userID int64) (*domain.CommunicationAccount, error) {
+	args := m.Called(ctx, userID)
+	if acc := args.Get(0); acc != nil {
+		return acc.(*domain.CommunicationAccount), args.Error(1)
+	}
+	return nil, args.Error(1)
+}
+
+func (m *MockNotificationRepository) CreateNotification(ctx context.Context, notif *domain.Notification) error {
+	args := m.Called(ctx, notif)
+	return args.Error(0)
+}
+
 func (m *MockNotificationRepository) DeleteNotification(ctx context.Context, notificationID int64, accountID int64) error {
 	args := m.Called(ctx, notificationID, accountID)
 	return args.Error(0)
