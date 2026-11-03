@@ -595,11 +595,12 @@ public sealed class UserSessionRepository : IUserSessionRepository
     {
         var query = _context.UserSessions
             .AsNoTracking()
-            .Where(s => s.UserId == userId);
+            .Where(s => s.UserId == userId || s.StaffId == userId);
 
         if (activeOnly)
         {
-            query = query.Where(s => s.RevokedAt == null && s.RefreshTokenExpiresAt > DateTime.UtcNow);
+            var nowUtc = DateTime.UtcNow;
+            query = query.Where(s => s.RevokedAt == null && s.RefreshTokenExpiresAt > nowUtc);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

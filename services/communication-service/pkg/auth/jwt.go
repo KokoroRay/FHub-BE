@@ -85,31 +85,58 @@ func isHeaderAuthPermitted(r *http.Request) bool {
 	return false
 }
 
-func ExtractUserIdFromRequest(r *http.Request) (int64, error) {
+func ExtractClaimsFromRequest(r *http.Request) (*JWTClaims, error) {
+	var tokenString string
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
 	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
-		tokenString := strings.TrimSpace(authHeader[7:])
-		claims, err := VerifyToken(tokenString, GetSecretKey())
+		tokenString = strings.TrimSpace(authHeader[7:])
+	} else if qToken := strings.TrimSpace(r.URL.Query().Get("token")); qToken != "" {
+		tokenString = qToken
+	} else if qToken := strings.TrimSpace(r.URL.Query().Get("access_token")); qToken != "" {
+		tokenString = qToken
+	}
+
+	if tokenString != "" {
+		secretKey := GetSecretKey()
+		claims, err := VerifyToken(tokenString, secretKey)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		if claims != nil && claims.Subject != "" {
-			if userId, err := strconv.ParseInt(claims.Subject, 10, 64); err == nil && userId > 0 {
-				return userId, nil
-			}
-		}
-		return 0, ErrInvalidToken
+		return claims, nil
 	}
 
 	// Reject external client-supplied X-User-Id unless running in authorized test or internal context
 	if isHeaderAuthPermitted(r) {
 		headerUserId := strings.TrimSpace(r.Header.Get("X-User-Id"))
+		if headerUserId == "" {
+			headerUserId = strings.TrimSpace(r.URL.Query().Get("userId"))
+		}
 		if headerUserId != "" {
-			if userId, err := strconv.ParseInt(headerUserId, 10, 64); err == nil && userId > 0 {
-				return userId, nil
+			role := strings.TrimSpace(r.Header.Get("X-User-Role"))
+			if role == "" {
+				role = strings.TrimSpace(r.URL.Query().Get("role"))
 			}
+			if role == "" {
+				role = "Student"
+			}
+			return &JWTClaims{
+				Subject: headerUserId,
+				Role:    role,
+			}, nil
 		}
 	}
 
-	return 0, ErrMissingAuth
+	return nil, ErrMissingAuth
+}
+
+func ExtractUserIdFromRequest(r *http.Request) (int64, error) {
+	claims, err := ExtractClaimsFromRequest(r)
+	if err == nil && claims != nil && claims.Subject != "" {
+		if userId, parseErr := strconv.ParseInt(claims.Subject, 10, 64); parseErr == nil && userId > 0 {
+			return userId, nil
+		}
+		return 0, ErrInvalidToken
+	}
+
+	return 0, err
 }

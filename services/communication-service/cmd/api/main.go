@@ -13,6 +13,7 @@ import (
 	"github.com/fhub/communication-service/internal/adapters/handlers"
 	"github.com/fhub/communication-service/internal/adapters/messaging"
 	"github.com/fhub/communication-service/internal/adapters/repositories"
+	ws "github.com/fhub/communication-service/internal/adapters/websocket"
 	"github.com/fhub/communication-service/internal/config"
 	"github.com/fhub/communication-service/internal/core/services"
 	"github.com/fhub/communication-service/pkg/logger"
@@ -74,6 +75,10 @@ func main() {
 	messageSvc := services.NewMessageService(messageRepo, conversationRepo, blockRepo)
 	messageHandler := handlers.NewMessageHandler(messageSvc)
 
+	// Initialize WebSocket Real-time components
+	hub := ws.GetGlobalHub()
+	wsHandler := ws.NewHandler(hub)
+
 	router := handlers.SetupRouter(
 		campaignHandler,
 		deliveryHandler,
@@ -81,6 +86,7 @@ func main() {
 		blockHandler,
 		conversationHandler,
 		messageHandler,
+		wsHandler,
 	)
 
 	server := &http.Server{
