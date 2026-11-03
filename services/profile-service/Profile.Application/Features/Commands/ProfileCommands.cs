@@ -48,7 +48,16 @@ public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalIn
             ?? throw new ProfileNotFoundException("UserProfile", request.UserId);
 
         // Cập nhật thông tin cơ bản
-        profile.DisplayName = request.DisplayName;
+        var resolvedName = !string.IsNullOrWhiteSpace(request.DisplayName) ? request.DisplayName.Trim() : null;
+        if (!string.IsNullOrWhiteSpace(resolvedName))
+        {
+            profile.DisplayName = resolvedName;
+            profile.FullName = resolvedName;
+        }
+        else
+        {
+            profile.DisplayName = request.DisplayName;
+        }
         profile.Bio = request.Bio;
         profile.AvatarUrl = request.AvatarUrl;
         profile.UpdatedAt = DateTime.UtcNow;
