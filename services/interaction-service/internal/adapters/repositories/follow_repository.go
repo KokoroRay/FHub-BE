@@ -70,9 +70,9 @@ func (r *followRepository) GetFollowersCount(ctx context.Context, targetId int64
 
 func (r *followRepository) GetFollowingCount(ctx context.Context, accountId int64) (int64, error) {
 	var count int64
-	err := r.db.WithContext(ctx).Table("follows").
-		Joins("JOIN engagement_targets ON engagement_targets.\"EngagementTargetId\" = follows.\"EngagementTargetId\"").
-		Where("follows.\"EngagementAccountId\" = ? AND engagement_targets.\"TargetType\" = 'USER' AND follows.\"UnfollowedAt\" IS NULL", accountId).
+	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows" AS f`).
+		Joins(`JOIN "Interaction"."EngagementTargets" AS et ON et."EngagementTargetId" = f."EngagementTargetId"`).
+		Where(`f."EngagementAccountId" = ? AND et."TargetType" = 'USER' AND f."UnfollowedAt" IS NULL`, accountId).
 		Count(&count).Error
 	return count, err
 }
@@ -88,7 +88,7 @@ func (r *followRepository) GetFollowers(ctx context.Context, targetId int64, pag
 
 	var totalCount int64
 	baseQuery := r.db.WithContext(ctx).Model(&domain.Follow{}).
-		Where("\"EngagementTargetId\" = ? AND \"UnfollowedAt\" IS NULL", targetId)
+		Where(`"EngagementTargetId" = ? AND "UnfollowedAt" IS NULL`, targetId)
 
 	if err := baseQuery.Count(&totalCount).Error; err != nil {
 		return nil, 0, err
@@ -100,11 +100,11 @@ func (r *followRepository) GetFollowers(ctx context.Context, targetId int64, pag
 	}
 
 	var results []followerResult
-	err := r.db.WithContext(ctx).Table("follows").
-		Select("engagement_accounts.\"UserId\", follows.\"CreatedAt\"").
-		Joins("JOIN engagement_accounts ON engagement_accounts.\"EngagementAccountId\" = follows.\"EngagementAccountId\"").
-		Where("follows.\"EngagementTargetId\" = ? AND follows.\"UnfollowedAt\" IS NULL", targetId).
-		Order("follows.\"CreatedAt\" DESC").
+	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows" AS f`).
+		Select(`ea."UserId", f."CreatedAt"`).
+		Joins(`JOIN "Interaction"."EngagementAccounts" AS ea ON ea."EngagementAccountId" = f."EngagementAccountId"`).
+		Where(`f."EngagementTargetId" = ? AND f."UnfollowedAt" IS NULL`, targetId).
+		Order(`f."CreatedAt" DESC`).
 		Limit(pageSize).
 		Offset(offset).
 		Scan(&results).Error
@@ -138,9 +138,9 @@ func (r *followRepository) GetFollowing(ctx context.Context, accountId int64, pa
 		CreatedAt time.Time `gorm:"column:CreatedAt"`
 	}
 
-	baseQuery := r.db.WithContext(ctx).Table("follows").
-		Joins("JOIN engagement_targets ON engagement_targets.\"EngagementTargetId\" = follows.\"EngagementTargetId\"").
-		Where("follows.\"EngagementAccountId\" = ? AND engagement_targets.\"TargetType\" = 'USER' AND follows.\"UnfollowedAt\" IS NULL", accountId)
+	baseQuery := r.db.WithContext(ctx).Table(`"Interaction"."Follows" AS f`).
+		Joins(`JOIN "Interaction"."EngagementTargets" AS et ON et."EngagementTargetId" = f."EngagementTargetId"`).
+		Where(`f."EngagementAccountId" = ? AND et."TargetType" = 'USER' AND f."UnfollowedAt" IS NULL`, accountId)
 
 	var totalCount int64
 	if err := baseQuery.Count(&totalCount).Error; err != nil {
@@ -148,11 +148,11 @@ func (r *followRepository) GetFollowing(ctx context.Context, accountId int64, pa
 	}
 
 	var results []followingResult
-	err := r.db.WithContext(ctx).Table("follows").
-		Select("engagement_targets.\"ExternalTargetId\", follows.\"CreatedAt\"").
-		Joins("JOIN engagement_targets ON engagement_targets.\"EngagementTargetId\" = follows.\"EngagementTargetId\"").
-		Where("follows.\"EngagementAccountId\" = ? AND engagement_targets.\"TargetType\" = 'USER' AND follows.\"UnfollowedAt\" IS NULL", accountId).
-		Order("follows.\"CreatedAt\" DESC").
+	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows" AS f`).
+		Select(`et."ExternalTargetId", f."CreatedAt"`).
+		Joins(`JOIN "Interaction"."EngagementTargets" AS et ON et."EngagementTargetId" = f."EngagementTargetId"`).
+		Where(`f."EngagementAccountId" = ? AND et."TargetType" = 'USER' AND f."UnfollowedAt" IS NULL`, accountId).
+		Order(`f."CreatedAt" DESC`).
 		Limit(pageSize).
 		Offset(offset).
 		Scan(&results).Error

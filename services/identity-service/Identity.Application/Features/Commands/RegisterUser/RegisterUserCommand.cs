@@ -238,6 +238,6 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         return match.Success ? match.Value.ToUpperInvariant() : null;
     }
 
-    [GeneratedRegex(@"\b[a-zA-Z]{2}\d{6}\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([a-zA-Z]{2}\d{6})(?=@|$)", RegexOptions.IgnoreCase)]
     private static partial Regex StudentCodeRegex();
 }
