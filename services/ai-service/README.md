@@ -5,7 +5,7 @@ Service AI phục vụ tìm kiếm ngữ nghĩa (Semantic Search) & tìm kiếm 
 ## Kiến trúc & Công nghệ
 - **Ngôn ngữ & Framework:** Python 3.11, FastAPI, Uvicorn, AIOKafka.
 - **Vector Database:** Qdrant Cloud (`fhub_knowledge_base`).
-- **Embedding Model (Self-hosted):** `BAAI/bge-m3` qua **`fastembed`** (ONNX Runtime trực tiếp trên CPU, kích thước vector 1024 chiều, tối ưu hóa song ngữ Việt - Anh).
+- **Embedding Model (Self-hosted):** `intfloat/multilingual-e5-large` qua **`fastembed`** (ONNX Runtime trực tiếp trên CPU, kích thước vector 1024 chiều, tối ưu hóa đa ngôn ngữ Việt - Anh).
 - **Event-Driven Sync:** Apache Kafka (`kafka.backend.svc.cluster.local:9092`), lắng nghe:
   - `fhub.content-service.events.v2`
   - `fhub.taxonomy-service.events.v2`

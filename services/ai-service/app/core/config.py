@@ -13,8 +13,8 @@ class Settings(BaseSettings):
     QDRANT_COLLECTION: str = "fhub_knowledge_base"
     QDRANT_TIMEOUT: float = 30.0
 
-    # Model Settings (Self-hosted)
-    EMBEDDING_MODEL_NAME: str = "BAAI/bge-m3"
+    # Model Settings (Self-hosted Multilingual E5 Large - 1024 dims)
+    EMBEDDING_MODEL_NAME: str = "intfloat/multilingual-e5-large"
     EMBEDDING_DIMENSION: int = 1024
 
     # Kafka Event Bus Settings

@@ -16,8 +16,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-# Pre-cache BAAI/bge-m3 model weights into container image for instant startup
-RUN python -c "from fastembed import TextEmbedding; list(TextEmbedding(model_name='BAAI/bge-m3').embed(['warm up model weights']))"
+# Pre-cache intfloat/multilingual-e5-large (1024 dims) ONNX model weights into container image for instant startup
+RUN python -c "from fastembed import TextEmbedding; list(TextEmbedding(model_name='intfloat/multilingual-e5-large').embed(['warm up model weights']))"
 
 COPY app/ ./app/
 
