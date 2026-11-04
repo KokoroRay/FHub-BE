@@ -162,24 +162,35 @@ func (r *conversationRepository) ListConversationsForAccount(ctx context.Context
 		}
 
 		// Lấy thông tin đối phương trong cuộc trò chuyện 1-1
-		var otherPart domain.ConversationParticipant
+		type partWithAccount struct {
+			ConversationParticipantId int64      `gorm:"column:ConversationParticipantId"`
+			CommunicationAccountId    int64      `gorm:"column:CommunicationAccountId"`
+			UserId                    *int64     `gorm:"column:UserId"`
+			StaffId                   *int64     `gorm:"column:StaffId"`
+			JoinedAt                  time.Time  `gorm:"column:JoinedAt"`
+			LastReadAt                *time.Time `gorm:"column:LastReadAt"`
+			LastSeenAt                *time.Time `gorm:"column:LastSeenAt"`
+			AllowDirectMessages       bool       `gorm:"column:AllowDirectMessages"`
+			IsMuted                   bool       `gorm:"column:IsMuted"`
+		}
+		var pRow partWithAccount
 		partErr := r.db.WithContext(ctx).
-			Preload("CommunicationAccount").
-			Where("\"ConversationId\" = ? AND \"CommunicationAccountId\" != ? AND \"LeftAt\" IS NULL", row.ConversationId, accountId).
-			First(&otherPart).Error
+			Table(`"Communication"."ConversationParticipants" AS cp`).
+			Select(`cp."ConversationParticipantId", cp."CommunicationAccountId", cp."JoinedAt", cp."LastReadAt", cp."IsMuted", ca."UserId", ca."StaffId", ca."LastSeenAt", COALESCE(ca."AllowDirectMessages", true) AS "AllowDirectMessages"`).
+			Joins(`LEFT JOIN "Communication"."CommunicationAccounts" AS ca ON ca."CommunicationAccountId" = cp."CommunicationAccountId"`).
+			Where(`cp."ConversationId" = ? AND cp."CommunicationAccountId" != ? AND cp."LeftAt" IS NULL`, row.ConversationId, accountId).
+			First(&pRow).Error
 		if partErr == nil {
 			item.OtherParticipant = &ports.ParticipantSummary{
-				ConversationParticipantId: otherPart.ConversationParticipantId,
-				CommunicationAccountId:    otherPart.CommunicationAccountId,
-				JoinedAt:                  otherPart.JoinedAt,
-				LastReadAt:                otherPart.LastReadAt,
-				IsMuted:                   otherPart.IsMuted,
-			}
-			if otherPart.CommunicationAccount != nil {
-				item.OtherParticipant.UserId = otherPart.CommunicationAccount.UserId
-				item.OtherParticipant.StaffId = otherPart.CommunicationAccount.StaffId
-				item.OtherParticipant.LastSeenAt = otherPart.CommunicationAccount.LastSeenAt
-				item.OtherParticipant.AllowDirectMessages = otherPart.CommunicationAccount.AllowDirectMessages
+				ConversationParticipantId: pRow.ConversationParticipantId,
+				CommunicationAccountId:    pRow.CommunicationAccountId,
+				UserId:                    pRow.UserId,
+				StaffId:                   pRow.StaffId,
+				JoinedAt:                  pRow.JoinedAt,
+				LastReadAt:                pRow.LastReadAt,
+				LastSeenAt:                pRow.LastSeenAt,
+				AllowDirectMessages:       pRow.AllowDirectMessages,
+				IsMuted:                   pRow.IsMuted,
 			}
 		}
 

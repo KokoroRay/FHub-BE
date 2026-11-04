@@ -19,13 +19,14 @@ func NewFollowRepository(db *gorm.DB) ports.IFollowRepository {
 
 func (r *followRepository) Follow(ctx context.Context, accountId int64, targetId int64) error {
 	var follow domain.Follow
-	err := r.db.WithContext(ctx).
-		Where("\"EngagementAccountId\" = ? AND \"EngagementTargetId\" = ?", accountId, targetId).
+	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
+		Where(`"EngagementAccountId" = ? AND "EngagementTargetId" = ?`, accountId, targetId).
 		First(&follow).Error
 
 	now := time.Now()
 	if err == nil {
-		return r.db.WithContext(ctx).Model(&follow).
+		return r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
+			Where(`"FollowId" = ?`, follow.FollowId).
 			Updates(map[string]interface{}{
 				"UnfollowedAt": nil,
 				"CreatedAt":    now,
@@ -39,7 +40,7 @@ func (r *followRepository) Follow(ctx context.Context, accountId int64, targetId
 			CreatedAt:           now,
 			UnfollowedAt:        nil,
 		}
-		return r.db.WithContext(ctx).Create(&newFollow).Error
+		return r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).Create(&newFollow).Error
 	}
 
 	return err
@@ -47,23 +48,23 @@ func (r *followRepository) Follow(ctx context.Context, accountId int64, targetId
 
 func (r *followRepository) Unfollow(ctx context.Context, accountId int64, targetId int64) error {
 	now := time.Now()
-	return r.db.WithContext(ctx).Model(&domain.Follow{}).
-		Where("\"EngagementAccountId\" = ? AND \"EngagementTargetId\" = ? AND \"UnfollowedAt\" IS NULL", accountId, targetId).
+	return r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
+		Where(`"EngagementAccountId" = ? AND "EngagementTargetId" = ? AND "UnfollowedAt" IS NULL`, accountId, targetId).
 		Update("UnfollowedAt", &now).Error
 }
 
 func (r *followRepository) IsFollowing(ctx context.Context, accountId int64, targetId int64) (bool, error) {
 	var count int64
-	err := r.db.WithContext(ctx).Model(&domain.Follow{}).
-		Where("\"EngagementAccountId\" = ? AND \"EngagementTargetId\" = ? AND \"UnfollowedAt\" IS NULL", accountId, targetId).
+	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
+		Where(`"EngagementAccountId" = ? AND "EngagementTargetId" = ? AND "UnfollowedAt" IS NULL`, accountId, targetId).
 		Count(&count).Error
 	return count > 0, err
 }
 
 func (r *followRepository) GetFollowersCount(ctx context.Context, targetId int64) (int64, error) {
 	var count int64
-	err := r.db.WithContext(ctx).Model(&domain.Follow{}).
-		Where("\"EngagementTargetId\" = ? AND \"UnfollowedAt\" IS NULL", targetId).
+	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
+		Where(`"EngagementTargetId" = ? AND "UnfollowedAt" IS NULL`, targetId).
 		Count(&count).Error
 	return count, err
 }
@@ -87,7 +88,7 @@ func (r *followRepository) GetFollowers(ctx context.Context, targetId int64, pag
 	offset := (page - 1) * pageSize
 
 	var totalCount int64
-	baseQuery := r.db.WithContext(ctx).Model(&domain.Follow{}).
+	baseQuery := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
 		Where(`"EngagementTargetId" = ? AND "UnfollowedAt" IS NULL`, targetId)
 
 	if err := baseQuery.Count(&totalCount).Error; err != nil {
