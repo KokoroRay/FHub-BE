@@ -57,13 +57,43 @@ spec:
                 configMapKeyRef:
                   name: fhub-common-config
                   key: KAFKA_BOOTSTRAP_SERVERS
+            - name: DB_IAM_MASTER_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_IAM_MASTER_HOST
+            - name: DB_IAM_MASTER_USER
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_IAM_MASTER_USER
+            - name: DB_IAM_MASTER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_IAM_MASTER_PASSWORD
+            - name: DB_HIGH_THROUGHPUT_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_HIGH_THROUGHPUT_HOST
+            - name: DB_HIGH_THROUGHPUT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_HIGH_THROUGHPUT_USER
+            - name: DB_HIGH_THROUGHPUT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DB_HIGH_THROUGHPUT_PASSWORD
           resources:
             requests:
               cpu: 200m
               memory: 512Mi
             limits:
               cpu: 1500m
-              memory: 2Gi
+              memory: 2500Mi
           readinessProbe:
             httpGet:
               path: /api/ai/health

@@ -1,6 +1,6 @@
 import logging
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, BackgroundTasks
 from pydantic import BaseModel, Field
 from app.engine.embedder import get_embedder
 from app.vector_db.qdrant_client import get_qdrant_service
@@ -139,3 +139,17 @@ async def search_courses(request: CourseSearchRequest):
     except Exception as e:
         logger.error("Error in search_courses: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/admin/backfill")
+async def trigger_backfill(background_tasks: BackgroundTasks):
+    """
+    Trigger initial backfill of courses, questions, and users into Qdrant.
+    Runs asynchronously in the background using the already-loaded model without extra RAM overhead.
+    """
+    from app.scripts.backfill import run_backfill
+    background_tasks.add_task(run_backfill)
+    return {
+        "status": "started",
+        "message": "Initial backfill started in background. Check pod logs for progress."
+    }
