@@ -46,6 +46,9 @@ jobs:
             path: services/interaction-service
           - service: communication-service
             path: services/communication-service
+          # Python AI Service (1 Service)
+          - service: ai-service
+            path: services/ai-service
 
     steps:
       - name: Checkout Source Code
@@ -132,6 +135,8 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME || 'fhub-storage' }}
           R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL || 'https://cdn.fhub.com.vn' }}
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
           SHORT_SHA: ${{ github.sha }}
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass gettext-base
@@ -245,6 +250,14 @@ jobs:
                 kubectl rollout restart deployment/$svc -n backend
               fi
             done
+
+            # Deploy AI Semantic Search Service & Pipeline Worker
+            if [ -f /root/fhub-k8s/services/ai-service.yaml ]; then
+              echo "==> Applying AI Semantic Search Service & Pipeline Worker..."
+              kubectl apply -f /root/fhub-k8s/services/ai-service.yaml
+              kubectl rollout status deployment/ai-nlp-svc -n backend --timeout=300s || true
+              kubectl rollout status deployment/ai-pipeline-worker -n backend --timeout=300s || true
+            fi
 
             if [ -f /root/fhub-k8s/05-cloudflared.yaml ]; then
               echo "==> Applying Cloudflare Tunnel Daemon..."

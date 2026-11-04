@@ -1,0 +1,158 @@
+# ==============================================================================
+# 1. AI NLP Service (Semantic Search REST API)
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-nlp-svc
+  namespace: backend
+  labels:
+    app: ai-nlp-svc
+    tier: ai-workers
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-nlp-svc
+  template:
+    metadata:
+      labels:
+        app: ai-nlp-svc
+        tier: ai-workers
+    spec:
+      terminationGracePeriodSeconds: 15
+      imagePullSecrets:
+        - name: dockerhub-secret
+      containers:
+        - name: ai-nlp-svc
+          image: kokororay156/fhub-ai-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: ENV
+              value: "production"
+            - name: PORT
+              value: "8000"
+            - name: QDRANT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: QDRANT_URL
+            - name: QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: QDRANT_API_KEY
+            - name: QDRANT_COLLECTION
+              value: "fhub_knowledge_base"
+            - name: EMBEDDING_MODEL_NAME
+              value: "BAAI/bge-m3"
+            - name: EMBEDDING_DIMENSION
+              value: "1024"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /api/ai/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/ai/health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-nlp-svc
+  namespace: backend
+  labels:
+    app: ai-nlp-svc
+    app.kubernetes.io/part-of: fhub
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-nlp-svc
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+---
+# ==============================================================================
+# 2. AI Pipeline Worker (Kafka Event-Driven Indexer)
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-pipeline-worker
+  namespace: backend
+  labels:
+    app: ai-pipeline-worker
+    tier: ai-workers
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-pipeline-worker
+  template:
+    metadata:
+      labels:
+        app: ai-pipeline-worker
+        tier: ai-workers
+    spec:
+      terminationGracePeriodSeconds: 20
+      imagePullSecrets:
+        - name: dockerhub-secret
+      containers:
+        - name: ai-pipeline-worker
+          image: kokororay156/fhub-ai-service:latest
+          imagePullPolicy: Always
+          command: ["python", "-m", "app.worker.kafka_consumer"]
+          env:
+            - name: ENV
+              value: "production"
+            - name: QDRANT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: QDRANT_URL
+            - name: QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: QDRANT_API_KEY
+            - name: QDRANT_COLLECTION
+              value: "fhub_knowledge_base"
+            - name: EMBEDDING_MODEL_NAME
+              value: "BAAI/bge-m3"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: KAFKA_GROUP_ID
+              value: "fhub-ai-indexing-group"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1536Mi

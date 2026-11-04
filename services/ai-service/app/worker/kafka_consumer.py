@@ -1,0 +1,223 @@
+import asyncio
+import json
+import logging
+from typing import Any, Dict
+from aiokafka import AIOKafkaConsumer
+from app.core.config import settings
+from app.engine.embedder import get_embedder
+from app.vector_db.qdrant_client import get_qdrant_service
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("ai_service.worker")
+
+
+async def process_event(event: Dict[str, Any], embedder, qdrant):
+    schema = event.get("schema", "")
+    table = event.get("table", "")
+    key = str(event.get("key", ""))
+    is_deleted = event.get("deleted", False)
+    data = event.get("data", {}) or {}
+
+    if not key:
+        return
+
+    # Check soft delete
+    if is_deleted or data.get("DeletedAt") is not None:
+        if table == "Articles":
+            qdrant.delete_entity("ARTICLE", key)
+        elif table == "Questions":
+            qdrant.delete_entity("QUESTION", key)
+        elif table == "StudyMaterials":
+            qdrant.delete_entity("STUDY_MATERIAL", key)
+        elif table == "Course":
+            qdrant.delete_entity("COURSE", key)
+        elif table == "UserProfiles":
+            qdrant.delete_entity("USER", key)
+        logger.info("Deleted entity %s:%s from Qdrant", table, key)
+        return
+
+    # 1. Articles
+    if table == "Articles":
+        status = data.get("Status", "DRAFT")
+        if status == "PUBLISHED":
+            title = data.get("Title", "")
+            summary = data.get("Summary", "") or ""
+            content = data.get("Content", "") or ""
+            text_to_embed = f"Bài viết: {title}\n{summary}\n{content[:1500]}"
+            vector = embedder.embed_query(text_to_embed)
+            qdrant.upsert_entity(
+                entity_type="ARTICLE",
+                entity_id=key,
+                vector=vector,
+                payload={
+                    "title": title,
+                    "summary": summary,
+                    "author_user_id": data.get("AuthorUserId"),
+                    "status": "PUBLISHED",
+                    "created_at": data.get("CreatedAt"),
+                },
+            )
+            logger.info("Indexed Article %s: %s", key, title[:30])
+        else:
+            qdrant.delete_entity("ARTICLE", key)
+
+    # 2. Questions
+    elif table == "Questions":
+        status = data.get("Status", "OPEN")
+        if status in ["OPEN", "RESOLVED"]:
+            title = data.get("Title", "")
+            body = data.get("Body", "") or ""
+            course_id = data.get("CourseId")
+            text_to_embed = f"Câu hỏi: {title}\n{body[:1500]}"
+            vector = embedder.embed_query(text_to_embed)
+            qdrant.upsert_entity(
+                entity_type="QUESTION",
+                entity_id=key,
+                vector=vector,
+                payload={
+                    "title": title,
+                    "content_snippet": body[:200],
+                    "course_id": int(course_id) if course_id else None,
+                    "author_user_id": data.get("AuthorUserId"),
+                    "status": status,
+                    "created_at": data.get("CreatedAt"),
+                },
+            )
+            logger.info("Indexed Question %s: %s", key, title[:30])
+        else:
+            qdrant.delete_entity("QUESTION", key)
+
+    # 3. StudyMaterials
+    elif table == "StudyMaterials":
+        status = data.get("Status", "PUBLISHED")
+        if status == "PUBLISHED":
+            title = data.get("Title", "")
+            desc = data.get("Description", "") or ""
+            course_id = data.get("CourseId")
+            mat_type = data.get("MaterialType", "")
+            text_to_embed = f"Tài liệu môn học {mat_type}: {title}\n{desc}"
+            vector = embedder.embed_query(text_to_embed)
+            qdrant.upsert_entity(
+                entity_type="STUDY_MATERIAL",
+                entity_id=key,
+                vector=vector,
+                payload={
+                    "title": title,
+                    "content_snippet": desc[:200],
+                    "course_id": int(course_id) if course_id else None,
+                    "material_type": mat_type,
+                    "status": "PUBLISHED",
+                    "created_at": data.get("CreatedAt"),
+                },
+            )
+            logger.info("Indexed StudyMaterial %s: %s", key, title[:30])
+        else:
+            qdrant.delete_entity("STUDY_MATERIAL", key)
+
+    # 4. Courses
+    elif table == "Course":
+        status = data.get("Status", "ACTIVE")
+        if status == "ACTIVE":
+            code = data.get("CourseCode", "")
+            name = data.get("CourseName", "")
+            desc = data.get("Description", "") or ""
+            campus_id = data.get("CampusId")
+            major_id = data.get("MajorId")
+            text_to_embed = f"Môn học {code} - {name}\nMô tả: {desc}"
+            vector = embedder.embed_query(text_to_embed)
+            qdrant.upsert_entity(
+                entity_type="COURSE",
+                entity_id=key,
+                vector=vector,
+                payload={
+                    "title": f"{code} - {name}",
+                    "course_code": code,
+                    "course_name": name,
+                    "content_snippet": desc[:200],
+                    "campus_id": int(campus_id) if campus_id else None,
+                    "major_id": int(major_id) if major_id else None,
+                    "status": "ACTIVE",
+                },
+            )
+            logger.info("Indexed Course %s: %s", key, code)
+        else:
+            qdrant.delete_entity("COURSE", key)
+
+    # 5. UserProfiles
+    elif table == "UserProfiles":
+        visibility = data.get("ProfileVisibility", "PUBLIC")
+        if visibility == "PUBLIC":
+            full_name = data.get("FullName", "")
+            display_name = data.get("DisplayName", "") or ""
+            bio = data.get("Bio", "") or ""
+            campus_id = data.get("CampusId")
+            major_id = data.get("MajorId")
+            text_to_embed = f"Sinh viên: {full_name} ({display_name}). Giới thiệu: {bio}"
+            vector = embedder.embed_query(text_to_embed)
+            qdrant.upsert_entity(
+                entity_type="USER",
+                entity_id=key,
+                vector=vector,
+                payload={
+                    "title": full_name,
+                    "full_name": full_name,
+                    "display_name": display_name,
+                    "content_snippet": bio[:200],
+                    "avatar_url": data.get("AvatarUrl"),
+                    "campus_id": int(campus_id) if campus_id else None,
+                    "major_id": int(major_id) if major_id else None,
+                    "status": "ACTIVE",
+                },
+            )
+            logger.info("Indexed User %s: %s", key, full_name)
+        else:
+            qdrant.delete_entity("USER", key)
+
+
+async def main():
+    logger.info("Starting AI Pipeline Kafka Worker...")
+    logger.info("Connecting to Kafka: %s", settings.KAFKA_BOOTSTRAP_SERVERS)
+    logger.info("Subscribing to topics: %s", settings.KAFKA_TOPICS)
+
+    qdrant = get_qdrant_service()
+    qdrant.ensure_collection()
+    embedder = get_embedder()
+
+    consumer = AIOKafkaConsumer(
+        *settings.KAFKA_TOPICS,
+        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
+        group_id=settings.KAFKA_GROUP_ID,
+        auto_offset_reset="latest",
+        enable_auto_commit=True,
+    )
+
+    max_retries = 10
+    retry_count = 0
+    while retry_count < max_retries:
+        try:
+            await consumer.start()
+            logger.info("Kafka consumer connected and listening...")
+            break
+        except Exception as e:
+            retry_count += 1
+            wait_time = min(2 ** retry_count, 30)
+            logger.warning("Kafka not ready yet (%s). Retrying in %ds...", e, wait_time)
+            await asyncio.sleep(wait_time)
+
+    try:
+        async for msg in consumer:
+            try:
+                payload = json.loads(msg.value.decode("utf-8"))
+                await process_event(payload, embedder, qdrant)
+            except Exception as e:
+                logger.error("Error processing Kafka message from %s: %s", msg.topic, e)
+    finally:
+        await consumer.stop()
+        logger.info("Kafka consumer stopped.")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

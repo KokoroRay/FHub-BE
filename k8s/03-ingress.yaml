@@ -350,3 +350,21 @@ spec:
                 name: communication-service
                 port:
                   number: 8080
+
+          # ====================================================================
+          # 8. AI Semantic Search Service (NLP, Vector Search, Recommendations)
+          # ====================================================================
+          - path: /api/ai
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-nlp-svc
+                port:
+                  number: 8000
+          - path: /api/health/ai
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-nlp-svc
+                port:
+                  number: 8000
