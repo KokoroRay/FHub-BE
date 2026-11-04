@@ -4,12 +4,6 @@ on:
   push:
     branches:
       - main
-      - release
-      - 'release/**'
-      - hotfix
-      - 'hotfix/**'
-      - hostfix
-      - 'hostfix/**'
   workflow_dispatch:
 
 concurrency:
