@@ -40,7 +40,7 @@ def backfill_courses(qdrant, embedder, conn):
     logger.info("--- Backfilling Courses from Taxonomy.Course ---")
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT "CourseId", "CourseCode", "CourseName", "Description", "CampusId", "MajorId"
+            SELECT "CourseId", "CourseCode", "CourseName", "Description", "IsActive"
             FROM "Taxonomy"."Course"
         """)
         courses = cur.fetchall()
@@ -74,9 +74,7 @@ def backfill_courses(qdrant, embedder, conn):
                         "course_code": c["CourseCode"],
                         "course_name": c["CourseName"],
                         "content_snippet": (c["Description"] or "")[:200],
-                        "campus_id": c["CampusId"],
-                        "major_id": c["MajorId"],
-                        "status": "ACTIVE",
+                        "status": "ACTIVE" if c.get("IsActive", True) else "INACTIVE",
                     },
                 )
             )
