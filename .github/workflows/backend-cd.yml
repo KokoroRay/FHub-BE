@@ -75,7 +75,7 @@ jobs:
       - name: Build and Push Docker Image to Docker Hub
         uses: docker/build-push-action@v5
         with:
-          context: ${{ (startsWith(matrix.service, 'interaction-') || startsWith(matrix.service, 'communication-')) && format('./{0}', matrix.path) || '.' }}
+          context: ${{ (startsWith(matrix.service, 'interaction-') || startsWith(matrix.service, 'communication-') || matrix.service == 'ai-service') && format('./{0}', matrix.path) || '.' }}
           file: ./${{ matrix.path }}/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
