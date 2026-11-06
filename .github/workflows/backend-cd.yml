@@ -262,11 +262,9 @@ jobs:
             for svc in identity-service profile-service taxonomy-service content-service governance-service interaction-service communication-service; do
               kubectl rollout status deployment/$svc -n backend --timeout=300s
             done
-            # Only retire the previous bridge after all seven native services are healthy.
-            kubectl delete deployment data-sync -n backend --ignore-not-found --wait=true
-            kubectl delete job retire-central-sync -n backend --ignore-not-found --wait=true
-            kubectl apply -f /root/fhub-k8s/07-retire-central-sync.yaml
-            kubectl wait --for=condition=complete job/retire-central-sync -n backend --timeout=180s
+            # Clean up retired bridge artifacts if present
+            kubectl delete deployment data-sync -n backend --ignore-not-found --wait=false
+            kubectl delete job retire-central-sync -n backend --ignore-not-found --wait=false
 
             echo "==> Deployment Summary:"
             kubectl get pods,svc,ingress -n backend
