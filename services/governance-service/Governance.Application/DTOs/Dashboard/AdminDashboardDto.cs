@@ -78,10 +78,10 @@ public sealed class DashboardAuditLogDto
 
 public sealed class SystemStatusDto
 {
-    public string DatabaseUptime { get; set; } = "â€”";
-    public string ApiClusterLatency { get; set; } = "â€”";
+    public string DatabaseUptime { get; set; } = "—";
+    public string ApiClusterLatency { get; set; } = "—";
     public string SearchServiceStatus { get; set; } = "UNKNOWN";
-    public string CdnDeliveryUptime { get; set; } = "â€”";
+    public string CdnDeliveryUptime { get; set; } = "—";
     public bool IsHealthy { get; set; } = false;
 }
 
