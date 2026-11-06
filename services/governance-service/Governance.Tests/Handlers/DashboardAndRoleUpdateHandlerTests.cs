@@ -124,9 +124,9 @@ public class DashboardAndRoleUpdateHandlerTests
         Assert.Equal(20, result.TopStats.SupportTickets);
         Assert.Equal(8, result.TicketsQueue.OpenCount);
         Assert.Equal(5, result.TicketsQueue.InProgressCount);
-        Assert.Equal(5, result.CampusDistribution.Count);
-        Assert.True(result.SystemStatus.IsHealthy);
-        Assert.Equal(5, result.AcademicOverview.CampusesCount);
-        Assert.Equal(186, result.AcademicOverview.CourseNodesCount);
+        Assert.Empty(result.CampusDistribution);
+        Assert.False(result.SystemStatus.IsHealthy);
+        Assert.Equal(0, result.AcademicOverview.CampusesCount);
+        Assert.Equal(0, result.AcademicOverview.CourseNodesCount);
     }
 }

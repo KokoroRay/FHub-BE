@@ -1,4 +1,4 @@
-name: fhub-backend
+﻿name: fhub-backend
 
 services:
   # ============================================================================
@@ -243,6 +243,8 @@ services:
       - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-postgres}
       - DB_SCHEMA=Interaction
+      - JWT_SECRET_KEY=
+      - JWT_SECRET=
     depends_on:
       redis:
         condition: service_healthy
@@ -270,6 +272,8 @@ services:
       - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
       - DB_NAME=${POSTGRES_DB:-postgres}
       - DB_SCHEMA=Communication
+      - JWT_SECRET_KEY=
+      - JWT_SECRET=
     depends_on:
       redis:
         condition: service_healthy
