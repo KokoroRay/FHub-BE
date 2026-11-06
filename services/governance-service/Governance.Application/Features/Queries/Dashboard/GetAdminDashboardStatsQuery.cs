@@ -60,7 +60,7 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
                     TicketId = t.SupportTicketId,
                     Title = t.Subject,
                     Priority = t.Priority,
-                    Campus = "HL",
+                    Campus = string.Empty,
                     TimeAgo = FormatTimeAgo(t.CreatedAt)
                 });
             }
@@ -97,21 +97,21 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
             TopStats = new DashboardTopStatsDto
             {
                 TotalUsers = totalUsers,
-                UsersDelta = "+12.4% vs last mo",
+                UsersDelta = string.Empty,
                 SupportTickets = totalTickets,
                 TicketsQueueNote = $"{openCount} in queue",
                 UrgentTicketsCount = urgentCount,
-                CourseNodes = 186,
-                ActiveCampuses = 5,
-                SystemAlerts = 3
+                CourseNodes = 0, // owned by taxonomy-service; aggregated client-side until a read-model exists
+                ActiveCampuses = 0,
+                SystemAlerts = 0
             },
             UserActivity = new DashboardUserActivityDto
             {
-                ActiveUsers = (int)(totalUsers * 0.72),
-                ActiveUsersDelta = "+7.2%",
-                NewSignups = 412,
-                NewSignupsDelta = "+3.4%",
-                DiscussionsDailyAvg = 94,
+                ActiveUsers = 0,
+                ActiveUsersDelta = string.Empty,
+                NewSignups = 0,
+                NewSignupsDelta = string.Empty,
+                DiscussionsDailyAvg = 0,
                 Timeframe = request.Timeframe ?? "Today"
             },
             TicketsQueue = new DashboardTicketsQueueDto
@@ -122,39 +122,12 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
                 ResolvedCount = resolvedCount,
                 RecentTickets = recentTicketDtos
             },
-            AcademicOverview = new AcademicOverviewDto
-            {
-                CampusesCount = 5,
-                MajorsCount = 32,
-                CourseNodesCount = 186,
-                MaterialsCount = 2480,
-                DiscussionsCount = 4320,
-                WorkflowsCount = 856
-            },
+            AcademicOverview = new AcademicOverviewDto(),
             RecentAuditLogs = recentAuditLogDtos,
-            SystemStatus = new SystemStatusDto
-            {
-                DatabaseUptime = "99.98%",
-                ApiClusterLatency = "42ms Latency",
-                SearchServiceStatus = "Optimal",
-                CdnDeliveryUptime = "99.9% Uptime",
-                IsHealthy = true
-            },
-            CampusDistribution = new List<CampusDistributionDto>
-            {
-                new() { CampusCode = "HL", CampusName = "Hoa Lac (HL)", StudentsCount = 4521, Percentage = 38 },
-                new() { CampusCode = "HCM", CampusName = "Ho Chi Minh (HCM)", StudentsCount = 4110, Percentage = 35 },
-                new() { CampusCode = "DN", CampusName = "Da Nang (DN)", StudentsCount = 1870, Percentage = 15 },
-                new() { CampusCode = "CT", CampusName = "Can Tho (CT)", StudentsCount = 1120, Percentage = 8 },
-                new() { CampusCode = "QN", CampusName = "Quy Nhon (QN)", StudentsCount = 829, Percentage = 4 }
-            },
-            PendingTasks = pendingTasks.Count > 0 ? pendingTasks : new List<PendingTaskItemDto>
-            {
-                new() { Title = $"{totalTickets} Support Tickets", Description = $"{urgentCount} urgent priority", ActionLabel = "Review", TargetUrl = "/tickets" },
-                new() { Title = "3 Verifications", Description = "Student ID cards pending", ActionLabel = "Verify", TargetUrl = "/users" },
-                new() { Title = "2 Reported Listings", Description = "Marketplace spam report", ActionLabel = "Inspect", TargetUrl = "/tickets" },
-                new() { Title = "1 System Alerts", Description = "Partition sync notice", ActionLabel = "Details", TargetUrl = "/health" }
-            }
+            // Real health/SLA comes from the monitoring pipeline, never fabricated here.
+            SystemStatus = new SystemStatusDto(),
+            CampusDistribution = new List<CampusDistributionDto>(),
+            PendingTasks = pendingTasks
         };
     }
 
