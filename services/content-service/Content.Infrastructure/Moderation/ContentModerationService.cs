@@ -232,6 +232,10 @@ public sealed class ContentModerationService : IContentModerationService
         record.Status = "APPEAL_PENDING";
         record.AppealReason = request.AppealReason.Trim();
         record.AppealedAt = NowUnspecified;
+        record.ReviewedAt = null;
+        record.ReviewedByStaffId = null;
+        record.ReviewerDecision = null;
+        record.ReviewerNote = null;
         record.UpdatedAt = NowUnspecified;
 
         await _db.SaveChangesAsync(ct);
@@ -302,18 +306,40 @@ public sealed class ContentModerationService : IContentModerationService
     {
         var query = _db.ContentModerations.AsNoTracking().AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(statusFilter))
+        if (string.Equals(statusFilter, "PROCESSED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(statusFilter, "HISTORY", StringComparison.OrdinalIgnoreCase))
+        {
+            // History tab: All items reviewed by staff or with final terminal status
+            query = query.Where(m => m.ReviewedAt != null || m.Status == "APPROVED" || m.Status == "DELETED_PERMANENT");
+        }
+        else if (string.Equals(statusFilter, "PENDING_REVIEW", StringComparison.OrdinalIgnoreCase))
+        {
+            // AI suspicious queue: Pending review and not yet reviewed
+            query = query.Where(m => m.Status == "PENDING_REVIEW" && m.ReviewedAt == null);
+        }
+        else if (string.Equals(statusFilter, "APPEAL_PENDING", StringComparison.OrdinalIgnoreCase))
+        {
+            // Pending appeal review by operator
+            query = query.Where(m => m.Status == "APPEAL_PENDING" && m.ReviewedAt == null);
+        }
+        else if (string.Equals(statusFilter, "REJECTED_QUARANTINED", StringComparison.OrdinalIgnoreCase))
+        {
+            // Initial auto-rejected items currently in 3-day quarantine waiting for appeal (not yet reviewed by operator)
+            query = query.Where(m => m.Status == "REJECTED_QUARANTINED" && m.ReviewedAt == null);
+        }
+        else if (!string.IsNullOrWhiteSpace(statusFilter) && !string.Equals(statusFilter, "ALL", StringComparison.OrdinalIgnoreCase))
         {
             query = query.Where(m => m.Status == statusFilter);
         }
         else
         {
-            // Default queue: Pending review and Appeal pending
-            query = query.Where(m => m.Status == "PENDING_REVIEW" || m.Status == "APPEAL_PENDING" || m.Status == "REJECTED_QUARANTINED");
+            // Default active queue: Only items waiting for operator action (ReviewedAt == null)
+            query = query.Where(m => m.ReviewedAt == null &&
+                                     (m.Status == "PENDING_REVIEW" || m.Status == "APPEAL_PENDING" || m.Status == "REJECTED_QUARANTINED"));
         }
 
         var items = await query
-            .OrderByDescending(m => m.AppealedAt ?? m.UpdatedAt)
+            .OrderByDescending(m => m.ReviewedAt ?? m.AppealedAt ?? m.UpdatedAt)
             .Take(100)
             .ToListAsync(ct);
 
@@ -333,7 +359,11 @@ public sealed class ContentModerationService : IContentModerationService
             m.AppealReason,
             m.AppealedAt,
             m.CanAppealUntil,
-            m.CreatedAt
+            m.CreatedAt,
+            m.ReviewedAt,
+            m.ReviewedByStaffId,
+            m.ReviewerDecision,
+            m.ReviewerNote
         )).ToList();
     }
 
