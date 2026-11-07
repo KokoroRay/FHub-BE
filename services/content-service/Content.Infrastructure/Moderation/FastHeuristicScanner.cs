@@ -77,13 +77,22 @@ public static class FastHeuristicScanner
         {
             if (normalized.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             {
+                var isAdult = keyword is "ảnh nóng" or "clip nóng" or "clip sex" or "phim sex" or "phim heo"
+                    or "lộ clip" or "link sex" or "show hàng" or "lộ hàng" or "khoe hàng" or "khoe thân"
+                    or "khoe vú" or "khoe bướm" or "khoe cu" or "chat sex" or "gái gọi" or "bán dâm"
+                    or "khiêu dâm" or "18+" or "18 cộng" or "khỏa thân" or "nude" or "porn" or "không che"
+                    or "inbox xem ảnh" or "inbox xem clip" or "xem thêm inbox" or "muốn xem thêm inbox"
+                    or "inbox mình" or "inbox em" or "inbox tao";
+
                 return new FastScanResult
                 {
                     IsFlagged = true,
                     IsSevere = true,
                     MatchedPattern = keyword,
-                    Category = "SEVERE_VULGARITY",
-                    Reason = $"Phát hiện từ khóa vi phạm tiêu chuẩn nghiêm trọng (18+ / thô tục): '{keyword}'"
+                    Category = isAdult ? "SEXUAL_CONTENT" : "SEVERE_VULGARITY",
+                    Reason = isAdult
+                        ? "Nội dung mang tính chất 18+ hoặc hình ảnh nhạy cảm."
+                        : "Nội dung chứa ngôn từ không phù hợp hoặc thô tục."
                 };
             }
         }
@@ -127,7 +136,7 @@ public static class FastHeuristicScanner
                     IsSevere = false,
                     MatchedPattern = keyword,
                     Category = "SUSPICIOUS_CONTENT",
-                    Reason = $"Phát hiện nội dung có yếu tố công kích hoặc vi phạm quy tắc: '{keyword}'"
+                    Reason = "Nội dung có dấu hiệu vi phạm quy tắc thảo luận cộng đồng."
                 };
             }
         }
@@ -147,7 +156,7 @@ public static class FastHeuristicScanner
         {
             if (lower.Contains(kw, StringComparison.OrdinalIgnoreCase))
             {
-                return (true, $"Tên tệp ảnh '{fileName}' chứa từ khóa nhạy cảm ({kw}) vi phạm Tiêu chuẩn cộng đồng.");
+                return (true, "Tên tệp hình ảnh vi phạm Tiêu chuẩn cộng đồng (chứa từ khóa nhạy cảm).");
             }
         }
 
@@ -207,9 +216,9 @@ public static class FastHeuristicScanner
             if (sampledPixels == 0) return (false, 0, null);
 
             double skinRatio = (double)skinPixelCount / sampledPixels;
-            if (skinRatio > 0.35)
+            if (skinRatio > 0.20)
             {
-                return (true, skinRatio, $"Hình ảnh có tỷ lệ vùng da hở cao ({skinRatio:P1}), nghi vấn vi phạm tiêu chuẩn cộng đồng (18+ / nội dung nhạy cảm).");
+                return (true, skinRatio, "Hình ảnh có dấu hiệu nhạy cảm (18+) hoặc vi phạm Tiêu chuẩn cộng đồng.");
             }
 
             return (false, skinRatio, null);
