@@ -148,4 +148,41 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
 
         return File(stream, contentType, fileName);
     }
+
+    public sealed record DeleteMediaRequest(string? StorageKey = null, string? MediaUrl = null);
+
+    [HttpDelete]
+    [Authorize]
+    public async Task<IActionResult> DeleteMedia(
+        [FromQuery] string? storageKey = null,
+        [FromQuery] string? mediaUrl = null,
+        [FromBody] DeleteMediaRequest? body = null,
+        CancellationToken ct = default)
+    {
+        var raw = body?.StorageKey ?? body?.MediaUrl ?? storageKey ?? mediaUrl;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return BadRequest(new ApiResponse<object>(false, "Storage key or media URL is required.", null));
+        }
+
+        var key = StoragePathResolver.ExtractStorageKey(raw);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return BadRequest(new ApiResponse<object>(false, "Invalid storage key format.", null));
+        }
+
+        try
+        {
+            var exists = await storageService.ExistsAsync(key, ct);
+            if (exists)
+            {
+                await storageService.DeleteFileAsync(key, ct);
+            }
+            return Ok(new ApiResponse<bool>(true, "Media deleted from storage successfully.", true));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new ApiResponse<object>(false, $"Failed to delete media: {ex.Message}", null));
+        }
+    }
 }
