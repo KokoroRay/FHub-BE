@@ -1,0 +1,427 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Content.Application.DTOs.Moderation;
+using Content.Application.Interfaces;
+using Content.Domain.Entities;
+using Content.Domain.Exceptions;
+using Content.Infrastructure.Persistence.Context;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Content.Infrastructure.Moderation;
+
+public sealed class ContentModerationService : IContentModerationService
+{
+    private readonly ContentDbContext _db;
+    private readonly IDeepSeekModerationService _deepSeekService;
+    private readonly INotificationDispatcher _notifier;
+    private readonly ILogger<ContentModerationService> _logger;
+
+    public ContentModerationService(
+        ContentDbContext db,
+        IDeepSeekModerationService deepSeekService,
+        INotificationDispatcher notifier,
+        ILogger<ContentModerationService> logger)
+    {
+        _db = db;
+        _deepSeekService = deepSeekService;
+        _notifier = notifier;
+        _logger = logger;
+    }
+
+    public async Task<ContentScanResult> ScanAndModerateAsync(ContentScanRequest request, CancellationToken ct = default)
+    {
+        // 1. Stage 1: Fast Heuristic Server-side Scan (< 10ms)
+        var fastResult = FastHeuristicScanner.ScanText(request.Title, request.Content);
+
+        // If Fast Scan is completely clean, let it publish immediately
+        if (!fastResult.IsFlagged)
+        {
+            return new ContentScanResult(
+                IsViolation: false,
+                Severity: "CLEAN",
+                Confidence: 1.0,
+                Action: "APPROVE",
+                ViolationReason: null,
+                Categories: new List<string>(),
+                FastScanMatch: null
+            );
+        }
+
+        _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling DeepSeek AI for deep analysis...",
+            request.Title, fastResult.MatchedPattern);
+
+        // 2. Stage 2: DeepSeek AI Moderation Scan (~400-800ms)
+        var aiResult = await _deepSeekService.AnalyzeContentAsync(
+            request.Title,
+            request.Content,
+            $"Hệ thống quét nhanh phát hiện từ: '{fastResult.MatchedPattern}' ({fastResult.Reason})",
+            ct);
+
+        var finalSeverity = aiResult.Severity;
+        var finalAction = aiResult.Action;
+        var reason = !string.IsNullOrWhiteSpace(aiResult.ReasonVi) ? aiResult.ReasonVi : fastResult.Reason;
+
+        // If DeepSeek somehow missed an absolute severe keyword (like extreme porn/illegal), enforce severe
+        if (fastResult.IsSevere && finalSeverity == "CLEAN")
+        {
+            finalSeverity = "SEVERE";
+            finalAction = "AUTO_REJECT";
+        }
+
+        var scanResult = new ContentScanResult(
+            IsViolation: aiResult.IsViolation || fastResult.IsFlagged,
+            Severity: finalSeverity,
+            Confidence: aiResult.Confidence > 0 ? aiResult.Confidence : 0.9,
+            Action: finalAction,
+            ViolationReason: reason,
+            Categories: aiResult.Categories.Count > 0 ? aiResult.Categories : new List<string> { fastResult.Category },
+            FastScanMatch: fastResult.MatchedPattern
+        );
+
+        // 3. Persist Moderation Record and enforce Quarantine / Review
+        await EnforceModerationDecisionAsync(request, scanResult, ct);
+
+        return scanResult;
+    }
+
+    private async Task EnforceModerationDecisionAsync(ContentScanRequest req, ContentScanResult result, CancellationToken ct)
+    {
+        var record = await _db.ContentModerations
+            .FirstOrDefaultAsync(m => m.TargetType == req.TargetType && m.TargetId == req.TargetId, ct);
+
+        if (record == null)
+        {
+            record = new ContentModeration
+            {
+                TargetType = req.TargetType,
+                TargetId = req.TargetId,
+                AuthorUserId = req.AuthorUserId,
+                TargetTitle = req.Title.Length > 250 ? req.Title[..250] : req.Title,
+                TargetContentExcerpt = req.Content.Length > 500 ? req.Content[..500] : req.Content,
+                CreatedAt = DateTime.UtcNow
+            };
+            _db.ContentModerations.Add(record);
+        }
+
+        record.Severity = result.Severity;
+        record.Confidence = result.Confidence;
+        record.Categories = string.Join(",", result.Categories);
+        record.ViolationReason = result.ViolationReason;
+        record.FastScanMatch = result.FastScanMatch;
+        record.UpdatedAt = DateTime.UtcNow;
+
+        if (result.Action == "AUTO_REJECT" || result.Severity == "SEVERE")
+        {
+            record.Status = "REJECTED_QUARANTINED";
+            record.RejectCount = Math.Max(record.RejectCount, 1);
+            record.QuarantinedAt = DateTime.UtcNow;
+            record.CanAppealUntil = DateTime.UtcNow.AddDays(3); // 3-day quarantine window
+
+            // Update content status to prevent public display
+            await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
+
+            // Send notification to author
+            await _notifier.SendNotificationAsync(
+                recipientUserId: req.AuthorUserId,
+                type: "CONTENT_REJECTED",
+                title: "Nội dung bài viết bị từ chối",
+                message: $"Nội dung '{req.Title}' vi phạm tiêu chuẩn cộng đồng ({result.ViolationReason}). Bài viết được đưa vào danh sách tạm giữ. Bạn có 3 ngày để kháng cáo.",
+                actionUrl: "/my-appeals",
+                targetType: req.TargetType,
+                targetId: req.TargetId,
+                ct: ct);
+        }
+        else if (result.Action == "QUEUE_MODERATION" || result.Severity == "SUSPICIOUS")
+        {
+            record.Status = "PENDING_REVIEW";
+            record.CanAppealUntil = DateTime.UtcNow.AddDays(3);
+
+            // Update content status to pending review
+            await UpdateContentStatusAsync(req.TargetType, req.TargetId, "PENDING_REVIEW", ct);
+
+            // Send notification to author
+            await _notifier.SendNotificationAsync(
+                recipientUserId: req.AuthorUserId,
+                type: "CONTENT_PENDING_REVIEW",
+                title: "Bài viết đang chờ Ban quản trị duyệt",
+                message: $"Bài viết '{req.Title}' của bạn đang được Ban quản trị xem xét nội dung trước khi xuất bản.",
+                actionUrl: "/my-appeals",
+                targetType: req.TargetType,
+                targetId: req.TargetId,
+                ct: ct);
+        }
+        else
+        {
+            record.Status = "APPROVED";
+            await UpdateContentStatusAsync(req.TargetType, req.TargetId, "PUBLISHED", ct);
+        }
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> SubmitAppealAsync(long userId, SubmitAppealRequest request, CancellationToken ct = default)
+    {
+        var record = await _db.ContentModerations
+            .FirstOrDefaultAsync(m => m.TargetType == request.TargetType && m.TargetId == request.TargetId, ct);
+
+        if (record == null)
+            throw new ArticleException("NOT_FOUND", "Không tìm thấy thông tin kiểm duyệt của bài viết.");
+
+        if (record.AuthorUserId != userId)
+            throw new ArticleException("FORBIDDEN", "Chỉ tác giả mới có quyền gửi kháng cáo bài viết này.");
+
+        if (record.RejectCount >= 3)
+            throw new ArticleException("MAX_REJECTIONS_EXCEEDED", "Bài viết đã bị từ chối 3 lần và không thể kháng cáo thêm.");
+
+        if (record.CanAppealUntil.HasValue && DateTime.UtcNow > record.CanAppealUntil.Value)
+            throw new ArticleException("APPEAL_WINDOW_EXPIRED", "Thời hạn 3 ngày kháng cáo cho bài viết này đã kết thúc.");
+
+        record.Status = "APPEAL_PENDING";
+        record.AppealReason = request.AppealReason.Trim();
+        record.AppealedAt = DateTime.UtcNow;
+        record.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+
+        // Notify user that appeal has been submitted
+        await _notifier.SendNotificationAsync(
+            recipientUserId: userId,
+            type: "APPEAL_SUBMITTED",
+            title: "Kháng cáo đã được tiếp nhận",
+            message: $"Yêu cầu kháng cáo cho bài viết '{record.TargetTitle}' đã được gửi tới Ban quản trị (Mod và Admin) để xem xét.",
+            actionUrl: "/my-appeals",
+            targetType: record.TargetType,
+            targetId: record.TargetId,
+            ct: ct);
+
+        return true;
+    }
+
+    public async Task<List<QuarantinedItemDto>> GetUserQuarantinedItemsAsync(long userId, CancellationToken ct = default)
+    {
+        var items = await _db.ContentModerations
+            .AsNoTracking()
+            .Where(m => m.AuthorUserId == userId &&
+                        (m.Status == "REJECTED_QUARANTINED" || m.Status == "APPEAL_PENDING" || m.Status == "PENDING_REVIEW"))
+            .OrderByDescending(m => m.UpdatedAt)
+            .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        return items.Select(m =>
+        {
+            var remainingHours = m.CanAppealUntil.HasValue
+                ? Math.Max(0, (m.CanAppealUntil.Value - now).TotalHours)
+                : 0;
+
+            return new QuarantinedItemDto(
+                m.ContentModerationId,
+                m.TargetType,
+                m.TargetId,
+                m.AuthorUserId,
+                m.TargetTitle,
+                m.TargetContentExcerpt,
+                m.Status,
+                m.Severity,
+                m.ViolationReason,
+                m.RejectCount,
+                m.QuarantinedAt,
+                m.CanAppealUntil,
+                Math.Round(remainingHours, 1),
+                m.AppealReason,
+                m.AppealedAt,
+                m.CreatedAt
+            );
+        }).ToList();
+    }
+
+    public async Task<List<ModerationQueueItemDto>> GetModerationQueueAsync(string? statusFilter = null, CancellationToken ct = default)
+    {
+        var query = _db.ContentModerations.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(statusFilter))
+        {
+            query = query.Where(m => m.Status == statusFilter);
+        }
+        else
+        {
+            // Default queue: Pending review and Appeal pending
+            query = query.Where(m => m.Status == "PENDING_REVIEW" || m.Status == "APPEAL_PENDING" || m.Status == "REJECTED_QUARANTINED");
+        }
+
+        var items = await query
+            .OrderByDescending(m => m.AppealedAt ?? m.UpdatedAt)
+            .Take(100)
+            .ToListAsync(ct);
+
+        return items.Select(m => new ModerationQueueItemDto(
+            m.ContentModerationId,
+            m.TargetType,
+            m.TargetId,
+            m.AuthorUserId,
+            m.TargetTitle,
+            m.TargetContentExcerpt,
+            m.Status,
+            m.Severity,
+            m.Confidence,
+            m.ViolationReason,
+            m.Categories,
+            m.RejectCount,
+            m.AppealReason,
+            m.AppealedAt,
+            m.CanAppealUntil,
+            m.CreatedAt
+        )).ToList();
+    }
+
+    public async Task<bool> ProcessOperatorDecisionAsync(long staffId, OperatorDecisionRequest request, CancellationToken ct = default)
+    {
+        var record = await _db.ContentModerations
+            .FirstOrDefaultAsync(m => m.ContentModerationId == request.ContentModerationId, ct);
+
+        if (record == null)
+            throw new ArticleException("NOT_FOUND", "Không tìm thấy hồ sơ kiểm duyệt.");
+
+        var isApprove = string.Equals(request.Decision, "APPROVE", StringComparison.OrdinalIgnoreCase);
+
+        record.ReviewedByStaffId = staffId;
+        record.ReviewedAt = DateTime.UtcNow;
+        record.ReviewerDecision = isApprove ? "APPROVED" : "REJECTED";
+        record.ReviewerNote = request.ReviewerNote?.Trim();
+        record.UpdatedAt = DateTime.UtcNow;
+
+        if (isApprove)
+        {
+            record.Status = "APPROVED";
+            await UpdateContentStatusAsync(record.TargetType, record.TargetId, "PUBLISHED", ct);
+
+            // Notify user of approval
+            await _notifier.SendNotificationAsync(
+                recipientUserId: record.AuthorUserId,
+                type: "APPEAL_APPROVED",
+                title: "Kháng cáo bài viết đã được chấp thuận",
+                message: $"Kháng cáo cho bài viết '{record.TargetTitle}' đã được Ban quản trị phê duyệt. Bài viết đã được khôi phục công khai!",
+                actionUrl: $"/articles/{record.TargetId}",
+                targetType: record.TargetType,
+                targetId: record.TargetId,
+                ct: ct);
+        }
+        else
+        {
+            record.RejectCount++;
+
+            if (record.RejectCount >= 3)
+            {
+                record.Status = "DELETED_PERMANENT";
+                await SoftDeleteContentAsync(record.TargetType, record.TargetId, ct);
+
+                // Notify user of 3rd rejection and permanent deletion
+                await _notifier.SendNotificationAsync(
+                    recipientUserId: record.AuthorUserId,
+                    type: "CONTENT_DELETED_PERMANENT",
+                    title: "Bài viết đã bị xóa vĩnh viễn",
+                    message: $"Bài viết '{record.TargetTitle}' đã bị từ chối 3 lần và đã bị xóa vĩnh viễn khỏi nền tảng do không đáp ứng tiêu chuẩn cộng đồng.",
+                    targetType: record.TargetType,
+                    targetId: record.TargetId,
+                    ct: ct);
+            }
+            else
+            {
+                record.Status = "REJECTED_QUARANTINED";
+                record.CanAppealUntil = DateTime.UtcNow.AddDays(3); // Reset 3 days for next appeal round
+
+                // Notify user of rejection with remaining attempts
+                await _notifier.SendNotificationAsync(
+                    recipientUserId: record.AuthorUserId,
+                    type: "APPEAL_REJECTED",
+                    title: "Kháng cáo bài viết bị từ chối",
+                    message: $"Kháng cáo cho bài viết '{record.TargetTitle}' đã bị từ chối (Lần {record.RejectCount}/3). Bạn có thể gửi lại kháng cáo trong vòng 3 ngày tới.",
+                    actionUrl: "/my-appeals",
+                    targetType: record.TargetType,
+                    targetId: record.TargetId,
+                    ct: ct);
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<int> PurgeExpiredQuarantinedItemsAsync(CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var expiredItems = await _db.ContentModerations
+            .Where(m => m.Status == "REJECTED_QUARANTINED" && m.CanAppealUntil.HasValue && m.CanAppealUntil.Value < now)
+            .Take(100)
+            .ToListAsync(ct);
+
+        if (expiredItems.Count == 0) return 0;
+
+        foreach (var item in expiredItems)
+        {
+            item.Status = "DELETED_PERMANENT";
+            item.UpdatedAt = now;
+            await SoftDeleteContentAsync(item.TargetType, item.TargetId, ct);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        _logger.LogInformation("Purged {Count} expired quarantined items.", expiredItems.Count);
+        return expiredItems.Count;
+    }
+
+    private async Task UpdateContentStatusAsync(string targetType, long targetId, string status, CancellationToken ct)
+    {
+        if (targetType == "ARTICLE")
+        {
+            var article = await _db.Articles.FirstOrDefaultAsync(a => a.ArticleId == targetId, ct);
+            if (article != null)
+            {
+                article.Status = status;
+                if (status == "PUBLISHED")
+                {
+                    article.PublishedAt ??= DateTime.UtcNow;
+                    article.DeletedAt = null;
+                }
+                article.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+        else if (targetType == "QUESTION")
+        {
+            var question = await _db.Questions.FirstOrDefaultAsync(q => q.QuestionId == targetId, ct);
+            if (question != null)
+            {
+                question.Status = status == "PUBLISHED" ? "OPEN" : status;
+                if (status == "PUBLISHED") question.DeletedAt = null;
+                question.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+    }
+
+    private async Task SoftDeleteContentAsync(string targetType, long targetId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        if (targetType == "ARTICLE")
+        {
+            var article = await _db.Articles.FirstOrDefaultAsync(a => a.ArticleId == targetId, ct);
+            if (article != null)
+            {
+                article.DeletedAt = now;
+                article.Status = "DELETED";
+                article.UpdatedAt = now;
+            }
+        }
+        else if (targetType == "QUESTION")
+        {
+            var question = await _db.Questions.FirstOrDefaultAsync(q => q.QuestionId == targetId, ct);
+            if (question != null)
+            {
+                question.DeletedAt = now;
+                question.Status = "DELETED";
+                question.UpdatedAt = now;
+            }
+        }
+    }
+}

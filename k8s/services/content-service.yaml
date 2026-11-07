@@ -69,6 +69,13 @@ spec:
               value: "https://api.fhub.com.vn"
             - name: JWT_AUDIENCE
               value: "https://fhub.com.vn"
+            # DeepSeek Content Moderation AI
+            - name: DEEPSEEK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: DEEPSEEK_API_KEY
+                  optional: true
             # Cloudflare R2 Object Storage
             - name: R2_ACCOUNT_ID
               valueFrom:

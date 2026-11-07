@@ -3,12 +3,13 @@ using Content.Application.Features.Queries.Articles;
 using Content.Application.Interfaces;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
+using Content.Application.DTOs.Moderation;
 using MediatR;
 
 namespace Content.Application.Features.Commands.Articles;
 
 public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSanitizer sanitizer,
-    TimeProvider clock) :
+    TimeProvider clock, IContentModerationService? moderationService = null) :
     IRequestHandler<CreateArticleCommand, ArticleDto>,
     IRequestHandler<UpdateArticleCommand, ArticleDto>,
     IRequestHandler<DeleteArticleCommand>,
@@ -23,6 +24,31 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         Apply(article, request.Article);
         repository.Add(article);
         await repository.SaveAsync(article, ct);
+
+        if (moderationService != null && article.Status == "PUBLISHED")
+        {
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "ARTICLE",
+                TargetId: article.ArticleId,
+                AuthorUserId: request.UserId,
+                Title: article.Title,
+                Content: article.Content,
+                ImageUrl: article.CoverImageUrl
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                article.Status = "REJECTED";
+                await repository.SaveAsync(article, ct);
+                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Bài viết vi phạm tiêu chuẩn cộng đồng: {scan.ViolationReason}. Bài viết đã được đưa vào danh sách tạm giữ (Quarantine). Bạn có 3 ngày để gửi kháng cáo.");
+            }
+            else if (scan.Action == "QUEUE_MODERATION")
+            {
+                article.Status = "PENDING_REVIEW";
+                await repository.SaveAsync(article, ct);
+            }
+        }
+
         return Map(article);
     }
 

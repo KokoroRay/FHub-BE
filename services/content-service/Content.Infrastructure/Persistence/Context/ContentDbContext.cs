@@ -20,6 +20,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
     public DbSet<CourseReview> CourseReviews => Set<CourseReview>();
     public DbSet<Answer> Answers => Set<Answer>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<ContentModeration> ContentModerations => Set<ContentModeration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -281,7 +282,35 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasForeignKey(e => e.QuestionId)
                   .HasConstraintName("fk_comments_questions");
 
-            entity.HasOne(e => e.ParentComment)
+        modelBuilder.Entity<ContentModeration>(entity =>
+        {
+            entity.ToTable("ContentModerations", "Content");
+            entity.HasKey(e => e.ContentModerationId);
+            entity.Property(e => e.TargetType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.TargetId).IsRequired();
+            entity.Property(e => e.AuthorUserId).IsRequired();
+            entity.Property(e => e.TargetTitle).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.TargetContentExcerpt).HasMaxLength(1000);
+            entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Severity).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Categories).HasMaxLength(500);
+            entity.Property(e => e.ViolationReason).HasMaxLength(2000);
+            entity.Property(e => e.FastScanMatch).HasMaxLength(500);
+            entity.Property(e => e.AppealReason).HasMaxLength(2000);
+            entity.Property(e => e.ReviewerNote).HasMaxLength(2000);
+            entity.Property(e => e.ReviewerDecision).HasMaxLength(50);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.QuarantinedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CanAppealUntil).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.AppealedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.ReviewedAt).HasColumnType("timestamp without time zone");
+            entity.HasIndex(e => new { e.TargetType, e.TargetId });
+            entity.HasIndex(e => e.AuthorUserId);
+            entity.HasIndex(e => e.Status);
+        });
+
+                    entity.HasOne(e => e.ParentComment)
                   .WithMany(c => c.Replies)
                   .HasForeignKey(e => e.ParentCommentId)
                   .HasConstraintName("fk_comments_parent");
