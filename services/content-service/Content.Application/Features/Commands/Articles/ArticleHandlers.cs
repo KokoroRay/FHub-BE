@@ -39,10 +39,26 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
             if (scan.Action == "AUTO_REJECT")
             {
                 article.Status = "REJECTED";
+                if (fileStorage != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(article.CoverImageUrl))
+                    {
+                        var coverKey = StorageUrlHelper.ExtractStorageKey(article.CoverImageUrl);
+                        if (!string.IsNullOrWhiteSpace(coverKey))
+                        {
+                            try { await fileStorage.DeleteFileAsync(coverKey, ct); } catch {}
+                        }
+                    }
+                    var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(article.Content);
+                    foreach (var key in keys)
+                    {
+                        try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+                    }
+                }
                 await repository.SaveAsync(article, ct);
                 throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Bài viết vi phạm tiêu chuẩn cộng đồng: {scan.ViolationReason}. Bài viết đã được đưa vào danh sách tạm giữ (Quarantine). Bạn có 3 ngày để gửi kháng cáo.");
             }
-            else if (scan.Action == "QUEUE_MODERATION")
+            else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
             {
                 article.Status = "PENDING_REVIEW";
                 await repository.SaveAsync(article, ct);

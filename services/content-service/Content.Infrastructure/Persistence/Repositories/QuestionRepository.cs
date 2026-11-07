@@ -64,21 +64,14 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
                 query = query.Where(q => q.Status == normalizedStatus);
             }
         }
-        else if (request.IsPrivileged)
+        else if (request.IsPrivileged && !string.IsNullOrWhiteSpace(request.Status))
         {
-            if (!string.IsNullOrWhiteSpace(request.Status))
-            {
-                var normalizedStatus = request.Status.Trim().ToUpperInvariant();
-                query = query.Where(q => q.Status == normalizedStatus);
-            }
-            else
-            {
-                query = query.Where(q => q.Status != "HIDDEN");
-            }
+            var normalizedStatus = request.Status.Trim().ToUpperInvariant();
+            query = query.Where(q => q.Status == normalizedStatus);
         }
         else
         {
-            // Public feed: strictly only published / active questions
+            // Public feed: strictly only published / active questions for all users (including privileged users on feed)
             query = query.Where(q => q.Status == "OPEN" || q.Status == "RESOLVED" || q.Status == "CLOSED");
         }
 
