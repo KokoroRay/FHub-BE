@@ -4,9 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+using StbImageSharp;
 
 namespace Content.Infrastructure.Moderation;
 
@@ -169,48 +167,46 @@ public static class FastHeuristicScanner
                 stream.Position = 0;
             }
 
-            using var image = Image.Load<Rgba32>(stream);
-            image.Mutate(x => x.Resize(new ResizeOptions
+            var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlue);
+            if (image == null || image.Width <= 0 || image.Height <= 0 || image.Data == null || image.Data.Length == 0)
             {
-                Size = new Size(64, 64),
-                Mode = ResizeMode.Stretch
-            }));
+                return (false, 0, null);
+            }
 
-            int skinPixelCount = 0;
             int totalPixels = image.Width * image.Height;
+            int step = Math.Max(1, totalPixels / 4096);
+            int sampledPixels = 0;
+            int skinPixelCount = 0;
 
-            image.ProcessPixelRows(accessor =>
+            for (int p = 0; p < totalPixels; p += step)
             {
-                for (int y = 0; y < accessor.Height; y++)
+                int index = p * 3;
+                if (index + 2 >= image.Data.Length) break;
+
+                int r = image.Data[index];
+                int g = image.Data[index + 1];
+                int b = image.Data[index + 2];
+
+                // YCbCr skin tone detection model:
+                double cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 128;
+                double cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
+
+                if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b && (r - g) >= 15)
                 {
-                    var row = accessor.GetRowSpan(y);
-                    for (int x = 0; x < accessor.Width; x++)
-                    {
-                        var pixel = row[x];
-                        int r = pixel.R;
-                        int g = pixel.G;
-                        int b = pixel.B;
-
-                        // YCbCr skin tone detection model:
-                        double cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 128;
-                        double cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
-
-                        if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b && (r - g) >= 15)
-                        {
-                            skinPixelCount++;
-                        }
-                    }
+                    skinPixelCount++;
                 }
-            });
 
-            double skinRatio = (double)skinPixelCount / totalPixels;
+                sampledPixels++;
+            }
 
-            // Reset stream position for downstream saving
             if (stream.CanSeek)
             {
                 stream.Position = 0;
             }
 
+            if (sampledPixels == 0) return (false, 0, null);
+
+            double skinRatio = (double)skinPixelCount / sampledPixels;
             if (skinRatio > 0.35)
             {
                 return (true, skinRatio, $"Hình ảnh có tỷ lệ vùng da hở cao ({skinRatio:P1}), nghi vấn vi phạm tiêu chuẩn cộng đồng (18+ / nội dung nhạy cảm).");
@@ -220,7 +216,6 @@ public static class FastHeuristicScanner
         }
         catch
         {
-            // Reset stream if seekable
             if (stream.CanSeek)
             {
                 stream.Position = 0;
