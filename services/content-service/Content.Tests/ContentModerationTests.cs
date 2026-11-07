@@ -149,4 +149,69 @@ public class ContentModerationTests
         Assert.NotNull(deletedArticle!.DeletedAt);
         Assert.Equal("DELETED", deletedArticle.Status);
     }
+
+    [Fact]
+    public async Task ModerationQueue_Excludes_Reviewed_Items_From_Active_Queue_And_Includes_In_Processed_Queue()
+    {
+        var options = new DbContextOptionsBuilder<ContentDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+
+        using var db = new ContentDbContext(options);
+        var mockDeepSeek = new Mock<IDeepSeekModerationService>();
+        var mockNotifier = new Mock<INotificationDispatcher>();
+        var service = new ContentModerationService(db, mockDeepSeek.Object, mockNotifier.Object, NullLogger<ContentModerationService>.Instance);
+
+        // Seed 1 active item and 1 reviewed item
+        db.ContentModerations.Add(new ContentModeration
+        {
+            ContentModerationId = 1,
+            TargetType = "QUESTION",
+            TargetId = 11,
+            AuthorUserId = 2,
+            TargetTitle = "Active Question",
+            Status = "REJECTED_QUARANTINED",
+            RejectCount = 1,
+            ReviewedAt = null,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        });
+
+        db.ContentModerations.Add(new ContentModeration
+        {
+            ContentModerationId = 2,
+            TargetType = "QUESTION",
+            TargetId = 12,
+            AuthorUserId = 3,
+            TargetTitle = "Processed Question",
+            Status = "REJECTED_QUARANTINED",
+            RejectCount = 2,
+            ReviewedAt = DateTime.UtcNow,
+            ReviewedByStaffId = 1,
+            ReviewerDecision = "REJECT",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        });
+
+        await db.SaveChangesAsync();
+
+        // 1. Active queue (ALL / null) should ONLY contain item 1
+        var activeQueue = await service.GetModerationQueueAsync(null);
+        Assert.Single(activeQueue);
+        Assert.Equal(1, activeQueue[0].ContentModerationId);
+
+        // 2. Processed queue (PROCESSED) should contain item 2
+        var processedQueue = await service.GetModerationQueueAsync("PROCESSED");
+        Assert.Single(processedQueue);
+        Assert.Equal(2, processedQueue[0].ContentModerationId);
+        Assert.NotNull(processedQueue[0].ReviewedAt);
+        Assert.Equal("REJECT", processedQueue[0].ReviewerDecision);
+
+        // 3. Submit appeal on item 2 should return it to active queue
+        var appealSuccess = await service.SubmitAppealAsync(3, new SubmitAppealRequest("QUESTION", 12, "Lý do hợp lý"));
+        Assert.True(appealSuccess);
+
+        activeQueue = await service.GetModerationQueueAsync(null);
+        Assert.Equal(2, activeQueue.Count);
+    }
 }

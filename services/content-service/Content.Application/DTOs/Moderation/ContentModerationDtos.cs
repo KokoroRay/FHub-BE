@@ -69,5 +69,9 @@ public sealed record ModerationQueueItemDto(
     string? AppealReason,
     DateTime? AppealedAt,
     DateTime? CanAppealUntil,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateTime? ReviewedAt = null,
+    long? ReviewedByStaffId = null,
+    string? ReviewerDecision = null,
+    string? ReviewerNote = null
 );
