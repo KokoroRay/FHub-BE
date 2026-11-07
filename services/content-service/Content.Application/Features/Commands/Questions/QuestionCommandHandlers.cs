@@ -2,13 +2,15 @@ using Content.Application.DTOs.Questions;
 using Content.Application.Interfaces;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
+using Content.Application.DTOs.Moderation;
 using MediatR;
 
 namespace Content.Application.Features.Commands.Questions;
 
 public sealed class QuestionCommandHandlers(
     IQuestionRepository repository,
-    TimeProvider clock) :
+    TimeProvider clock,
+    IContentModerationService? moderationService = null) :
     IRequestHandler<CreateQuestionCommand, QuestionDetailDto>,
     IRequestHandler<UpdateQuestionCommand, QuestionDetailDto>,
     IRequestHandler<DeleteQuestionCommand>
@@ -35,6 +37,28 @@ public sealed class QuestionCommandHandlers(
         ApplyTags(question, request.Request.SemanticTagIds, request.UserId);
         repository.AddQuestion(question);
         await repository.SaveQuestionAsync(question, ct);
+
+        if (moderationService != null) { var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+            TargetType: "QUESTION",
+            TargetId: question.QuestionId,
+            AuthorUserId: request.UserId,
+            Title: question.Title,
+            Content: question.Body
+        ), ct);
+
+        if (scan.Action == "AUTO_REJECT")
+        {
+            question.Status = "REJECTED";
+            await repository.SaveQuestionAsync(question, ct);
+            throw new QuestionException("CONTENT_MODERATION_REJECTED", $"Câu hỏi vi phạm tiêu chuẩn cộng đồng: {scan.ViolationReason}. Câu hỏi đã được đưa vào danh sách tạm giữ (Quarantine). Bạn có 3 ngày để gửi kháng cáo.");
+        }
+        else if (scan.Action == "QUEUE_MODERATION")
+        {
+            question.Status = "PENDING_REVIEW";
+            await repository.SaveQuestionAsync(question, ct);
+        }
+
+        }
 
         return MapDetail(question, request.UserId, isPrivileged: false);
     }

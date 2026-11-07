@@ -97,5 +97,6 @@ app.MapHealthChecks("/health");
 app.MapHealthChecks("/api/health/content");
 app.MapHealthChecks("/api/content/health");
 app.MapControllers();
+await Content.Infrastructure.Persistence.Context.ContentDbInitializer.InitializeAsync(app.Services);
 app.Run();
 public partial class Program { }

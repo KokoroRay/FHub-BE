@@ -1,0 +1,59 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Content.Infrastructure.Persistence.Context;
+
+public static class ContentDbInitializer
+{
+    public static async Task InitializeAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ContentDbContext>();
+        var logger = scope.ServiceProvider.GetService<ILogger<ContentDbContext>>();
+
+        try
+        {
+            const string sql = @"
+                CREATE TABLE IF NOT EXISTS ""Content"".""ContentModerations"" (
+                    ""ContentModerationId"" BIGSERIAL PRIMARY KEY,
+                    ""TargetType"" VARCHAR(50) NOT NULL,
+                    ""TargetId"" BIGINT NOT NULL,
+                    ""AuthorUserId"" BIGINT NOT NULL,
+                    ""TargetTitle"" VARCHAR(300) NOT NULL DEFAULT '',
+                    ""TargetContentExcerpt"" VARCHAR(1000),
+                    ""Status"" VARCHAR(50) NOT NULL DEFAULT 'PENDING_REVIEW',
+                    ""Severity"" VARCHAR(50) NOT NULL DEFAULT 'CLEAN',
+                    ""Confidence"" DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+                    ""Categories"" VARCHAR(500),
+                    ""ViolationReason"" VARCHAR(2000),
+                    ""FastScanMatch"" VARCHAR(500),
+                    ""RejectCount"" INT NOT NULL DEFAULT 0,
+                    ""QuarantinedAt"" TIMESTAMP WITHOUT TIME ZONE,
+                    ""CanAppealUntil"" TIMESTAMP WITHOUT TIME ZONE,
+                    ""AppealReason"" VARCHAR(2000),
+                    ""AppealedAt"" TIMESTAMP WITHOUT TIME ZONE,
+                    ""ReviewedByStaffId"" BIGINT,
+                    ""ReviewedAt"" TIMESTAMP WITHOUT TIME ZONE,
+                    ""ReviewerNote"" VARCHAR(2000),
+                    ""ReviewerDecision"" VARCHAR(50),
+                    ""CreatedAt"" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedAt"" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS ""ix_contentmoderations_target"" ON ""Content"".""ContentModerations"" (""TargetType"", ""TargetId"");
+                CREATE INDEX IF NOT EXISTS ""ix_contentmoderations_author"" ON ""Content"".""ContentModerations"" (""AuthorUserId"");
+                CREATE INDEX IF NOT EXISTS ""ix_contentmoderations_status"" ON ""Content"".""ContentModerations"" (""Status"");
+            ";
+
+            await db.Database.ExecuteSqlRawAsync(sql, ct);
+            logger?.LogInformation("ContentModerations table verified/created successfully in schema Content.");
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Could not initialize ContentModerations table on startup.");
+        }
+    }
+}
