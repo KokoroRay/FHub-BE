@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,8 +27,55 @@ public sealed class ContentModerationController : ControllerBase
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new ArticleException("UNAUTHORIZED", "A valid user token is required.");
 
-    private long StaffId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
-        ? id : throw new ArticleException("UNAUTHORIZED", "A valid operator token is required.");
+    private long StaffId =>
+        (long.TryParse(User.FindFirstValue("staff_id"), out var sid) && sid > 0) ? sid :
+        (long.TryParse(User.FindFirstValue("sub"), out var uid) && uid > 0) ? uid :
+        throw new ArticleException("UNAUTHORIZED", "A valid operator token is required.");
+
+    private bool IsAuthorizedOperator()
+    {
+        // 1. Role-based check
+        if (User.IsInRole("Admin") ||
+            User.IsInRole("CommunityModerator") ||
+            User.IsInRole("Moderator") ||
+            User.IsInRole("Staff") ||
+            User.IsInRole("SchoolRepresentative"))
+        {
+            return true;
+        }
+
+        // 2. Raw JWT role claims
+        var roles = User.FindAll("role")
+            .Concat(User.FindAll(ClaimTypes.Role))
+            .Select(c => c.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (roles.Contains("Admin") ||
+            roles.Contains("CommunityModerator") ||
+            roles.Contains("Moderator") ||
+            roles.Contains("Staff") ||
+            roles.Contains("SchoolRepresentative"))
+        {
+            return true;
+        }
+
+        // 3. Staff markers & claims
+        if (User.HasClaim(c => c.Type == "is_staff" && c.Value == "true") ||
+            User.HasClaim(c => c.Type == "staff_code") ||
+            User.HasClaim(c => c.Type == "staff_id"))
+        {
+            return true;
+        }
+
+        // 4. Admin email domain / root admin check
+        var email = User.FindFirstValue("email") ?? User.FindFirstValue(ClaimTypes.Email);
+        if (!string.IsNullOrWhiteSpace(email) && (email.EndsWith("@fhub.com.vn", StringComparison.OrdinalIgnoreCase) || email.Equals("admin@fhub.com.vn", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Fast 2-stage scan for any text or post content.
@@ -75,10 +123,15 @@ public sealed class ContentModerationController : ControllerBase
     /// Operator (Admin / Moderator / Staff) views moderation & appeal review queue.
     /// </summary>
     [HttpGet("queue")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Staff,SchoolRepresentative")]
+    [Authorize]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetModerationQueue([FromQuery] string? status = null, CancellationToken ct = default)
     {
+        if (!IsAuthorizedOperator())
+        {
+            return Forbid();
+        }
+
         var items = await _moderationService.GetModerationQueueAsync(status, ct);
         return Ok(new ApiResponse<object>(true, $"Lấy thành công {items.Count} mục cần kiểm duyệt.", items));
     }
@@ -87,10 +140,15 @@ public sealed class ContentModerationController : ControllerBase
     /// Operator decides to APPROVE or REJECT a pending / appealed item.
     /// </summary>
     [HttpPost("decision")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Staff,SchoolRepresentative")]
+    [Authorize]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessOperatorDecision([FromBody] OperatorDecisionRequest request, CancellationToken ct)
     {
+        if (!IsAuthorizedOperator())
+        {
+            return Forbid();
+        }
+
         if (string.IsNullOrWhiteSpace(request.Decision))
         {
             return BadRequest(new ApiResponse<bool>(false, "Quyết định phải là APPROVE hoặc REJECT.", false));

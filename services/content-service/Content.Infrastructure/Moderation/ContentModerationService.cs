@@ -51,6 +51,26 @@ public sealed class ContentModerationService : IContentModerationService
             );
         }
 
+        // If Fast Scan detected severe violation (18+, severe profanity, illegal), enforce AUTO_REJECT immediately!
+        if (fastResult.IsSevere)
+        {
+            _logger.LogWarning("Fast scan detected SEVERE violation '{Pattern}' in '{Title}'. Immediate AUTO_REJECT applied.",
+                fastResult.MatchedPattern, request.Title);
+
+            var severeScanResult = new ContentScanResult(
+                IsViolation: true,
+                Severity: "SEVERE",
+                Confidence: 1.0,
+                Action: "AUTO_REJECT",
+                ViolationReason: fastResult.Reason,
+                Categories: new List<string> { fastResult.Category },
+                FastScanMatch: fastResult.MatchedPattern
+            );
+
+            await EnforceModerationDecisionAsync(request, severeScanResult, ct);
+            return severeScanResult;
+        }
+
         _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling DeepSeek AI for deep analysis...",
             request.Title, fastResult.MatchedPattern);
 
@@ -65,11 +85,16 @@ public sealed class ContentModerationService : IContentModerationService
         var finalAction = aiResult.Action;
         var reason = !string.IsNullOrWhiteSpace(aiResult.ReasonVi) ? aiResult.ReasonVi : fastResult.Reason;
 
-        // If DeepSeek somehow missed an absolute severe keyword (like extreme porn/illegal), enforce severe
-        if (fastResult.IsSevere && finalSeverity == "CLEAN")
+        // Strict enforcement: if AI indicates severe violation or toxic/sexual/harassment/violence, AUTO_REJECT!
+        if (aiResult.IsViolation && (aiResult.Severity == "SEVERE" || aiResult.Categories.Any(c => c is "toxic" or "sexual" or "harassment" or "violence") || aiResult.Confidence >= 0.5))
         {
             finalSeverity = "SEVERE";
             finalAction = "AUTO_REJECT";
+        }
+        else if (aiResult.IsViolation || fastResult.IsFlagged)
+        {
+            finalSeverity = "SUSPICIOUS";
+            finalAction = "QUEUE_MODERATION";
         }
 
         var scanResult = new ContentScanResult(
@@ -130,7 +155,7 @@ public sealed class ContentModerationService : IContentModerationService
                 type: "CONTENT_REJECTED",
                 title: "Nội dung bài viết bị từ chối",
                 message: $"Nội dung '{req.Title}' vi phạm tiêu chuẩn cộng đồng ({result.ViolationReason}). Bài viết được đưa vào danh sách tạm giữ. Bạn có 3 ngày để kháng cáo.",
-                actionUrl: "/my-appeals",
+                actionUrl: "/profile?tab=quarantine",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
                 ct: ct);
@@ -149,7 +174,7 @@ public sealed class ContentModerationService : IContentModerationService
                 type: "CONTENT_PENDING_REVIEW",
                 title: "Bài viết đang chờ Ban quản trị duyệt",
                 message: $"Bài viết '{req.Title}' của bạn đang được Ban quản trị xem xét nội dung trước khi xuất bản.",
-                actionUrl: "/my-appeals",
+                actionUrl: "/profile?tab=quarantine",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
                 ct: ct);
