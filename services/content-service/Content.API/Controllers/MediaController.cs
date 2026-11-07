@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
 using Content.Application.DTOs.Articles;
 using Content.Application.Interfaces;
 using Content.Domain.Exceptions;
+using Content.Infrastructure.Moderation;
 using Content.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -46,8 +52,19 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         var ext = Path.GetExtension(file.FileName);
         var type = resourceType?.ToLowerInvariant() ?? "media";
 
+        // 1. Check file name for 18+ sensitive terms
+        var (isFlaggedName, nameReason) = FastHeuristicScanner.ScanFileName(file.FileName);
+        if (isFlaggedName)
+        {
+            return BadRequest(new ApiResponse<object>(
+                false,
+                nameReason ?? "Tên tệp vi phạm Tiêu chuẩn cộng đồng.",
+                null,
+                Code: "CONTENT_VIOLATION_SEVERE"));
+        }
+
         // Security check: If uploading avatars or question/answer images, enforce image extension
-        var isImageUpload = type is "avatars" or "avatar" or "questions" or "question" or "answers" or "answer" or "articles" or "article";
+        var isImageUpload = type is "avatars" or "avatar" or "questions" or "question" or "answers" or "answer" or "articles" or "article" || AllowedImageExtensions.Contains(ext);
         if (isImageUpload)
         {
             if (string.IsNullOrEmpty(ext) || !AllowedImageExtensions.Contains(ext))
@@ -71,10 +88,36 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         }
 
         var effectiveScope = !string.IsNullOrWhiteSpace(scopeId) ? scopeId : UserId.ToString();
-        await using var stream = file.OpenReadStream();
+        await using var sourceStream = file.OpenReadStream();
+        await using var memoryStream = new MemoryStream();
+        await sourceStream.CopyToAsync(memoryStream, ct);
+        var fileBytes = memoryStream.ToArray();
 
+        // 2. Validate image signature & magic bytes
+        if (isImageUpload)
+        {
+            var (isValidBytes, byteError) = FastHeuristicScanner.ValidateImageBytes(fileBytes, file.FileName);
+            if (!isValidBytes)
+            {
+                return BadRequest(new ApiResponse<object>(false, byteError ?? "Tệp hình ảnh không hợp lệ.", null, Code: "INVALID_IMAGE"));
+            }
+
+            // 3. Scan Image NSFW / Skin-tone heuristic
+            memoryStream.Position = 0;
+            var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
+            if (isNsfw)
+            {
+                return BadRequest(new ApiResponse<object>(
+                    false,
+                    nsfwReason ?? "Hình ảnh có dấu hiệu nhạy cảm (18+) hoặc vi phạm Tiêu chuẩn cộng đồng, bị từ chối tải lên.",
+                    null,
+                    Code: "CONTENT_VIOLATION_SEVERE"));
+            }
+        }
+
+        memoryStream.Position = 0;
         var result = await storageService.UploadAsync(
-            stream,
+            memoryStream,
             file.FileName,
             type,
             effectiveScope,

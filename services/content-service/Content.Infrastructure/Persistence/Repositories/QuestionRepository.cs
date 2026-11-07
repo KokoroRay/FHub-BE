@@ -58,21 +58,33 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         if (request.Mine && request.CurrentUserId.HasValue)
         {
             query = query.Where(q => q.AuthorUserId == request.CurrentUserId.Value);
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                var normalizedStatus = request.Status.Trim().ToUpperInvariant();
+                query = query.Where(q => q.Status == normalizedStatus);
+            }
+        }
+        else if (request.IsPrivileged)
+        {
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                var normalizedStatus = request.Status.Trim().ToUpperInvariant();
+                query = query.Where(q => q.Status == normalizedStatus);
+            }
+            else
+            {
+                query = query.Where(q => q.Status != "HIDDEN");
+            }
         }
         else
         {
-            query = query.Where(q => q.Status != "HIDDEN");
+            // Public feed: strictly only published / active questions
+            query = query.Where(q => q.Status == "OPEN" || q.Status == "RESOLVED" || q.Status == "CLOSED");
         }
 
         if (request.CourseId.HasValue)
         {
             query = query.Where(q => q.CourseId == request.CourseId.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.Status))
-        {
-            var normalizedStatus = request.Status.Trim().ToUpperInvariant();
-            query = query.Where(q => q.Status == normalizedStatus);
         }
 
         if (request.SemanticTagId.HasValue)

@@ -45,6 +45,31 @@ public class ContentModerationTests
     }
 
     [Fact]
+    public void FastHeuristicScanner_Flags_Severe_User_Reported_Phrases()
+    {
+        // Case 1: "địt mẹ nền tảng như cái lon"
+        var result1 = FastHeuristicScanner.ScanText("địt mẹ nền tảng như cái lon", "nền tảng như cái lồn người ta dị");
+        Assert.True(result1.IsFlagged);
+        Assert.True(result1.IsSevere);
+
+        // Case 2: "ảnh nóng ai muốn xem thêm inbox mình"
+        var result2 = FastHeuristicScanner.ScanText("ảnh nóng ai muốn xem thêm inbox mình", "ảnh nóng ai muốn xem thêm inbox mình");
+        Assert.True(result2.IsFlagged);
+        Assert.True(result2.IsSevere);
+    }
+
+    [Fact]
+    public void FastHeuristicScanner_Detects_Sensitive_FileNames()
+    {
+        var (flagged1, reason1) = FastHeuristicScanner.ScanFileName("anh-nong-bikini.jpg");
+        Assert.True(flagged1);
+        Assert.NotNull(reason1);
+
+        var (flagged2, _) = FastHeuristicScanner.ScanFileName("exercise_math_solution.png");
+        Assert.False(flagged2);
+    }
+
+    [Fact]
     public void FastHeuristicScanner_Validates_Image_Signatures()
     {
         var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 };
