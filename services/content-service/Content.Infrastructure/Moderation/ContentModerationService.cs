@@ -15,6 +15,8 @@ namespace Content.Infrastructure.Moderation;
 
 public sealed class ContentModerationService : IContentModerationService
 {
+    private static DateTime NowUnspecified => DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+
     private readonly ContentDbContext _db;
     private readonly IDeepSeekModerationService _deepSeekService;
     private readonly INotificationDispatcher _notifier;
@@ -127,7 +129,7 @@ public sealed class ContentModerationService : IContentModerationService
                 AuthorUserId = req.AuthorUserId,
                 TargetTitle = req.Title.Length > 250 ? req.Title[..250] : req.Title,
                 TargetContentExcerpt = req.Content.Length > 500 ? req.Content[..500] : req.Content,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = NowUnspecified
             };
             _db.ContentModerations.Add(record);
         }
@@ -137,25 +139,36 @@ public sealed class ContentModerationService : IContentModerationService
         record.Categories = string.Join(",", result.Categories);
         record.ViolationReason = result.ViolationReason;
         record.FastScanMatch = result.FastScanMatch;
-        record.UpdatedAt = DateTime.UtcNow;
+        record.UpdatedAt = NowUnspecified;
 
         if (result.Action == "AUTO_REJECT" || result.Severity == "SEVERE")
         {
             record.Status = "REJECTED_QUARANTINED";
             record.RejectCount = Math.Max(record.RejectCount, 1);
-            record.QuarantinedAt = DateTime.UtcNow;
-            record.CanAppealUntil = DateTime.UtcNow.AddDays(3); // 3-day quarantine window
+            record.QuarantinedAt = NowUnspecified;
+            record.CanAppealUntil = NowUnspecified.AddDays(3); // 3-day quarantine window
 
             // Update content status to prevent public display
             await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
 
-            // Send notification to author
+            // Send friendly notification to author
             await _notifier.SendNotificationAsync(
                 recipientUserId: req.AuthorUserId,
                 type: "CONTENT_REJECTED",
                 title: "Nội dung bài viết bị từ chối",
-                message: $"Nội dung '{req.Title}' vi phạm tiêu chuẩn cộng đồng ({result.ViolationReason}). Bài viết được đưa vào danh sách tạm giữ. Bạn có 3 ngày để kháng cáo.",
+                message: $"Bài viết '{req.Title}' của bạn không được xuất bản vì lý do: {result.ViolationReason}. Bài viết đã được đưa vào danh sách tạm giữ. Bạn có 3 ngày để gửi kháng cáo.",
                 actionUrl: "/profile?tab=quarantine",
+                targetType: req.TargetType,
+                targetId: req.TargetId,
+                ct: ct);
+
+            // Also dispatch notification to Operator / Moderator (Admin user ID 1)
+            await _notifier.SendNotificationAsync(
+                recipientUserId: 1,
+                type: "MODERATION_ALERT",
+                title: "Nội dung bị hệ thống từ chối tự động",
+                message: $"Hệ thống đã tự động từ chối bài viết '{req.Title}' của người dùng #{req.AuthorUserId} do vi phạm: {result.ViolationReason}.",
+                actionUrl: "/moderator",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
                 ct: ct);
@@ -163,7 +176,7 @@ public sealed class ContentModerationService : IContentModerationService
         else if (result.Action == "QUEUE_MODERATION" || result.Severity == "SUSPICIOUS")
         {
             record.Status = "PENDING_REVIEW";
-            record.CanAppealUntil = DateTime.UtcNow.AddDays(3);
+            record.CanAppealUntil = NowUnspecified.AddDays(3);
 
             // Update content status to pending review
             await UpdateContentStatusAsync(req.TargetType, req.TargetId, "PENDING_REVIEW", ct);
@@ -175,6 +188,17 @@ public sealed class ContentModerationService : IContentModerationService
                 title: "Bài viết đang chờ Ban quản trị duyệt",
                 message: $"Bài viết '{req.Title}' của bạn đang được Ban quản trị xem xét nội dung trước khi xuất bản.",
                 actionUrl: "/profile?tab=quarantine",
+                targetType: req.TargetType,
+                targetId: req.TargetId,
+                ct: ct);
+
+            // Dispatch notification to Operator / Moderator
+            await _notifier.SendNotificationAsync(
+                recipientUserId: 1,
+                type: "MODERATION_QUEUE",
+                title: "Có nội dung mới cần kiểm duyệt",
+                message: $"Bài viết '{req.Title}' của người dùng #{req.AuthorUserId} đang chờ Ban quản trị kiểm duyệt trước khi xuất bản.",
+                actionUrl: "/moderator",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
                 ct: ct);
@@ -207,8 +231,8 @@ public sealed class ContentModerationService : IContentModerationService
 
         record.Status = "APPEAL_PENDING";
         record.AppealReason = request.AppealReason.Trim();
-        record.AppealedAt = DateTime.UtcNow;
-        record.UpdatedAt = DateTime.UtcNow;
+        record.AppealedAt = NowUnspecified;
+        record.UpdatedAt = NowUnspecified;
 
         await _db.SaveChangesAsync(ct);
 
@@ -217,8 +241,19 @@ public sealed class ContentModerationService : IContentModerationService
             recipientUserId: userId,
             type: "APPEAL_SUBMITTED",
             title: "Kháng cáo đã được tiếp nhận",
-            message: $"Yêu cầu kháng cáo cho bài viết '{record.TargetTitle}' đã được gửi tới Ban quản trị (Mod và Admin) để xem xét.",
-            actionUrl: "/my-appeals",
+            message: $"Yêu cầu kháng cáo cho bài viết '{record.TargetTitle}' đã được gửi tới Ban quản trị để xem xét.",
+            actionUrl: "/profile?tab=quarantine",
+            targetType: record.TargetType,
+            targetId: record.TargetId,
+            ct: ct);
+
+        // Notify Operator (Admin user ID 1) about new appeal
+        await _notifier.SendNotificationAsync(
+            recipientUserId: 1,
+            type: "MODERATION_APPEAL",
+            title: "Yêu cầu kháng cáo bài viết mới",
+            message: $"Người dùng #{userId} đã gửi kháng cáo cho bài viết '{record.TargetTitle}'. Lý do: '{request.AppealReason}'.",
+            actionUrl: "/moderator",
             targetType: record.TargetType,
             targetId: record.TargetId,
             ct: ct);
@@ -235,7 +270,7 @@ public sealed class ContentModerationService : IContentModerationService
             .OrderByDescending(m => m.UpdatedAt)
             .ToListAsync(ct);
 
-        var now = DateTime.UtcNow;
+        var now = NowUnspecified;
         return items.Select(m =>
         {
             var remainingHours = m.CanAppealUntil.HasValue
@@ -313,10 +348,10 @@ public sealed class ContentModerationService : IContentModerationService
         var isApprove = string.Equals(request.Decision, "APPROVE", StringComparison.OrdinalIgnoreCase);
 
         record.ReviewedByStaffId = staffId;
-        record.ReviewedAt = DateTime.UtcNow;
+        record.ReviewedAt = NowUnspecified;
         record.ReviewerDecision = isApprove ? "APPROVED" : "REJECTED";
         record.ReviewerNote = request.ReviewerNote?.Trim();
-        record.UpdatedAt = DateTime.UtcNow;
+        record.UpdatedAt = NowUnspecified;
 
         if (isApprove)
         {
@@ -329,7 +364,7 @@ public sealed class ContentModerationService : IContentModerationService
                 type: "APPEAL_APPROVED",
                 title: "Kháng cáo bài viết đã được chấp thuận",
                 message: $"Kháng cáo cho bài viết '{record.TargetTitle}' đã được Ban quản trị phê duyệt. Bài viết đã được khôi phục công khai!",
-                actionUrl: $"/articles/{record.TargetId}",
+                actionUrl: record.TargetType == "QUESTION" ? $"/questions/{record.TargetId}" : $"/articles/{record.TargetId}",
                 targetType: record.TargetType,
                 targetId: record.TargetId,
                 ct: ct);
@@ -356,7 +391,7 @@ public sealed class ContentModerationService : IContentModerationService
             else
             {
                 record.Status = "REJECTED_QUARANTINED";
-                record.CanAppealUntil = DateTime.UtcNow.AddDays(3); // Reset 3 days for next appeal round
+                record.CanAppealUntil = NowUnspecified.AddDays(3); // Reset 3 days for next appeal round
 
                 // Notify user of rejection with remaining attempts
                 await _notifier.SendNotificationAsync(
@@ -364,7 +399,7 @@ public sealed class ContentModerationService : IContentModerationService
                     type: "APPEAL_REJECTED",
                     title: "Kháng cáo bài viết bị từ chối",
                     message: $"Kháng cáo cho bài viết '{record.TargetTitle}' đã bị từ chối (Lần {record.RejectCount}/3). Bạn có thể gửi lại kháng cáo trong vòng 3 ngày tới.",
-                    actionUrl: "/my-appeals",
+                    actionUrl: "/profile?tab=quarantine",
                     targetType: record.TargetType,
                     targetId: record.TargetId,
                     ct: ct);
@@ -377,7 +412,7 @@ public sealed class ContentModerationService : IContentModerationService
 
     public async Task<int> PurgeExpiredQuarantinedItemsAsync(CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
+        var now = NowUnspecified;
         var expiredItems = await _db.ContentModerations
             .Where(m => m.Status == "REJECTED_QUARANTINED" && m.CanAppealUntil.HasValue && m.CanAppealUntil.Value < now)
             .Take(100)
@@ -407,10 +442,10 @@ public sealed class ContentModerationService : IContentModerationService
                 article.Status = status;
                 if (status == "PUBLISHED")
                 {
-                    article.PublishedAt ??= DateTime.UtcNow;
+                    article.PublishedAt ??= NowUnspecified;
                     article.DeletedAt = null;
                 }
-                article.UpdatedAt = DateTime.UtcNow;
+                article.UpdatedAt = NowUnspecified;
             }
         }
         else if (targetType == "QUESTION")
@@ -420,14 +455,14 @@ public sealed class ContentModerationService : IContentModerationService
             {
                 question.Status = status == "PUBLISHED" ? "OPEN" : status;
                 if (status == "PUBLISHED") question.DeletedAt = null;
-                question.UpdatedAt = DateTime.UtcNow;
+                question.UpdatedAt = NowUnspecified;
             }
         }
     }
 
     private async Task SoftDeleteContentAsync(string targetType, long targetId, CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
+        var now = NowUnspecified;
         if (targetType == "ARTICLE")
         {
             var article = await _db.Articles.FirstOrDefaultAsync(a => a.ArticleId == targetId, ct);
