@@ -21,21 +21,45 @@ public sealed class ContentModerationService : IContentModerationService
     private readonly IDeepSeekModerationService _deepSeekService;
     private readonly INotificationDispatcher _notifier;
     private readonly ILogger<ContentModerationService> _logger;
+    private readonly IFileStorageService? _fileStorage;
 
     public ContentModerationService(
         ContentDbContext db,
         IDeepSeekModerationService deepSeekService,
         INotificationDispatcher notifier,
-        ILogger<ContentModerationService> logger)
+        ILogger<ContentModerationService> logger,
+        IFileStorageService? fileStorage = null)
     {
         _db = db;
         _deepSeekService = deepSeekService;
         _notifier = notifier;
         _logger = logger;
+        _fileStorage = fileStorage;
     }
 
     public async Task<ContentScanResult> ScanAndModerateAsync(ContentScanRequest request, CancellationToken ct = default)
     {
+        // Check image filename or URL for sensitive keywords
+        if (!string.IsNullOrWhiteSpace(request.ImageUrl))
+        {
+            var fileNameCheck = FastHeuristicScanner.ScanFileName(request.ImageUrl);
+            if (fileNameCheck.IsFlagged)
+            {
+                var severeScanResult = new ContentScanResult(
+                    IsViolation: true,
+                    Severity: "SEVERE",
+                    Confidence: 1.0,
+                    Action: "AUTO_REJECT",
+                    ViolationReason: fileNameCheck.Reason,
+                    Categories: new List<string> { "SEXUAL_CONTENT" },
+                    FastScanMatch: request.ImageUrl
+                );
+
+                await EnforceModerationDecisionAsync(request, severeScanResult, ct);
+                return severeScanResult;
+            }
+        }
+
         // 1. Stage 1: Fast Heuristic Server-side Scan (< 10ms)
         var fastResult = FastHeuristicScanner.ScanText(request.Title, request.Content);
 
@@ -148,6 +172,25 @@ public sealed class ContentModerationService : IContentModerationService
             record.QuarantinedAt = NowUnspecified;
             record.CanAppealUntil = NowUnspecified.AddDays(3); // 3-day quarantine window
 
+            // Auto-purge any violating images from Cloudflare R2 storage immediately!
+            if (_fileStorage != null)
+            {
+                if (!string.IsNullOrWhiteSpace(req.ImageUrl))
+                {
+                    var coverKey = StorageUrlHelper.ExtractStorageKey(req.ImageUrl);
+                    if (!string.IsNullOrWhiteSpace(coverKey))
+                    {
+                        try { await _fileStorage.DeleteFileAsync(coverKey, ct); } catch {}
+                    }
+                }
+
+                var embeddedKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(req.Content);
+                foreach (var key in embeddedKeys)
+                {
+                    try { await _fileStorage.DeleteFileAsync(key, ct); } catch {}
+                }
+            }
+
             // Update content status to prevent public display
             await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
 
@@ -162,9 +205,8 @@ public sealed class ContentModerationService : IContentModerationService
                 targetId: req.TargetId,
                 ct: ct);
 
-            // Also dispatch notification to Operator / Moderator (Admin user ID 1)
-            await _notifier.SendNotificationAsync(
-                recipientUserId: 1,
+            // Also dispatch notification to Operators / Moderators
+            await NotifyOperatorsAsync(
                 type: "MODERATION_ALERT",
                 title: "Nội dung bị hệ thống từ chối tự động",
                 message: $"Hệ thống đã tự động từ chối bài viết '{req.Title}' của người dùng #{req.AuthorUserId} do vi phạm: {result.ViolationReason}.",
@@ -192,9 +234,8 @@ public sealed class ContentModerationService : IContentModerationService
                 targetId: req.TargetId,
                 ct: ct);
 
-            // Dispatch notification to Operator / Moderator
-            await _notifier.SendNotificationAsync(
-                recipientUserId: 1,
+            // Dispatch notification to Operators / Moderators
+            await NotifyOperatorsAsync(
                 type: "MODERATION_QUEUE",
                 title: "Có nội dung mới cần kiểm duyệt",
                 message: $"Bài viết '{req.Title}' của người dùng #{req.AuthorUserId} đang chờ Ban quản trị kiểm duyệt trước khi xuất bản.",
@@ -408,6 +449,16 @@ public sealed class ContentModerationService : IContentModerationService
                 record.Status = "DELETED_PERMANENT";
                 await SoftDeleteContentAsync(record.TargetType, record.TargetId, ct);
 
+                // Auto-purge all associated media from R2 on 3rd permanent rejection
+                if (_fileStorage != null)
+                {
+                    var markdownKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(record.TargetContentExcerpt ?? "");
+                    foreach (var key in markdownKeys)
+                    {
+                        try { await _fileStorage.DeleteFileAsync(key, ct); } catch {}
+                    }
+                }
+
                 // Notify user of 3rd rejection and permanent deletion
                 await _notifier.SendNotificationAsync(
                     recipientUserId: record.AuthorUserId,
@@ -422,6 +473,9 @@ public sealed class ContentModerationService : IContentModerationService
             {
                 record.Status = "REJECTED_QUARANTINED";
                 record.CanAppealUntil = NowUnspecified.AddDays(3); // Reset 3 days for next appeal round
+
+                // CRUCIAL: Set target content status in database to REJECTED so it never leaks onto public feed
+                await UpdateContentStatusAsync(record.TargetType, record.TargetId, "REJECTED", ct);
 
                 // Notify user of rejection with remaining attempts
                 await _notifier.SendNotificationAsync(
@@ -487,6 +541,27 @@ public sealed class ContentModerationService : IContentModerationService
                 if (status == "PUBLISHED") question.DeletedAt = null;
                 question.UpdatedAt = NowUnspecified;
             }
+        }
+    }
+
+    private async Task NotifyOperatorsAsync(string type, string title, string message, string actionUrl, string targetType, long targetId, CancellationToken ct)
+    {
+        long[] operatorUserIds = [1, 2, 5];
+        foreach (var opId in operatorUserIds)
+        {
+            try
+            {
+                await _notifier.SendNotificationAsync(
+                    recipientUserId: opId,
+                    type: type,
+                    title: title,
+                    message: message,
+                    actionUrl: actionUrl,
+                    targetType: targetType,
+                    targetId: targetId,
+                    ct: ct);
+            }
+            catch {}
         }
     }
 

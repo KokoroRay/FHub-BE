@@ -44,21 +44,37 @@ public sealed class QuestionCommandHandlers(
 
         if (moderationService != null)
         {
+            string? firstImageUrl = null;
+            var imgMatch = System.Text.RegularExpressions.Regex.Match(question.Body, @"!\[.*?\]\((https?://[^\s\)]+)\)");
+            if (imgMatch.Success)
+            {
+                firstImageUrl = imgMatch.Groups[1].Value;
+            }
+
             var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
                 TargetType: "QUESTION",
                 TargetId: question.QuestionId,
                 AuthorUserId: request.UserId,
                 Title: question.Title,
-                Content: question.Body
+                Content: question.Body,
+                ImageUrl: firstImageUrl
             ), ct);
 
             if (scan.Action == "AUTO_REJECT")
             {
                 question.Status = "REJECTED";
+                if (fileStorage != null)
+                {
+                    var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(question.Body);
+                    foreach (var key in keys)
+                    {
+                        try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+                    }
+                }
                 await repository.SaveQuestionAsync(question, ct);
                 throw new QuestionException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết không được xuất bản vì lý do: {scan.ViolationReason}. Bài viết đã được đưa vào danh sách tạm giữ. Bạn có 3 ngày để gửi kháng cáo.");
             }
-            else if (scan.Action == "QUEUE_MODERATION")
+            else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
             {
                 question.Status = "PENDING_REVIEW";
                 await repository.SaveQuestionAsync(question, ct);
