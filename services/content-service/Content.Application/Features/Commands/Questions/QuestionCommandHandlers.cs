@@ -10,7 +10,8 @@ namespace Content.Application.Features.Commands.Questions;
 public sealed class QuestionCommandHandlers(
     IQuestionRepository repository,
     TimeProvider clock,
-    IContentModerationService? moderationService = null) :
+    IContentModerationService? moderationService = null,
+    IFileStorageService? fileStorage = null) :
     IRequestHandler<CreateQuestionCommand, QuestionDetailDto>,
     IRequestHandler<UpdateQuestionCommand, QuestionDetailDto>,
     IRequestHandler<DeleteQuestionCommand>
@@ -120,8 +121,19 @@ public sealed class QuestionCommandHandlers(
             ApplyTags(question, request.Request.SemanticTagIds, request.UserId);
         }
 
+        var oldBody = question.Body;
         question.UpdatedAt = Now;
         await repository.SaveQuestionAsync(question, ct);
+
+        if (fileStorage != null && oldBody != question.Body)
+        {
+            var oldKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(oldBody);
+            var newKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(question.Body);
+            foreach (var removedKey in oldKeys.Where(k => !newKeys.Contains(k)))
+            {
+                try { await fileStorage.DeleteFileAsync(removedKey, ct); } catch {}
+            }
+        }
 
         return MapDetail(question, request.UserId, request.IsPrivileged);
     }
@@ -143,6 +155,15 @@ public sealed class QuestionCommandHandlers(
         question.UpdatedAt = Now;
 
         await repository.SaveQuestionAsync(question, ct);
+
+        if (fileStorage != null)
+        {
+            var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(question.Body);
+            foreach (var key in keys)
+            {
+                try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+            }
+        }
     }
 
     private void ApplyTags(Question question, long[]? tagIds, long userId)
