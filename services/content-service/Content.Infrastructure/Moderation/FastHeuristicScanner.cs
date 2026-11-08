@@ -33,8 +33,7 @@ public static class FastHeuristicScanner
         "ảnh nóng", "clip nóng", "clip sex", "phim sex", "phim heo", "lộ clip", "link sex",
         "show hàng", "lộ hàng", "khoe hàng", "khoe thân", "khoe vú", "khoe bướm", "khoe cu",
         "chat sex", "gái gọi", "bán dâm", "khiêu dâm", "18+", "18 cộng", "khỏa thân",
-        "nude", "porn", "không che", "inbox xem ảnh", "inbox xem clip", "xem thêm inbox",
-        "muốn xem thêm inbox", "inbox mình", "inbox em", "inbox tao"
+        "nude", "porn", "không che"
     };
 
     // Suspicious keywords: harassment, cheating, academic fraud, spam
@@ -51,7 +50,7 @@ public static class FastHeuristicScanner
         RegexOptions.Compiled);
 
     private static readonly Regex SeverePhraseRegex = new(
-        @"(?i)(\bnhư\s+(cái\s+)?(lon|lồn|cặc|buồi)\b|\b(ảnh|clip|video|link)\s*(nóng|sex|heo|18\+|lộ)\b|\binbox\s*(mình|tao|em)?\s*(để\s*)?(xem|lấy))",
+        @"(?i)(\bnhư\s+(cái\s+)?(lon|lồn|cặc|buồi)\b|\b(ảnh|clip|video|link)\s*(nóng|sex|heo|18\+|lộ)\b)",
         RegexOptions.Compiled);
 
     // Filename 18+ sensitive keywords
@@ -80,9 +79,7 @@ public static class FastHeuristicScanner
                 var isAdult = keyword is "ảnh nóng" or "clip nóng" or "clip sex" or "phim sex" or "phim heo"
                     or "lộ clip" or "link sex" or "show hàng" or "lộ hàng" or "khoe hàng" or "khoe thân"
                     or "khoe vú" or "khoe bướm" or "khoe cu" or "chat sex" or "gái gọi" or "bán dâm"
-                    or "khiêu dâm" or "18+" or "18 cộng" or "khỏa thân" or "nude" or "porn" or "không che"
-                    or "inbox xem ảnh" or "inbox xem clip" or "xem thêm inbox" or "muốn xem thêm inbox"
-                    or "inbox mình" or "inbox em" or "inbox tao";
+                    or "khiêu dâm" or "18+" or "18 cộng" or "khỏa thân" or "nude" or "porn" or "không che";
 
                 return new FastScanResult
                 {
@@ -91,8 +88,8 @@ public static class FastHeuristicScanner
                     MatchedPattern = keyword,
                     Category = isAdult ? "SEXUAL_CONTENT" : "SEVERE_VULGARITY",
                     Reason = isAdult
-                        ? "Nội dung mang tính chất 18+ hoặc hình ảnh nhạy cảm."
-                        : "Nội dung chứa ngôn từ không phù hợp hoặc thô tục."
+                        ? $"Văn bản bài viết chứa từ khóa nhạy cảm / 18+: '{keyword}'."
+                        : $"Văn bản bài viết chứa ngôn từ không phù hợp hoặc thô tục: '{keyword}'."
                 };
             }
         }
