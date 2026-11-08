@@ -199,7 +199,7 @@ public sealed class ContentModerationService : IContentModerationService
                 recipientUserId: req.AuthorUserId,
                 type: "CONTENT_REJECTED",
                 title: "Nội dung bài viết bị từ chối",
-                message: $"Bài viết '{req.Title}' của bạn không được xuất bản vì lý do: {result.ViolationReason}. Bài viết đã được đưa vào danh sách tạm giữ. Bạn có 3 ngày để gửi kháng cáo.",
+                message: $"Bài viết '{req.Title}' của bạn không được xuất bản vì lý do: {result.ViolationReason}. Vui lòng kiểm tra lại hình ảnh hoặc nội dung để tiếp tục.",
                 actionUrl: "/profile?tab=quarantine",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
