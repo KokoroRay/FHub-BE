@@ -39,6 +39,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
             if (scan.Action == "AUTO_REJECT")
             {
                 article.Status = "REJECTED";
+                article.DeletedAt = Now;
                 if (fileStorage != null)
                 {
                     if (!string.IsNullOrWhiteSpace(article.CoverImageUrl))
@@ -56,7 +57,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
                     }
                 }
                 await repository.SaveAsync(article, ct);
-                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Bài viết vi phạm tiêu chuẩn cộng đồng: {scan.ViolationReason}. Bài viết đã được đưa vào danh sách tạm giữ (Quarantine). Bạn có 3 ngày để gửi kháng cáo.");
+                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
             }
             else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
             {
