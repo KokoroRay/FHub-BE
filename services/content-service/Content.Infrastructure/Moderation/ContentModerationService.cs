@@ -60,6 +60,69 @@ public sealed class ContentModerationService : IContentModerationService
             }
         }
 
+        // Deep inspect image stream for NSFW / Skin tone (>= 70% auto-reject, 25-70% quarantine)
+        string? targetImageKey = null;
+        if (!string.IsNullOrWhiteSpace(request.ImageUrl))
+        {
+            targetImageKey = StorageUrlHelper.ExtractStorageKey(request.ImageUrl);
+        }
+        if (string.IsNullOrWhiteSpace(targetImageKey) && !string.IsNullOrWhiteSpace(request.Content))
+        {
+            var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(request.Content);
+            if (keys.Count > 0)
+            {
+                targetImageKey = keys[0];
+            }
+        }
+
+        if (_fileStorage != null && !string.IsNullOrWhiteSpace(targetImageKey))
+        {
+            try
+            {
+                if (await _fileStorage.ExistsAsync(targetImageKey, ct))
+                {
+                    await using var stream = await _fileStorage.OpenReadStreamAsync(targetImageKey, ct);
+                    var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(stream);
+                    if (isNsfw)
+                    {
+                        int skinPct = (int)Math.Round(skinRatio * 100);
+                        if (skinRatio >= 0.70)
+                        {
+                            var severeScanResult = new ContentScanResult(
+                                IsViolation: true,
+                                Severity: "SEVERE",
+                                Confidence: 1.0,
+                                Action: "AUTO_REJECT",
+                                ViolationReason: $"Hình ảnh tải lên vi phạm nghiêm trọng Tiêu chuẩn cộng đồng do tỉ lệ diện tích da nhạy cảm quá cao ({skinPct}% >= 70%), nghi vấn nội dung 18+ / khiêu dâm. Bài viết bị từ chối tự động và hình ảnh đã bị xóa.",
+                                Categories: new List<string> { "SEXUAL_CONTENT" },
+                                FastScanMatch: $"SkinRatio={skinPct}%"
+                            );
+                            await EnforceModerationDecisionAsync(request, severeScanResult, ct);
+                            return severeScanResult;
+                        }
+                        else if (skinRatio >= 0.25)
+                        {
+                            var quarantineScanResult = new ContentScanResult(
+                                IsViolation: true,
+                                Severity: "SUSPICIOUS",
+                                Confidence: Math.Round(skinRatio, 2),
+                                Action: "QUARANTINE_SUSPICIOUS",
+                                ViolationReason: $"Hình ảnh có dấu hiệu nhạy cảm với tỉ lệ diện tích da {skinPct}% (nằm trong vùng nghi vấn 25% - 70%). Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
+                                Categories: new List<string> { "SEXUAL_CONTENT" },
+                                FastScanMatch: $"SkinRatio={skinPct}%"
+                            );
+                            await EnforceModerationDecisionAsync(request, quarantineScanResult, ct);
+                            return quarantineScanResult;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to inspect image stream for key {Key}", targetImageKey);
+            }
+        }
+
         // 1. Stage 1: Fast Heuristic Server-side Scan (< 10ms)
         var fastResult = FastHeuristicScanner.ScanText(request.Title, request.Content);
 
@@ -152,7 +215,7 @@ public sealed class ContentModerationService : IContentModerationService
                 TargetId = req.TargetId,
                 AuthorUserId = req.AuthorUserId,
                 TargetTitle = req.Title.Length > 250 ? req.Title[..250] : req.Title,
-                TargetContentExcerpt = req.Content.Length > 500 ? req.Content[..500] : req.Content,
+                TargetContentExcerpt = req.Content.Length > 2000 ? req.Content[..2000] : req.Content,
                 CreatedAt = NowUnspecified
             };
             _db.ContentModerations.Add(record);
@@ -194,52 +257,33 @@ public sealed class ContentModerationService : IContentModerationService
             // Update content status to prevent public display
             await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
 
-            // Send friendly notification to author
+            // Send notification ONLY to author (Operators will only receive alert when author submits an appeal)
             await _notifier.SendNotificationAsync(
                 recipientUserId: req.AuthorUserId,
                 type: "CONTENT_REJECTED",
-                title: "Nội dung bài viết bị từ chối",
-                message: $"Bài viết '{req.Title}' của bạn không được xuất bản vì lý do: {result.ViolationReason}. Vui lòng kiểm tra lại hình ảnh hoặc nội dung để tiếp tục.",
-                actionUrl: "/profile?tab=quarantine",
-                targetType: req.TargetType,
-                targetId: req.TargetId,
-                ct: ct);
-
-            // Also dispatch notification to Operators / Moderators
-            await NotifyOperatorsAsync(
-                type: "MODERATION_ALERT",
-                title: "Nội dung bị hệ thống từ chối tự động",
-                message: $"Hệ thống đã tự động từ chối bài viết '{req.Title}' của người dùng #{req.AuthorUserId} do vi phạm: {result.ViolationReason}.",
-                actionUrl: "/moderator",
+                title: "Nội dung bài viết tạm giữ do vi phạm Tiêu chuẩn cộng đồng",
+                message: $"Bài viết '{req.Title}' của bạn đã bị tạm giữ và ẩn khỏi toàn bộ trang web do: {result.ViolationReason}. Bạn có 3 ngày kể từ bây giờ để xem chi tiết thông báo và gửi kháng cáo giải trình đến Ban quản trị.",
+                actionUrl: "/notifications",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
                 ct: ct);
         }
-        else if (result.Action == "QUEUE_MODERATION" || result.Severity == "SUSPICIOUS")
+        else if (result.Action == "QUARANTINE_SUSPICIOUS" || result.Action == "QUEUE_MODERATION" || result.Severity == "SUSPICIOUS")
         {
-            record.Status = "PENDING_REVIEW";
+            record.Status = "REJECTED_QUARANTINED";
+            record.QuarantinedAt = NowUnspecified;
             record.CanAppealUntil = NowUnspecified.AddDays(3);
 
-            // Update content status to pending review
-            await UpdateContentStatusAsync(req.TargetType, req.TargetId, "PENDING_REVIEW", ct);
+            // Update content status in DB to REJECTED so it is completely hidden from the entire website
+            await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
 
-            // Send notification to author
+            // Send notification to author with 3-day appeal instruction
             await _notifier.SendNotificationAsync(
                 recipientUserId: req.AuthorUserId,
-                type: "CONTENT_PENDING_REVIEW",
-                title: "Bài viết đang chờ Ban quản trị duyệt",
-                message: $"Bài viết '{req.Title}' của bạn đang được Ban quản trị xem xét nội dung trước khi xuất bản.",
-                actionUrl: "/profile?tab=quarantine",
-                targetType: req.TargetType,
-                targetId: req.TargetId,
-                ct: ct);
-
-            // Dispatch notification to Operators / Moderators
-            await NotifyOperatorsAsync(
-                type: "MODERATION_QUEUE",
-                title: "Có nội dung mới cần kiểm duyệt",
-                message: $"Bài viết '{req.Title}' của người dùng #{req.AuthorUserId} đang chờ Ban quản trị kiểm duyệt trước khi xuất bản.",
-                actionUrl: "/moderator",
+                type: "CONTENT_REJECTED",
+                title: "Nội dung bài viết tạm giữ do nghi vấn vi phạm",
+                message: $"Bài viết '{req.Title}' của bạn đã bị tạm giữ và ẩn khỏi toàn bộ trang web do: {result.ViolationReason}. Bạn có 3 ngày kể từ bây giờ để xem chi tiết thông báo và gửi kháng cáo giải trình đến Ban quản trị.",
+                actionUrl: "/notifications",
                 targetType: req.TargetType,
                 targetId: req.TargetId,
                 ct: ct);
@@ -292,12 +336,11 @@ public sealed class ContentModerationService : IContentModerationService
             targetId: record.TargetId,
             ct: ct);
 
-        // Notify Operator (Admin user ID 1) about new appeal
-        await _notifier.SendNotificationAsync(
-            recipientUserId: 1,
+        // Notify Operators / Moderators about new appeal to review at https://ops.fhub.com.vn/moderation
+        await NotifyOperatorsAsync(
             type: "MODERATION_APPEAL",
-            title: "Yêu cầu kháng cáo bài viết mới",
-            message: $"Người dùng #{userId} đã gửi kháng cáo cho bài viết '{record.TargetTitle}'. Lý do: '{request.AppealReason}'.",
+            title: "Yêu cầu kháng cáo bài viết mới từ người dùng",
+            message: $"Người dùng #{userId} đã gửi kháng cáo cho bài viết '{record.TargetTitle}'. Lý do kháng cáo: '{request.AppealReason}'. Vui lòng kiểm tra và xử lý tại https://ops.fhub.com.vn/moderation.",
             actionUrl: "/moderator",
             targetType: record.TargetType,
             targetId: record.TargetId,
@@ -374,7 +417,7 @@ public sealed class ContentModerationService : IContentModerationService
         }
         else
         {
-            // Default active queue: Only items waiting for operator action (ReviewedAt == null)
+            // Default active queue: Only items waiting for operator action (user appealed or AI flagged)
             query = query.Where(m => m.ReviewedAt == null &&
                                      (m.Status == "PENDING_REVIEW" || m.Status == "APPEAL_PENDING" || m.Status == "REJECTED_QUARANTINED"));
         }

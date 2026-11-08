@@ -105,7 +105,8 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
             // 3. Scan Image NSFW / Skin-tone heuristic
             memoryStream.Position = 0;
             var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
-            if (isNsfw)
+            // Hard reject ONLY when skinRatio >= 70% (severe 18+ / extreme nudity)
+            if (isNsfw && skinRatio >= 0.70)
             {
                 return BadRequest(new ApiResponse<object>(
                     false,
