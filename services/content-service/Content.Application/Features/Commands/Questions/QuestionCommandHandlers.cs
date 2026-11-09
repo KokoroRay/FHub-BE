@@ -75,6 +75,11 @@ public sealed class QuestionCommandHandlers(
                 await repository.SaveQuestionAsync(question, ct);
                 throw new QuestionException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
             }
+            else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+            {
+                question.Status = "REJECTED";
+                await repository.SaveQuestionAsync(question, ct);
+            }
             else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
             {
                 question.Status = "PENDING_REVIEW";

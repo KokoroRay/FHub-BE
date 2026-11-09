@@ -227,9 +227,9 @@ public static class FastHeuristicScanner
                 return (true, skinRatio, $"Hình ảnh vi phạm nghiêm trọng Tiêu chuẩn cộng đồng do tỉ lệ diện tích da nhạy cảm quá cao ({skinPercent}% >= 70%), nghi vấn nội dung 18+ / khiêu dâm. Tệp bị hệ thống từ chối tải lên.");
             }
 
-            if (skinRatio >= 0.25)
+            if (skinRatio >= 0.20)
             {
-                return (true, skinRatio, $"Hình ảnh có dấu hiệu nhạy cảm với tỉ lệ diện tích da {skinPercent}% (nằm trong vùng nghi vấn 25% - 70%). Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.");
+                return (true, skinRatio, $"Hình ảnh có dấu hiệu nhạy cảm với tỉ lệ diện tích da {skinPercent}% (nằm trong vùng nghi vấn 20% - 70%). Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.");
             }
 
             return (false, skinRatio, null);

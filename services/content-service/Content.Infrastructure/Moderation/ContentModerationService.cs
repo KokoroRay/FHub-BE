@@ -100,14 +100,14 @@ public sealed class ContentModerationService : IContentModerationService
                             await EnforceModerationDecisionAsync(request, severeScanResult, ct);
                             return severeScanResult;
                         }
-                        else if (skinRatio >= 0.25)
+                        else if (skinRatio >= 0.20)
                         {
                             var quarantineScanResult = new ContentScanResult(
                                 IsViolation: true,
                                 Severity: "SUSPICIOUS",
                                 Confidence: Math.Round(skinRatio, 2),
                                 Action: "QUARANTINE_SUSPICIOUS",
-                                ViolationReason: $"Hình ảnh có dấu hiệu nhạy cảm với tỉ lệ diện tích da {skinPct}% (nằm trong vùng nghi vấn 25% - 70%). Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
+                                ViolationReason: $"Hình ảnh có dấu hiệu nhạy cảm với tỉ lệ diện tích da {skinPct}% (nằm trong vùng nghi vấn 20% - 70%). Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
                                 Categories: new List<string> { "SEXUAL_CONTENT" },
                                 FastScanMatch: $"SkinRatio={skinPct}%"
                             );

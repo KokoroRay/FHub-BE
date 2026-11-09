@@ -59,6 +59,11 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
                 await repository.SaveAsync(article, ct);
                 throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
             }
+            else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+            {
+                article.Status = "REJECTED";
+                await repository.SaveAsync(article, ct);
+            }
             else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
             {
                 article.Status = "PENDING_REVIEW";
