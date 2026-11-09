@@ -93,9 +93,9 @@ public sealed class ContentModerationService : IContentModerationService
                                 Severity: "SEVERE",
                                 Confidence: 1.0,
                                 Action: "AUTO_REJECT",
-                                ViolationReason: $"Hình ảnh tải lên vi phạm nghiêm trọng Tiêu chuẩn cộng đồng do tỉ lệ diện tích da nhạy cảm quá cao ({skinPct}% >= 70%), nghi vấn nội dung 18+ / khiêu dâm. Bài viết bị từ chối tự động và hình ảnh đã bị xóa.",
+                                ViolationReason: "Hình ảnh tải lên vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Bài viết bị từ chối tự động và hình ảnh đã bị gỡ bỏ.",
                                 Categories: new List<string> { "SEXUAL_CONTENT" },
-                                FastScanMatch: $"SkinRatio={skinPct}%"
+                                FastScanMatch: "NSFW_IMAGE_SEVERE"
                             );
                             await EnforceModerationDecisionAsync(request, severeScanResult, ct);
                             return severeScanResult;
@@ -107,9 +107,9 @@ public sealed class ContentModerationService : IContentModerationService
                                 Severity: "SUSPICIOUS",
                                 Confidence: Math.Round(skinRatio, 2),
                                 Action: "QUARANTINE_SUSPICIOUS",
-                                ViolationReason: $"Hình ảnh có dấu hiệu nhạy cảm với tỉ lệ diện tích da {skinPct}% (nằm trong vùng nghi vấn 20% - 70%). Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
+                                ViolationReason: "Hình ảnh chứa nội dung nhạy cảm hoặc hở hang, không phù hợp với Tiêu chuẩn cộng đồng. Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
                                 Categories: new List<string> { "SEXUAL_CONTENT" },
-                                FastScanMatch: $"SkinRatio={skinPct}%"
+                                FastScanMatch: "NSFW_IMAGE_SUSPICIOUS"
                             );
                             await EnforceModerationDecisionAsync(request, quarantineScanResult, ct);
                             return quarantineScanResult;
