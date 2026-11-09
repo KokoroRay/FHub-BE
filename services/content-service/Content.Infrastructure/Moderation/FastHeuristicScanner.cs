@@ -193,11 +193,18 @@ public static class FastHeuristicScanner
                 int g = image.Data[index + 1];
                 int b = image.Data[index + 2];
 
-                // YCbCr skin tone detection model:
+                // YCbCr skin tone detection model with adaptive Asian/fair-skin illumination tolerance:
                 double cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 128;
                 double cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
 
-                if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b && (r - g) >= 15)
+                bool isSkin = (r > 60 && g > 40 && b > 20 &&
+                               r >= g && r > b && (r - b) >= 4 &&
+                               (cb >= 75 && cb <= 135) &&
+                               (cr >= 126 && cr <= 175) &&
+                               (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) >= 8) &&
+                               !(r > 250 && g > 250 && b > 250));
+
+                if (isSkin)
                 {
                     skinPixelCount++;
                 }
