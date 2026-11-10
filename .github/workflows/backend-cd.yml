@@ -84,6 +84,7 @@ jobs:
     name: Deploy to Kubernetes Cluster
     needs: build-and-push
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
 
@@ -134,7 +135,8 @@ jobs:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           SHORT_SHA: ${{ github.sha }}
         run: |
-          sudo apt-get update && sudo apt-get install -y sshpass gettext-base
+          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout="15" || true
+          sudo apt-get install -y --no-install-recommends sshpass gettext-base
 
           # Verify required deployment secrets
           if [ -z "$SSH_PASS" ] || [ -z "$BASTION_HOST" ] || [ -z "$K8S_MASTER_IP" ]; then
@@ -148,12 +150,12 @@ jobs:
           RUNNER_PUBKEY=$(cat ~/.ssh/id_ed25519.pub)
 
           # 2. Authorize Runner's SSH key on Bastion Host
-          sshpass -p "$SSH_PASS" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${BASTION_HOST}" \
+          sshpass -p "$SSH_PASS" ssh -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${BASTION_HOST}" \
             "mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '$RUNNER_PUBKEY' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 
           # 3. Authorize Runner's SSH key on K8s Master via Bastion
-          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${BASTION_HOST}" \
-            "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${SSH_USER}@${K8S_MASTER_IP} 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo \"$RUNNER_PUBKEY\" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'"
+          ssh -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${SSH_USER}@${BASTION_HOST}" \
+            "ssh -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${SSH_USER}@${K8S_MASTER_IP} 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo \"$RUNNER_PUBKEY\" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'"
 
           # 4. Configure ~/.ssh/config for passwordless ProxyJump
           cat << EOF > ~/.ssh/config
@@ -161,6 +163,9 @@ jobs:
             HostName $BASTION_HOST
             User $SSH_USER
             IdentityFile ~/.ssh/id_ed25519
+            ConnectTimeout 15
+            ServerAliveInterval 15
+            ServerAliveCountMax 3
             StrictHostKeyChecking no
             UserKnownHostsFile /dev/null
 
@@ -169,6 +174,9 @@ jobs:
             User $SSH_USER
             IdentityFile ~/.ssh/id_ed25519
             ProxyJump bastion
+            ConnectTimeout 15
+            ServerAliveInterval 15
+            ServerAliveCountMax 3
             StrictHostKeyChecking no
             UserKnownHostsFile /dev/null
           EOF
