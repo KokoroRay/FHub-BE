@@ -45,7 +45,7 @@ public sealed class QuestionCommandHandlers(
         if (moderationService != null)
         {
             string? firstImageUrl = null;
-            var imgMatch = System.Text.RegularExpressions.Regex.Match(question.Body, @"!\[.*?\]\((https?://[^\s\)]+)\)");
+            var imgMatch = System.Text.RegularExpressions.Regex.Match(question.Body, @"!\[.*?\]\(([^\s\)]+)\)");
             if (imgMatch.Success)
             {
                 firstImageUrl = imgMatch.Groups[1].Value;

@@ -166,14 +166,23 @@ public static class FastHeuristicScanner
     /// </summary>
     public static (bool IsNsfw, double SkinRatio, string? Reason) DetectNsfwSkinTone(Stream stream)
     {
+        MemoryStream? tempMs = null;
         try
         {
-            if (stream.CanSeek)
+            Stream effectiveStream = stream;
+            if (!stream.CanSeek)
+            {
+                tempMs = new MemoryStream();
+                stream.CopyTo(tempMs);
+                tempMs.Position = 0;
+                effectiveStream = tempMs;
+            }
+            else
             {
                 stream.Position = 0;
             }
 
-            var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlue);
+            var image = ImageResult.FromStream(effectiveStream, ColorComponents.RedGreenBlue);
             if (image == null || image.Width <= 0 || image.Height <= 0 || image.Data == null || image.Data.Length == 0)
             {
                 return (false, 0, null);
@@ -220,14 +229,13 @@ public static class FastHeuristicScanner
             if (sampledPixels == 0) return (false, 0, null);
 
             double skinRatio = (double)skinPixelCount / sampledPixels;
-            int skinPercent = (int)Math.Round(skinRatio * 100);
 
-            if (skinRatio >= 0.70)
+            if (skinRatio >= 0.60)
             {
                 return (true, skinRatio, "Hình ảnh vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Tệp bị hệ thống từ chối tải lên.");
             }
 
-            if (skinRatio >= 0.20)
+            if (skinRatio >= 0.12)
             {
                 return (true, skinRatio, "Hình ảnh chứa nội dung nhạy cảm hoặc hở hang, không phù hợp với Tiêu chuẩn cộng đồng. Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.");
             }
@@ -241,6 +249,10 @@ public static class FastHeuristicScanner
                 stream.Position = 0;
             }
             return (false, 0, null);
+        }
+        finally
+        {
+            tempMs?.Dispose();
         }
     }
 

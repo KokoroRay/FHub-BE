@@ -214,4 +214,17 @@ public class ContentModerationTests
         activeQueue = await service.GetModerationQueueAsync(null);
         Assert.Equal(2, activeQueue.Count);
     }
+
+    [Fact]
+    public void FastHeuristicScanner_Detects_PinkHair_Nsfw_Image()
+    {
+        var path = @"C:\Users\Admin\.gemini\antigravity\brain\539e27ea-062d-46c4-9c07-a4cb89d7729a\scratch\test_pink_hair.jpg";
+        if (System.IO.File.Exists(path))
+        {
+            using var stream = System.IO.File.OpenRead(path);
+            var (isNsfw, ratio, reason) = FastHeuristicScanner.DetectNsfwSkinTone(stream);
+            Console.WriteLine($"[TEST_NSFW] isNsfw={isNsfw}, ratio={ratio}, reason={reason}");
+            Assert.True(isNsfw, $"Image should be flagged as NSFW but ratio was {ratio}");
+        }
+    }
 }
