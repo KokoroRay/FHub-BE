@@ -132,20 +132,21 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
     [AllowAnonymous]
     public async Task<IActionResult> Get(string storageKey, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(storageKey))
+        var cleanKey = storageKey?.Trim().TrimStart('/');
+        if (string.IsNullOrWhiteSpace(cleanKey))
         {
             return NotFound(new ApiResponse<object>(false, "Storage key is required.", null));
         }
 
-        var exists = await storageService.ExistsAsync(storageKey, ct);
+        var exists = await storageService.ExistsAsync(cleanKey, ct);
         if (!exists)
         {
             return NotFound(new ApiResponse<object>(false, "The requested file was not found.", null));
         }
 
-        var stream = await storageService.OpenReadStreamAsync(storageKey, ct);
-        var contentType = StoragePathResolver.ResolveContentType(storageKey, null);
-        var fileName = Path.GetFileName(storageKey);
+        var stream = await storageService.OpenReadStreamAsync(cleanKey, ct);
+        var contentType = StoragePathResolver.ResolveContentType(cleanKey, null);
+        var fileName = Path.GetFileName(cleanKey);
 
         return File(stream, contentType, fileName);
     }

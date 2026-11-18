@@ -79,7 +79,7 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
             var putRequest = new PutObjectRequest
             {
                 BucketName = _bucketName,
-                Key = storageKey,
+                Key = storageKey.TrimStart('/'),
                 InputStream = stream,
                 ContentType = mime,
                 AutoCloseStream = false,
@@ -125,12 +125,13 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
 
     public async Task<Stream> OpenReadStreamAsync(string storageKey, CancellationToken ct)
     {
+        var cleanKey = storageKey?.Trim().TrimStart('/') ?? string.Empty;
         try
         {
             var getRequest = new GetObjectRequest
             {
                 BucketName = _bucketName,
-                Key = storageKey
+                Key = cleanKey
             };
 
             var response = await _s3Client.GetObjectAsync(getRequest, ct);
@@ -142,19 +143,22 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogError(ex, "Failed to read file from Cloudflare R2 bucket {Bucket}: {Key}", _bucketName, storageKey);
+            _logger.LogError(ex, "Failed to read file from Cloudflare R2 bucket {Bucket}: {Key}", _bucketName, cleanKey);
             throw new StudyMaterialException("STORAGE_ERROR", $"Failed to retrieve file from Cloudflare R2: {ex.Message}");
         }
     }
 
     public async Task<bool> ExistsAsync(string storageKey, CancellationToken ct)
     {
+        var cleanKey = storageKey?.Trim().TrimStart('/') ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(cleanKey)) return false;
+
         try
         {
             var metadataRequest = new GetObjectMetadataRequest
             {
                 BucketName = _bucketName,
-                Key = storageKey
+                Key = cleanKey
             };
 
             await _s3Client.GetObjectMetadataAsync(metadataRequest, ct);
@@ -166,23 +170,26 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogWarning(ex, "Error checking existence of {Key} in R2 bucket {Bucket}", storageKey, _bucketName);
+            _logger.LogWarning(ex, "Error checking existence of {Key} in R2 bucket {Bucket}", cleanKey, _bucketName);
             return false;
         }
     }
 
     public async Task DeleteFileAsync(string storageKey, CancellationToken ct)
     {
+        var cleanKey = storageKey?.Trim().TrimStart('/') ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(cleanKey)) return;
+
         try
         {
             var deleteRequest = new DeleteObjectRequest
             {
                 BucketName = _bucketName,
-                Key = storageKey
+                Key = cleanKey
             };
 
             await _s3Client.DeleteObjectAsync(deleteRequest, ct);
-            _logger.LogInformation("Deleted file from R2 bucket {Bucket}: {Key}", _bucketName, storageKey);
+            _logger.LogInformation("Deleted file from R2 bucket {Bucket}: {Key}", _bucketName, cleanKey);
         }
         catch (AmazonS3Exception ex)
         {
