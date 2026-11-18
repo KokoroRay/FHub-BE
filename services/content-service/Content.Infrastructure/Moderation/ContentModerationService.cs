@@ -589,7 +589,8 @@ public sealed class ContentModerationService : IContentModerationService
 
     private async Task NotifyOperatorsAsync(string type, string title, string message, string actionUrl, string targetType, long targetId, CancellationToken ct)
     {
-        long[] operatorUserIds = [1, 2, 5];
+        // Operator notifications must only go to administrative/moderator accounts, NEVER regular student accounts!
+        long[] operatorUserIds = [1];
         foreach (var opId in operatorUserIds)
         {
             try
