@@ -49,10 +49,11 @@ public sealed class SeriesCommandHandlers(
             .Select(i => new SeriesItemDto(
                 i.SeriesItemId,
                 i.SeriesId,
-                i.ArticleId.HasValue ? "ARTICLE" : "WORKFLOW",
-                i.ArticleId ?? i.WorkflowId ?? 0,
+                i.ArticleId.HasValue ? "ARTICLE" : i.WorkflowId.HasValue ? "WORKFLOW" : "QUESTION",
+                i.ArticleId ?? i.WorkflowId ?? i.QuestionId ?? 0,
                 i.Position,
-                i.AddedAt))
+                i.AddedAt,
+                i.Article?.Title ?? i.Workflow?.Title ?? i.Question?.Title))
             .ToList());
 
     // ─── 1. Create Series ─────────────────────────────────────────────────────
@@ -126,9 +127,13 @@ public sealed class SeriesCommandHandlers(
             throw new SeriesException("VALIDATION_ERROR", "ContentId must be a positive integer.");
 
         // Check for duplicate
-        bool alreadyAdded = contentType == "ARTICLE"
-            ? series.SeriesItems.Any(i => i.ArticleId == req.ContentId)
-            : series.SeriesItems.Any(i => i.WorkflowId == req.ContentId);
+        bool alreadyAdded = contentType switch
+        {
+            "ARTICLE"  => series.SeriesItems.Any(i => i.ArticleId == req.ContentId),
+            "WORKFLOW" => series.SeriesItems.Any(i => i.WorkflowId == req.ContentId),
+            "QUESTION" => series.SeriesItems.Any(i => i.QuestionId == req.ContentId),
+            _          => false
+        };
 
         if (alreadyAdded)
             throw new SeriesException("CONFLICT", "This content item is already in the series.");
@@ -142,6 +147,7 @@ public sealed class SeriesCommandHandlers(
             SeriesId   = series.SeriesId,
             ArticleId  = contentType == "ARTICLE"  ? req.ContentId : null,
             WorkflowId = contentType == "WORKFLOW" ? req.ContentId : null,
+            QuestionId = contentType == "QUESTION" ? req.ContentId : null,
             Position   = nextPosition,
             AddedAt    = Now
         };

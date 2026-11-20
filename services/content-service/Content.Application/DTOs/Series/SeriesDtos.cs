@@ -15,9 +15,9 @@ public record UpdateSeriesRequest(
     string? CoverImageUrl,
     string Status);
 
-/// <summary>Request to add a content item (Article or Workflow) to a series.</summary>
+/// <summary>Request to add a content item (Article, Workflow, or Question) to a series.</summary>
 public record AddSeriesItemRequest(
-    /// <summary>Content type: "ARTICLE" or "WORKFLOW"</summary>
+    /// <summary>Content type: "ARTICLE", "WORKFLOW", or "QUESTION"</summary>
     string ContentType,
     long ContentId);
 
@@ -39,7 +39,8 @@ public record SeriesItemDto(
     string ContentType,
     long ContentId,
     int Position,
-    DateTime AddedAt);
+    DateTime AddedAt,
+    string? Title = null);
 
 /// <summary>Full series detail including all items.</summary>
 public record SeriesDetailDto(

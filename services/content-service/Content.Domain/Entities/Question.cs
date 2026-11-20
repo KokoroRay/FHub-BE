@@ -29,4 +29,5 @@ public class Question
     public virtual ICollection<Answer> Answers { get; set; } = new List<Answer>();
     public virtual ICollection<ContentTag> ContentTags { get; set; } = new List<ContentTag>();
     public virtual ICollection<Comment> Comments { get; set; } = new List<Comment>();
+    public virtual ICollection<SeriesItem> SeriesItems { get; set; } = new List<SeriesItem>();
 }

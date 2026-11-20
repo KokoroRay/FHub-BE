@@ -132,6 +132,11 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .WithMany(w => w.SeriesItems)
                   .HasForeignKey(e => e.WorkflowId)
                   .HasConstraintName("fk_seriesitems_workflows");
+
+            entity.HasOne(e => e.Question)
+                  .WithMany(q => q.SeriesItems)
+                  .HasForeignKey(e => e.QuestionId)
+                  .HasConstraintName("fk_seriesitems_questions");
         });
 
         modelBuilder.Entity<Question>(entity =>

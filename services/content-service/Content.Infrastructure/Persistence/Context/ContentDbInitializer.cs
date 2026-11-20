@@ -70,6 +70,25 @@ public static class ContentDbInitializer
                         REFERENCES ""Content"".""StudyMaterials""(""StudyMaterialId"") ON DELETE CASCADE
                 );
                 CREATE INDEX IF NOT EXISTS ""ix_studymaterialfiles_studymaterialid"" ON ""Content"".""StudyMaterialFiles"" (""StudyMaterialId"");
+
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'Content' AND table_name = 'SeriesItems' AND column_name = 'QuestionId'
+                    ) THEN
+                        ALTER TABLE ""Content"".""SeriesItems"" ADD COLUMN ""QuestionId"" BIGINT NULL;
+                    END IF;
+
+                    IF NOT EXISTS (
+                        SELECT 1 FROM information_schema.table_constraints
+                        WHERE constraint_schema = 'Content' AND table_name = 'SeriesItems' AND constraint_name = 'fk_seriesitems_questions'
+                    ) THEN
+                        ALTER TABLE ""Content"".""SeriesItems""
+                            ADD CONSTRAINT ""fk_seriesitems_questions""
+                            FOREIGN KEY (""QuestionId"") REFERENCES ""Content"".""Questions""(""QuestionId"") ON DELETE CASCADE;
+                    END IF;
+                END $$;
             ";
 
             await db.Database.ExecuteSqlRawAsync(sql, ct);

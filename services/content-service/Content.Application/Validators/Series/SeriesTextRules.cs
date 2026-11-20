@@ -9,7 +9,7 @@ public static class SeriesTextRules
         new(StringComparer.OrdinalIgnoreCase) { "DRAFT", "PUBLISHED" };
 
     private static readonly HashSet<string> ValidContentTypes =
-        new(StringComparer.OrdinalIgnoreCase) { "ARTICLE", "WORKFLOW" };
+        new(StringComparer.OrdinalIgnoreCase) { "ARTICLE", "WORKFLOW", "QUESTION" };
 
     /// <summary>Collapses multiple internal whitespace runs into single spaces and trims.</summary>
     public static string NormalizeSingleLine(string input) =>
@@ -53,7 +53,7 @@ public static class SeriesTextRules
             error = string.Empty;
             return true;
         }
-        error = "Content type must be ARTICLE or WORKFLOW.";
+        error = "Content type must be ARTICLE, WORKFLOW, or QUESTION.";
         return false;
     }
 }
