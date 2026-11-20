@@ -197,12 +197,23 @@ public static class FastHeuristicScanner
                 double cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 128;
                 double cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
 
-                bool isSkin = (r > 60 && g > 40 && b > 20 &&
-                               r >= g && r > b && (r - b) >= 4 &&
-                               (cb >= 75 && cb <= 135) &&
-                               (cr >= 126 && cr <= 175) &&
-                               (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) >= 8) &&
-                               !(r > 250 && g > 250 && b > 250));
+                // Exclude bright pastel warm illustration/canvas/slide backgrounds (e.g. #FCEEC7, #FFF4DC, yellow infographics)
+                double y = 0.299 * r + 0.587 * g + 0.114 * b;
+                bool isPastelBg = (r > 215 && g > 195 && b > 155 && y > 205);
+                if (isPastelBg)
+                {
+                    sampledPixels++;
+                    continue;
+                }
+
+                // Standard human skin tone model:
+                // Real human skin has red clearly dominating green (r - g >= 12) and blue (r - b >= 15)
+                bool isSkin = (r > 80 && g > 30 && b > 15 &&
+                               (r - g) >= 12 && r > b && (r - b) >= 15 &&
+                               (cb >= 77 && cb <= 133) &&
+                               (cr >= 130 && cr <= 175) &&
+                               (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) >= 12) &&
+                               !(r > 248 && g > 248 && b > 248));
 
                 if (isSkin)
                 {
