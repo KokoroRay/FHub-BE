@@ -8,11 +8,12 @@ import (
 
 // AllowedVoteTargetTypes is the whitelist of valid target types for votes.
 var AllowedVoteTargetTypes = map[string]bool{
-	"ARTICLE":  true,
-	"WORKFLOW": true,
-	"QUESTION": true,
-	"ANSWER":   true,
-	"COMMENT":  true,
+	"ARTICLE":        true,
+	"WORKFLOW":       true,
+	"QUESTION":       true,
+	"ANSWER":         true,
+	"COMMENT":        true,
+	"STUDY_MATERIAL": true,
 }
 
 // ProcessVoteRequest is the payload for casting or changing a vote.
@@ -47,8 +48,11 @@ type VoteStatsResponse struct {
 // NormalizeTargetType uppercases and validates a target type string.
 func NormalizeVoteTargetType(raw string) (string, error) {
 	t := strings.ToUpper(strings.TrimSpace(raw))
+	if t == "MATERIAL" || t == "STUDYMATERIAL" {
+		t = "STUDY_MATERIAL"
+	}
 	if !AllowedVoteTargetTypes[t] {
-		return "", fmt.Errorf("%w: target_type must be one of ARTICLE, WORKFLOW, QUESTION, ANSWER, COMMENT", ErrInvalidInput)
+		return "", fmt.Errorf("%w: target_type must be one of ARTICLE, WORKFLOW, QUESTION, ANSWER, COMMENT, STUDY_MATERIAL", ErrInvalidInput)
 	}
 	return t, nil
 }
