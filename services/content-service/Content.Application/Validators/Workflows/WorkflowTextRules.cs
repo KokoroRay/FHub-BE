@@ -25,6 +25,9 @@ public static class WorkflowTextRules
     private static readonly Regex MultiWhitespaceRegex =
         new(@"\s+", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    private static readonly Regex FencedCodeBlockRegex =
+        new(@"```[\s\S]*?```", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex HtmlTagRegex =
         new(@"<\s*/?\s*[a-zA-Z!?][^>]*>", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
@@ -390,7 +393,10 @@ public static class WorkflowTextRules
                 return false;
             }
 
-            if (!NotContainHtmlOrScript(trimmedContent) || !NotContainDangerousSqlKeywords(trimmedContent))
+            // Strip fenced markdown code blocks (```...```) before checking HTML/SQL injection
+            // so legitimate code snippets like C #include <stdio.h>, C# List<T>, HTML, or SQL tutorials are allowed.
+            var proseContent = FencedCodeBlockRegex.Replace(trimmedContent, string.Empty);
+            if (!NotContainHtmlOrScript(proseContent) || !NotContainDangerousSqlKeywords(proseContent))
             {
                 error = $"Step {num}: content contains disallowed HTML, script, or SQL injection patterns.";
                 return false;
