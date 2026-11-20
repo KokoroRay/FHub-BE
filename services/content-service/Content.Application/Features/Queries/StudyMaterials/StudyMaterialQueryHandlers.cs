@@ -40,19 +40,69 @@ public sealed class StudyMaterialQueryHandlers(
         if (material.MaterialType != "FILE")
             throw new StudyMaterialException("BAD_REQUEST", "External link materials cannot be downloaded directly. Please access the external URL.");
 
-        if (string.IsNullOrWhiteSpace(material.StorageObjectKey))
+        string? storageKey;
+        string? mimeType;
+        string? fileName;
+
+        if (request.FileId.HasValue)
+        {
+            var targetFile = material.Files.FirstOrDefault(f => f.StudyMaterialFileId == request.FileId.Value);
+            if (targetFile is null)
+                throw new StudyMaterialException("NOT_FOUND", "Requested file not found in this study material.");
+
+            storageKey = targetFile.StorageObjectKey;
+            mimeType = targetFile.MimeType;
+            fileName = targetFile.FileName;
+        }
+        else
+        {
+            var primaryFile = material.Files
+                .OrderBy(f => f.DisplayOrder)
+                .ThenBy(f => f.StudyMaterialFileId)
+                .FirstOrDefault();
+
+            storageKey = primaryFile?.StorageObjectKey ?? material.StorageObjectKey;
+            mimeType = primaryFile?.MimeType ?? material.MimeType;
+            fileName = primaryFile?.FileName ?? material.FileName;
+        }
+
+        if (string.IsNullOrWhiteSpace(storageKey))
             throw new StudyMaterialException("NOT_FOUND", "Storage key not found for this material.");
 
-        if (!await storageService.ExistsAsync(material.StorageObjectKey, ct))
+        if (!await storageService.ExistsAsync(storageKey, ct))
             throw new StudyMaterialException("NOT_FOUND", "Physical file not found on storage server.");
 
-        var stream = await storageService.OpenReadStreamAsync(material.StorageObjectKey, ct);
+        var stream = await storageService.OpenReadStreamAsync(storageKey, ct);
         await repository.IncrementDownloadCountAsync(material.StudyMaterialId, ct);
 
         return new StudyMaterialDownloadResult(
             stream,
-            material.MimeType ?? "application/octet-stream",
-            material.FileName ?? "download.bin");
+            mimeType ?? "application/octet-stream",
+            fileName ?? "download.bin");
+    }
+
+    private static IReadOnlyList<StudyMaterialFileDto> MapFiles(StudyMaterial m)
+    {
+        if (m.Files.Count > 0)
+        {
+            return m.Files
+                .OrderBy(f => f.DisplayOrder)
+                .ThenBy(f => f.StudyMaterialFileId)
+                .Select(f => new StudyMaterialFileDto(
+                    f.StudyMaterialFileId,
+                    f.FileName,
+                    f.FileSizeBytes,
+                    f.MimeType,
+                    f.DisplayOrder))
+                .ToArray();
+        }
+
+        if (m.MaterialType == "FILE" && !string.IsNullOrWhiteSpace(m.FileName))
+        {
+            return [new StudyMaterialFileDto(0, m.FileName, m.FileSizeBytes ?? 0, m.MimeType, 0)];
+        }
+
+        return [];
     }
 
     private static StudyMaterialDto Map(StudyMaterial m) => new(
@@ -71,6 +121,6 @@ public sealed class StudyMaterialQueryHandlers(
         m.DownloadCount,
         m.CreatedAt,
         m.UpdatedAt,
-        m.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
+        m.ContentTags.Select(t => t.SemanticTagId).Order().ToArray(),
+        MapFiles(m));
 }
-

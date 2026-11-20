@@ -46,10 +46,34 @@ public static class ContentDbInitializer
                 CREATE INDEX IF NOT EXISTS ""ix_contentmoderations_target"" ON ""Content"".""ContentModerations"" (""TargetType"", ""TargetId"");
                 CREATE INDEX IF NOT EXISTS ""ix_contentmoderations_author"" ON ""Content"".""ContentModerations"" (""AuthorUserId"");
                 CREATE INDEX IF NOT EXISTS ""ix_contentmoderations_status"" ON ""Content"".""ContentModerations"" (""Status"");
+
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'Content' AND table_name = 'StudyMaterials' AND column_name = 'CourseId' AND is_nullable = 'NO'
+                    ) THEN
+                        ALTER TABLE ""Content"".""StudyMaterials"" ALTER COLUMN ""CourseId"" DROP NOT NULL;
+                    END IF;
+                END $$;
+
+                CREATE TABLE IF NOT EXISTS ""Content"".""StudyMaterialFiles"" (
+                    ""StudyMaterialFileId"" BIGSERIAL PRIMARY KEY,
+                    ""StudyMaterialId"" BIGINT NOT NULL,
+                    ""FileName"" VARCHAR(255) NOT NULL,
+                    ""StorageObjectKey"" VARCHAR(1000) NOT NULL,
+                    ""MimeType"" VARCHAR(100),
+                    ""FileSizeBytes"" BIGINT NOT NULL,
+                    ""DisplayOrder"" INT NOT NULL DEFAULT 0,
+                    ""CreatedAt"" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT ""fk_studymaterialfiles_studymaterials"" FOREIGN KEY (""StudyMaterialId"")
+                        REFERENCES ""Content"".""StudyMaterials""(""StudyMaterialId"") ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS ""ix_studymaterialfiles_studymaterialid"" ON ""Content"".""StudyMaterialFiles"" (""StudyMaterialId"");
             ";
 
             await db.Database.ExecuteSqlRawAsync(sql, ct);
-            logger?.LogInformation("ContentModerations table verified/created successfully in schema Content.");
+            logger?.LogInformation("ContentModerations and StudyMaterialFiles tables verified/created successfully in schema Content.");
         }
         catch (Exception ex)
         {

@@ -9,9 +9,12 @@ public sealed class UploadMaterialFileRequestValidator : AbstractValidator<Uploa
 {
     public UploadMaterialFileRequestValidator()
     {
-        RuleFor(x => x.CourseId)
-            .GreaterThan(0)
-            .WithMessage("CourseId must be a positive integer.");
+        When(x => x.CourseId.HasValue, () =>
+        {
+            RuleFor(x => x.CourseId!.Value)
+                .GreaterThan(0)
+                .WithMessage("CourseId must be a positive integer.");
+        });
 
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Title is required.")
@@ -84,12 +87,59 @@ public sealed class UploadStudyMaterialFileCommandValidator : AbstractValidator<
     }
 }
 
+public sealed class UploadMaterialFileItemValidator : AbstractValidator<UploadMaterialFileItem>
+{
+    public UploadMaterialFileItemValidator()
+    {
+        RuleFor(x => x.FileName)
+            .NotEmpty().WithMessage("FileName is required.")
+            .MaximumLength(255).WithMessage("FileName must not exceed 255 characters.")
+            .Must(StudyMaterialTextRules.IsAllowedExtension)
+            .WithMessage("File extension is not allowed. Supported formats: .pdf, .docx, .doc, .pptx, .ppt, .xlsx, .xls, .txt, .zip, .rar, .7z, .cs, .java, .py, .cpp, .c, .sql, .json, .md.");
+
+        RuleFor(x => x.FileSizeBytes)
+            .GreaterThan(0).WithMessage("File cannot be empty.")
+            .LessThanOrEqualTo(StudyMaterialTextRules.MaxFileSizeBytes)
+            .WithMessage("File size exceeds maximum allowed limit of 50 MB.");
+
+        RuleFor(x => x.FileStream)
+            .NotNull().WithMessage("File stream cannot be null.");
+    }
+}
+
+public sealed class UploadStudyMaterialFilesCommandValidator : AbstractValidator<UploadStudyMaterialFilesCommand>
+{
+    public UploadStudyMaterialFilesCommandValidator()
+    {
+        RuleFor(x => x.UserId)
+            .GreaterThan(0).WithMessage("UserId must be a positive integer.");
+
+        RuleFor(x => x.Request)
+            .NotNull().WithMessage("Request payload is required.")
+            .SetValidator(new UploadMaterialFileRequestValidator());
+
+        RuleFor(x => x.Files)
+            .NotNull().WithMessage("At least one file must be uploaded.")
+            .Must(files => files.Count > 0).WithMessage("At least one file must be uploaded.")
+            .Must(files => files.Count <= StudyMaterialTextRules.MaxFilesPerUpload)
+            .WithMessage($"A maximum of {StudyMaterialTextRules.MaxFilesPerUpload} files can be uploaded at once.")
+            .Must(files => files.Sum(f => f.FileSizeBytes) <= StudyMaterialTextRules.MaxTotalUploadSizeBytes)
+            .WithMessage("Total upload size exceeds maximum allowed limit of 200 MB.");
+
+        RuleForEach(x => x.Files)
+            .SetValidator(new UploadMaterialFileItemValidator());
+    }
+}
+
 public sealed class AddMaterialLinkRequestValidator : AbstractValidator<AddMaterialLinkRequest>
 {
     public AddMaterialLinkRequestValidator()
     {
-        RuleFor(x => x.CourseId)
-            .GreaterThan(0).WithMessage("CourseId must be a positive integer.");
+        When(x => x.CourseId.HasValue, () =>
+        {
+            RuleFor(x => x.CourseId!.Value)
+                .GreaterThan(0).WithMessage("CourseId must be a positive integer.");
+        });
 
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Title is required.")
@@ -215,6 +265,12 @@ public sealed class UpdateMaterialMetadataRequestValidator : AbstractValidator<U
                 .Must(ids => ids.All(id => id > 0)).WithMessage("All semantic tag IDs must be positive integers.")
                 .Must(ids => ids.Distinct().Count() == ids.Length).WithMessage("Semantic tag IDs must be distinct.");
         });
+
+        When(x => x.CourseId.HasValue, () =>
+        {
+            RuleFor(x => x.CourseId!.Value)
+                .GreaterThan(0).WithMessage("CourseId must be a positive integer.");
+        });
     }
 }
 
@@ -324,6 +380,12 @@ public sealed class DownloadStudyMaterialQueryValidator : AbstractValidator<Down
 
         RuleFor(x => x.StudyMaterialId)
             .GreaterThan(0).WithMessage("StudyMaterialId must be a positive integer.");
+
+        When(x => x.FileId.HasValue, () =>
+        {
+            RuleFor(x => x.FileId!.Value)
+                .GreaterThan(0).WithMessage("FileId must be a positive integer.");
+        });
     }
 }
 

@@ -207,4 +207,42 @@ public sealed class StudyMaterialValidationTests
         Assert.False(new DeleteStudyMaterialCommandValidator().Validate(new DeleteStudyMaterialCommand(1, invalidId)).IsValid);
         Assert.False(new UpdateStudyMaterialMetadataCommandValidator().Validate(new UpdateStudyMaterialMetadataCommand(1, invalidId, ValidUpdateRequest)).IsValid);
     }
+
+    [Fact]
+    public void Null_course_id_passes_validation_for_other_category()
+    {
+        var uploadReq = ValidUploadRequest with { CourseId = null };
+        var linkReq = ValidLinkRequest with { CourseId = null };
+
+        Assert.True(new UploadMaterialFileRequestValidator().Validate(uploadReq).IsValid);
+        Assert.True(new AddMaterialLinkRequestValidator().Validate(linkReq).IsValid);
+    }
+
+    [Fact]
+    public void Multi_file_upload_command_validator_accepts_multiple_valid_files_and_rejects_over_limit()
+    {
+        using var s1 = new MemoryStream("%PDF-1.4"u8.ToArray());
+        using var s2 = new MemoryStream("notes"u8.ToArray());
+
+        var validCmd = new UploadStudyMaterialFilesCommand(
+            UserId: 1,
+            Request: ValidUploadRequest with { CourseId = null },
+            Files: [
+                new UploadMaterialFileItem(s1, "slide1.pdf", "application/pdf", s1.Length),
+                new UploadMaterialFileItem(s2, "notes.txt", "text/plain", s2.Length)
+            ]);
+
+        Assert.True(new UploadStudyMaterialFilesCommandValidator().Validate(validCmd).IsValid);
+
+        var tooManyFiles = Enumerable.Range(1, 11)
+            .Select(i => new UploadMaterialFileItem(s2, $"note{i}.txt", "text/plain", s2.Length))
+            .ToList();
+
+        var invalidCmd = new UploadStudyMaterialFilesCommand(
+            UserId: 1,
+            Request: ValidUploadRequest with { CourseId = null },
+            Files: tooManyFiles);
+
+        Assert.False(new UploadStudyMaterialFilesCommandValidator().Validate(invalidCmd).IsValid);
+    }
 }

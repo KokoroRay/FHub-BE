@@ -10,6 +10,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
     }
 
     public DbSet<StudyMaterial> StudyMaterials => Set<StudyMaterial>();
+    public DbSet<StudyMaterialFile> StudyMaterialFiles => Set<StudyMaterialFile>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<Series> Series => Set<Series>();
     public DbSet<SeriesItem> SeriesItems => Set<SeriesItem>();
@@ -33,7 +34,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.HasKey(e => e.StudyMaterialId);
 
             entity.Property(e => e.UploaderUserId).IsRequired();
-            entity.Property(e => e.CourseId).IsRequired();
+            entity.Property(e => e.CourseId);
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.MaterialType).HasMaxLength(30).IsRequired();
@@ -49,6 +50,28 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
 
             entity.Ignore(e => e.CourseNodeId);
+        });
+
+        modelBuilder.Entity<StudyMaterialFile>(entity =>
+        {
+            entity.ToTable("StudyMaterialFiles");
+            entity.HasKey(e => e.StudyMaterialFileId);
+
+            entity.Property(e => e.StudyMaterialId).IsRequired();
+            entity.Property(e => e.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.StorageObjectKey).HasMaxLength(1000).IsRequired();
+            entity.Property(e => e.MimeType).HasMaxLength(100);
+            entity.Property(e => e.FileSizeBytes).IsRequired();
+            entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => e.StudyMaterialId).HasDatabaseName("ix_studymaterialfiles_studymaterialid");
+
+            entity.HasOne(e => e.StudyMaterial)
+                  .WithMany(m => m.Files)
+                  .HasForeignKey(e => e.StudyMaterialId)
+                  .OnDelete(DeleteBehavior.Cascade)
+                  .HasConstraintName("fk_studymaterialfiles_studymaterials");
         });
 
         modelBuilder.Entity<Article>(entity =>

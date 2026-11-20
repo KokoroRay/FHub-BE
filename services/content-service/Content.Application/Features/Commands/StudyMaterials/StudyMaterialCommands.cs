@@ -11,6 +11,11 @@ public sealed record UploadStudyMaterialFileCommand(
     string ContentType,
     long FileSizeBytes) : IRequest<StudyMaterialDto>;
 
+public sealed record UploadStudyMaterialFilesCommand(
+    long UserId,
+    UploadMaterialFileRequest Request,
+    IReadOnlyList<UploadMaterialFileItem> Files) : IRequest<StudyMaterialDto>;
+
 public sealed record AddStudyMaterialLinkCommand(
     long UserId,
     AddMaterialLinkRequest Request) : IRequest<StudyMaterialDto>;
@@ -23,4 +28,3 @@ public sealed record UpdateStudyMaterialMetadataCommand(
 public sealed record DeleteStudyMaterialCommand(
     long UserId,
     long StudyMaterialId) : IRequest;
-
