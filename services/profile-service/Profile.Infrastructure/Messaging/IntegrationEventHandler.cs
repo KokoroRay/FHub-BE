@@ -8,14 +8,15 @@ public sealed class IntegrationEventHandler : IIntegrationEventHandler
     public async Task HandleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IntegrationEvent message, CancellationToken ct)
     {
         long? profileId = null;
-        if (message.Source == "identity-service" && message.Kind == "entity.changed" && message.Schema == "Identity" && message.Table == "Users")
+        if (message.Source == "identity-service" && message.Kind == "entity.changed" && message.Schema == "Identity" && (message.Table == "Users" || message.Table == "Staff"))
         {
             if (!await ProjectionStore.ClaimVersion(connection, transaction, "Profile", message, ct)) return;
+            var defaultName = message.Table == "Staff" ? $"Staff {message.Id}" : $"User {message.Id}";
             profileId = Convert.ToInt64(await Sql.Scalar(connection, transaction, """
                 INSERT INTO "Profile"."UserProfiles" ("UserId","FullName","DeletedAt") VALUES (@p0,@p1,@p2::timestamp)
                 ON CONFLICT ("UserId") DO UPDATE SET "DeletedAt"=EXCLUDED."DeletedAt"
                 RETURNING "ProfileId"
-                """, ct, message.Id, $"User {message.Id}", message.DeletedAt));
+                """, ct, message.Id, defaultName, message.DeletedAt));
         }
         else if (message.Source == "identity-service" && message.Kind == "profile.requested")
         {
