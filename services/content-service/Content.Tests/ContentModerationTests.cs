@@ -216,15 +216,83 @@ public class ContentModerationTests
     }
 
     [Fact]
-    public void FastHeuristicScanner_Detects_PinkHair_Nsfw_Image()
+    public void DetectNsfwSkinTone_Does_Not_Flag_DevOps_Cloud_Illustration_Diagram()
     {
-        var path = @"C:\Users\Admin\.gemini\antigravity\brain\539e27ea-062d-46c4-9c07-a4cb89d7729a\scratch\test_pink_hair.jpg";
-        if (System.IO.File.Exists(path))
+        // 64x64 bitmap with cream/yellow pastel background (RGB 252, 238, 199) commonly used in infographics & cloud diagrams
+        // Standard PNG signature and raw uncompressed stream or 64x64 buffer
+        var width = 64;
+        var height = 64;
+        var rgbData = new byte[width * height * 3];
+        for (int i = 0; i < rgbData.Length; i += 3)
         {
-            using var stream = System.IO.File.OpenRead(path);
-            var (isNsfw, ratio, reason) = FastHeuristicScanner.DetectNsfwSkinTone(stream);
-            Console.WriteLine($"[TEST_NSFW] isNsfw={isNsfw}, ratio={ratio}, reason={reason}");
-            Assert.True(isNsfw, $"Image should be flagged as NSFW but ratio was {ratio}");
+            // Fill background with warm pastel cream/yellow #FCEEC7
+            rgbData[i] = 252;     // R
+            rgbData[i + 1] = 238; // G
+            rgbData[i + 2] = 199; // B
         }
+
+        // Draw some cloud/gear tech shapes in center (blue, black)
+        for (int y = 20; y < 40; y++)
+        {
+            for (int x = 20; x < 40; x++)
+            {
+                int idx = (y * width + x) * 3;
+                rgbData[idx] = 0;     // R
+                rgbData[idx + 1] = 120; // G
+                rgbData[idx + 2] = 215; // B (Azure/AWS Blue)
+            }
+        }
+
+        // Encode as BMP stream
+        using var ms = new MemoryStream();
+        int rowBytes = (width * 3 + 3) & ~3;
+        int dataSize = rowBytes * height;
+        int fileSize = 54 + dataSize;
+        
+        using (var writer = new BinaryWriter(ms, Encoding.Default, leaveOpen: true))
+        {
+            // BMP Header (14 bytes)
+            writer.Write((byte)'B');
+            writer.Write((byte)'M');
+            writer.Write(fileSize);
+            writer.Write((short)0);
+            writer.Write((short)0);
+            writer.Write(54); // data offset
+
+            // DIB Header (40 bytes)
+            writer.Write(40); // header size
+            writer.Write(width);
+            writer.Write(height);
+            writer.Write((short)1);  // color planes
+            writer.Write((short)24); // bpp
+            writer.Write(0);        // BI_RGB compression
+            writer.Write(dataSize);
+            writer.Write(2835);     // horizontal ppm
+            writer.Write(2835);     // vertical ppm
+            writer.Write(0);
+            writer.Write(0);
+
+            // Pixel data (bottom-up)
+            byte[] padding = new byte[rowBytes - width * 3];
+            for (int y = height - 1; y >= 0; y--)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int srcIdx = (y * width + x) * 3;
+                    writer.Write(rgbData[srcIdx + 2]); // B
+                    writer.Write(rgbData[srcIdx + 1]); // G
+                    writer.Write(rgbData[srcIdx]);     // R
+                }
+                if (padding.Length > 0)
+                {
+                    writer.Write(padding);
+                }
+            }
+        }
+        ms.Position = 0;
+
+        var (isNsfw, skinRatio, reason) = FastHeuristicScanner.DetectNsfwSkinTone(ms);
+        Assert.False(isNsfw);
+        Assert.True(skinRatio < 0.10);
     }
 }
