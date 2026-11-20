@@ -44,9 +44,11 @@ public static class FastHeuristicScanner
         "bao điểm", "chạy điểm", "dốt nát", "cút đi"
     };
 
-    // Regex to match teencode & variations
+    // Regex to match teencode & disguised vulgar variations
+    // Explicitly requires separators (+, not *) between letters for words that conflict with standard Vietnamese vocabulary:
+    // "các" (plural word), "cạc" (card), "lớn" (large), "lợn" (pork), "buổi" (session) must NEVER be flagged.
     private static readonly Regex TeencodeRegex = new(
-        @"(?i)\b(d[._\s-]*m|d[._\s-]*k[._\s-]*m|c[._\s-]*[aàáảãạâầấẩẫậăằắẳẵặ][._\s-]*c|l[._\s-]*[oòóỏõọôồốổỗộơờớởỡợ][._\s-]*n|v[._\s-]*c[._\s-]*l|d[._\s-]*[iìíỉĩị][._\s-]*t|b[._\s-]*[uùúủũụ][._\s-]*[oôòóỏõọôồốổỗộ][._\s-]*i)\b",
+        @"(?i)\b([dđ][._\s-]*m|[dđ][._\s-]*k[._\s-]*m|v[._\s-]*c[._\s-]*l|c[._\s-]+[aăặ][._\s-]+[ck]|cặk|kak|l[._\s-]+[oòóỏõọôồốổỗộ][._\s-]+n|lồz|loz|[dđ][._\s-]+[iìíỉĩị][._\s-]+t|[dđ]jt|b[._\s-]+[uùúủũụ][._\s-]+[oôòóỏõọôồốỗộ][._\s-]+i)\b",
         RegexOptions.Compiled);
 
     private static readonly Regex SeverePhraseRegex = new(

@@ -312,8 +312,8 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Property(e => e.TargetType).HasMaxLength(50).IsRequired();
             entity.Property(e => e.TargetId).IsRequired();
             entity.Property(e => e.AuthorUserId).IsRequired();
-            entity.Property(e => e.TargetTitle).HasMaxLength(300).IsRequired();
-            entity.Property(e => e.TargetContentExcerpt).HasMaxLength(1000);
+            entity.Property(e => e.TargetTitle).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.TargetContentExcerpt).HasColumnType("text");
             entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Severity).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Categories).HasMaxLength(500);

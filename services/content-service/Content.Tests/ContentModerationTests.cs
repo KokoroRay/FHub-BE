@@ -45,6 +45,18 @@ public class ContentModerationTests
     }
 
     [Fact]
+    public void FastHeuristicScanner_Does_Not_Flag_Normal_Words_Like_Cac_Buoi_Lon()
+    {
+        var result = FastHeuristicScanner.ScanText(
+            "Bài 1: Kubernetes Cơ Bản – Cài Đặt Minikube Và Chạy Pod Đầu Tiên",
+            "Trong bài viết này, các bạn sinh viên sẽ học cách cấu hình các pod trên Minikube. " +
+            "Buổi thực hành hôm nay sẽ giải quyết bài toán dữ liệu lớn với cạc mạng ảo.");
+
+        Assert.False(result.IsFlagged);
+        Assert.Equal("CLEAN", result.Category);
+    }
+
+    [Fact]
     public void FastHeuristicScanner_Flags_Severe_User_Reported_Phrases()
     {
         // Case 1: "địt mẹ nền tảng như cái lon"
