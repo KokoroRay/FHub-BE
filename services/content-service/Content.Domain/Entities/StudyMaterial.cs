@@ -4,10 +4,10 @@ public class StudyMaterial
 {
     public long StudyMaterialId { get; set; }
     public long UploaderUserId { get; set; }
-    public long CourseId { get; set; }
+    public long? CourseId { get; set; }
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public long CourseNodeId
+    public long? CourseNodeId
     {
         get => CourseId;
         set => CourseId = value;
@@ -28,4 +28,5 @@ public class StudyMaterial
     public DateTime? DeletedAt { get; set; }
 
     public virtual ICollection<ContentTag> ContentTags { get; set; } = new List<ContentTag>();
+    public virtual ICollection<StudyMaterialFile> Files { get; set; } = new List<StudyMaterialFile>();
 }

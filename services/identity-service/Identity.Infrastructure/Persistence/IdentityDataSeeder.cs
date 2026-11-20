@@ -80,9 +80,9 @@ public sealed class IdentityDataSeeder
             new SeedUserModel("admin@fhub.com.vn", "Admin@FHub2026!Secured", RoleConstants.Admin, StudentCode: "ADM001"),
             new SeedUserModel("admin2fa@fhub.com.vn", "Admin2FA@FHub2026!Key", RoleConstants.Admin, true, TwoFactorMethods.Totp, "N5XWY3DPO5XXE33O", StudentCode: "ADM002"),
             new SeedUserModel("student@fhub.com.vn", "Student@FHub2026!Learn", RoleConstants.Student, StudentCode: "HE163421"),
-            new SeedUserModel("alumni@fhub.com.vn", "Alumni@FHub2026!Network", RoleConstants.Alumni, StudentCode: "HE140001"),
+            new SeedUserModel("alumnihe140001@fpt.edu.vn", "Alumni@FHub2026!Network", RoleConstants.Alumni, StudentCode: "HE140001"),
             new SeedUserModel("moderator@fhub.com.vn", "Mod@FHub2026!Community", RoleConstants.CommunityModerator, StudentCode: "MOD001"),
-            new SeedUserModel("schoolrep@fhub.com.vn", "SchoolRep@FHub2026!Campus", RoleConstants.SchoolRepresentative, StudentCode: "SCH001")
+            new SeedUserModel("schoolrep@fe.edu.vn", "SchoolRep@FHub2026!Campus", RoleConstants.SchoolRepresentative, StudentCode: "SCH001")
         };
 
         foreach (var item in seedUsers)

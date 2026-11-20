@@ -11,6 +11,7 @@ public sealed class StudyMaterialRepository(ContentDbContext db) : IStudyMateria
 {
     public Task<StudyMaterial?> FindAsync(long id, CancellationToken ct) => db.StudyMaterials
         .Include(m => m.ContentTags)
+        .Include(m => m.Files)
         .SingleOrDefaultAsync(m => m.StudyMaterialId == id && m.DeletedAt == null, ct);
 
     public void Add(StudyMaterial material) => db.StudyMaterials.Add(material);
@@ -96,7 +97,7 @@ public sealed class StudyMaterialRepository(ContentDbContext db) : IStudyMateria
         };
 
         var total = await sortedQuery.CountAsync(ct);
-        var items = await sortedQuery
+        var rawItems = await sortedQuery
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(m => new StudyMaterialListItemDto(
@@ -115,10 +116,31 @@ public sealed class StudyMaterialRepository(ContentDbContext db) : IStudyMateria
                 m.DownloadCount,
                 m.CreatedAt,
                 m.UpdatedAt,
-                m.ContentTags.OrderBy(t => t.SemanticTagId).Select(t => t.SemanticTagId).ToArray()))
+                m.ContentTags.OrderBy(t => t.SemanticTagId).Select(t => t.SemanticTagId).ToArray(),
+                m.Files
+                    .OrderBy(f => f.DisplayOrder)
+                    .ThenBy(f => f.StudyMaterialFileId)
+                    .Select(f => new StudyMaterialFileDto(
+                        f.StudyMaterialFileId,
+                        f.FileName,
+                        f.FileSizeBytes,
+                        f.MimeType,
+                        f.DisplayOrder))
+                    .ToArray()))
             .ToListAsync(ct);
+
+        var items = rawItems.Select(item =>
+        {
+            if (item.MaterialType == "FILE" && (item.Files is null || item.Files.Count == 0) && !string.IsNullOrWhiteSpace(item.FileName))
+            {
+                return item with
+                {
+                    Files = [new StudyMaterialFileDto(0, item.FileName, item.FileSizeBytes ?? 0, item.MimeType, 0)]
+                };
+            }
+            return item;
+        }).ToList();
 
         return new StudyMaterialPage(items, total, request.PageNumber, request.PageSize);
     }
 }
-

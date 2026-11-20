@@ -112,6 +112,8 @@ public static class StudyMaterialTextRules
     };
 
     public const long MaxFileSizeBytes = 50 * 1024 * 1024; // 50 MB
+    public const int MaxFilesPerUpload = 10;
+    public const long MaxTotalUploadSizeBytes = 200 * 1024 * 1024; // 200 MB
 
     public static bool IsAllowedExtension(string fileName)
     {
