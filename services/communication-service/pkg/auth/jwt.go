@@ -21,10 +21,74 @@ var (
 )
 
 type JWTClaims struct {
-	Subject string `json:"sub"`
-	Role    string `json:"role"`
-	Exp     int64  `json:"exp"`
-	Issuer  string `json:"iss"`
+	Subject string   `json:"sub"`
+	Role    string   `json:"role,omitempty"`
+	Roles   []string `json:"-"`
+	IsStaff bool     `json:"-"`
+	Exp     int64    `json:"exp"`
+	Issuer  string   `json:"iss"`
+}
+
+func (c *JWTClaims) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Subject string          `json:"sub"`
+		Role    json.RawMessage `json:"role"`
+		IsStaff json.RawMessage `json:"is_staff"`
+		Exp     int64           `json:"exp"`
+		Issuer  string          `json:"iss"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	c.Subject = raw.Subject
+	c.Exp = raw.Exp
+	c.Issuer = raw.Issuer
+
+	if len(raw.Role) > 0 {
+		var single string
+		if err := json.Unmarshal(raw.Role, &single); err == nil {
+			if single != "" {
+				c.Role = single
+				c.Roles = []string{single}
+			}
+		} else {
+			var multi []string
+			if err := json.Unmarshal(raw.Role, &multi); err == nil && len(multi) > 0 {
+				c.Roles = multi
+				c.Role = multi[0]
+			}
+		}
+	}
+
+	if len(raw.IsStaff) > 0 {
+		var b bool
+		if err := json.Unmarshal(raw.IsStaff, &b); err == nil {
+			c.IsStaff = b
+		} else {
+			var s string
+			if err := json.Unmarshal(raw.IsStaff, &s); err == nil {
+				c.IsStaff = strings.EqualFold(s, "true")
+			}
+		}
+	}
+
+	return nil
+}
+
+func (c *JWTClaims) HasStaffRole() bool {
+	if c == nil {
+		return false
+	}
+	if c.IsStaff {
+		return true
+	}
+	for _, r := range c.Roles {
+		switch strings.ToLower(strings.TrimSpace(r)) {
+		case "admin", "staff", "schoolrepresentative", "school representative", "schoolrep", "communitymoderator", "moderator":
+			return true
+		}
+	}
+	return false
 }
 
 func GetSecretKey() string {
