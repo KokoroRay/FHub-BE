@@ -142,6 +142,32 @@ public sealed class SupportTicketsController : ControllerBase
         return Ok(ApiResponse<SupportTicketDto>.Ok(result, "Support ticket status updated successfully."));
     }
 
+    [HttpPatch("{id:long}/assign")]
+    [ProducesResponseType(typeof(ApiResponse<SupportTicketDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> AssignToMe(
+        long id,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetActorAccountId(out var handlerAccountId))
+        {
+            return BadRequest(new { type = "BadRequest", title = "Unable to determine governance account identity. Provide a valid JWT token with sub claim or X-Governance-Account-Id header.", status = 400 });
+        }
+
+        var command = new AssignSupportTicketCommand
+        {
+            SupportTicketId = id,
+            HandlerAccountId = handlerAccountId
+        };
+
+        var result = await _mediator.Send(command, cancellationToken);
+
+        return Ok(ApiResponse<SupportTicketDto>.Ok(result, "Support ticket assigned successfully."));
+    }
+
     private bool TryGetActorAccountId(out long accountId)
     {
         accountId = 0;
