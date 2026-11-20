@@ -105,12 +105,12 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
             // 3. Scan Image NSFW / Skin-tone heuristic
             memoryStream.Position = 0;
             var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
-            // Hard reject ONLY when skinRatio >= 70% (severe 18+ / extreme nudity)
-            if (isNsfw && skinRatio >= 0.70)
+            // Hard reject when skinRatio >= 60% (severe 18+ / extreme nudity)
+            if (isNsfw && skinRatio >= 0.60)
             {
                 return BadRequest(new ApiResponse<object>(
                     false,
-                    nsfwReason ?? "Hình ảnh có dấu hiệu nhạy cảm (18+) hoặc vi phạm Tiêu chuẩn cộng đồng, bị từ chối tải lên.",
+                    nsfwReason ?? "Hình ảnh vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Tệp bị hệ thống từ chối tải lên.",
                     null,
                     Code: "CONTENT_VIOLATION_SEVERE"));
             }

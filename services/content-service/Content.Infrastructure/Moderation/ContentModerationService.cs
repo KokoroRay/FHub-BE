@@ -81,12 +81,15 @@ public sealed class ContentModerationService : IContentModerationService
             {
                 if (await _fileStorage.ExistsAsync(targetImageKey, ct))
                 {
-                    await using var stream = await _fileStorage.OpenReadStreamAsync(targetImageKey, ct);
-                    var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(stream);
+                    await using var rawStream = await _fileStorage.OpenReadStreamAsync(targetImageKey, ct);
+                    await using var memoryStream = new MemoryStream();
+                    await rawStream.CopyToAsync(memoryStream, ct);
+                    memoryStream.Position = 0;
+
+                    var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
                     if (isNsfw)
                     {
-                        int skinPct = (int)Math.Round(skinRatio * 100);
-                        if (skinRatio >= 0.70)
+                        if (skinRatio >= 0.60)
                         {
                             var severeScanResult = new ContentScanResult(
                                 IsViolation: true,
@@ -100,7 +103,7 @@ public sealed class ContentModerationService : IContentModerationService
                             await EnforceModerationDecisionAsync(request, severeScanResult, ct);
                             return severeScanResult;
                         }
-                        else if (skinRatio >= 0.20)
+                        else if (skinRatio >= 0.12)
                         {
                             var quarantineScanResult = new ContentScanResult(
                                 IsViolation: true,
