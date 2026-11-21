@@ -2,13 +2,16 @@ using Content.Application.DTOs.Questions;
 using Content.Application.Interfaces;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
+using Content.Application.DTOs.Moderation;
 using MediatR;
 
 namespace Content.Application.Features.Commands.Questions;
 
 public sealed class QuestionCommandHandlers(
     IQuestionRepository repository,
-    TimeProvider clock) :
+    TimeProvider clock,
+    IContentModerationService? moderationService = null,
+    IFileStorageService? fileStorage = null) :
     IRequestHandler<CreateQuestionCommand, QuestionDetailDto>,
     IRequestHandler<UpdateQuestionCommand, QuestionDetailDto>,
     IRequestHandler<DeleteQuestionCommand>
@@ -17,16 +20,19 @@ public sealed class QuestionCommandHandlers(
 
     public async Task<QuestionDetailDto> Handle(CreateQuestionCommand request, CancellationToken ct)
     {
+        var trimmedTitle = request.Request.Title.Trim();
+        var trimmedBody = request.Request.Body.Trim();
+
         var question = new Question
         {
             AuthorUserId = request.UserId,
-            Title = request.Request.Title.Trim(),
-            Body = request.Request.Body.Trim(),
+            Title = trimmedTitle,
+            Body = trimmedBody,
             CourseId = request.Request.CourseId,
             IsAnonymous = request.Request.IsAnonymous,
             IsPinned = false,
             AreCommentsLocked = false,
-            Status = "OPEN",
+            Status = "PENDING_REVIEW",
             ViewCount = 0,
             CreatedAt = Now,
             UpdatedAt = Now
@@ -35,6 +41,61 @@ public sealed class QuestionCommandHandlers(
         ApplyTags(question, request.Request.SemanticTagIds, request.UserId);
         repository.AddQuestion(question);
         await repository.SaveQuestionAsync(question, ct);
+
+        if (moderationService != null)
+        {
+            string? firstImageUrl = null;
+            var imgMatch = System.Text.RegularExpressions.Regex.Match(question.Body, @"!\[.*?\]\(([^\s\)]+)\)");
+            if (imgMatch.Success)
+            {
+                firstImageUrl = imgMatch.Groups[1].Value;
+            }
+
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "QUESTION",
+                TargetId: question.QuestionId,
+                AuthorUserId: request.UserId,
+                Title: question.Title,
+                Content: question.Body,
+                ImageUrl: firstImageUrl
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                question.Status = "REJECTED";
+                question.DeletedAt = Now;
+                if (fileStorage != null)
+                {
+                    var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(question.Body);
+                    foreach (var key in keys)
+                    {
+                        try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+                    }
+                }
+                await repository.SaveQuestionAsync(question, ct);
+                throw new QuestionException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
+            }
+            else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+            {
+                question.Status = "REJECTED";
+                await repository.SaveQuestionAsync(question, ct);
+            }
+            else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
+            {
+                question.Status = "PENDING_REVIEW";
+                await repository.SaveQuestionAsync(question, ct);
+            }
+            else
+            {
+                question.Status = "OPEN";
+                await repository.SaveQuestionAsync(question, ct);
+            }
+        }
+        else
+        {
+            question.Status = "OPEN";
+            await repository.SaveQuestionAsync(question, ct);
+        }
 
         return MapDetail(question, request.UserId, isPrivileged: false);
     }
@@ -82,8 +143,19 @@ public sealed class QuestionCommandHandlers(
             ApplyTags(question, request.Request.SemanticTagIds, request.UserId);
         }
 
+        var oldBody = question.Body;
         question.UpdatedAt = Now;
         await repository.SaveQuestionAsync(question, ct);
+
+        if (fileStorage != null && oldBody != question.Body)
+        {
+            var oldKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(oldBody);
+            var newKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(question.Body);
+            foreach (var removedKey in oldKeys.Where(k => !newKeys.Contains(k)))
+            {
+                try { await fileStorage.DeleteFileAsync(removedKey, ct); } catch {}
+            }
+        }
 
         return MapDetail(question, request.UserId, request.IsPrivileged);
     }
@@ -105,6 +177,15 @@ public sealed class QuestionCommandHandlers(
         question.UpdatedAt = Now;
 
         await repository.SaveQuestionAsync(question, ct);
+
+        if (fileStorage != null)
+        {
+            var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(question.Body);
+            foreach (var key in keys)
+            {
+                try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+            }
+        }
     }
 
     private void ApplyTags(Question question, long[]? tagIds, long userId)

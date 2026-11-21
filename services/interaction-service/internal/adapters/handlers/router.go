@@ -43,6 +43,8 @@ func SetupRouterWithBookmark(
 	mux.HandleFunc("GET /api/health/interaction", healthHandler)
 	mux.HandleFunc("GET /api/interaction/health", healthHandler)
 
+	var followService ports.IFollowService
+
 	if db != nil {
 		accountRepo := repositories.NewEngagementAccountRepository(db)
 		targetRepo := repositories.NewEngagementTargetRepository(db)
@@ -52,6 +54,7 @@ func SetupRouterWithBookmark(
 		badgeRepo := repositories.NewBadgeRepository(db)
 		userBadgeRepo := repositories.NewUserBadgeRepository(db)
 		voteRepo := repositories.NewVoteRepository(db)
+		followRepo := repositories.NewFollowRepository(db)
 
 		if bookmarkService == nil {
 			bookmarkService = services.NewBookmarkService(bookmarkRepo, targetRepo, accountRepo)
@@ -65,6 +68,7 @@ func SetupRouterWithBookmark(
 		if voteService == nil {
 			voteService = services.NewVoteService(voteRepo, accountRepo, targetRepo)
 		}
+		followService = services.NewFollowService(followRepo, targetRepo, accountRepo)
 	}
 
 	// 1. Bookmarks routes
@@ -129,6 +133,18 @@ func SetupRouterWithBookmark(
 		mux.HandleFunc("GET /api/interactions/rules/{id}", reputationHandler.GetRuleDetail)
 		mux.HandleFunc("GET /api/interactions/reputation/rules", reputationHandler.ListRules)
 		mux.HandleFunc("GET /api/interactions/reputation/rules/{id}", reputationHandler.GetRuleDetail)
+	}
+
+	// 4. Follow routes
+	if followService != nil {
+		followHandler := NewFollowHandler(followService)
+		mux.HandleFunc("POST /api/interactions/users/{id}/follow", followHandler.FollowUser)
+		mux.HandleFunc("PUT /api/interactions/users/{id}/follow", followHandler.FollowUser)
+		mux.HandleFunc("DELETE /api/interactions/users/{id}/follow", followHandler.UnfollowUser)
+		mux.HandleFunc("GET /api/interactions/users/{id}/follow-status", followHandler.GetFollowStatus)
+		mux.HandleFunc("GET /api/interactions/users/{id}/follow-stats", followHandler.GetFollowStats)
+		mux.HandleFunc("GET /api/interactions/users/{id}/followers", followHandler.GetFollowers)
+		mux.HandleFunc("GET /api/interactions/users/{id}/following", followHandler.GetFollowing)
 	}
 
 	return withCORS(mux)

@@ -146,7 +146,7 @@ public class RegisterUserCommandHandlerTests
         );
 
         _userRepoMock.Setup(r => r.GetByNormalizedEmailAsync("EXISTING@FPT.EDU.VN", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new User { UserId = 1, Email = "existing@fpt.edu.vn" });
+            .ReturnsAsync(new User { UserId = 1, Email = "existing@fpt.edu.vn", PasswordHash = "existing_pwd_hash" });
 
         // Act & Assert
         await Assert.ThrowsAsync<ConflictException>(() => _handler.Handle(command, CancellationToken.None));
@@ -164,5 +164,42 @@ public class RegisterUserCommandHandlerTests
 
         // Act & Assert
         await Assert.ThrowsAsync<IdentityValidationException>(() => _handler.Handle(command, CancellationToken.None));
+    }
+    [Fact]
+    public async Task Handle_ExistingGoogleUserWithoutPassword_SetsPasswordAndLogsIn()
+    {
+        // Arrange
+        var command = new RegisterUserCommand(
+            Email: "google.user@fpt.edu.vn",
+            Password: "Password@123",
+            FullName: "Google User",
+            StudentCode: "SE172481"
+        );
+
+        var existingUser = new User
+        {
+            UserId = 99,
+            Email = "google.user@fpt.edu.vn",
+            NormalizedEmail = "GOOGLE.USER@FPT.EDU.VN",
+            PasswordHash = "",
+            StudentCode = "",
+            AccountStatus = AccountStatusConstants.Active
+        };
+
+        _userRepoMock.Setup(r => r.GetByNormalizedEmailAsync("GOOGLE.USER@FPT.EDU.VN", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existingUser);
+
+        _userRepoMock.Setup(r => r.GetRolesByUserIdAsync(99, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<string> { RoleConstants.Student });
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal("hashed_pwd_123", existingUser.PasswordHash);
+        Assert.Equal("SE172481", existingUser.StudentCode);
+        _userRepoMock.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessionRepoMock.Verify(s => s.AddAsync(It.IsAny<UserSession>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

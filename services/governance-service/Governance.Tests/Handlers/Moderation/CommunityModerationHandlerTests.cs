@@ -38,7 +38,7 @@ public class CommunityModerationHandlerTests
     // ─────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task LockDiscussion_ValidId_LocksSuccessfully()
+    public async Task LockDiscussion_ValidId_ReturnsAcceptedRequest()
     {
         _moderationRepoMock
             .Setup(r => r.LockUnlockDiscussionAsync(101, true, 1, "Off-topic discussion", It.IsAny<CancellationToken>()))
@@ -53,12 +53,12 @@ public class CommunityModerationHandlerTests
         Assert.True(result.Success);
         Assert.Equal("LOCK_DISCUSSION", result.ActionType);
         Assert.Equal(101, result.TargetId);
-        Assert.Contains("locked successfully", result.Message);
+        Assert.Equal("Request accepted: discussion 101 will be locked.", result.Message);
         _moderationRepoMock.Verify(r => r.LockUnlockDiscussionAsync(101, true, 1, "Off-topic discussion", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task UnlockDiscussion_ValidId_UnlocksSuccessfully()
+    public async Task UnlockDiscussion_ValidId_ReturnsAcceptedRequest()
     {
         _moderationRepoMock
             .Setup(r => r.LockUnlockDiscussionAsync(101, false, 1, "Re-opened discussion", It.IsAny<CancellationToken>()))
@@ -73,7 +73,8 @@ public class CommunityModerationHandlerTests
         Assert.True(result.Success);
         Assert.Equal("UNLOCK_DISCUSSION", result.ActionType);
         Assert.Equal(101, result.TargetId);
-        Assert.Contains("unlocked successfully", result.Message);
+        Assert.Equal("Request accepted: discussion 101 will be unlocked.", result.Message);
+        _moderationRepoMock.Verify(r => r.LockUnlockDiscussionAsync(101, false, 1, "Re-opened discussion", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

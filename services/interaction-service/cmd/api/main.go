@@ -58,6 +58,9 @@ func main() {
 	// 3. Start System Background Workers
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
+	if err := messaging.StartIdentityConsumer(workerCtx, db); err != nil {
+		logger.Fatal(fmt.Sprintf("Identity consumer startup failed: %v", err))
+	}
 
 	// 19.7 Karma Calculation & Event Processor [SYSTEM]
 	karmaWorker := messaging.NewKarmaEventProcessor(bus, reputationService, 3)

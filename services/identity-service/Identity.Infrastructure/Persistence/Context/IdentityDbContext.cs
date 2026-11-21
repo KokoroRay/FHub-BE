@@ -3,9 +3,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Persistence.Context;
 
-public class IdentityDbContext : DbContext
+public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
 {
-    public IdentityDbContext(DbContextOptions<IdentityDbContext> options) : base(options)
+    public IdentityDbContext(DbContextOptions<IdentityDbContext> options) : base(options, "Identity")
     {
     }
 

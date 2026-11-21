@@ -80,9 +80,9 @@ public sealed class IdentityDataSeeder
             new SeedUserModel("admin@fhub.com.vn", "Admin@FHub2026!Secured", RoleConstants.Admin, StudentCode: "ADM001"),
             new SeedUserModel("admin2fa@fhub.com.vn", "Admin2FA@FHub2026!Key", RoleConstants.Admin, true, TwoFactorMethods.Totp, "N5XWY3DPO5XXE33O", StudentCode: "ADM002"),
             new SeedUserModel("student@fhub.com.vn", "Student@FHub2026!Learn", RoleConstants.Student, StudentCode: "HE163421"),
-            new SeedUserModel("alumni@fhub.com.vn", "Alumni@FHub2026!Network", RoleConstants.Alumni, StudentCode: "HE140001"),
+            new SeedUserModel("alumnihe140001@fpt.edu.vn", "Alumni@FHub2026!Network", RoleConstants.Alumni, StudentCode: "HE140001"),
             new SeedUserModel("moderator@fhub.com.vn", "Mod@FHub2026!Community", RoleConstants.CommunityModerator, StudentCode: "MOD001"),
-            new SeedUserModel("schoolrep@fhub.com.vn", "SchoolRep@FHub2026!Campus", RoleConstants.SchoolRepresentative, StudentCode: "SCH001")
+            new SeedUserModel("schoolrep@fe.edu.vn", "SchoolRep@FHub2026!Campus", RoleConstants.SchoolRepresentative, StudentCode: "SCH001")
         };
 
         foreach (var item in seedUsers)
@@ -115,19 +115,7 @@ public sealed class IdentityDataSeeder
                 await _context.Users.AddAsync(user);
                 await _context.SaveChangesAsync();
             }
-            else
-            {
-                user.PasswordHash = _passwordHasher.HashPassword(item.Password);
-                user.AccountStatus = AccountStatusConstants.Active;
-                user.FailedLoginCount = 0;
-                user.LockedUntil = null;
-                user.EmailVerifiedAt ??= DateTime.UtcNow;
-                user.VerificationStatus = "VERIFIED";
-                user.TwoFactorEnabled = item.TwoFactorEnabled;
-                user.TwoFactorMethod = item.TwoFactorMethod;
-                user.TwoFactorSecretEncrypted = item.TwoFactorSecret;
-                await _context.SaveChangesAsync();
-            }
+            // Existing credentials, status, lockout and MFA belong to the account owner.
 
             var isStaffRole = item.RoleCode == RoleConstants.Admin ||
                               item.RoleCode == RoleConstants.CommunityModerator ||
@@ -162,19 +150,7 @@ public sealed class IdentityDataSeeder
                         });
                         await _context.SaveChangesAsync();
                     }
-                    else
-                    {
-                        staff.RoleId = role.RoleId;
-                        staff.PasswordHash = user.PasswordHash;
-                        staff.AccountStatus = AccountStatusConstants.Active;
-                        staff.FailedLoginCount = 0;
-                        staff.LockedUntil = null;
-                        staff.DeletedAt = null;
-                        staff.TwoFactorEnabled = item.TwoFactorEnabled;
-                        staff.TwoFactorMethod = item.TwoFactorMethod;
-                        staff.TwoFactorSecretEncrypted = item.TwoFactorSecret;
-                        await _context.SaveChangesAsync();
-                    }
+                    // Never reset existing staff roles, status or credentials during deployment.
                 }
             }
         }

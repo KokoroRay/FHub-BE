@@ -54,3 +54,13 @@ type IBadgeService interface {
 	GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error)
 	ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error)
 }
+
+// IFollowService defines the use cases for user follow / unfollow
+type IFollowService interface {
+	FollowUser(ctx context.Context, currentUserId int64, targetUserId int64) error
+	UnfollowUser(ctx context.Context, currentUserId int64, targetUserId int64) error
+	GetFollowStatus(ctx context.Context, currentUserId int64, targetUserId int64) (*domain.FollowStatusResponse, error)
+	GetFollowStats(ctx context.Context, currentUserId int64, targetUserId int64) (*domain.FollowStatsResponse, error)
+	GetFollowers(ctx context.Context, targetUserId int64, page int, pageSize int) (*domain.FollowListResponse, error)
+	GetFollowing(ctx context.Context, targetUserId int64, page int, pageSize int) (*domain.FollowListResponse, error)
+}

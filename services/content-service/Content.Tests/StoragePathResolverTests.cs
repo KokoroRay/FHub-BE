@@ -52,4 +52,31 @@ public sealed class StoragePathResolverTests
         var mime = StoragePathResolver.ResolveContentType(fileName, provided);
         Assert.Equal(expectedMime, mime);
     }
+
+    [Theory]
+    [InlineData("questions/1/2026/11/img.png", "questions/1/2026/11/img.png")]
+    [InlineData("/api/content/media/articles/5/2026/11/img.png", "articles/5/2026/11/img.png")]
+    [InlineData("https://cdn.fhub.com.vn/questions/10/2026/11/img.jpg", "questions/10/2026/11/img.jpg")]
+    [InlineData("https://api.fhub.com.vn/api/content/media/avatars/1/avatar.png", "avatars/1/avatar.png")]
+    [InlineData("../../../etc/passwd", null)]
+    public void ExtractStorageKey_resolves_clean_keys(string input, string? expected)
+    {
+        var key = StoragePathResolver.ExtractStorageKey(input);
+        Assert.Equal(expected, key);
+    }
+
+    [Fact]
+    public void ExtractStorageKeysFromMarkdown_finds_all_image_keys()
+    {
+        var markdown = @"
+Đây là nội dung câu hỏi:
+![Ảnh 1](https://cdn.fhub.com.vn/questions/1/2026/11/a.png)
+Một đoạn văn bản khác.
+![Ảnh 2](/api/content/media/questions/1/2026/11/b.png)
+";
+        var keys = StoragePathResolver.ExtractStorageKeysFromMarkdown(markdown);
+        Assert.Equal(2, keys.Count);
+        Assert.Contains("questions/1/2026/11/a.png", keys);
+        Assert.Contains("questions/1/2026/11/b.png", keys);
+    }
 }

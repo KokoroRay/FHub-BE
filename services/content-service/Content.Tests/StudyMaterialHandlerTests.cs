@@ -320,6 +320,73 @@ public sealed class StudyMaterialHandlerTests
         Assert.Equal("NOT_FOUND", ex.Code);
     }
 
+    [Fact]
+    public async Task Upload_multiple_files_without_course_saves_all_files_and_null_course_id()
+    {
+        using var stream1 = new MemoryStream(SamplePdfBytes);
+        using var stream2 = new MemoryStream(Encoding.UTF8.GetBytes("Console.WriteLine(\"Hello\");"));
+        var request = new UploadMaterialFileRequest(null, "General Study Pack", "Multi-file other material", [1]);
+        var command = new UploadStudyMaterialFilesCommand(1, request, [
+            new UploadMaterialFileItem(stream1, "slides.pdf", "application/pdf", stream1.Length),
+            new UploadMaterialFileItem(stream2, "Program.cs", "text/plain", stream2.Length)
+        ]);
+
+        _storageService
+            .Setup(s => s.SaveFileAsync(It.IsAny<Stream>(), "slides.pdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(("202611/slides.pdf", stream1.Length));
+        _storageService
+            .Setup(s => s.SaveFileAsync(It.IsAny<Stream>(), "Program.cs", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(("202611/Program.cs", stream2.Length));
+
+        var result = await CommandHandlers.Handle(command, CancellationToken.None);
+
+        Assert.Null(result.CourseId);
+        Assert.Equal("slides.pdf", result.FileName);
+        Assert.Equal(stream1.Length + stream2.Length, result.FileSizeBytes);
+        Assert.NotNull(result.Files);
+        Assert.Equal(2, result.Files!.Count);
+        Assert.Equal("slides.pdf", result.Files[0].FileName);
+        Assert.Equal("Program.cs", result.Files[1].FileName);
+        _storageService.Verify(s => s.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _repository.Verify(r => r.SaveAsync(It.IsAny<StudyMaterial>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Download_specific_attached_file_returns_requested_file()
+    {
+        var material = CreateSampleMaterial(10, uploaderId: 1, type: "FILE");
+        material.Files.Add(new StudyMaterialFile
+        {
+            StudyMaterialFileId = 101,
+            StudyMaterialId = 10,
+            FileName = "part1.pdf",
+            StorageObjectKey = "202611/part1.pdf",
+            MimeType = "application/pdf",
+            FileSizeBytes = 500,
+            DisplayOrder = 0
+        });
+        material.Files.Add(new StudyMaterialFile
+        {
+            StudyMaterialFileId = 102,
+            StudyMaterialId = 10,
+            FileName = "part2.txt",
+            StorageObjectKey = "202611/part2.txt",
+            MimeType = "text/plain",
+            FileSizeBytes = 200,
+            DisplayOrder = 1
+        });
+
+        using var expectedStream = new MemoryStream(Encoding.UTF8.GetBytes("part 2 content"));
+        _storageService.Setup(s => s.ExistsAsync("202611/part2.txt", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _storageService.Setup(s => s.OpenReadStreamAsync("202611/part2.txt", It.IsAny<CancellationToken>())).ReturnsAsync(expectedStream);
+
+        var result = await QueryHandlers.Handle(new DownloadStudyMaterialQuery(2, 10, 102), CancellationToken.None);
+
+        Assert.Equal("part2.txt", result.FileName);
+        Assert.Equal("text/plain", result.ContentType);
+        Assert.Same(expectedStream, result.FileStream);
+    }
+
     #endregion
 }
 

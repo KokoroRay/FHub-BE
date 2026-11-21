@@ -35,6 +35,8 @@ spec:
           args:
             - tunnel
             - --no-autoupdate
+            - --protocol
+            - http2
             - run
             - --token
             - $(TUNNEL_TOKEN)
@@ -46,8 +48,8 @@ spec:
                   key: token
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
-            limits:
-              cpu: 200m
+              cpu: 100m
               memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi

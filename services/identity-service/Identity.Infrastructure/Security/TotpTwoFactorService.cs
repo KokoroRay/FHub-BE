@@ -22,6 +22,13 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         return value.ToString("D6");
     }
 
+    public (string PlainOtp, string OtpHash) GeneratePasswordResetOtp()
+    {
+        var otp = GenerateEmailOtp();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(otp))).ToLowerInvariant();
+        return (otp, hash);
+    }
+
     public (string PlainToken, string TokenHash) GenerateChallengeToken()
     {
         var bytes = RandomNumberGenerator.GetBytes(48);

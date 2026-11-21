@@ -75,7 +75,7 @@ func (s *messageService) SendMessage(
 	if msgType == "" {
 		msgType = "TEXT"
 	}
-	if msgType != "TEXT" && msgType != "IMAGE" && msgType != "FILE" {
+	if msgType != "TEXT" && msgType != "IMAGE" && msgType != "FILE" && msgType != "GIF" {
 		msgType = "TEXT"
 	}
 

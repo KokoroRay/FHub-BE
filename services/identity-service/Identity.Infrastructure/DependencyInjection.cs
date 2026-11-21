@@ -1,3 +1,4 @@
+using FHub.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,10 +42,12 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<ITwoFactorService, TotpTwoFactorService>();
+        services.AddSingleton<IRegistrationOtpService, InMemoryRegistrationOtpService>();
         services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IdentityDataSeeder>();
 
+        services.AddIntegrationEvents<IdentityDbContext, Identity.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "identity-service", "Identity", "profile-service");
         return services;
     }
 }

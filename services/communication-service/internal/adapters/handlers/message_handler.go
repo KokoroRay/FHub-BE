@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	ws "github.com/fhub/communication-service/internal/adapters/websocket"
 	"github.com/fhub/communication-service/internal/core/ports"
 	"github.com/fhub/communication-service/internal/core/services"
 )
@@ -82,6 +83,15 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Real-time broadcast via WebSocket Hub
+	hub := ws.GetGlobalHub()
+	evt := ws.NewEvent(ws.EventChatMessageReceived, map[string]interface{}{
+		"conversationId": convID,
+		"message":        msg,
+		"senderId":       userID,
+	})
+	hub.BroadcastAll(evt)
+
 	writeJSON(w, http.StatusCreated, msg)
 }
 
@@ -117,9 +127,9 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if sStr := q.Get("page_size"); sStr != "" {
-		if s, err := strconv.Atoi(sStr); err == nil && s > 0 && s <= 100 {
-			pageSize = s
+	if psStr := q.Get("page_size"); psStr != "" {
+		if ps, err := strconv.Atoi(psStr); err == nil && ps > 0 && ps <= 100 {
+			pageSize = ps
 		} else {
 			writeError(w, http.StatusBadRequest, "invalid page_size parameter; must be between 1 and 100")
 			return
@@ -164,6 +174,14 @@ func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 		mapMessageError(w, err)
 		return
 	}
+
+	// Real-time broadcast message deletion via WebSocket Hub
+	hub := ws.GetGlobalHub()
+	evt := ws.NewEvent("CHAT_MESSAGE_DELETED", map[string]interface{}{
+		"conversationId": convID,
+		"messageId":      msgID,
+	})
+	hub.BroadcastAll(evt)
 
 	writeJSON(w, http.StatusOK, map[string]string{
 		"message": "Message deleted successfully.",

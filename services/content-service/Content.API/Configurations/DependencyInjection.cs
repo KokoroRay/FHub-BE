@@ -1,3 +1,4 @@
+using FHub.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,13 @@ public static class DependencyInjection
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 
+        // Content Moderation Pipeline (Fast Heuristic -> DeepSeek AI -> Quarantine & Appeals)
+        services.AddHttpClient<Content.Infrastructure.Moderation.IDeepSeekModerationService, Content.Infrastructure.Moderation.DeepSeekModerationService>();
+        services.AddHttpClient<Content.Application.Interfaces.INotificationDispatcher, Content.Infrastructure.Moderation.NotificationDispatcher>();
+        services.AddScoped<Content.Application.Interfaces.IContentModerationService, Content.Infrastructure.Moderation.ContentModerationService>();
+        services.AddHostedService<Content.Infrastructure.Moderation.QuarantineCleanupWorker>();
+
+        services.AddIntegrationEvents<ContentDbContext, Content.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "content-service", "Content", "governance-service", "taxonomy-service");
         return services;
     }
 

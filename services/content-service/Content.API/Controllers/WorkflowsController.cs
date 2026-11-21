@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Content.Application.DTOs.Articles;
 using Content.Application.DTOs.Workflows;
 using Content.Application.Features.Commands.Workflows;
@@ -17,7 +17,7 @@ namespace Content.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/content/workflows")]
-[Authorize(Roles = "Student,Alumni")]
+[Authorize(Roles = "Student,Alumni,SchoolRepresentative,CommunityModerator,Admin,Staff")]
 [Produces("application/json")]
 public sealed class WorkflowsController(IMediator mediator) : ControllerBase
 {

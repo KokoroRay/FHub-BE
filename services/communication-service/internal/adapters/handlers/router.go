@@ -3,6 +3,8 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+
+	ws "github.com/fhub/communication-service/internal/adapters/websocket"
 )
 
 func SetupRouter(
@@ -12,6 +14,7 @@ func SetupRouter(
 	blockHandler *BlockHandler,
 	conversationHandler *ConversationHandler,
 	messageHandler *MessageHandler,
+	wsHandler *ws.Handler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -27,6 +30,14 @@ func SetupRouter(
 	mux.HandleFunc("GET /health", healthHandler)
 	mux.HandleFunc("GET /api/health/communication", healthHandler)
 	mux.HandleFunc("GET /api/communication/health", healthHandler)
+
+	// ─── Real-time WebSocket & Broadcast Events ──────────────────────────────
+	if wsHandler == nil {
+		wsHandler = ws.NewHandler(ws.GetGlobalHub())
+	}
+	mux.HandleFunc("GET /api/communication/ws", wsHandler.ServeWS)
+	mux.HandleFunc("POST /api/communication/internal/events", wsHandler.BroadcastInternalEvent)
+	mux.HandleFunc("GET /api/communication/realtime/stats", wsHandler.GetRealtimeStats)
 
 	if campaignHandler != nil {
 		mux.HandleFunc("POST /api/communication/broadcasts", campaignHandler.CreateBroadcast)
@@ -53,6 +64,7 @@ func SetupRouter(
 	// để Go ServeMux ưu tiên khớp chính xác trước khi dùng wildcard.
 	if notificationHandler != nil {
 		mux.HandleFunc("GET /api/communication/notifications", notificationHandler.ListNotifications)
+		mux.HandleFunc("POST /api/communication/notifications", notificationHandler.CreateNotification)
 		mux.HandleFunc("PATCH /api/communication/notifications/read-all", notificationHandler.MarkAllAsRead)
 		mux.HandleFunc("PATCH /api/communication/notifications/{id}/read", notificationHandler.MarkOneAsRead)
 		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
@@ -70,6 +82,8 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/communication/conversations", conversationHandler.CreateConversation)
 		mux.HandleFunc("GET /api/communication/conversations", conversationHandler.ListConversations)
 		mux.HandleFunc("GET /api/communication/conversations/{id}", conversationHandler.GetConversationDetail)
+		mux.HandleFunc("DELETE /api/communication/conversations/{id}", conversationHandler.DeleteConversation)
+		mux.HandleFunc("DELETE /api/communication/conversations", conversationHandler.ClearAllConversations)
 	}
 
 	// ─── Message Management (Student - WBS 10.4, 10.5, 10.6) ──────────────────

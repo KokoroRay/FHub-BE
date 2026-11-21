@@ -6,6 +6,9 @@ import (
 	"fmt"
 
 	"github.com/fhub/communication-service/internal/core/ports"
+	"github.com/fhub/communication-service/internal/adapters/websocket"
+	"github.com/fhub/communication-service/internal/core/domain"
+	"time"
 	"github.com/fhub/communication-service/pkg/logger"
 	"gorm.io/gorm"
 )
@@ -164,4 +167,56 @@ func (s *notificationService) DeleteNotification(ctx context.Context, userID int
 
 	logger.Info(fmt.Sprintf("Notification deleted | userID: %d | notificationID: %d", userID, notificationID))
 	return nil
+}
+
+func (s *notificationService) CreateNotification(ctx context.Context, req ports.CreateNotificationRequest) (*domain.Notification, error) {
+	acc, err := s.repo.GetOrCreateAccountByUserID(ctx, req.RecipientUserID)
+	if err != nil {
+		return nil, fmt.Errorf("resolving account: %w", err)
+	}
+
+	notifType := req.Type
+	if notifType == "" {
+		notifType = "SYSTEM"
+	}
+
+	var targetTypePtr *string
+	if req.TargetType != "" {
+		targetTypePtr = &req.TargetType
+	}
+	var targetIdPtr *int64
+	if req.TargetID > 0 {
+		targetIdPtr = &req.TargetID
+	}
+
+	notif := &domain.Notification{
+		RecipientAccountId: acc.CommunicationAccountId,
+		NotificationType:   notifType,
+		Title:              req.Title,
+		Body:               req.Message,
+		TargetType:         targetTypePtr,
+		TargetId:           targetIdPtr,
+		IsMandatory:        false,
+		IsRead:             false,
+		CreatedAt:          time.Now(),
+	}
+
+	if err := s.repo.CreateNotification(ctx, notif); err != nil {
+		return nil, fmt.Errorf("persisting notification: %w", err)
+	}
+
+	// Broadcast via WebSocket
+	hub := websocket.GetGlobalHub()
+	evt := websocket.NewEvent("NOTIFICATION_NEW", map[string]interface{}{
+		"notification_id": notif.NotificationId,
+		"recipient_id":    req.RecipientUserID,
+		"type":            notifType,
+		"title":           req.Title,
+		"message":         req.Message,
+		"actionUrl":       req.ActionURL,
+		"created_at":      notif.CreatedAt,
+	})
+	hub.BroadcastToUser(req.RecipientUserID, evt)
+
+	return notif, nil
 }

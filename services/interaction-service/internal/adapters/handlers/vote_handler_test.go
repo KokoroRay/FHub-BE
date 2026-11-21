@@ -364,7 +364,7 @@ func TestVoteHandler_GetVoteStats_InvalidTargetId_Returns400(t *testing.T) {
 	}
 }
 
-func TestVoteHandler_GetVoteStats_Unauthorized_Returns401(t *testing.T) {
+func TestVoteHandler_GetVoteStats_Unauthenticated_Returns200(t *testing.T) {
 	router := setupVoteRouter(&MockVoteService{})
 
 	req := httptest.NewRequest("GET", "/api/votes/stats/ARTICLE/42", nil)
@@ -372,7 +372,7 @@ func TestVoteHandler_GetVoteStats_Unauthorized_Returns401(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	if w.Code != http.StatusUnauthorized {
-		t.Errorf("expected 401, got %d", w.Code)
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200, got %d", w.Code)
 	}
 }

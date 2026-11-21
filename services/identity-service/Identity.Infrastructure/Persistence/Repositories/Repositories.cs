@@ -63,6 +63,7 @@ public sealed class UserRepository : IUserRepository
 
     public async Task AssignRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
+        if (roleCode is RoleConstants.Student or RoleConstants.Alumni) return;
         var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == roleCode, cancellationToken);
         if (role == null) return;
 
@@ -122,39 +123,15 @@ public sealed class UserRepository : IUserRepository
             .CountAsync(s => s.RoleId == adminRole.RoleId && s.DeletedAt == null && s.AccountStatus == "ACTIVE", cancellationToken);
     }
 
-    public async Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await _context.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO ""Governance"".""GovernanceAccounts"" (""StaffId"", ""IsActive"", ""CreatedAt"", ""UpdatedAt"")
-                  VALUES ({0}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                  ON CONFLICT (""StaffId"") DO NOTHING;",
-                new object[] { userId },
-                cancellationToken);
-        }
-        catch
-        {
-            // Ignore if Governance table or schema is not accessible in this context
-        }
-    }
+    // Staff lifecycle events are emitted by IdentityDbContext in the same transaction.
+    // Governance's consumer provisions its own account using StaffId, never UserId.
+    public Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
-    public async Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await _context.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO ""Profile"".""UserProfiles"" (""UserId"", ""FullName"", ""ProfileVisibility"", ""CreatedAt"", ""UpdatedAt"")
-                  VALUES ({0}, {1}, 'PUBLIC', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                  ON CONFLICT (""UserId"") DO UPDATE SET ""FullName"" = EXCLUDED.""FullName"";",
-                new object[] { userId, fullName },
-                cancellationToken);
-        }
-        catch
-        {
-            // Ignore if Profile schema is not accessible in this context
-        }
-    }
+    public Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default)
+        => _context.MessagingEnabled
+            ? _context.EnqueueCommand("profile.requested", userId.ToString(), new { userId, fullName }, cancellationToken)
+            : Task.CompletedTask;
 
     public async Task<(List<UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
         string? search,
@@ -235,7 +212,7 @@ public sealed class UserRepository : IUserRepository
                     await conn.OpenAsync(cancellationToken);
                 }
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = $@"SELECT ""UserId"", ""FullName"", ""AvatarUrl"" FROM ""Profile"".""UserProfiles"" WHERE ""UserId"" IN ({userIdsStr})";
+                cmd.CommandText = $@"SELECT ""UserId"", ""FullName"", ""AvatarUrl"" FROM ""Identity"".""Read_Profile_UserProfiles"" WHERE ""UserId"" IN ({userIdsStr})";
                 using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
                 {
@@ -337,7 +314,7 @@ public sealed class UserRepository : IUserRepository
                 await conn.OpenAsync(cancellationToken);
 
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"SELECT ""FullName"", ""AvatarUrl"" FROM ""Profile"".""UserProfiles"" WHERE ""UserId"" = @uid";
+            cmd.CommandText = @"SELECT ""FullName"", ""AvatarUrl"" FROM ""Identity"".""Read_Profile_UserProfiles"" WHERE ""UserId"" = @uid";
             var p = cmd.CreateParameter();
             p.ParameterName = "@uid";
             p.Value = userId;
@@ -618,11 +595,12 @@ public sealed class UserSessionRepository : IUserSessionRepository
     {
         var query = _context.UserSessions
             .AsNoTracking()
-            .Where(s => s.UserId == userId);
+            .Where(s => s.UserId == userId || s.StaffId == userId);
 
         if (activeOnly)
         {
-            query = query.Where(s => s.RevokedAt == null && s.RefreshTokenExpiresAt > DateTime.UtcNow);
+            var nowUtc = DateTime.UtcNow;
+            query = query.Where(s => s.RevokedAt == null && s.RefreshTokenExpiresAt > nowUtc);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -1053,22 +1031,10 @@ public sealed class StaffRepository : IStaffRepository
         await RevokeAllActiveStaffSessionsAsync(staffId, $"Staff account deleted by admin (actor: {adminActorId})", cancellationToken);
     }
 
-    public async Task EnsureGovernanceAccountAsync(long staffId, string roleCode, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await _context.Database.ExecuteSqlRawAsync(
-                @"INSERT INTO ""Governance"".""GovernanceAccounts"" (""StaffId"", ""IsActive"", ""CreatedAt"", ""UpdatedAt"")
-                  VALUES ({0}, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                  ON CONFLICT (""StaffId"") DO NOTHING;",
-                new object[] { staffId },
-                cancellationToken);
-        }
-        catch
-        {
-            // Ignore if Governance table or schema is not accessible in this context
-        }
-    }
+    // Staff lifecycle events are emitted by IdentityDbContext in the same transaction.
+    // Governance's consumer provisions its own account using StaffId, never UserId.
+    public Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
     private async Task RevokeAllActiveStaffSessionsAsync(
         long staffId,

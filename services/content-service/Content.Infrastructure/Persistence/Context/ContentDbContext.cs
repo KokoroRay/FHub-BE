@@ -3,13 +3,14 @@ using Content.Domain.Entities;
 
 namespace Content.Infrastructure.Persistence.Context;
 
-public class ContentDbContext : DbContext
+public class ContentDbContext : FHub.Messaging.IntegrationDbContext
 {
-    public ContentDbContext(DbContextOptions<ContentDbContext> options) : base(options)
+    public ContentDbContext(DbContextOptions<ContentDbContext> options) : base(options, "Content")
     {
     }
 
     public DbSet<StudyMaterial> StudyMaterials => Set<StudyMaterial>();
+    public DbSet<StudyMaterialFile> StudyMaterialFiles => Set<StudyMaterialFile>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<Series> Series => Set<Series>();
     public DbSet<SeriesItem> SeriesItems => Set<SeriesItem>();
@@ -20,6 +21,7 @@ public class ContentDbContext : DbContext
     public DbSet<CourseReview> CourseReviews => Set<CourseReview>();
     public DbSet<Answer> Answers => Set<Answer>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<ContentModeration> ContentModerations => Set<ContentModeration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,7 +34,7 @@ public class ContentDbContext : DbContext
             entity.HasKey(e => e.StudyMaterialId);
 
             entity.Property(e => e.UploaderUserId).IsRequired();
-            entity.Property(e => e.CourseId).IsRequired();
+            entity.Property(e => e.CourseId);
             entity.Property(e => e.Title).HasMaxLength(300).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.MaterialType).HasMaxLength(30).IsRequired();
@@ -48,6 +50,28 @@ public class ContentDbContext : DbContext
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
 
             entity.Ignore(e => e.CourseNodeId);
+        });
+
+        modelBuilder.Entity<StudyMaterialFile>(entity =>
+        {
+            entity.ToTable("StudyMaterialFiles");
+            entity.HasKey(e => e.StudyMaterialFileId);
+
+            entity.Property(e => e.StudyMaterialId).IsRequired();
+            entity.Property(e => e.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.StorageObjectKey).HasMaxLength(1000).IsRequired();
+            entity.Property(e => e.MimeType).HasMaxLength(100);
+            entity.Property(e => e.FileSizeBytes).IsRequired();
+            entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => e.StudyMaterialId).HasDatabaseName("ix_studymaterialfiles_studymaterialid");
+
+            entity.HasOne(e => e.StudyMaterial)
+                  .WithMany(m => m.Files)
+                  .HasForeignKey(e => e.StudyMaterialId)
+                  .OnDelete(DeleteBehavior.Cascade)
+                  .HasConstraintName("fk_studymaterialfiles_studymaterials");
         });
 
         modelBuilder.Entity<Article>(entity =>
@@ -108,6 +132,11 @@ public class ContentDbContext : DbContext
                   .WithMany(w => w.SeriesItems)
                   .HasForeignKey(e => e.WorkflowId)
                   .HasConstraintName("fk_seriesitems_workflows");
+
+            entity.HasOne(e => e.Question)
+                  .WithMany(q => q.SeriesItems)
+                  .HasForeignKey(e => e.QuestionId)
+                  .HasConstraintName("fk_seriesitems_questions");
         });
 
         modelBuilder.Entity<Question>(entity =>
@@ -281,7 +310,35 @@ public class ContentDbContext : DbContext
                   .HasForeignKey(e => e.QuestionId)
                   .HasConstraintName("fk_comments_questions");
 
-            entity.HasOne(e => e.ParentComment)
+        modelBuilder.Entity<ContentModeration>(entity =>
+        {
+            entity.ToTable("ContentModerations", "Content");
+            entity.HasKey(e => e.ContentModerationId);
+            entity.Property(e => e.TargetType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.TargetId).IsRequired();
+            entity.Property(e => e.AuthorUserId).IsRequired();
+            entity.Property(e => e.TargetTitle).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.TargetContentExcerpt).HasColumnType("text");
+            entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Severity).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Categories).HasMaxLength(500);
+            entity.Property(e => e.ViolationReason).HasMaxLength(2000);
+            entity.Property(e => e.FastScanMatch).HasMaxLength(500);
+            entity.Property(e => e.AppealReason).HasMaxLength(2000);
+            entity.Property(e => e.ReviewerNote).HasMaxLength(2000);
+            entity.Property(e => e.ReviewerDecision).HasMaxLength(50);
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.QuarantinedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.CanAppealUntil).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.AppealedAt).HasColumnType("timestamp without time zone");
+            entity.Property(e => e.ReviewedAt).HasColumnType("timestamp without time zone");
+            entity.HasIndex(e => new { e.TargetType, e.TargetId });
+            entity.HasIndex(e => e.AuthorUserId);
+            entity.HasIndex(e => e.Status);
+        });
+
+                    entity.HasOne(e => e.ParentComment)
                   .WithMany(c => c.Replies)
                   .HasForeignKey(e => e.ParentCommentId)
                   .HasConstraintName("fk_comments_parent");

@@ -24,4 +24,5 @@
     <ProjectReference Include="..\Profile.Domain\Profile.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup><ProjectReference Include="../../../shared/FHub.Messaging/FHub.Messaging.csproj" /></ItemGroup>
 </Project>

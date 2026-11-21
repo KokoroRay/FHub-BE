@@ -7,9 +7,16 @@ metadata:
     app.kubernetes.io/part-of: fhub
   annotations:
     kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/websocket-services: "communication-service"
     nginx.ingress.kubernetes.io/proxy-body-size: "100m"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-buffering: "on"
+    nginx.ingress.kubernetes.io/proxy-buffers-number: "8"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+    nginx.ingress.kubernetes.io/upstream-keepalive-connections: "64"
+    nginx.ingress.kubernetes.io/upstream-keepalive-requests: "100"
+    nginx.ingress.kubernetes.io/upstream-keepalive-timeout: "60"
     nginx.ingress.kubernetes.io/configuration-snippet: |
       set $cors_origin "";
       if ($http_origin ~* "^https://(fhub\.com\.vn|ops\.fhub\.com\.vn|admin\.fhub\.com\.vn|www\.fhub\.com\.vn)$") {
@@ -22,12 +29,22 @@ metadata:
         add_header 'Access-Control-Allow-Origin' $cors_origin always;
         add_header 'Access-Control-Allow-Credentials' 'true' always;
         add_header 'Access-Control-Allow-Methods' 'GET, PUT, POST, DELETE, PATCH, OPTIONS' always;
-        add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,If-Match,If-None-Match,Cache-Control,Content-Type,Authorization,X-Governance-Account-Id,X-User-Id' always;
+        add_header 'Access-Control-Expose-Headers' 'ETag' always;
         add_header 'Access-Control-Max-Age' 86400;
         add_header 'Content-Type' 'text/plain; charset=utf-8';
         add_header 'Content-Length' 0;
         return 204;
       }
+      # Security Hardening (R01, R07)
+      proxy_set_header X-User-Id "";
+      proxy_set_header X-User-Role "";
+      proxy_set_header X-Role "";
+      add_header 'X-Content-Type-Options' 'nosniff' always;
+      add_header 'X-Frame-Options' 'SAMEORIGIN' always;
+      add_header 'Strict-Transport-Security' 'max-age=31536000; includeSubDomains; preload' always;
+      add_header 'Referrer-Policy' 'strict-origin-when-cross-origin' always;
+      add_header 'Content-Security-Policy' "frame-ancestors 'self' https://fhub.com.vn https://ops.fhub.com.vn https://admin.fhub.com.vn;" always;
 spec:
   ingressClassName: nginx
   rules:
@@ -334,3 +351,21 @@ spec:
                 name: communication-service
                 port:
                   number: 8080
+
+          # ====================================================================
+          # 8. AI Semantic Search Service (NLP, Vector Search, Recommendations)
+          # ====================================================================
+          - path: /api/ai
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-nlp-svc
+                port:
+                  number: 8000
+          - path: /api/health/ai
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-nlp-svc
+                port:
+                  number: 8000

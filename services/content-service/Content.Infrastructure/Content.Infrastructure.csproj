@@ -23,6 +23,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,4 +31,5 @@
     <ProjectReference Include="..\Content.Domain\Content.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup><ProjectReference Include="../../../shared/FHub.Messaging/FHub.Messaging.csproj" /></ItemGroup>
 </Project>

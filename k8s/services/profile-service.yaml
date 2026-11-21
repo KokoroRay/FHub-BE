@@ -29,6 +29,11 @@ spec:
             - containerPort: 8080
               name: http
           env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
             - name: ASPNETCORE_ENVIRONMENT
               valueFrom:
                 configMapKeyRef:
@@ -47,13 +52,13 @@ spec:
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_USER
+                  name: fhub-profile-db
+                  key: username
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_PASSWORD
+                  name: fhub-profile-db
+                  key: password
             # JWT configuration
             - name: JWT_SECRET_KEY
               valueFrom:

@@ -12,6 +12,7 @@ public sealed class StudyMaterialCommandHandlers(
     IFileStorageService storageService,
     TimeProvider clock) :
     IRequestHandler<UploadStudyMaterialFileCommand, StudyMaterialDto>,
+    IRequestHandler<UploadStudyMaterialFilesCommand, StudyMaterialDto>,
     IRequestHandler<AddStudyMaterialLinkCommand, StudyMaterialDto>,
     IRequestHandler<UpdateStudyMaterialMetadataCommand, StudyMaterialDto>,
     IRequestHandler<DeleteStudyMaterialCommand>
@@ -20,22 +21,54 @@ public sealed class StudyMaterialCommandHandlers(
 
     public async Task<StudyMaterialDto> Handle(UploadStudyMaterialFileCommand request, CancellationToken ct)
     {
-        // 1. Validate file magic bytes to prevent extension spoofing
-        var headerBytes = new byte[8];
-        var bytesRead = await request.FileStream.ReadAsync(headerBytes, ct);
-        request.FileStream.Position = 0; // Reset position for saving
+        var singleFileCommand = new UploadStudyMaterialFilesCommand(
+            request.UserId,
+            request.Request,
+            [new UploadMaterialFileItem(request.FileStream, request.FileName, request.ContentType, request.FileSizeBytes)]);
 
-        var actualHeader = headerBytes.Take(bytesRead).ToArray();
-        if (!StudyMaterialTextRules.ValidateFileMagicBytes(actualHeader, request.FileName))
+        return await Handle(singleFileCommand, ct);
+    }
+
+    public async Task<StudyMaterialDto> Handle(UploadStudyMaterialFilesCommand request, CancellationToken ct)
+    {
+        if (request.Files is null || request.Files.Count == 0)
         {
-            throw new StudyMaterialException("INVALID_FILE_CONTENT",
-                "Uploaded file content does not match its file extension or contains invalid binary data.");
+            throw new StudyMaterialException("VALIDATION_ERROR", "At least one non-empty file must be uploaded.");
         }
 
-        // 2. Save physical file to storage
-        var (storageKey, fileSizeBytes) = await storageService.SaveFileAsync(request.FileStream, request.FileName, ct);
+        // 1. Validate magic bytes for all files before saving any to storage
+        foreach (var file in request.Files)
+        {
+            var headerBytes = new byte[8];
+            var bytesRead = await file.FileStream.ReadAsync(headerBytes, ct);
+            if (file.FileStream.CanSeek)
+            {
+                file.FileStream.Position = 0;
+            }
 
-        // 3. Create StudyMaterial entity
+            var actualHeader = headerBytes.Take(bytesRead).ToArray();
+            if (!StudyMaterialTextRules.ValidateFileMagicBytes(actualHeader, file.FileName))
+            {
+                throw new StudyMaterialException("INVALID_FILE_CONTENT",
+                    $"Uploaded file '{Path.GetFileName(file.FileName)}' content does not match its file extension or contains invalid binary data.");
+            }
+        }
+
+        // 2. Save all physical files to storage
+        var savedFiles = new List<(string FileName, string StorageKey, string MimeType, long FileSizeBytes, int DisplayOrder)>();
+        var order = 0;
+        foreach (var file in request.Files)
+        {
+            var (storageKey, fileSizeBytes) = await storageService.SaveFileAsync(file.FileStream, file.FileName, ct);
+            var cleanFileName = Path.GetFileName(file.FileName);
+            var mimeType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType;
+            savedFiles.Add((cleanFileName, storageKey, mimeType, fileSizeBytes, order++));
+        }
+
+        var primary = savedFiles[0];
+        var totalBytes = savedFiles.Sum(f => f.FileSizeBytes);
+
+        // 3. Create StudyMaterial entity with child StudyMaterialFile rows
         var material = new StudyMaterial
         {
             UploaderUserId = request.UserId,
@@ -43,17 +76,30 @@ public sealed class StudyMaterialCommandHandlers(
             Title = StudyMaterialTextRules.NormalizeSingleLine(request.Request.Title),
             Description = string.IsNullOrWhiteSpace(request.Request.Description) ? null : request.Request.Description.Trim(),
             MaterialType = "FILE",
-            FileName = Path.GetFileName(request.FileName),
-            StorageObjectKey = storageKey,
+            FileName = primary.FileName,
+            StorageObjectKey = primary.StorageKey,
             ExternalUrl = null,
-            MimeType = string.IsNullOrWhiteSpace(request.ContentType) ? "application/octet-stream" : request.ContentType,
-            FileSizeBytes = fileSizeBytes,
+            MimeType = primary.MimeType,
+            FileSizeBytes = totalBytes,
             IsPinned = false,
             Status = "PUBLISHED",
             DownloadCount = 0,
             CreatedAt = Now,
             UpdatedAt = Now
         };
+
+        foreach (var saved in savedFiles)
+        {
+            material.Files.Add(new StudyMaterialFile
+            {
+                FileName = saved.FileName,
+                StorageObjectKey = saved.StorageKey,
+                MimeType = saved.MimeType,
+                FileSizeBytes = saved.FileSizeBytes,
+                DisplayOrder = saved.DisplayOrder,
+                CreatedAt = Now
+            });
+        }
 
         ApplyTags(material, request.Request.SemanticTagIds, request.UserId);
         repository.Add(material);
@@ -109,6 +155,10 @@ public sealed class StudyMaterialCommandHandlers(
 
         material.Title = StudyMaterialTextRules.NormalizeSingleLine(request.Request.Title);
         material.Description = string.IsNullOrWhiteSpace(request.Request.Description) ? null : request.Request.Description.Trim();
+        if (request.Request.UpdateCourseId)
+        {
+            material.CourseId = request.Request.CourseId;
+        }
         material.UpdatedAt = Now;
 
         if (request.Request.SemanticTagIds != null)
@@ -150,6 +200,30 @@ public sealed class StudyMaterialCommandHandlers(
             });
     }
 
+    private static IReadOnlyList<StudyMaterialFileDto> MapFiles(StudyMaterial m)
+    {
+        if (m.Files.Count > 0)
+        {
+            return m.Files
+                .OrderBy(f => f.DisplayOrder)
+                .ThenBy(f => f.StudyMaterialFileId)
+                .Select(f => new StudyMaterialFileDto(
+                    f.StudyMaterialFileId,
+                    f.FileName,
+                    f.FileSizeBytes,
+                    f.MimeType,
+                    f.DisplayOrder))
+                .ToArray();
+        }
+
+        if (m.MaterialType == "FILE" && !string.IsNullOrWhiteSpace(m.FileName))
+        {
+            return [new StudyMaterialFileDto(0, m.FileName, m.FileSizeBytes ?? 0, m.MimeType, 0)];
+        }
+
+        return [];
+    }
+
     private static StudyMaterialDto Map(StudyMaterial m) => new(
         m.StudyMaterialId,
         m.UploaderUserId,
@@ -166,6 +240,6 @@ public sealed class StudyMaterialCommandHandlers(
         m.DownloadCount,
         m.CreatedAt,
         m.UpdatedAt,
-        m.ContentTags.Select(t => t.SemanticTagId).Order().ToArray());
+        m.ContentTags.Select(t => t.SemanticTagId).Order().ToArray(),
+        MapFiles(m));
 }
-

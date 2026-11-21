@@ -21,7 +21,8 @@ public sealed record RegisterUserCommand(
     string? OperatingSystem = null,
     string? Browser = null,
     string? IpAddress = null,
-    string? UserAgent = null
+    string? UserAgent = null,
+    string? OtpCode = null
 ) : IRequest<LoginResponseDto>;
 
 public sealed partial class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, LoginResponseDto>
@@ -31,19 +32,22 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
     private readonly IUserDeviceRepository _deviceRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IRegistrationOtpService? _registrationOtpService;
 
     public RegisterUserCommandHandler(
         IUserRepository userRepository,
         IUserSessionRepository sessionRepository,
         IUserDeviceRepository deviceRepository,
         IPasswordHasher passwordHasher,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        IRegistrationOtpService? registrationOtpService = null)
     {
         _userRepository = userRepository;
         _sessionRepository = sessionRepository;
         _deviceRepository = deviceRepository;
         _passwordHasher = passwordHasher;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _registrationOtpService = registrationOtpService;
     }
 
     public async Task<LoginResponseDto> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
@@ -69,43 +73,89 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         }
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
-        var existing = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
-        if (existing != null)
+
+        // Validate registration OTP if OTP service is available
+        if (_registrationOtpService != null)
         {
-            throw new ConflictException($"User with email '{request.Email}' already exists.");
+            if (string.IsNullOrWhiteSpace(request.OtpCode))
+            {
+                if (_registrationOtpService.HasActiveOtp(normalizedEmail))
+                {
+                    throw new IdentityValidationException(nameof(request.OtpCode), "Vui lòng nhập mã OTP xác thực đã được gửi đến email của bạn.");
+                }
+            }
+            else
+            {
+                if (!_registrationOtpService.ValidateAndConsumeOtp(normalizedEmail, request.OtpCode.Trim()))
+                {
+                    throw new IdentityValidationException(nameof(request.OtpCode), "Mã OTP không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại.");
+                }
+            }
         }
 
-        // Student code resolution
-        var studentCode = !string.IsNullOrWhiteSpace(request.StudentCode)
-            ? request.StudentCode.Trim().ToUpperInvariant()
-            : ExtractStudentCode(request.Email);
-
-        var isFptEmail = request.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase)
-            || request.Email.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase);
-
-        var passwordHash = _passwordHasher.HashPassword(request.Password.Trim());
+        var existing = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         var now = DateTime.UtcNow;
+        var passwordHash = _passwordHasher.HashPassword(request.Password.Trim());
 
-        var user = new User
+        User user;
+
+        if (existing != null)
         {
-            Email = request.Email.Trim(),
-            NormalizedEmail = normalizedEmail,
-            PasswordHash = passwordHash,
-            StudentCode = studentCode,
-            AccountStatus = AccountStatusConstants.Active,
-            VerificationStatus = isFptEmail ? "VERIFIED" : "UNVERIFIED",
-            VerificationMethod = isFptEmail ? "UNIVERSITY_EMAIL" : "SELF_REGISTRATION",
-            EmailVerifiedAt = isFptEmail ? now : null,
-            VerifiedAt = isFptEmail ? now : null,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
+            if (!string.IsNullOrEmpty(existing.PasswordHash))
+            {
+                throw new ConflictException("Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng quay lại đăng nhập hoặc dùng tính năng Quên mật khẩu.");
+            }
 
-        // Determine alumni status if student code is older cohort
-        user.DetermineAlumniStatus();
+            // User previously registered/logged in via Google SSO without a password.
+            // Allow setting their password and completing profile setup seamlessly!
+            existing.PasswordHash = passwordHash;
+            existing.PasswordChangedAt = now;
+            existing.UpdatedAt = now;
+            if (existing.DeletedAt != null)
+            {
+                existing.DeletedAt = null;
+            }
+            existing.AccountStatus = AccountStatusConstants.Active;
 
-        await _userRepository.AddAsync(user, cancellationToken);
-        await _userRepository.SaveChangesAsync(cancellationToken);
+            if (string.IsNullOrEmpty(existing.StudentCode) && !string.IsNullOrWhiteSpace(request.StudentCode))
+            {
+                existing.StudentCode = request.StudentCode.Trim().ToUpperInvariant();
+            }
+
+            user = existing;
+            await _userRepository.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            // Student code resolution
+            var studentCode = !string.IsNullOrWhiteSpace(request.StudentCode)
+                ? request.StudentCode.Trim().ToUpperInvariant()
+                : ExtractStudentCode(request.Email);
+
+            var isFptEmail = request.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase)
+                || request.Email.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase);
+
+            user = new User
+            {
+                Email = request.Email.Trim(),
+                NormalizedEmail = normalizedEmail,
+                PasswordHash = passwordHash,
+                StudentCode = studentCode,
+                AccountStatus = AccountStatusConstants.Active,
+                VerificationStatus = isFptEmail ? "VERIFIED" : "UNVERIFIED",
+                VerificationMethod = isFptEmail ? "UNIVERSITY_EMAIL" : "SELF_REGISTRATION",
+                EmailVerifiedAt = isFptEmail ? now : null,
+                VerifiedAt = isFptEmail ? now : null,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            // Determine alumni status if student code is older cohort
+            user.DetermineAlumniStatus();
+
+            await _userRepository.AddAsync(user, cancellationToken);
+            await _userRepository.SaveChangesAsync(cancellationToken);
+        }
 
         // Assign role: Student (base university role, also automatically inherits if Alumni)
         var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
@@ -188,6 +238,6 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         return match.Success ? match.Value.ToUpperInvariant() : null;
     }
 
-    [GeneratedRegex(@"\b[a-zA-Z]{2}\d{6}\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([a-zA-Z]{2}\d{6})(?=@|$)", RegexOptions.IgnoreCase)]
     private static partial Regex StudentCodeRegex();
 }

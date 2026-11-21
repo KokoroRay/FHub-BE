@@ -3,12 +3,13 @@ using Content.Application.Features.Queries.Articles;
 using Content.Application.Interfaces;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
+using Content.Application.DTOs.Moderation;
 using MediatR;
 
 namespace Content.Application.Features.Commands.Articles;
 
 public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSanitizer sanitizer,
-    TimeProvider clock) :
+    TimeProvider clock, IContentModerationService? moderationService = null, IFileStorageService? fileStorage = null) :
     IRequestHandler<CreateArticleCommand, ArticleDto>,
     IRequestHandler<UpdateArticleCommand, ArticleDto>,
     IRequestHandler<DeleteArticleCommand>,
@@ -23,6 +24,53 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         Apply(article, request.Article);
         repository.Add(article);
         await repository.SaveAsync(article, ct);
+
+        if (moderationService != null && article.Status == "PUBLISHED")
+        {
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "ARTICLE",
+                TargetId: article.ArticleId,
+                AuthorUserId: request.UserId,
+                Title: article.Title,
+                Content: article.Content,
+                ImageUrl: article.CoverImageUrl
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                article.Status = "REJECTED";
+                article.DeletedAt = Now;
+                if (fileStorage != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(article.CoverImageUrl))
+                    {
+                        var coverKey = StorageUrlHelper.ExtractStorageKey(article.CoverImageUrl);
+                        if (!string.IsNullOrWhiteSpace(coverKey))
+                        {
+                            try { await fileStorage.DeleteFileAsync(coverKey, ct); } catch {}
+                        }
+                    }
+                    var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(article.Content);
+                    foreach (var key in keys)
+                    {
+                        try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+                    }
+                }
+                await repository.SaveAsync(article, ct);
+                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
+            }
+            else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+            {
+                article.Status = "REJECTED";
+                await repository.SaveAsync(article, ct);
+            }
+            else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
+            {
+                article.Status = "PENDING_REVIEW";
+                await repository.SaveAsync(article, ct);
+            }
+        }
+
         return Map(article);
     }
 
@@ -33,8 +81,32 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
             throw new ArticleException("ARTICLE_LOCKED", "This article cannot be edited in its current moderation state.");
         if (article.Status == "PUBLISHED" && request.Article.Status == "DRAFT")
             throw new ArticleException("INVALID_TRANSITION", "A published article cannot be changed back to draft.");
+
+        var oldCover = article.CoverImageUrl;
+        var oldContent = article.Content;
+
         Apply(article, request.Article);
         await repository.SaveAsync(article, ct);
+
+        if (fileStorage != null)
+        {
+            if (!string.IsNullOrWhiteSpace(oldCover) && oldCover != article.CoverImageUrl)
+            {
+                var oldKey = StorageUrlHelper.ExtractStorageKey(oldCover);
+                if (!string.IsNullOrWhiteSpace(oldKey))
+                {
+                    try { await fileStorage.DeleteFileAsync(oldKey, ct); } catch {}
+                }
+            }
+
+            var oldKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(oldContent);
+            var newKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(article.Content);
+            foreach (var removedKey in oldKeys.Where(k => !newKeys.Contains(k)))
+            {
+                try { await fileStorage.DeleteFileAsync(removedKey, ct); } catch {}
+            }
+        }
+
         return Map(article);
     }
 
@@ -44,6 +116,24 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         article.DeletedAt = Now;
         article.UpdatedAt = Now;
         await repository.SaveAsync(article, ct);
+
+        if (fileStorage != null)
+        {
+            if (!string.IsNullOrWhiteSpace(article.CoverImageUrl))
+            {
+                var coverKey = StorageUrlHelper.ExtractStorageKey(article.CoverImageUrl);
+                if (!string.IsNullOrWhiteSpace(coverKey))
+                {
+                    try { await fileStorage.DeleteFileAsync(coverKey, ct); } catch {}
+                }
+            }
+
+            var keys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(article.Content);
+            foreach (var key in keys)
+            {
+                try { await fileStorage.DeleteFileAsync(key, ct); } catch {}
+            }
+        }
     }
 
     public async Task<ArticleDto> Handle(GetArticleQuery request, CancellationToken ct)

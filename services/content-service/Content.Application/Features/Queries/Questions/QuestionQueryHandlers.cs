@@ -26,7 +26,8 @@ public sealed class QuestionQueryHandlers(IQuestionRepository repository) :
             throw new QuestionException("NOT_FOUND", "Question not found.");
         }
 
-        if (question.Status == "HIDDEN" && !request.IsPrivileged && (!request.CurrentUserId.HasValue || request.CurrentUserId.Value != question.AuthorUserId))
+        var isAuthor = request.CurrentUserId.HasValue && request.CurrentUserId.Value == question.AuthorUserId;
+        if (!request.IsPrivileged && !isAuthor && question.Status is not ("OPEN" or "RESOLVED" or "CLOSED"))
         {
             throw new QuestionException("NOT_FOUND", "Question not found.");
         }

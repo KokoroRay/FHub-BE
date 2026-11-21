@@ -80,9 +80,10 @@ public sealed class ProfilesController : ControllerBase
         [FromBody] UpdatePersonalInfoRequest request,
         CancellationToken cancellationToken)
     {
+        var resolvedName = !string.IsNullOrWhiteSpace(request.FullName) ? request.FullName : request.DisplayName;
         var command = new UpdatePersonalInfoCommand(
             GetUserId(),
-            request.DisplayName,
+            resolvedName,
             request.Bio,
             request.AvatarUrl,
             request.Links?.Select(l => new LinkRequest(l.PlatformName, l.Url, l.DisplayOrder)).ToList()
@@ -222,6 +223,7 @@ public sealed class ProfilesController : ControllerBase
 
 public sealed record UpdatePersonalInfoRequest(
     string? DisplayName,
+    string? FullName,
     string? Bio,
     string? AvatarUrl,
     List<LinkItemRequest>? Links

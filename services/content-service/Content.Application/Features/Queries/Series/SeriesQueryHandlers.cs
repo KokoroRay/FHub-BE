@@ -42,10 +42,11 @@ public sealed class SeriesQueryHandlers(ISeriesRepository repository) :
                 .Select(i => new SeriesItemDto(
                     i.SeriesItemId,
                     i.SeriesId,
-                    i.ArticleId.HasValue ? "ARTICLE" : "WORKFLOW",
-                    i.ArticleId ?? i.WorkflowId ?? 0,
+                    i.ArticleId.HasValue ? "ARTICLE" : i.WorkflowId.HasValue ? "WORKFLOW" : "QUESTION",
+                    i.ArticleId ?? i.WorkflowId ?? i.QuestionId ?? 0,
                     i.Position,
-                    i.AddedAt))
+                    i.AddedAt,
+                    i.Article?.Title ?? i.Workflow?.Title ?? i.Question?.Title))
                 .ToList());
     }
 }

@@ -21,7 +21,7 @@ namespace Identity.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Route("api/identity/users")]
-[Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
+[Authorize]
 [Produces("application/json")]
 public class UsersController : ControllerBase
 {
@@ -182,6 +182,7 @@ public class UsersController : ControllerBase
     [HttpGet("{id:long}/roles")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     public async Task<ActionResult<ApiResponse<UserRolesResultDto>>> GetRoles(
         long id,
         CancellationToken cancellationToken)

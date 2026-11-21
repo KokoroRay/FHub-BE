@@ -16,7 +16,9 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
 
     public Task<Series?> FindAsync(long seriesId, CancellationToken ct) =>
         db.Series
-            .Include(s => s.SeriesItems)
+            .Include(s => s.SeriesItems).ThenInclude(i => i.Article)
+            .Include(s => s.SeriesItems).ThenInclude(i => i.Workflow)
+            .Include(s => s.SeriesItems).ThenInclude(i => i.Question)
             .SingleOrDefaultAsync(s => s.SeriesId == seriesId && s.DeletedAt == null, ct);
 
     // ─── Add ──────────────────────────────────────────────────────────────────

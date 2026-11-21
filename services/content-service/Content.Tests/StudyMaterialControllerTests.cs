@@ -190,5 +190,40 @@ public sealed class StudyMaterialControllerTests
         var ex = await Assert.ThrowsAsync<StudyMaterialException>(() => controller.Get(10, CancellationToken.None));
         Assert.Equal("UNAUTHORIZED", ex.Code);
     }
+
+    [Fact]
+    public async Task Upload_multiple_files_with_null_course_sends_multi_file_command()
+    {
+        var controller = CreateController();
+        var file1 = new Mock<IFormFile>();
+        var pdfBytes = "%PDF-1.4 sample"u8.ToArray();
+        file1.Setup(f => f.OpenReadStream()).Returns(new MemoryStream(pdfBytes));
+        file1.Setup(f => f.Length).Returns(pdfBytes.Length);
+        file1.Setup(f => f.FileName).Returns("a.pdf");
+        file1.Setup(f => f.ContentType).Returns("application/pdf");
+
+        var file2 = new Mock<IFormFile>();
+        var txtBytes = "hello"u8.ToArray();
+        file2.Setup(f => f.OpenReadStream()).Returns(new MemoryStream(txtBytes));
+        file2.Setup(f => f.Length).Returns(txtBytes.Length);
+        file2.Setup(f => f.FileName).Returns("notes.txt");
+        file2.Setup(f => f.ContentType).Returns("text/plain");
+
+        var expectedDto = SampleDto with { CourseId = null };
+        _mediator
+            .Setup(m => m.Send(It.Is<UploadStudyMaterialFilesCommand>(c => c.Request.CourseId == null && c.Files.Count == 2), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expectedDto);
+
+        var actionResult = await controller.Upload(
+            file: null,
+            courseId: null,
+            title: "Multi File Pack",
+            files: [file1.Object, file2.Object]);
+
+        var createdAt = Assert.IsType<CreatedAtActionResult>(actionResult);
+        var response = Assert.IsType<ApiResponse<StudyMaterialDto>>(createdAt.Value);
+        Assert.True(response.Success);
+        Assert.Null(response.Data!.CourseId);
+    }
 }
 

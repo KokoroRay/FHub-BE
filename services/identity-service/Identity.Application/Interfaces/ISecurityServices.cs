@@ -23,6 +23,12 @@ public interface ITwoFactorService
     bool ValidateTotpCode(string secret, string code);
     string GenerateEmailOtp();
     (string PlainToken, string TokenHash) GenerateChallengeToken();
+    (string PlainOtp, string OtpHash) GeneratePasswordResetOtp()
+    {
+        var otp = GenerateEmailOtp();
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(otp))).ToLowerInvariant();
+        return (otp, hash);
+    }
 }
 
 public record GoogleUserInfo
@@ -43,4 +49,12 @@ public interface IEmailService
 {
     Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default);
     Task SendTwoFactorOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default);
+    Task SendRegistrationOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default);
+}
+
+public interface IRegistrationOtpService
+{
+    void StoreOtp(string email, string plainOtp, string otpHash, TimeSpan? expiry = null);
+    bool ValidateAndConsumeOtp(string email, string otpCode);
+    bool HasActiveOtp(string email);
 }

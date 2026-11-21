@@ -21,33 +21,77 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
 
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(52_428_800)] // 50 MB
+    [RequestSizeLimit(209_715_200)] // 200 MB total for multi-file upload
     public async Task<IActionResult> Upload(
-        IFormFile? file,
-        [FromForm] long courseId,
-        [FromForm] string title,
+        IFormFile? file = null,
+        [FromForm] long? courseId = null,
+        [FromForm] string title = "",
         [FromForm] string? description = null,
         [FromForm] long[]? semanticTagIds = null,
+        List<IFormFile>? files = null,
         CancellationToken ct = default)
     {
-        if (file is null || file.Length == 0)
+        var uploadedFiles = new List<IFormFile>();
+        if (files is { Count: > 0 })
+        {
+            uploadedFiles.AddRange(files.Where(f => f is not null && f.Length > 0));
+        }
+
+        if (file is not null && file.Length > 0 && !uploadedFiles.Contains(file))
+        {
+            uploadedFiles.Insert(0, file);
+        }
+
+        if (uploadedFiles.Count == 0)
         {
             throw new StudyMaterialException("VALIDATION_ERROR", "A non-empty file must be uploaded.");
         }
 
         var request = new UploadMaterialFileRequest(courseId, title, description, semanticTagIds);
-        await using var stream = file.OpenReadStream();
 
-        var command = new UploadStudyMaterialFileCommand(
-            UserId,
-            request,
-            stream,
-            file.FileName,
-            file.ContentType,
-            file.Length);
+        // Preserve single-file command path when only legacy `file` parameter is used
+        if ((files is null || files.Count == 0) && uploadedFiles.Count == 1)
+        {
+            var single = uploadedFiles[0];
+            await using var stream = single.OpenReadStream();
+            var command = new UploadStudyMaterialFileCommand(
+                UserId,
+                request,
+                stream,
+                single.FileName,
+                single.ContentType,
+                single.Length);
 
-        var result = await mediator.Send(command, ct);
-        return CreatedAtAction(nameof(Get), new { id = result.StudyMaterialId }, OkData(result));
+            var singleResult = await mediator.Send(command, ct);
+            return CreatedAtAction(nameof(Get), new { id = singleResult.StudyMaterialId }, OkData(singleResult));
+        }
+
+        var streams = new List<Stream>(uploadedFiles.Count);
+        try
+        {
+            var items = new List<UploadMaterialFileItem>(uploadedFiles.Count);
+            foreach (var formFile in uploadedFiles)
+            {
+                var stream = formFile.OpenReadStream();
+                streams.Add(stream);
+                items.Add(new UploadMaterialFileItem(
+                    stream,
+                    formFile.FileName,
+                    formFile.ContentType,
+                    formFile.Length));
+            }
+
+            var multiCommand = new UploadStudyMaterialFilesCommand(UserId, request, items);
+            var result = await mediator.Send(multiCommand, ct);
+            return CreatedAtAction(nameof(Get), new { id = result.StudyMaterialId }, OkData(result));
+        }
+        finally
+        {
+            foreach (var stream in streams)
+            {
+                await stream.DisposeAsync();
+            }
+        }
     }
 
     [HttpGet]
@@ -108,12 +152,18 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
     }
 
     [HttpGet("{id:long}/download")]
-    public async Task<IActionResult> Download(long id, CancellationToken ct)
+    public async Task<IActionResult> Download(long id, CancellationToken ct = default, [FromQuery] long? fileId = null)
     {
-        var download = await mediator.Send(new DownloadStudyMaterialQuery(UserId, id), ct);
+        var download = await mediator.Send(new DownloadStudyMaterialQuery(UserId, id, fileId), ct);
+        return File(download.FileStream, download.ContentType, download.FileName);
+    }
+
+    [HttpGet("{id:long}/files/{fileId:long}/download")]
+    public async Task<IActionResult> DownloadFile(long id, long fileId, CancellationToken ct = default)
+    {
+        var download = await mediator.Send(new DownloadStudyMaterialQuery(UserId, id, fileId), ct);
         return File(download.FileStream, download.ContentType, download.FileName);
     }
 
     private static ApiResponse<T> OkData<T>(T data) => new(true, "Request completed successfully.", data);
 }
-

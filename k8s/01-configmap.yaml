@@ -19,6 +19,9 @@ data:
   REDIS_HOST: "redis-service"
   REDIS_PORT: "6379"
 
+  # Kafka event bus (cross-service data synchronisation)
+  KAFKA_BOOTSTRAP_SERVERS: "kafka.backend.svc.cluster.local:9092"
+
   # LXC 1: High-Throughput DB (Governance, Identity, Profile)
   DB_HIGH_THROUGHPUT_PORT: "5432"
   DB_HIGH_THROUGHPUT_SSLMODE: "disable"

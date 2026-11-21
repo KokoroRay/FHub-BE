@@ -1,3 +1,4 @@
+using FHub.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IProfileLinkRepository, ProfileLinkRepository>();
         services.AddScoped<IDataExportRequestRepository, DataExportRequestRepository>();
 
+        services.AddIntegrationEvents<ProfileDbContext, Profile.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "profile-service", "Profile", "identity-service", "taxonomy-service");
         return services;
     }
 }

@@ -35,6 +35,8 @@ type INotificationRepository interface {
 
 	// CountUnread trả về số thông báo chưa đọc của một account.
 	CountUnread(ctx context.Context, accountID int64) (int64, error)
+	GetOrCreateAccountByUserID(ctx context.Context, userID int64) (*domain.CommunicationAccount, error)
+	CreateNotification(ctx context.Context, notif *domain.Notification) error
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -57,6 +59,7 @@ type INotificationService interface {
 	// DeleteNotification xoá một thông báo.
 	// Từ chối nếu thông báo là IsMandatory=true hoặc không thuộc về người dùng.
 	DeleteNotification(ctx context.Context, userID int64, notificationID int64) error
+	CreateNotification(ctx context.Context, req CreateNotificationRequest) (*domain.Notification, error)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -79,4 +82,15 @@ type NotificationListResult struct {
 	PageNumber  int                    `json:"page_number"`
 	PageSize    int                    `json:"page_size"`
 	UnreadCount int64                  `json:"unread_count"`
+}
+
+// CreateNotificationRequest payload for creating a notification for a user
+type CreateNotificationRequest struct {
+	RecipientUserID int64  `json:"recipient_user_id"`
+	Type            string `json:"type"`
+	Title           string `json:"title"`
+	Message         string `json:"message"`
+	ActionURL       string `json:"action_url,omitempty"`
+	TargetType      string `json:"target_type,omitempty"`
+	TargetID        int64  `json:"target_id,omitempty"`
 }

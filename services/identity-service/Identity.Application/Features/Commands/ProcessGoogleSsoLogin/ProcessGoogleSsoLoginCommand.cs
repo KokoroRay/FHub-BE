@@ -5,6 +5,7 @@ using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;
+using Identity.Application.Validators;
 
 namespace Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
 
@@ -57,10 +58,11 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             throw new UnauthorizedException("Google account email is not verified.");
         }
 
-        if (!googleUser.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase))
+        var (isValidEmail, emailError) = RegisterUserValidator.ValidateFptEmail(googleUser.Email);
+        if (!isValidEmail)
         {
             await RecordAttemptAsync(null, googleUser.Email, false, "EMAIL_DOMAIN_NOT_ALLOWED", request, cancellationToken);
-            throw new UnauthorizedException("Chỉ tài khoản Google có đuôi email @fpt.edu.vn mới được phép đăng nhập hoặc đăng ký qua Google.");
+            throw new UnauthorizedException(emailError ?? "Email không thuộc hệ thống FPT. Vui lòng dùng email @fpt.edu.vn (K18 trở về trước) hoặc mẫu [Ten][HoLot].[MSSV]@gmail.com (K19 trở đi).");
         }
 
         var normalizedEmail = googleUser.Email.Trim().ToUpperInvariant();
@@ -110,6 +112,17 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                     throw new ForbiddenException($"Account status is {existingUser.AccountStatus}. Please contact support.");
                 }
 
+                // If existing user has no student code yet, enrich it from Google email
+                if (string.IsNullOrWhiteSpace(existingUser.StudentCode))
+                {
+                    var extracted = ExtractStudentCode(googleUser.Email);
+                    if (!string.IsNullOrWhiteSpace(extracted))
+                    {
+                        existingUser.StudentCode = extracted;
+                        existingUser.DetermineAlumniStatus();
+                    }
+                }
+
                 // Verify user hasn't linked another Google account
                 var existingGoogle = await _externalLoginRepository.GetByUserIdAndProviderAsync(existingUser.UserId, "GOOGLE", cancellationToken);
                 if (existingGoogle != null && existingGoogle.ProviderUserId != googleUser.Subject)
@@ -141,6 +154,9 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                 }
 
                 user = existingUser;
+                var existingRoleCode = existingUser.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
+                await _userRepository.EnsureGovernanceAccountAsync(existingUser.UserId, existingRoleCode, cancellationToken);
+                await _userRepository.EnsureProfileAsync(existingUser.UserId, (googleUser.Name ?? existingUser.Email.Split('@')[0]).Trim(), cancellationToken);
             }
             else
             {
@@ -163,11 +179,18 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                     UpdatedAt = DateTime.UtcNow
                 };
 
+                user.DetermineAlumniStatus();
+
                 await _userRepository.AddAsync(user, cancellationToken);
                 await _userRepository.SaveChangesAsync(cancellationToken);
 
                 // Assign default Student role (base role for student, alumni, moderators, reps)
-                await _userRepository.AssignRoleAsync(user.UserId, RoleConstants.Student, cancellationToken);
+                var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
+                await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
+                await _userRepository.SaveChangesAsync(cancellationToken);
+
+                await _userRepository.EnsureGovernanceAccountAsync(user.UserId, roleCode, cancellationToken);
+                await _userRepository.EnsureProfileAsync(user.UserId, (googleUser.Name ?? user.Email.Split('@')[0]).Trim(), cancellationToken);
 
                 var newExtLogin = new ExternalLogin
                 {
@@ -249,6 +272,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                 UserId = user.UserId,
                 Email = user.Email,
                 StudentCode = user.StudentCode,
+                FullName = googleUser.Name ?? user.Email.Split('@')[0],
                 Roles = effectiveRoles,
                 AccountStatus = user.AccountStatus,
                 EmailVerified = true
@@ -263,7 +287,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
         return match.Success ? match.Value.ToUpperInvariant() : null;
     }
 
-    [GeneratedRegex(@"\b[a-zA-Z]{2}\d{6}\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"([a-zA-Z]{2}\d{6})(?=@|$)", RegexOptions.IgnoreCase)]
     private static partial Regex StudentCodeRegex();
 
     private async Task RecordAttemptAsync(

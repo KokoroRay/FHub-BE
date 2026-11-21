@@ -29,6 +29,16 @@ spec:
             - containerPort: 8080
               name: http
           env:
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-backend-secrets
+                  key: JWT_SECRET_KEY
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: fhub-common-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
             - name: PORT
               valueFrom:
                 configMapKeyRef:
@@ -52,13 +62,13 @@ spec:
             - name: DB_USER
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_USER
+                  name: fhub-communication-db
+                  key: username
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_PASSWORD
+                  name: fhub-communication-db
+                  key: password
             - name: DB_NAME
               value: "postgres"
             - name: DB_SCHEMA
