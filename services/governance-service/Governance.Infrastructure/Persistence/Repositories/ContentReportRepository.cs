@@ -132,6 +132,11 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
         return true; // accepted; Content consumes and performs the write with its own DB login
     }
 
+    public async Task AddAsync(ContentReport report, CancellationToken ct = default)
+    {
+        await db.ContentReports.AddAsync(report, ct);
+    }
+
     public Task UpdateAsync(ContentReport report, CancellationToken ct = default)
     {
         db.ContentReports.Update(report);

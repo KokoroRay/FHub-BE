@@ -11,13 +11,29 @@ namespace Governance.API.Controllers;
 
 [ApiController]
 [Route("api/governance/reports")]
-[Authorize(Policy = "Moderator")]
+[Authorize]
 public sealed class ReportsController(IMediator mediator) : ControllerBase
 {
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new GovernanceException("UNAUTHORIZED: A valid subject claim is required.");
 
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateContentReportRequest request, CancellationToken ct)
+    {
+        var command = new Governance.Application.Features.Commands.Reports.CreateContentReportCommand(
+            ReporterUserId: UserId,
+            TargetType: request.TargetType,
+            TargetId: request.TargetId,
+            ReasonCode: request.ReasonCode,
+            Description: request.Description,
+            EvidenceUrl: request.EvidenceUrl
+        );
+        var result = await mediator.Send(command, ct);
+        return StatusCode(201, ApiResponse<ContentReportDto>.Ok(result, "Content report submitted to moderation queue."));
+    }
+
     [HttpGet]
+    [Authorize(Policy = "Moderator")]
     public async Task<IActionResult> List(
         CancellationToken ct,
         [FromQuery] string? status = null,
@@ -31,6 +47,7 @@ public sealed class ReportsController(IMediator mediator) : ControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Authorize(Policy = "Moderator")]
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetReportQuery(UserId, id), ct);
@@ -39,6 +56,7 @@ public sealed class ReportsController(IMediator mediator) : ControllerBase
 
     [HttpPost("{id:long}/process")]
     [HttpPut("{id:long}/process")]
+    [Authorize(Policy = "Moderator")]
     public async Task<IActionResult> Process(long id, [FromBody] ProcessReportRequest request, CancellationToken ct)
     {
         var ipAddress = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()
