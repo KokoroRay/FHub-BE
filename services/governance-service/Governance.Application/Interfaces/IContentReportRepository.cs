@@ -14,6 +14,7 @@ public interface IContentReportRepository
     Task<ContentReportDetailDto?> GetDetailByIdAsync(long id, CancellationToken ct = default);
     Task<PagedResult<ContentReportDto>> ListAsync(GetReportsQuery query, CancellationToken ct = default);
     Task<bool> ApplyContentModerationActionAsync(string targetType, long targetId, string actionType, CancellationToken ct = default);
+    Task AddAsync(ContentReport report, CancellationToken ct = default);
     Task UpdateAsync(ContentReport report, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
 }

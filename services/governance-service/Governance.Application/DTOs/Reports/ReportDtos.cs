@@ -73,6 +73,14 @@ public sealed record ReportPage(
     int PageSize
 );
 
+public sealed record CreateContentReportRequest(
+    string TargetType,
+    long TargetId,
+    string ReasonCode,
+    string? Description = null,
+    string? EvidenceUrl = null
+);
+
 public sealed record ProcessReportRequest(
     string Status, // ACCEPTED | RESOLVED | REJECTED | ESCALATED
     string ResolutionNote,
