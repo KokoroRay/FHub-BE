@@ -15,7 +15,7 @@ public static class StudyMaterialTextRules
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PlainTextWhitelistRegex =
-        new(@"^[\p{L}\p{M}\p{N} .,\-_:()'""?!/\\+&#%]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+        new(@"^[\p{L}\p{M}\p{N} .,\-–—_:()\[\]'""?!/\\+&#%@~=*;]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex MeaningfulCharRegex =
         new(@"[\p{L}\p{N}]", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -28,7 +28,7 @@ public static class StudyMaterialTextRules
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
     public const string AllowedPlainTextCharactersDescription =
-        "letters, digits, spaces and punctuation (. , - _ : ( ) ' \" ? ! / \\ + & # %)";
+        "letters, digits, spaces and punctuation (. , - _ : ( ) [ ] ' \" ? ! / \\ + & # % @ ~ = * ;)";
 
     public static string NormalizeSingleLine(string? text)
         => string.IsNullOrWhiteSpace(text) ? string.Empty : MultiWhitespaceRegex.Replace(text.Trim(), " ");

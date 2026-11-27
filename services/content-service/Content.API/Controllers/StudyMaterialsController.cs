@@ -22,6 +22,7 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(209_715_200)] // 200 MB total for multi-file upload
+    [RequestFormLimits(MultipartBodyLengthLimit = 209_715_200)]
     public async Task<IActionResult> Upload(
         IFormFile? file = null,
         [FromForm] long? courseId = null,
