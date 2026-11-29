@@ -7,14 +7,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Governance.API.Controllers;
 
-/// <summary>
-/// Executive Admin Dashboard Aggregator Endpoint.
-/// Aggregates cross-domain operational metrics (Users, Tickets, Academic Overview, System Health, Audit Logs)
-/// into a single, high-performance payload for the Admin Dashboard UI.
-/// </summary>
+// Controller tổng hợp số liệu thống kê cho màn hình Admin Dashboard
 [ApiController]
 [Route("api/dashboard")]
 [Route("api/governance/dashboard")]
+// Chỉ cho phép Admin xem thống kê tổng quan hệ thống
 [Authorize(Roles = "Admin")]
 [Produces("application/json")]
 public class DashboardController : ControllerBase
@@ -28,10 +25,7 @@ public class DashboardController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// Retrieves executive aggregated dashboard metrics for Admin overview.
-    /// Supports timeframe filter ('Today', '7 Days', '30 Days').
-    /// </summary>
+    // Lấy dữ liệu thống kê tổng hợp theo khoảng thời gian ('Today', '7 Days', '30 Days')
     [HttpGet]
     [HttpGet("stats")]
     [ProducesResponseType(typeof(ApiResponse<AdminDashboardStatsDto>), StatusCodes.Status200OK)]

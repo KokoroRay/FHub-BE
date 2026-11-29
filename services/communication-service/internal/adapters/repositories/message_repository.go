@@ -10,16 +10,17 @@ import (
 	"gorm.io/gorm"
 )
 
+// messageRepository triển khai thao tác cơ sở dữ liệu cho tin nhắn qua GORM.
 type messageRepository struct {
 	db *gorm.DB
 }
 
-// NewMessageRepository khá»Ÿi táº¡o instance cá»§a messageRepository.
+// NewMessageRepository khởi tạo instance của messageRepository.
 func NewMessageRepository(db *gorm.DB) ports.IMessageRepository {
 	return &messageRepository{db: db}
 }
 
-// CreateMessage lÆ°u tin nháº¯n má»›i vÃ  cáº­p nháº­t LastMessageAt cá»§a cuá»™c trÃ² chuyá»‡n trong má»™t transaction.
+// CreateMessage lưu tin nhắn mới, khôi phục hội thoại đã ẩn và cập nhật LastMessageAt trong một transaction.
 func (r *messageRepository) CreateMessage(ctx context.Context, msg *domain.Message) error {
 	now := time.Now()
 	msg.SentAt = now
@@ -30,7 +31,7 @@ func (r *messageRepository) CreateMessage(ctx context.Context, msg *domain.Messa
 			return err
 		}
 
-		// Re-activate conversation for any participant who previously deleted/hidden the conversation
+		// Kích hoạt lại hội thoại cho thành viên từng xóa/ẩn trước đó khi có tin nhắn mới
 		if err := tx.Model(&domain.ConversationParticipant{}).
 			Where("\"ConversationId\" = ? AND \"LeftAt\" IS NOT NULL", msg.ConversationId).
 			Update("LeftAt", nil).Error; err != nil {
@@ -43,7 +44,7 @@ func (r *messageRepository) CreateMessage(ctx context.Context, msg *domain.Messa
 	})
 }
 
-// ListMessages láº¥y danh sÃ¡ch tin nháº¯n theo thá»© tá»± thá»i gian tÄƒng dáº§n (chronological order).
+// ListMessages lấy danh sách tin nhắn theo thứ tự thời gian tăng dần.
 func (r *messageRepository) ListMessages(ctx context.Context, conversationId int64, pageNumber, pageSize int) ([]*domain.Message, int64, error) {
 	if pageNumber < 1 {
 		pageNumber = 1
@@ -75,7 +76,7 @@ func (r *messageRepository) ListMessages(ctx context.Context, conversationId int
 	return messages, total, nil
 }
 
-// GetMessageByID tÃ¬m tin nháº¯n theo MessageId.
+// GetMessageByID tìm tin nhắn theo MessageId.
 func (r *messageRepository) GetMessageByID(ctx context.Context, messageId int64) (*domain.Message, error) {
 	var msg domain.Message
 	err := r.db.WithContext(ctx).
@@ -90,7 +91,7 @@ func (r *messageRepository) GetMessageByID(ctx context.Context, messageId int64)
 	return &msg, nil
 }
 
-// SoftDeleteMessage Ä‘Ã¡nh dáº¥u tin nháº¯n bá»‹ thu há»“i (DeletedAt = NOW(), Status = 'DELETED').
+// SoftDeleteMessage đánh dấu tin nhắn bị thu hồi (DeletedAt = NOW(), Status = 'DELETED').
 func (r *messageRepository) SoftDeleteMessage(ctx context.Context, messageId int64, senderAccountId int64) error {
 	now := time.Now()
 	res := r.db.WithContext(ctx).
@@ -109,7 +110,7 @@ func (r *messageRepository) SoftDeleteMessage(ctx context.Context, messageId int
 	return nil
 }
 
-// UpdateLastReadAt cáº­p nháº­t thá»i Ä‘iá»ƒm Ä‘á»c tin nháº¯n cá»§a thÃ nh viÃªn trong cuá»™c trÃ² chuyá»‡n.
+// UpdateLastReadAt cập nhật thời điểm đọc tin nhắn cuối của thành viên trong cuộc trò chuyện.
 func (r *messageRepository) UpdateLastReadAt(ctx context.Context, conversationId int64, accountId int64) error {
 	now := time.Now()
 	return r.db.WithContext(ctx).
@@ -118,7 +119,7 @@ func (r *messageRepository) UpdateLastReadAt(ctx context.Context, conversationId
 		Update("LastReadAt", &now).Error
 }
 
-// UpdateLastMessageAt cáº­p nháº­t thá»i Ä‘iá»ƒm tin nháº¯n cuá»‘i cÃ¹ng cá»§a cuá»™c trÃ² chuyá»‡n.
+// UpdateLastMessageAt cập nhật thời điểm tin nhắn cuối cùng của cuộc trò chuyện.
 func (r *messageRepository) UpdateLastMessageAt(ctx context.Context, conversationId int64, sentAt time.Time) error {
 	return r.db.WithContext(ctx).
 		Model(&domain.Conversation{}).

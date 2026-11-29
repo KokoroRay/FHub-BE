@@ -9,6 +9,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.SupportTickets;
 
+// Truy vấn danh sách phiếu hỗ trợ của chính người dùng đang đăng nhập.
 public class GetOwnSupportTicketsListQuery : IRequest<PagedResult<SupportTicketDto>>
 {
     public long SubmitterUserId { get; set; }
@@ -20,6 +21,7 @@ public class GetOwnSupportTicketsListQuery : IRequest<PagedResult<SupportTicketD
     public int PageSize { get; set; } = 20;
 }
 
+// Handler truy vấn danh sách phiếu hỗ trợ phân trang giới hạn theo SubmitterUserId.
 public class GetOwnSupportTicketsListQueryHandler : IRequestHandler<GetOwnSupportTicketsListQuery, PagedResult<SupportTicketDto>>
 {
     private readonly ISupportTicketRepository _supportTicketRepository;
@@ -37,7 +39,7 @@ public class GetOwnSupportTicketsListQueryHandler : IRequestHandler<GetOwnSuppor
             request.Status,
             request.Priority,
             request.Category,
-            request.SubmitterUserId, // Guaranteed filtered to this student only
+            request.SubmitterUserId, // Đảm bảo chỉ lọc phiếu thuộc về sinh viên này
             null,
             request.PageNumber,
             request.PageSize,

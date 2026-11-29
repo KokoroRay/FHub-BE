@@ -2,9 +2,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Application.Interfaces;
 
-/// <summary>
-/// Filter criteria for querying audit logs with pagination.
-/// </summary>
+// Bộ tiêu chí lọc và phân trang khi truy vấn nhật ký kiểm toán.
 public sealed record AuditLogFilterParameters(
     string? ActionType = null,
     string? EntityType = null,
@@ -16,9 +14,7 @@ public sealed record AuditLogFilterParameters(
     int PageSize = 20
 );
 
-/// <summary>
-/// Filter criteria for exporting audit logs.
-/// </summary>
+// Bộ tiêu chí lọc khi xuất tệp nhật ký kiểm toán.
 public sealed record AuditLogExportParameters(
     string? ActionType = null,
     string? EntityType = null,
@@ -28,9 +24,7 @@ public sealed record AuditLogExportParameters(
     int MaxRecords = 1000
 );
 
-/// <summary>
-/// Repository interface for AuditLog entity operations.
-/// </summary>
+// Giao diện repository thao tác với thực thể nhật ký kiểm toán AuditLog.
 public interface IAuditLogRepository
 {
     Task<(IReadOnlyList<AuditLog> Items, int TotalCount)> GetPagedAsync(

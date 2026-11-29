@@ -6,6 +6,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ResetPassword;
 
+// Lệnh đặt lại mật khẩu mới bằng mã reset token (hỗ trợ cả Staff và User).
 public sealed record ResetPasswordCommand(
     string Email,
     string ResetToken,
@@ -13,6 +14,7 @@ public sealed record ResetPasswordCommand(
     string ConfirmPassword
 ) : IRequest<ApiResponse>;
 
+// Handler xác minh reset token, cập nhật mật khẩu mới, tăng TokenVersion và thu hồi toàn bộ phiên đang hoạt động.
 public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand, ApiResponse>
 {
     private readonly IUserRepository _userRepository;
@@ -42,7 +44,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
     {
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
 
-        // 1. Check Staff first
+        // Bước 1: Kiểm tra và đặt lại mật khẩu cho Nhân sự (Staff) nếu khớp email
         if (_staffRepository != null)
         {
             var staff = await _staffRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
@@ -58,6 +60,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
                     throw new ForbiddenException($"Account status is {staff.AccountStatus}. Please contact support.");
                 }
 
+                // Kiểm tra tính hợp lệ và giới hạn số lần thử của mã reset token
                 var staffTokenHash = _jwtTokenGenerator.HashToken(request.ResetToken.Trim());
                 var staffToken = await _tokenRepository.GetByTokenHashAsync(staffTokenHash, AuthTokenTypes.PasswordReset, cancellationToken);
 
@@ -73,11 +76,13 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
                     throw new UnauthorizedException("Maximum verification attempts exceeded. Reset token revoked. Please request a new one.");
                 }
 
+                // Không cho phép đặt lại trùng với mật khẩu hiện tại
                 if (!string.IsNullOrEmpty(staff.PasswordHash) && _passwordHasher.VerifyPassword(request.NewPassword, staff.PasswordHash))
                 {
                     throw new IdentityValidationException("NewPassword", "New password cannot be the same as your current password.");
                 }
 
+                // Cập nhật mật khẩu mới, mở khóa đăng nhập sai, đánh dấu token đã dùng và thu hồi mọi phiên đang hoạt động
                 staff.PasswordHash = _passwordHasher.HashPassword(request.NewPassword);
                 staff.PasswordChangedAt = DateTime.UtcNow;
                 staff.ResetFailedLogin();
@@ -106,7 +111,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
             }
         }
 
-        // 2. Fallback to User
+        // Bước 2: Tìm tài khoản Người dùng (User) và xác minh trạng thái hoạt động
         var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
 
         if (user == null || user.DeletedAt != null)
@@ -119,6 +124,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
             throw new ForbiddenException($"Account status is {user.AccountStatus}. Please contact support.");
         }
 
+        // Kiểm tra tính hợp lệ và giới hạn số lần thử của mã reset token
         var tokenHash = _jwtTokenGenerator.HashToken(request.ResetToken.Trim());
         var token = await _tokenRepository.GetByTokenHashAsync(tokenHash, AuthTokenTypes.PasswordReset, cancellationToken);
 
@@ -134,13 +140,13 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
             throw new UnauthorizedException("Maximum verification attempts exceeded. Reset token revoked. Please request a new one.");
         }
 
-        // Prevent password reuse
+        // Chặn tái sử dụng lại đúng mật khẩu hiện tại
         if (!string.IsNullOrEmpty(user.PasswordHash) && _passwordHasher.VerifyPassword(request.NewPassword, user.PasswordHash))
         {
             throw new IdentityValidationException("NewPassword", "New password cannot be the same as your current password.");
         }
 
-        // Update password
+        // Bước 3: Cập nhật mật khẩu mới, tăng TokenVersion và đánh dấu token đã sử dụng
         user.PasswordHash = _passwordHasher.HashPassword(request.NewPassword);
         user.PasswordChangedAt = DateTime.UtcNow;
         user.ResetFailedLogin();
@@ -155,7 +161,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
 
         token.MarkUsed();
 
-        // Revoke all active sessions upon password reset (enterprise security requirement)
+        // Thu hồi toàn bộ phiên đăng nhập đang hoạt động sau khi đặt lại mật khẩu
         var activeSessions = await _sessionRepository.GetActiveSessionsByUserIdAsync(user.UserId, cancellationToken);
         foreach (var session in activeSessions)
         {

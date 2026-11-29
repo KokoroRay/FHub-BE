@@ -25,6 +25,7 @@ var (
 	ErrAccountNotFound = errors.New("communication account not found for user")
 )
 
+// notificationService triển khai nghiệp vụ quản lý thông báo cá nhân của người dùng.
 type notificationService struct {
 	repo ports.INotificationRepository
 }
@@ -48,9 +49,10 @@ func (s *notificationService) resolveAccount(ctx context.Context, userID int64) 
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// View Notifications List
+// Xem danh sách thông báo
 // ─────────────────────────────────────────────────────────────────────────────
 
+// GetNotifications trả về danh sách thông báo phân trang kèm số lượng chưa đọc của người dùng.
 func (s *notificationService) GetNotifications(ctx context.Context, userID int64, filter ports.NotificationFilter) (*ports.NotificationListResult, error) {
 	accountID, err := s.resolveAccount(ctx, userID)
 	if err != nil {
@@ -83,9 +85,10 @@ func (s *notificationService) GetNotifications(ctx context.Context, userID int64
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Mark Notification as Read (single)
+// Đánh dấu đã đọc một thông báo
 // ─────────────────────────────────────────────────────────────────────────────
 
+// MarkNotificationRead đánh dấu một thông báo thuộc về người dùng là đã đọc.
 func (s *notificationService) MarkNotificationRead(ctx context.Context, userID int64, notificationID int64) error {
 	accountID, err := s.resolveAccount(ctx, userID)
 	if err != nil {
@@ -106,9 +109,10 @@ func (s *notificationService) MarkNotificationRead(ctx context.Context, userID i
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Mark All Notifications as Read
+// Đánh dấu đã đọc tất cả thông báo
 // ─────────────────────────────────────────────────────────────────────────────
 
+// MarkAllNotificationsRead đánh dấu toàn bộ thông báo chưa đọc của người dùng là đã đọc.
 func (s *notificationService) MarkAllNotificationsRead(ctx context.Context, userID int64) (int64, error) {
 	accountID, err := s.resolveAccount(ctx, userID)
 	if err != nil {
@@ -126,9 +130,10 @@ func (s *notificationService) MarkAllNotificationsRead(ctx context.Context, user
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Delete Notification
+// Xóa thông báo
 // ─────────────────────────────────────────────────────────────────────────────
 
+// DeleteNotification kiểm tra quyền sở hữu, kiểm tra IsMandatory và xóa thông báo.
 func (s *notificationService) DeleteNotification(ctx context.Context, userID int64, notificationID int64) error {
 	accountID, err := s.resolveAccount(ctx, userID)
 	if err != nil {
@@ -169,6 +174,7 @@ func (s *notificationService) DeleteNotification(ctx context.Context, userID int
 	return nil
 }
 
+// CreateNotification tạo mới thông báo trong cơ sở dữ liệu và đẩy sự kiện thời gian thực qua WebSocket.
 func (s *notificationService) CreateNotification(ctx context.Context, req ports.CreateNotificationRequest) (*domain.Notification, error) {
 	acc, err := s.repo.GetOrCreateAccountByUserID(ctx, req.RecipientUserID)
 	if err != nil {
@@ -205,7 +211,7 @@ func (s *notificationService) CreateNotification(ctx context.Context, req ports.
 		return nil, fmt.Errorf("persisting notification: %w", err)
 	}
 
-	// Broadcast via WebSocket
+	// Đẩy sự kiện thông báo mới tới người nhận qua WebSocket Hub
 	hub := websocket.GetGlobalHub()
 	evt := websocket.NewEvent("NOTIFICATION_NEW", map[string]interface{}{
 		"notification_id": notif.NotificationId,

@@ -11,6 +11,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.Reports;
 
+// Lệnh xử lý báo cáo nội dung vi phạm, tùy chọn áp dụng hành động kiểm duyệt và ghi nhật ký kiểm toán.
 public sealed record ProcessContentReportCommand(
     long ReportId,
     long PerformedByStaffId,
@@ -23,6 +24,7 @@ public sealed record ProcessContentReportCommand(
     string? UserAgent = null
 ) : IRequest<ContentReportDto>;
 
+// Handler xử lý duyệt báo cáo vi phạm, thực thi biện pháp kiểm duyệt và lưu vết AuditLog.
 public sealed class ProcessContentReportCommandHandler(
     IContentReportRepository reportRepository,
     IGovernanceAccountRepository accountRepository,
@@ -30,12 +32,14 @@ public sealed class ProcessContentReportCommandHandler(
 {
     public async Task<ContentReportDto> Handle(ProcessContentReportCommand request, CancellationToken ct)
     {
+        // Bước 1: Tìm bản ghi báo cáo cần xử lý
         var report = await reportRepository.GetByIdAsync(request.ReportId, ct);
         if (report is null)
         {
             throw new NotFoundException(nameof(ContentReport), request.ReportId);
         }
 
+        // Bước 2: Chuẩn hóa và kiểm tra hợp lệ trạng thái xử lý cùng ghi chú bắt buộc
         var rawStatus = request.Status?.Trim().ToUpperInvariant() ?? string.Empty;
         string normalizedStatus;
         if (rawStatus is "ACCEPTED" or "RESOLVED")
@@ -66,7 +70,7 @@ public sealed class ProcessContentReportCommandHandler(
             });
         }
 
-        // Resolve or create GovernanceAccount for the reviewer staff member
+        // Bước 3: Tìm hoặc tự động tạo GovernanceAccount cho nhân sự xét duyệt
         var reviewer = await accountRepository.GetByStaffIdAsync(request.PerformedByStaffId, ct);
         if (reviewer is null)
         {
@@ -81,6 +85,7 @@ public sealed class ProcessContentReportCommandHandler(
             await accountRepository.SaveChangesAsync(ct);
         }
 
+        // Chụp trạng thái cũ trước khi cập nhật để lưu vào nhật ký kiểm toán
         var oldValues = JsonSerializer.Serialize(new
         {
             status = report.Status,
@@ -89,12 +94,13 @@ public sealed class ProcessContentReportCommandHandler(
             reviewedAt = report.ReviewedAt
         });
 
+        // Bước 4: Cập nhật kết quả xét duyệt báo cáo
         report.Status = normalizedStatus;
         report.ResolutionNote = request.ResolutionNote.Trim();
         report.ReviewedAt = DateTime.UtcNow;
         report.ReviewerGovernanceAccountId = reviewer.GovernanceAccountId;
 
-        // Apply governance action if specified
+        // Bước 5: Áp dụng hành động kiểm duyệt lên nội dung mục tiêu nếu có chỉ định
         string? normalizedAction = null;
         if (!string.IsNullOrWhiteSpace(request.ActionType) &&
             !request.ActionType.Equals("NONE", StringComparison.OrdinalIgnoreCase))
@@ -136,7 +142,7 @@ public sealed class ProcessContentReportCommandHandler(
             reviewedAt = report.ReviewedAt
         });
 
-        // Record Audit Log
+        // Bước 6: Ghi nhật ký kiểm toán thao tác xử lý báo cáo
         await auditLogRepository.AddAsync(new AuditLog
         {
             GovernanceAccountId = reviewer.GovernanceAccountId,

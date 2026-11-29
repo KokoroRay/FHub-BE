@@ -6,11 +6,13 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Features.Commands.RequestPasswordRecovery;
 
+// Lệnh yêu cầu gửi mã khôi phục mật khẩu qua email (hỗ trợ cả Staff và User).
 public sealed record RequestPasswordRecoveryCommand(
     string Email,
     string? IpAddress = null
 ) : IRequest<PasswordRecoveryResponseDto>;
 
+// Handler thu hồi mã reset cũ, tạo mã OTP reset mới hiệu lực 15 phút và gửi email hướng dẫn.
 public sealed class RequestPasswordRecoveryCommandHandler : IRequestHandler<RequestPasswordRecoveryCommand, PasswordRecoveryResponseDto>
 {
     private readonly IUserRepository _userRepository;
@@ -38,7 +40,7 @@ public sealed class RequestPasswordRecoveryCommandHandler : IRequestHandler<Requ
         const string genericMessage = "If an account with this email exists, password recovery instructions have been sent.";
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
 
-        // 1. Check Staff first
+        // Bước 1: Kiểm tra tài khoản Nhân sự (Staff) trước
         if (_staffRepository != null)
         {
             var staff = await _staffRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
@@ -75,7 +77,7 @@ public sealed class RequestPasswordRecoveryCommandHandler : IRequestHandler<Requ
             }
         }
 
-        // 2. Check User
+        // Bước 2: Kiểm tra tài khoản Người dùng (User); trả về thông báo chung nếu không tìm thấy để tránh lộ thông tin email
         var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         if (user == null || user.DeletedAt != null || !user.IsActive())
         {
@@ -86,14 +88,14 @@ public sealed class RequestPasswordRecoveryCommandHandler : IRequestHandler<Requ
             };
         }
 
-        // Revoke any previous active password reset tokens
+        // Thu hồi các mã đặt lại mật khẩu cũ còn hiệu lực
         var existingTokens = await _tokenRepository.GetActiveTokensByUserIdAsync(user.UserId, AuthTokenTypes.PasswordReset, cancellationToken);
         foreach (var t in existingTokens)
         {
             t.Revoke();
         }
 
-        // Generate reset token (15-minute validity)
+        // Sinh mã OTP đặt lại mật khẩu mới (hiệu lực 15 phút) và gửi email
         var (plainToken, tokenHash) = _twoFactorService.GeneratePasswordResetOtp();
 
         var resetToken = new AuthToken

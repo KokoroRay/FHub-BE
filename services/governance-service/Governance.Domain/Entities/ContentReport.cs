@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
+// Thực thể lưu trữ báo cáo vi phạm nội dung do người dùng gửi lên
 public class ContentReport
 {
     public long ContentReportId { get; set; }
@@ -19,6 +20,7 @@ public class ContentReport
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
 
+    // Bí danh tương thích ngược cho ReporterUserId (không ánh xạ DB)
     [NotMapped]
     public long ReporterAccountId
     {
@@ -26,6 +28,7 @@ public class ContentReport
         set => ReporterUserId = value;
     }
 
+    // Bí danh tương thích ngược cho ReviewerGovernanceAccountId (không ánh xạ DB)
     [NotMapped]
     public long? ReviewerAccountId
     {

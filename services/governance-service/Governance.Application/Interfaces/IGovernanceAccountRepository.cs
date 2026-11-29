@@ -2,9 +2,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Application.Interfaces;
 
-/// <summary>
-/// Repository contract for GovernanceAccount aggregate.
-/// </summary>
+// Giao diện repository quản lý tài khoản quản trị GovernanceAccount.
 public interface IGovernanceAccountRepository
 {
     Task<GovernanceAccount?> GetByIdAsync(long id, CancellationToken cancellationToken = default);

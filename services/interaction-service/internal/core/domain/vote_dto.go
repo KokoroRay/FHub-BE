@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// AllowedVoteTargetTypes is the whitelist of valid target types for votes.
+// AllowedVoteTargetTypes định nghĩa danh sách trắng các loại đối tượng hỗ trợ vote
 var AllowedVoteTargetTypes = map[string]bool{
 	"ARTICLE":        true,
 	"WORKFLOW":       true,
@@ -16,14 +16,14 @@ var AllowedVoteTargetTypes = map[string]bool{
 	"STUDY_MATERIAL": true,
 }
 
-// ProcessVoteRequest is the payload for casting or changing a vote.
+// ProcessVoteRequest là DTO yêu cầu tạo mới hoặc thay đổi vote
 type ProcessVoteRequest struct {
-	TargetType string `json:"target_type"` // e.g. "ARTICLE"
-	TargetId   int64  `json:"target_id"`   // external content ID
-	VoteValue  int16  `json:"vote_value"`  // +1 (upvote) or -1 (downvote)
+	TargetType string `json:"target_type"` // Ví dụ: "ARTICLE"
+	TargetId   int64  `json:"target_id"`   // ID nội dung bên ngoài
+	VoteValue  int16  `json:"vote_value"`  // +1 (upvote) hoặc -1 (downvote)
 }
 
-// VoteResponse is the response returned after a vote operation.
+// VoteResponse là DTO trả về kết quả sau khi xử lý thao tác vote
 type VoteResponse struct {
 	VoteId      int64      `json:"vote_id"`
 	TargetType  string     `json:"target_type"`
@@ -34,18 +34,18 @@ type VoteResponse struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
-// VoteStatsResponse holds aggregated voting statistics for a single target.
+// VoteStatsResponse là DTO chứa thống kê lượt vote tổng hợp của một đối tượng
 type VoteStatsResponse struct {
 	TargetType    string `json:"target_type"`
 	TargetId      int64  `json:"target_id"`
 	UpvoteCount   int64  `json:"upvote_count"`
 	DownvoteCount int64  `json:"downvote_count"`
 	NetScore      int64  `json:"net_score"`
-	// MyVote is nil when the caller has not voted, or when the vote was revoked.
+	// MyVoteValue bằng nil khi người gọi chưa vote hoặc đã hủy vote
 	MyVoteValue *int16 `json:"my_vote_value,omitempty"`
 }
 
-// NormalizeTargetType uppercases and validates a target type string.
+// NormalizeVoteTargetType chuyển chữ hoa và kiểm tra tính hợp lệ của loại đối tượng vote
 func NormalizeVoteTargetType(raw string) (string, error) {
 	t := strings.ToUpper(strings.TrimSpace(raw))
 	if t == "MATERIAL" || t == "STUDYMATERIAL" {
@@ -57,7 +57,7 @@ func NormalizeVoteTargetType(raw string) (string, error) {
 	return t, nil
 }
 
-// ValidateProcessVoteRequest validates a ProcessVoteRequest.
+// ValidateProcessVoteRequest kiểm tra tính hợp lệ của dữ liệu yêu cầu vote
 func ValidateProcessVoteRequest(req *ProcessVoteRequest) error {
 	if req.TargetId <= 0 {
 		return fmt.Errorf("%w: target_id must be a positive integer", ErrInvalidInput)

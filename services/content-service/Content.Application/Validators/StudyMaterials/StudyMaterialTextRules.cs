@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Content.Application.Validators.StudyMaterials;
 
+// Tập hợp quy tắc kiểm tra văn bản, URL chống SSRF, phần mở rộng và magic bytes tệp tài liệu học tập.
 public static class StudyMaterialTextRules
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);
@@ -15,7 +16,7 @@ public static class StudyMaterialTextRules
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PlainTextWhitelistRegex =
-        new(@"^[\p{L}\p{M}\p{N} .,\-_:()'""?!/\\+&#%]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+        new(@"^[\p{L}\p{M}\p{N} .,\-–—_:()\[\]'""?!/\\+&#%@~=*;]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex MeaningfulCharRegex =
         new(@"[\p{L}\p{N}]", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -28,7 +29,7 @@ public static class StudyMaterialTextRules
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
     public const string AllowedPlainTextCharactersDescription =
-        "letters, digits, spaces and punctuation (. , - _ : ( ) ' \" ? ! / \\ + & # %)";
+        "letters, digits, spaces and punctuation (. , - _ : ( ) [ ] ' \" ? ! / \\ + & # % @ ~ = * ;)";
 
     public static string NormalizeSingleLine(string? text)
         => string.IsNullOrWhiteSpace(text) ? string.Empty : MultiWhitespaceRegex.Replace(text.Trim(), " ");
@@ -87,7 +88,7 @@ public static class StudyMaterialTextRules
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
         if (string.IsNullOrWhiteSpace(uri.Host)) return false;
 
-        // SSRF protection: reject loopback, link-local, and broadcast
+        // Bảo vệ chống SSRF: từ chối địa chỉ loopback, link-local và broadcast
         var host = uri.Host.Trim().ToLowerInvariant();
         if (host is "localhost" or "127.0.0.1" or "0.0.0.0" or "169.254.169.254" or "::1") return false;
         if (host.StartsWith("127.") || host.EndsWith(".localhost")) return false;
@@ -140,14 +141,14 @@ public static class StudyMaterialTextRules
                       headerBytes[0] == 0xD0 && headerBytes[1] == 0xCF &&
                       headerBytes[2] == 0x11 && headerBytes[3] == 0xE0 &&
                       headerBytes[4] == 0xA1 && headerBytes[5] == 0xB1 &&
-                      headerBytes[6] == 0x1A && headerBytes[7] == 0xE1, // OLE compound file
+                      headerBytes[6] == 0x1A && headerBytes[7] == 0xE1, // Tệp nhị phân OLE Office cũ
             ".rar" => headerBytes.Length >= 4 &&
                       headerBytes[0] == 0x52 && headerBytes[1] == 0x61 &&
                       headerBytes[2] == 0x72 && headerBytes[3] == 0x21, // Rar!
             ".7z" => headerBytes.Length >= 4 &&
                      headerBytes[0] == 0x37 && headerBytes[1] == 0x7A &&
                      headerBytes[2] == 0xBC && headerBytes[3] == 0xAF, // 7z
-            ".txt" or ".cs" or ".java" or ".py" or ".cpp" or ".c" or ".sql" or ".json" or ".md" => !headerBytes.Contains((byte)0), // Plain text should not have null bytes
+            ".txt" or ".cs" or ".java" or ".py" or ".cpp" or ".c" or ".sql" or ".json" or ".md" => !headerBytes.Contains((byte)0), // Văn bản thuần không được chứa byte null
             _ => false
         };
     }

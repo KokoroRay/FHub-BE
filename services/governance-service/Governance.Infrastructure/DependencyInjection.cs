@@ -8,15 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Governance.Infrastructure;
 
-/// <summary>
-/// Extension method to register all Infrastructure layer services.
-/// </summary>
+// Lớp mở rộng đăng ký toàn bộ dịch vụ tầng Infrastructure (DbContext, Repository, Integration Events)
 public static class DependencyInjection
 {
+    // Đăng ký kết nối PostgreSQL, các repository và hệ thống xử lý integration event
     public static IServiceCollection AddInfrastructureServices(
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // Lấy chuỗi kết nối từ cấu hình hoặc tự lắp ghép từ biến môi trường nếu chưa thiết lập DefaultConnection
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -28,11 +28,12 @@ public static class DependencyInjection
             connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Governance";
         }
 
+        // Cấu hình GovernanceDbContext dùng PostgreSQL với bảng lịch sử migration thuộc schema Governance
         services.AddDbContext<GovernanceDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
                 npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Governance")));
 
-        // Repository registrations
+        // Đăng ký các repository theo vòng đời Scoped
         services.AddScoped<IGovernanceAccountRepository, GovernanceAccountRepository>();
         services.AddScoped<IVerificationRequestRepository, VerificationRequestRepository>();
         services.AddScoped<IContentReportRepository, ContentReportRepository>();
@@ -41,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<ICommunityModerationRepository, CommunityModerationRepository>();
 
+        // Đăng ký consumer nhận sự kiện tích hợp từ identity-service, profile-service và content-service
         services.AddIntegrationEvents<GovernanceDbContext, Governance.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "governance-service", "Governance", "identity-service", "profile-service", "content-service");
         return services;
     }

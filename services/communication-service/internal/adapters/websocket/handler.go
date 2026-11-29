@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// upgrader cấu hình nâng cấp kết nối HTTP sang WebSocket.
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,

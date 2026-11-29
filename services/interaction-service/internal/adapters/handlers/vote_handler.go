@@ -11,15 +11,17 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// VoteHandler xử lý các HTTP request bình chọn (vote) và thống kê vote
 type VoteHandler struct {
 	voteService ports.IVoteService
 }
 
+// NewVoteHandler khởi tạo VoteHandler
 func NewVoteHandler(s ports.IVoteService) *VoteHandler {
 	return &VoteHandler{voteService: s}
 }
 
-// handleVoteDomainError maps vote domain errors to HTTP status codes.
+// handleVoteDomainError ánh xạ lỗi nghiệp vụ vote sang mã trạng thái HTTP
 func handleVoteDomainError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidInput):
@@ -37,7 +39,7 @@ func handleVoteDomainError(w http.ResponseWriter, err error) {
 	}
 }
 
-// GetMyVotes handles GET /api/interactions/me/votes
+// GetMyVotes xử lý GET /api/interactions/me/votes để lấy lịch sử vote của người dùng hiện tại
 func (h *VoteHandler) GetMyVotes(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
@@ -54,10 +56,7 @@ func (h *VoteHandler) GetMyVotes(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, votes)
 }
 
-// ProcessVote handles PUT /api/votes
-// Body: { "target_type": "ARTICLE", "target_id": 42, "vote_value": 1 }
-// Responds 200 with the updated VoteResponse.
-// If toggled off (same value as existing), vote is revoked and RevokedAt is set.
+// ProcessVote xử lý PUT /api/votes để tạo, đổi chiều hoặc hủy (toggle off) lượt vote
 func (h *VoteHandler) ProcessVote(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
@@ -85,8 +84,7 @@ func (h *VoteHandler) ProcessVote(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, result)
 }
 
-// RemoveVote handles DELETE /api/votes/{targetType}/{targetId}
-// Soft-deletes (revokes) the caller's active vote on the given target.
+// RemoveVote xử lý DELETE /api/votes/{targetType}/{targetId} để thu hồi vote đang hoạt động
 func (h *VoteHandler) RemoveVote(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
@@ -116,10 +114,9 @@ func (h *VoteHandler) RemoveVote(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, map[string]string{"message": "Vote removed successfully"})
 }
 
-// GetVoteStats handles GET /api/votes/stats/{targetType}/{targetId}
-// Returns aggregated upvote/downvote counts and the caller's own vote value.
+// GetVoteStats xử lý GET /api/votes/stats/{targetType}/{targetId} để lấy thống kê upvote/downvote
 func (h *VoteHandler) GetVoteStats(w http.ResponseWriter, r *http.Request) {
-	// Optional user ID: unauthenticated users can still view vote statistics with userId = 0
+	// Cho phép khách chưa đăng nhập vẫn xem được thống kê với userId = 0
 	userId, _ := extractUserId(r)
 
 	targetType := r.PathValue("targetType")

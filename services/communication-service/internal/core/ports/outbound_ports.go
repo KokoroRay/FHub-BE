@@ -1,4 +1,4 @@
 package ports
 
-// Define your outbound ports (Adapter Interfaces) here
-// e.g., type IUserRepository interface { ... }
+// Định nghĩa các cổng đầu ra (Adapter / Repository Interface) tại đây
+// Ví dụ: type IUserRepository interface { ... }

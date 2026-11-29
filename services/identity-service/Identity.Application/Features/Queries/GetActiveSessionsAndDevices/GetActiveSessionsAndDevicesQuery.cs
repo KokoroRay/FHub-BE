@@ -7,6 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
 
+// Truy vấn danh sách phiên đăng nhập và thông tin thiết bị liên kết (có phân trang).
 public sealed record GetActiveSessionsAndDevicesQuery(
     long CurrentUserId,
     IEnumerable<string> CurrentUserRoles,
@@ -17,6 +18,7 @@ public sealed record GetActiveSessionsAndDevicesQuery(
     int PageSize = 20
 ) : IRequest<ApiResponse<PagedResult<UserSessionDto>>>;
 
+// Handler xử lý truy vấn phiên đăng nhập và thiết bị của người dùng (Admin có thể xem hộ người khác).
 public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<GetActiveSessionsAndDevicesQuery, ApiResponse<PagedResult<UserSessionDto>>>
 {
     private readonly IUserSessionRepository _sessionRepository;
@@ -35,6 +37,7 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
 
     public async Task<ApiResponse<PagedResult<UserSessionDto>>> Handle(GetActiveSessionsAndDevicesQuery request, CancellationToken cancellationToken)
     {
+        // Xác định UserId mục tiêu và kiểm tra quyền Admin nếu xem phiên của người dùng khác
         var effectiveUserId = request.CurrentUserId;
 
         if (request.TargetUserId.HasValue && request.TargetUserId.Value > 0 && request.TargetUserId.Value != request.CurrentUserId)
@@ -47,12 +50,14 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
             effectiveUserId = request.TargetUserId.Value;
         }
 
+        // Kiểm tra tài khoản tồn tại và chưa bị xóa mềm
         var user = await _userRepository.GetByIdAsync(effectiveUserId, cancellationToken);
         if (user == null || user.DeletedAt != null)
         {
             throw new NotFoundException("User", effectiveUserId);
         }
 
+        // Lấy danh sách phiên đăng nhập theo trang
         var (sessions, totalCount) = await _sessionRepository.GetSessionsPagedAsync(
             effectiveUserId,
             request.ActiveOnly,
@@ -60,6 +65,7 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
             request.PageSize,
             cancellationToken);
 
+        // Nạp thông tin thiết bị tương ứng cho từng phiên đăng nhập
         var deviceIds = sessions
             .Where(s => s.DeviceId.HasValue)
             .Select(s => s.DeviceId!.Value)
@@ -88,6 +94,7 @@ public sealed class GetActiveSessionsAndDevicesQueryHandler : IRequestHandler<Ge
             }
         }
 
+        // Ánh xạ sang DTO và đánh dấu phiên hiện tại
         var sessionDtos = sessions.Select(s => new UserSessionDto
         {
             SessionId = s.SessionId,

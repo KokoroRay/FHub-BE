@@ -4,6 +4,7 @@ import (
 	"errors"
 )
 
+// Các lỗi nghiệp vụ chuẩn của interaction-service
 var (
 	ErrNotFound          = errors.New("resource not found")
 	ErrDuplicateBookmark = errors.New("bookmark already exists for this target")
@@ -12,7 +13,7 @@ var (
 	ErrUnauthorized      = errors.New("unauthorized access")
 	ErrForbidden         = errors.New("forbidden action")
 
-	// Reputation domain errors
+	// Lỗi nghiệp vụ liên quan đến điểm uy tín (Karma) và quy tắc tính điểm
 	ErrRuleNotFound       = errors.New("reputation rule not found")
 	ErrRuleInactive       = errors.New("reputation rule is inactive")
 	ErrRuleAlreadyExists  = errors.New("reputation rule with this code already exists")
@@ -20,7 +21,7 @@ var (
 	ErrDailyLimitExceeded = errors.New("reputation daily limit exceeded for this rule")
 	ErrDuplicateEvent     = errors.New("reputation event already processed (duplicate event)")
 
-	// Badge domain errors
+	// Lỗi nghiệp vụ liên quan đến huy hiệu (Badge)
 	ErrBadgeNotFound       = errors.New("badge not found")
 	ErrBadgeInactive       = errors.New("badge is inactive")
 	ErrBadgeAlreadyExists  = errors.New("achievement badge with this code already exists")

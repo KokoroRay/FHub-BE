@@ -12,13 +12,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Moderation;
 
+// Mô hình ánh xạ kết quả JSON trả về từ DeepSeek AI kiểm duyệt
 public sealed class DeepSeekAiResponse
 {
     [JsonPropertyName("is_violation")]
     public bool IsViolation { get; set; }
 
+    // Mức độ vi phạm: CLEAN, SUSPICIOUS, SEVERE
     [JsonPropertyName("severity")]
-    public string Severity { get; set; } = "CLEAN"; // CLEAN, SUSPICIOUS, SEVERE
+    public string Severity { get; set; } = "CLEAN";
 
     [JsonPropertyName("confidence")]
     public double Confidence { get; set; }
@@ -29,15 +31,19 @@ public sealed class DeepSeekAiResponse
     [JsonPropertyName("reason_vi")]
     public string ReasonVi { get; set; } = string.Empty;
 
+    // Hành động đề xuất: APPROVE, QUEUE_MODERATION, AUTO_REJECT
     [JsonPropertyName("action")]
-    public string Action { get; set; } = "APPROVE"; // APPROVE, QUEUE_MODERATION, AUTO_REJECT
+    public string Action { get; set; } = "APPROVE";
 }
 
+// Giao diện dịch vụ gọi DeepSeek AI phân tích chuyên sâu nội dung nghi vấn
 public interface IDeepSeekModerationService
 {
+    // Phân tích tiêu đề, nội dung và gợi ý từ bộ quét nhanh để trả về đánh giá kiểm duyệt
     Task<DeepSeekAiResponse> AnalyzeContentAsync(string title, string content, string? contextHint = null, CancellationToken ct = default);
 }
 
+// Dịch vụ tích hợp DeepSeek Chat API (tầng 2) để đánh giá vi phạm tiêu chuẩn cộng đồng
 public sealed class DeepSeekModerationService : IDeepSeekModerationService
 {
     private readonly HttpClient _httpClient;
@@ -57,10 +63,12 @@ public sealed class DeepSeekModerationService : IDeepSeekModerationService
             ?? string.Empty;
     }
 
+    // Gửi nội dung lên DeepSeek API dưới dạng JSON mode và phân tích kết quả trả về
     public async Task<DeepSeekAiResponse> AnalyzeContentAsync(string title, string content, string? contextHint = null, CancellationToken ct = default)
     {
         try
         {
+            // Prompt hệ thống quy định các nhóm vi phạm và cấu trúc JSON bắt buộc
             var systemPrompt = @"You are a content moderation AI engine for FHub - an educational university community forum for students and staff.
 Analyze the user content for violations of community guidelines.
 Violation categories:
@@ -104,6 +112,7 @@ Rules for action & severity:
                 temperature = 0.1
             };
 
+            // Gửi HTTP POST tới DeepSeek API kèm Bearer token
             var jsonBody = JsonSerializer.Serialize(requestPayload);
             using var request = new HttpRequestMessage(HttpMethod.Post, DeepSeekApiUrl);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
@@ -117,6 +126,7 @@ Rules for action & severity:
                 return FallbackBorderline("Không thể kết nối đến AI kiểm duyệt, tạm đưa vào hàng đợi kiểm duyệt.");
             }
 
+            // Trích xuất nội dung JSON từ phản hồi choices[0].message.content
             var rawJson = await response.Content.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(rawJson);
             var root = doc.RootElement;
@@ -141,6 +151,7 @@ Rules for action & severity:
         }
     }
 
+    // Phương án dự phòng khi AI lỗi/không phản hồi: đưa về trạng thái SUSPICIOUS để BQT duyệt thủ công
     private static DeepSeekAiResponse FallbackBorderline(string note) => new()
     {
         IsViolation = true,

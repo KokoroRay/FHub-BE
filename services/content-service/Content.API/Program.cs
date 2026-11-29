@@ -6,10 +6,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 
-// Load local .env file if present
+// Nạp biến môi trường từ file .env cục bộ nếu có
 EnvLoader.Load();
 
 var builder = WebApplication.CreateBuilder(args);
+// Đăng ký Controller và chuẩn hóa phản hồi lỗi validation theo định dạng ApiResponse
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {
     options.InvalidModelStateResponseFactory = context => new BadRequestObjectResult(
@@ -20,6 +21,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
+// Cấu hình chính sách CORS cho các domain frontend của FHub
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FHubCorsPolicy", policy =>
@@ -37,9 +39,11 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Đăng ký các dịch vụ tầng Application và Infrastructure
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+// Đọc và kiểm tra cấu hình xác thực JWT (khóa bí mật tối thiểu 32 byte UTF-8)
 var jwt = builder.Configuration.GetSection("Jwt");
 var key = builder.Configuration["JWT_SECRET_KEY"] ?? jwt["Key"];
 var issuer = builder.Configuration["JWT_ISSUER"] ?? jwt["Issuer"] ?? "https://api.fhub.com.vn";
@@ -47,6 +51,7 @@ var audience = builder.Configuration["JWT_AUDIENCE"] ?? jwt["Audience"] ?? "http
 if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32
     || string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience))
     throw new InvalidOperationException("Configure Jwt:Key (at least 32 UTF-8 bytes), Jwt:Issuer and Jwt:Audience.");
+// Thiết lập xác thực JWT Bearer và kiểm tra claim "sub" hợp lệ sau khi giải mã token
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
     options.MapInboundClaims = false;
@@ -70,10 +75,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
+// Đăng ký policy phân quyền dùng chung cho Student và SchoolRepresentative
 builder.Services.AddAuthorization(options => options.AddPolicy("StudentOrRep", policy =>
     policy.RequireAuthenticatedUser().RequireRole("Student", "SchoolRepresentative")));
 var app = builder.Build();
+// Middleware xử lý ngoại lệ tập trung trên toàn bộ pipeline
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+// Chuẩn hóa JSON trả về cho các mã lỗi HTTP (401, 403, 404, v.v.)
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
@@ -83,6 +91,7 @@ app.UseStatusCodePages(async context =>
         _ => "Request failed."
     }, null, Code: $"HTTP_{response.StatusCode}", TraceId: context.HttpContext.TraceIdentifier));
 });
+// Gắn các header bảo mật cơ bản (chống cache và chống MIME sniffing) cho mọi response
 app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";
@@ -93,10 +102,13 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
+// Đăng ký các endpoint kiểm tra sức khỏe (health check) của service
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/api/health/content");
 app.MapHealthChecks("/api/content/health");
 app.MapControllers();
+// Khởi tạo database và chạy migration/seed dữ liệu trước khi nhận request
 await Content.Infrastructure.Persistence.Context.ContentDbInitializer.InitializeAsync(app.Services);
 app.Run();
+// Khai báo partial class để hỗ trợ Integration Test với WebApplicationFactory
 public partial class Program { }

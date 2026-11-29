@@ -1,8 +1,6 @@
 namespace Content.Domain.Exceptions;
 
-/// <summary>
-/// Domain exception for Series Management operations.
-/// </summary>
+// Ngoại lệ nghiệp vụ cho các thao tác quản lý chuỗi nội dung (Series)
 public sealed class SeriesException(string code, string message)
     : Exception(message)
 {

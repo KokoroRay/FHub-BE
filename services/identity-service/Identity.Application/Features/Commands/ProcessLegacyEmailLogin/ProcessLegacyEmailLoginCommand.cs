@@ -7,6 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
 
+// Lệnh đăng nhập bằng email và mật khẩu (hỗ trợ cả Staff và User).
 public sealed record ProcessLegacyEmailLoginCommand(
     string Email,
     string Password,
@@ -19,6 +20,7 @@ public sealed record ProcessLegacyEmailLoginCommand(
     string? UserAgent = null
 ) : IRequest<LoginResponseDto>;
 
+// Handler xử lý đăng nhập bằng email/mật khẩu, kiểm tra khóa tài khoản, 2FA, quản lý thiết bị và cấp token.
 public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<ProcessLegacyEmailLoginCommand, LoginResponseDto>
 {
     private readonly IUserRepository _userRepository;
@@ -60,7 +62,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
     {
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
 
-        // 1. Try finding Staff first (Admin, Mod, SchoolRep)
+        // Bước 1: Ưu tiên tìm tài khoản Nhân sự trước (Admin, Mod, SchoolRep)
         if (_staffRepository != null)
         {
             var staff = await _staffRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
@@ -70,23 +72,25 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             }
         }
 
-        // 2. Fallback to User (Student, Alumni)
+        // Bước 2: Tìm trong bảng Người dùng (Student, Alumni)
         var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         if (user != null)
         {
             return await HandleUserLoginAsync(user, request, cancellationToken);
         }
 
-        // 3. User not found in either
+        // Bước 3: Không tìm thấy tài khoản ở cả hai bảng
         await RecordAttemptAsync(null, null, request.Email, false, "USER_NOT_FOUND", request, cancellationToken);
         throw new UnauthorizedException("Invalid email or password.");
     }
 
+    // Xử lý quy trình đăng nhập riêng cho tài khoản nhân sự (Staff).
     private async Task<LoginResponseDto> HandleStaffLoginAsync(
         Identity.Domain.Entities.Staff staff,
         ProcessLegacyEmailLoginCommand request,
         CancellationToken cancellationToken)
     {
+        // Kiểm tra trạng thái xóa, khóa tạm thời và hoạt động của tài khoản nhân sự
         if (staff.DeletedAt != null)
         {
             await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "STAFF_DELETED", request, cancellationToken);
@@ -110,6 +114,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             throw new ForbiddenException($"Account status is {staff.AccountStatus}. Please contact support.");
         }
 
+        // Kiểm tra mật khẩu và ghi nhận số lần nhập sai (khóa 15 phút sau 5 lần sai liên tiếp)
         if (string.IsNullOrEmpty(staff.PasswordHash))
         {
             await RecordAttemptAsync(null, staff.StaffId, request.Email, false, "NO_PASSWORD_SET", request, cancellationToken);
@@ -132,6 +137,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
 
         staff.ResetFailedLogin();
 
+        // Lấy vai trò trực tiếp và suy diễn vai trò hiệu lực
         var roleCode = staff.Role?.RoleCode
             ?? await _staffRepository!.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken)
             ?? RoleConstants.Staff;
@@ -149,6 +155,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             EmailVerified = staff.EmailVerifiedAt.HasValue
         };
 
+        // Nếu bật 2FA, tạo challenge token (và gửi OTP qua email nếu dùng EmailOtp)
         if (staff.TwoFactorEnabled)
         {
             var (plainToken, tokenHash) = _twoFactorService.GenerateChallengeToken();
@@ -186,6 +193,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             };
         }
 
+        // Thêm mới hoặc cập nhật thiết bị, tạo phiên và cấp cặp JWT/RefreshToken
         var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
             ? request.DeviceFingerprint.Trim()
             : "browser-default-" + (request.UserAgent?.GetHashCode() ?? 0);
@@ -248,11 +256,13 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
         };
     }
 
+    // Xử lý quy trình đăng nhập cho tài khoản người dùng (Student/Alumni).
     private async Task<LoginResponseDto> HandleUserLoginAsync(
         User user,
         ProcessLegacyEmailLoginCommand request,
         CancellationToken cancellationToken)
     {
+        // Kiểm tra trạng thái xóa, khóa tạm thời và hoạt động của tài khoản người dùng
         if (user.DeletedAt != null)
         {
             await RecordAttemptAsync(user.UserId, null, request.Email, false, "USER_NOT_FOUND", request, cancellationToken);
@@ -276,6 +286,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             throw new ForbiddenException($"Account status is {user.AccountStatus}. Please contact support.");
         }
 
+        // Kiểm tra mật khẩu (chặn nếu tài khoản Google SSO chưa đặt mật khẩu) và xử lý khóa khi nhập sai 5 lần
         if (string.IsNullOrEmpty(user.PasswordHash))
         {
             await RecordAttemptAsync(user.UserId, null, request.Email, false, "NO_PASSWORD_SET_SSO_USER", request, cancellationToken);
@@ -299,6 +310,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
         user.ResetFailedLogin();
         user.DetermineAlumniStatus();
 
+        // Lấy vai trò trực tiếp và vai trò hiệu lực
         var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
         var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
 
@@ -312,6 +324,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             EmailVerified = user.EmailVerifiedAt.HasValue
         };
 
+        // Nếu bật 2FA, sinh challenge token và gửi mã OTP nếu cấu hình EmailOtp
         if (user.TwoFactorEnabled)
         {
             var (plainToken, tokenHash) = _twoFactorService.GenerateChallengeToken();
@@ -349,6 +362,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             };
         }
 
+        // Thêm mới hoặc cập nhật thiết bị, tạo phiên và cấp cặp JWT/RefreshToken
         var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
             ? request.DeviceFingerprint.Trim()
             : "browser-default-" + (request.UserAgent?.GetHashCode() ?? 0);
@@ -411,6 +425,7 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
         };
     }
 
+    // Ghi nhận lịch sử một lần thử đăng nhập bằng email.
     private async Task RecordAttemptAsync(
         long? userId,
         long? staffId,

@@ -5,10 +5,7 @@ using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.Queries.Courses;
 
-/// <summary>
-/// Query: Lấy danh sách môn học có phân trang, hỗ trợ tìm kiếm và lọc phong phú (UC18.1 / WBS 16.2).
-/// Hỗ trợ tìm theo từ khóa (Mã môn / Tên môn), Campus, Major, Semester, Tags, trạng thái và người dùng hiện tại (để tính is_following).
-/// </summary>
+// Query lấy danh sách môn học phân trang kèm bộ lọc theo từ khóa, cơ sở, ngành, học kỳ, tag và trạng thái theo dõi (UC18.1 / WBS 16.2)
 public record GetCoursesQuery(
     string? SearchTerm = null,
     bool? IsActive = true,
@@ -22,6 +19,7 @@ public record GetCoursesQuery(
     long? CurrentUserId = null
 ) : IRequest<PagedResult<CourseDto>>;
 
+// Handler xử lý truy vấn danh sách môn học phân trang có lọc nâng cao
 public sealed class GetCoursesQueryHandler : IRequestHandler<GetCoursesQuery, PagedResult<CourseDto>>
 {
     private readonly ICourseNodeRepository _repository;
@@ -33,9 +31,11 @@ public sealed class GetCoursesQueryHandler : IRequestHandler<GetCoursesQuery, Pa
 
     public async Task<PagedResult<CourseDto>> Handle(GetCoursesQuery request, CancellationToken cancellationToken)
     {
+        // Chuẩn hóa tham số phân trang về giá trị hợp lệ mặc định
         var pageNumber = request.PageNumber < 1 ? 1 : request.PageNumber;
         var pageSize = request.PageSize < 1 ? 20 : request.PageSize;
 
+        // Truy vấn danh sách môn học kèm số người theo dõi và danh sách môn người dùng đang theo dõi
         var (items, totalCount, followersCounts, followedCourseIds) = await _repository.GetPagedWithFiltersAsync(
             request.SearchTerm?.Trim(),
             request.CampusId,
@@ -49,6 +49,7 @@ public sealed class GetCoursesQueryHandler : IRequestHandler<GetCoursesQuery, Pa
             pageSize,
             cancellationToken);
 
+        // Ánh xạ sang CourseDto kèm tag và thông tin theo dõi
         var dtos = items.Select(cn => new CourseDto
         {
             CourseId = cn.CourseNodeId,

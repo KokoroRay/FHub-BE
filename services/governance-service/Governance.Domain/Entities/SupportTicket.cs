@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
+// Thực thể đại diện cho phiếu yêu cầu hỗ trợ (Support Ticket) của người dùng
 public class SupportTicket
 {
     public long SupportTicketId { get; set; }
@@ -20,6 +21,7 @@ public class SupportTicket
     public DateTime? ResolvedAt { get; set; }
     public DateTime? ClosedAt { get; set; }
 
+    // Bí danh tương thích ngược cho SubmitterUserId (không ánh xạ DB)
     [NotMapped]
     public long SubmitterAccountId
     {
@@ -27,6 +29,7 @@ public class SupportTicket
         set => SubmitterUserId = value;
     }
 
+    // Bí danh tương thích ngược cho HandlerGovernanceAccountId (không ánh xạ DB)
     [NotMapped]
     public long? HandlerAccountId
     {

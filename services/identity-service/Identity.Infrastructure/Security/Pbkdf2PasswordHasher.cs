@@ -3,6 +3,7 @@ using Identity.Application.Interfaces;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ băm và đối chiếu mật khẩu sử dụng thuật toán PBKDF2-HMAC-SHA256 (100.000 vòng lặp)
 public sealed class Pbkdf2PasswordHasher : IPasswordHasher
 {
     private const int SaltSize = 16;
@@ -10,6 +11,7 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
     private const int Iterations = 100_000;
     private static readonly HashAlgorithmName Algorithm = HashAlgorithmName.SHA256;
 
+    // Sinh salt ngẫu nhiên và băm mật khẩu theo định dạng "{iterations}.{saltBase64}.{keyBase64}"
     public string HashPassword(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
@@ -18,6 +20,7 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
         return $"{Iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(key)}";
     }
 
+    // Kiểm tra mật khẩu gốc với chuỗi hash đã lưu bằng so sánh thời gian hằng (chống timing attack)
     public bool VerifyPassword(string password, string passwordHash)
     {
         if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(passwordHash))

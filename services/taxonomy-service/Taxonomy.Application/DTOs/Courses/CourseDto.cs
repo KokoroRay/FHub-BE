@@ -1,8 +1,6 @@
 namespace Taxonomy.Application.DTOs.Courses;
 
-/// <summary>
-/// Summary DTO used in list responses.
-/// </summary>
+// DTO tóm tắt thông tin môn học dùng trong phản hồi danh sách
 public sealed class CourseDto
 {
     public long CourseId { get; init; }

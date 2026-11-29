@@ -1,8 +1,6 @@
 namespace Governance.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when a GovernanceAccount is not found. Maps to HTTP 404.
-/// </summary>
+// Ngoại lệ khi không tìm thấy tài khoản quản trị GovernanceAccount (ánh xạ sang HTTP 404)
 public sealed class GovernanceAccountNotFoundException : NotFoundException
 {
     public GovernanceAccountNotFoundException(long id)

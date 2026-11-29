@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Moderation;
 
+// Background worker chạy định kỳ mỗi giờ để dọn dẹp các nội dung bị tạm giữ đã quá hạn kháng cáo 3 ngày
 public sealed class QuarantineCleanupWorker : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
@@ -19,6 +20,7 @@ public sealed class QuarantineCleanupWorker : BackgroundService
         _logger = logger;
     }
 
+    // Vòng lặp chạy nền tạo scope DI mới mỗi chu kỳ để gọi dịch vụ xóa các bản ghi quá hạn
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("QuarantineCleanupWorker started. Checking for expired quarantined content every hour.");
@@ -41,7 +43,7 @@ public sealed class QuarantineCleanupWorker : BackgroundService
                 _logger.LogWarning(ex, "Error occurred during quarantine cleanup cycle.");
             }
 
-            // Run check once every 1 hour (or 15 mins)
+            // Nghỉ 1 giờ trước khi thực hiện chu kỳ kiểm tra tiếp theo
             try
             {
                 await Task.Delay(TimeSpan.FromHours(1), stoppingToken);

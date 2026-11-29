@@ -2,6 +2,7 @@ using System;
 
 namespace Profile.Domain.Entities;
 
+// Entity lưu một SemanticTag mà người dùng đã chặn khỏi feed cá nhân
 public class MutedTag
 {
     public long MutedTagId { get; set; }

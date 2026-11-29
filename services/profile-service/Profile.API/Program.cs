@@ -7,14 +7,15 @@ using Profile.Infrastructure;
 using Profile.Infrastructure.Persistence.Context;
 using System.Text;
 
-// Load local .env file if present
+// Nạp biến môi trường từ file .env cục bộ nếu có
 Profile.API.EnvLoader.Load();
 
+// Bật chế độ timestamp tương thích ngược cho Npgsql (PostgreSQL)
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Controllers, OpenAPI, HealthChecks & CORS ──────────────────────────────────
+// Đăng ký Controllers, OpenAPI, HealthChecks và cấu hình CORS
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
@@ -36,7 +37,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// ── Authentication (JWT Bearer) ────────────────────────────────────────────────
+// Cấu hình xác thực JWT Bearer (ưu tiên biến môi trường, dự phòng appsettings.json)
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
     ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
@@ -46,6 +47,7 @@ var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Giữ nguyên tên claim gốc (sub, role) thay vì tự động ánh xạ sang URI dài
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -64,16 +66,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-// ── Clean Architecture Layers ──────────────────────────────────────────────────
+// Đăng ký các dịch vụ của tầng Application và Infrastructure
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// ── Global Exception Handler ───────────────────────────────────────────────────
+// Đăng ký middleware xử lý ngoại lệ tập trung (trả về ProblemDetails chuẩn RFC 7807)
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// ── Database Initialization ────────────────────────────────────────────────────
+// Tự động khởi tạo/cập nhật schema PostgreSQL khi ứng dụng khởi động
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -82,6 +84,7 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<ProfileDbContext>();
         if (app.Environment.IsProduction())
         {
+            // Ở môi trường Production ưu tiên chạy Migration, dự phòng EnsureCreated nếu chưa có migration
             try { context.Database.Migrate(); }
             catch { context.Database.EnsureCreated(); }
         }
@@ -99,16 +102,19 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Khai báo các endpoint kiểm tra sức khỏe (health check)
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/api/health/profile");
 app.MapHealthChecks("/api/profile/health");
 
+// Bật OpenAPI và chuyển hướng HTTPS trong môi trường Development
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseHttpsRedirection();
 }
 
+// Cấu hình pipeline xử lý HTTP request (CORS -> Xác thực -> Phân quyền -> Controller)
 app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();

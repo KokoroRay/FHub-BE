@@ -3,12 +3,10 @@ using System.Collections.Generic;
 
 namespace Governance.Domain.Constants;
 
-/// <summary>
-/// Hằng số nghiệp vụ dùng chung cho Support Ticket (Status, Priority, Category, SenderType, giới hạn).
-/// DB (DB-first) không có CHECK constraint cho các giá trị này nên mọi ràng buộc được tập trung tại đây.
-/// </summary>
+// Hằng số nghiệp vụ dùng chung cho Support Ticket (trạng thái, độ ưu tiên, danh mục, người gửi và giới hạn)
 public static class SupportTicketConstants
 {
+    // Các trạng thái hợp lệ của phiếu hỗ trợ
     public static class Statuses
     {
         public const string Open = "OPEN";
@@ -23,19 +21,20 @@ public static class SupportTicketConstants
             Open, InProgress, Waiting, OnHold, Resolved, Closed
         };
 
-        /// <summary>Các trạng thái được xem là ticket "đang mở" (chưa được giải quyết / đóng).</summary>
+        // Các trạng thái được xem là ticket đang mở (chưa giải quyết hoặc đóng)
         public static readonly IReadOnlyCollection<string> Active = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             Open, InProgress, Waiting, OnHold
         };
 
-        /// <summary>Các trạng thái mà Student được phép yêu cầu chuyển tới.</summary>
+        // Các trạng thái mà sinh viên được phép yêu cầu chuyển tới
         public static readonly IReadOnlyCollection<string> StudentRequestable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             Closed, Open
         };
     }
 
+    // Các mức độ ưu tiên của phiếu hỗ trợ
     public static class Priorities
     {
         public const string Low = "LOW";
@@ -49,13 +48,14 @@ public static class SupportTicketConstants
             Low, Normal, Medium, High, Urgent
         };
 
-        /// <summary>Student chỉ được chọn LOW / NORMAL / HIGH. URGENT dành cho staff.</summary>
+        // Sinh viên chỉ được chọn LOW / NORMAL / HIGH; URGENT dành riêng cho nhân viên hỗ trợ
         public static readonly IReadOnlyCollection<string> StudentAllowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             Low, Normal, High
         };
     }
 
+    // Các danh mục phân loại phiếu hỗ trợ
     public static class Categories
     {
         public const string Account = "ACCOUNT";
@@ -73,12 +73,14 @@ public static class SupportTicketConstants
         };
     }
 
+    // Phân loại người gửi tin nhắn trong phiếu hỗ trợ (người dùng hoặc nhân viên)
     public static class SenderTypes
     {
         public const string User = "USER";
         public const string Staff = "STAFF";
     }
 
+    // Các giới hạn độ dài trường dữ liệu và chống spam cho phiếu hỗ trợ
     public static class Limits
     {
         public const int SubjectMinLength = 5;

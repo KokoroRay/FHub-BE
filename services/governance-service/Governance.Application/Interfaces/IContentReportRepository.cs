@@ -7,6 +7,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Application.Interfaces;
 
+// Giao diện repository quản lý báo cáo vi phạm nội dung và áp dụng xử lý kiểm duyệt.
 public interface IContentReportRepository
 {
     Task<ContentReport?> FindAsync(long id, CancellationToken ct = default);

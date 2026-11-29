@@ -6,14 +6,13 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.Commands.Courses;
 
-/// <summary>
-/// Command: Xóa mềm (Deactivate) một môn học bằng cách gán IsActive = false.
-/// </summary>
+// Command xóa mềm (vô hiệu hóa) môn học bằng cách đặt IsActive = false
 public record DeleteCourseCommand(
     long CourseId,
     long? AdminStaffId
 ) : IRequest<ApiResponse>;
 
+// Handler xử lý xóa mềm môn học
 public sealed class DeleteCourseCommandHandler : IRequestHandler<DeleteCourseCommand, ApiResponse>
 {
     private readonly ICourseNodeRepository _repository;

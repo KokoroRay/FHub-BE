@@ -4,6 +4,7 @@ using Governance.Domain.Constants;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra nội dung và URL đính kèm khi người dùng gửi phản hồi vào phiếu hỗ trợ của mình.
 public class AddOwnSupportTicketReplyCommandValidator : AbstractValidator<AddOwnSupportTicketReplyCommand>
 {
     public AddOwnSupportTicketReplyCommandValidator()

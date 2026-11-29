@@ -3,6 +3,7 @@ using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra định dạng email và độ dài mật khẩu cho lệnh đăng nhập bằng email.
 public sealed class ProcessLegacyEmailLoginValidator : AbstractValidator<ProcessLegacyEmailLoginCommand>
 {
     public ProcessLegacyEmailLoginValidator()

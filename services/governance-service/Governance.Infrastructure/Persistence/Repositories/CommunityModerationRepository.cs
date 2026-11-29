@@ -15,6 +15,7 @@ using Governance.Infrastructure.Persistence.Context;
 
 namespace Governance.Infrastructure.Persistence.Repositories;
 
+// Repository thực hiện các thao tác kiểm duyệt nội dung cộng đồng (khóa/mở khóa, ẩn/hiện, ghim/bỏ ghim, cảnh cáo và truy vấn bảng projection)
 public sealed class CommunityModerationRepository : ICommunityModerationRepository
 {
     private readonly GovernanceDbContext _db;
@@ -24,6 +25,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         _db = db;
     }
 
+    // Kiểm tra nội dung mục tiêu có tồn tại trong bảng projection tương ứng hay không
     private async Task<bool> ContentExists(string targetType, long id, CancellationToken ct)
     {
         var (table, key) = targetType switch
@@ -43,6 +45,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         finally { if (wasClosed) await _db.Database.CloseConnectionAsync(); }
     }
 
+    // Khóa hoặc mở khóa bình luận của thảo luận, đồng thời gửi lệnh outbox sang Content Service và ghi GovernanceAction/AuditLog
     public async Task<bool> LockUnlockDiscussionAsync(
         long discussionId,
         bool isLocked,
@@ -52,6 +55,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
     {
         var rows = await ContentExists("QUESTION", discussionId, ct) ? 1 : 0;
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        // Đưa lệnh khóa/mở khóa vào outbox để Content Service xử lý bất đồng bộ
         if (rows > 0) await _db.EnqueueCommand("content.moderation.requested", discussionId.ToString(),
             new { targetType = "QUESTION", targetId = discussionId, action = isLocked ? "LOCK_DISCUSSION" : "UNLOCK_DISCUSSION" }, ct);
 
@@ -89,6 +93,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         return false;
     }
 
+    // Ẩn hoặc khôi phục nội dung vi phạm, gửi lệnh outbox sang Content Service và ghi lịch sử kiểm duyệt
     public async Task<bool> HideUnhideContentAsync(
         string targetType,
         long targetId,
@@ -137,6 +142,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         return false;
     }
 
+    // Ghim hoặc bỏ ghim thảo luận lên nút khóa học, gửi lệnh outbox và lưu lịch sử kiểm duyệt
     public async Task<bool> PinUnpinDiscussionAsync(
         long discussionId,
         bool isPinned,
@@ -185,6 +191,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         return false;
     }
 
+    // Ghi nhận cảnh cáo chính thức cho người dùng và lưu vào cả GovernanceActions lẫn AuditLogs
     public async Task<ModerationActionResponseDto> IssueWarningAsync(
         long targetUserId,
         string reason,
@@ -228,6 +235,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         );
     }
 
+    // Truy vấn danh sách nội dung cộng đồng (bài viết hoặc câu hỏi) từ bảng projection kèm số lượng báo cáo đang chờ xử lý
     public async Task<PagedResult<CommunityContentItemDto>> GetContentListAsync(
         string? contentType,
         string? status,
@@ -352,7 +360,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
 
         var whereSql = whereClauses.Count > 0 ? "WHERE " + string.Join(" AND ", whereClauses) : "";
 
-        // Count query
+        // Đếm tổng số câu hỏi thỏa mãn bộ lọc
         var qCountSql = $@"SELECT COUNT(*) FROM ""Governance"".""Read_Content_Questions"" q {whereSql};";
         using (var cmd = conn.CreateCommand())
         {
@@ -365,7 +373,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
             totalCount = Convert.ToInt32(countResult);
         }
 
-        // Data query with report count join
+        // Truy vấn danh sách câu hỏi kết hợp số báo cáo đang chờ xử lý và tên tác giả từ bảng projection
         var qDataSql = $@"
             SELECT 
                 q.""QuestionId"",
@@ -432,6 +440,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         };
     }
 
+    // Lấy chi tiết một nội dung cộng đồng (Question, Article, Answer, Comment) kèm các báo cáo và lịch sử kiểm duyệt liên quan
     public async Task<CommunityContentDetailDto?> GetContentDetailAsync(
         string targetType,
         long targetId,
@@ -636,7 +645,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
 
         if (detail == null) return null;
 
-        // Fetch related reports
+        // Lấy danh sách báo cáo vi phạm liên quan đến nội dung này
         var reports = await _db.ContentReports
             .AsNoTracking()
             .Where(r => r.TargetType.ToUpper() == normalizedType && r.TargetId == targetId)
@@ -651,7 +660,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
             ))
             .ToListAsync(ct);
 
-        // Fetch action history
+        // Lấy lịch sử các biện pháp kiểm duyệt đã áp dụng lên nội dung này
         var actions = await _db.GovernanceActions
             .AsNoTracking()
             .Where(a => a.TargetType.ToUpper() == normalizedType && a.TargetId == targetId)
@@ -672,6 +681,7 @@ public sealed class CommunityModerationRepository : ICommunityModerationReposito
         };
     }
 
+    // Thêm tham số vào DbCommand, tự động chuyển null sang DBNull.Value
     private static void AddParam(DbCommand cmd, string name, object? value)
     {
         var p = cmd.CreateParameter();

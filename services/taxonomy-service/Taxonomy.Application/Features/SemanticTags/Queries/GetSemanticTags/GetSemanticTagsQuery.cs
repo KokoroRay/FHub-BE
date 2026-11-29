@@ -5,6 +5,7 @@ using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTags;
 
+// Query lấy danh sách thẻ ngữ nghĩa phân trang kèm tìm kiếm, lọc trạng thái, nguồn AI và sắp xếp
 public record GetSemanticTagsQuery(
     string? Search,
     string? Status,
@@ -15,6 +16,7 @@ public record GetSemanticTagsQuery(
     int PageSize = 20
 ) : IRequest<PagedResult<SemanticTagDto>>;
 
+// Handler xử lý truy vấn danh sách thẻ ngữ nghĩa phân trang
 public sealed class GetSemanticTagsQueryHandler : IRequestHandler<GetSemanticTagsQuery, PagedResult<SemanticTagDto>>
 {
     private readonly ISemanticTagRepository _repository;
@@ -26,9 +28,11 @@ public sealed class GetSemanticTagsQueryHandler : IRequestHandler<GetSemanticTag
 
     public async Task<PagedResult<SemanticTagDto>> Handle(GetSemanticTagsQuery request, CancellationToken cancellationToken)
     {
+        // Chuẩn hóa số trang và giới hạn kích thước trang tối đa 100
         var pageNumber = request.PageNumber <= 0 ? 1 : request.PageNumber;
         var pageSize = request.PageSize <= 0 ? 20 : (request.PageSize > 100 ? 100 : request.PageSize);
 
+        // Truy vấn danh sách thẻ kèm thống kê lượt sử dụng từ repository
         var (items, totalCount, usageCounts) = await _repository.GetPagedAsync(
             request.Search,
             request.Status,
@@ -39,6 +43,7 @@ public sealed class GetSemanticTagsQueryHandler : IRequestHandler<GetSemanticTag
             pageSize,
             cancellationToken);
 
+        // Ánh xạ sang SemanticTagDto kèm UsageCount tương ứng
         var dtos = items.Select(t => new SemanticTagDto
         {
             SemanticTagId = t.SemanticTagId,

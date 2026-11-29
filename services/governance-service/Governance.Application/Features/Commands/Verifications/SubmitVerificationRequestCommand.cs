@@ -7,11 +7,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.Verifications;
 
-/// <summary>
-/// Command: Học sinh nộp yêu cầu xác minh tài khoản (thủ công).
-/// Yêu cầu có thể đính kèm mã sinh viên (StudentCode), URL ảnh bằng chứng (EvidenceUrl) và lý do (RequestReason).
-/// Trả về lỗi 409 (Conflict) nếu người dùng đang có một yêu cầu PENDING chờ xử lý.
-/// </summary>
+// Lệnh sinh viên nộp yêu cầu xác minh tài khoản thủ công (trả 409 nếu đang có yêu cầu PENDING).
 public sealed record SubmitVerificationRequestCommand(
     long RequesterUserId,
     string VerificationType,
@@ -20,6 +16,7 @@ public sealed record SubmitVerificationRequestCommand(
     string? RequestReason
 ) : IRequest<ManualVerificationRequestDto>;
 
+// Handler kiểm tra điều kiện và lưu mới yêu cầu xác minh tài khoản thủ công.
 public sealed class SubmitVerificationRequestHandler
     : IRequestHandler<SubmitVerificationRequestCommand, ManualVerificationRequestDto>
 {

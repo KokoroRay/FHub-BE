@@ -6,15 +6,13 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.Commands.Courses;
 
-/// <summary>
-/// Command: Sinh viên hủy theo dõi môn học (UC18.3 / WBS 16.6).
-/// Idempotent: Nếu đang follow -> cập nhật UnfollowedAt = NOW(); nếu chưa follow hoặc đã unfollow -> giữ nguyên.
-/// </summary>
+// Command sinh viên hủy theo dõi môn học (idempotent - UC18.3 / WBS 16.6)
 public record UnfollowCourseCommand(
     long CourseId,
     long UserId
 ) : IRequest<CourseFollowResponse>;
 
+// Handler xử lý hủy theo dõi môn học
 public sealed class UnfollowCourseCommandHandler : IRequestHandler<UnfollowCourseCommand, CourseFollowResponse>
 {
     private readonly ICourseNodeRepository _repository;

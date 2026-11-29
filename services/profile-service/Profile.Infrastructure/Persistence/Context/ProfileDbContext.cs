@@ -3,6 +3,7 @@ using Profile.Domain.Entities;
 
 namespace Profile.Infrastructure.Persistence.Context;
 
+// DbContext của Profile Service (kế thừa IntegrationDbContext để hỗ trợ outbox/messaging trong schema Profile)
 public class ProfileDbContext : FHub.Messaging.IntegrationDbContext
 {
     public ProfileDbContext(DbContextOptions<ProfileDbContext> options) : base(options, "Profile")
@@ -14,11 +15,13 @@ public class ProfileDbContext : FHub.Messaging.IntegrationDbContext
     public DbSet<ProfileLink> ProfileLinks => Set<ProfileLink>();
     public DbSet<DataExportRequest> DataExportRequests => Set<DataExportRequest>();
 
+    // Cấu hình schema "Profile", ánh xạ bảng, khóa chính, ràng buộc duy nhất và quan hệ giữa các entity
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("Profile");
 
+        // Cấu hình bảng UserProfiles với chỉ mục duy nhất trên UserId
         modelBuilder.Entity<UserProfile>(entity =>
         {
             entity.ToTable("UserProfiles");
@@ -49,6 +52,7 @@ public class ProfileDbContext : FHub.Messaging.IntegrationDbContext
                   .HasDatabaseName("uq_userprofiles_userid");
         });
 
+        // Cấu hình bảng MutedTags với chỉ mục duy nhất (ProfileId, SemanticTagId)
         modelBuilder.Entity<MutedTag>(entity =>
         {
             entity.ToTable("MutedTags");
@@ -69,6 +73,7 @@ public class ProfileDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_mutedtags_profiles");
         });
 
+        // Cấu hình bảng ProfileLinks với chỉ mục duy nhất (ProfileId, PlatformName)
         modelBuilder.Entity<ProfileLink>(entity =>
         {
             entity.ToTable("ProfileLinks");
@@ -92,6 +97,7 @@ public class ProfileDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_profilelinks_profiles");
         });
 
+        // Cấu hình bảng DataExportRequests liên kết N-1 với UserProfiles
         modelBuilder.Entity<DataExportRequest>(entity =>
         {
             entity.ToTable("DataExportRequests");

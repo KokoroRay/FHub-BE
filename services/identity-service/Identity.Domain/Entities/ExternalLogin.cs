@@ -2,6 +2,7 @@ using System;
 
 namespace Identity.Domain.Entities;
 
+// Entity liên kết tài khoản nội bộ với nhà cung cấp đăng nhập bên ngoài (ví dụ Google SSO)
 public class ExternalLogin
 {
     public long ExternalLoginId { get; set; }

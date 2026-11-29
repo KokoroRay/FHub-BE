@@ -7,6 +7,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.CourseReviews;
 
+// Xử lý các lệnh tạo, cập nhật và xóa mềm đánh giá môn học.
 public sealed class CourseReviewCommandHandlers(
     ICourseReviewRepository repository,
     TimeProvider clock) :
@@ -16,8 +17,10 @@ public sealed class CourseReviewCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Tạo đánh giá môn học mới (mỗi người dùng chỉ được đánh giá 1 lần cho mỗi môn và học kỳ).
     public async Task<CourseReviewDto> Handle(CreateCourseReviewCommand request, CancellationToken ct)
     {
+        // Chuẩn hóa mã học kỳ và kiểm tra trùng lặp đánh giá của tác giả
         var normalizedSemester = CourseReviewTextRules.NormalizeSingleLine(request.Request.SemesterCode).ToUpperInvariant();
 
         var exists = await repository.ExistsForAuthorAndCourseTermAsync(
@@ -33,6 +36,7 @@ public sealed class CourseReviewCommandHandlers(
             throw new CourseReviewException("CONFLICT", "You have already submitted an evaluation for this course and semester.");
         }
 
+        // Khởi tạo thực thể đánh giá, gắn thẻ ngữ nghĩa và lưu vào cơ sở dữ liệu
         var review = new CourseReview
         {
             AuthorUserId = request.UserId,
@@ -59,8 +63,10 @@ public sealed class CourseReviewCommandHandlers(
         return Map(review, request.UserId);
     }
 
+    // Cập nhật đánh giá môn học hiện có (chỉ tác giả hoặc nhân viên có quyền).
     public async Task<CourseReviewDto> Handle(UpdateCourseReviewCommand request, CancellationToken ct)
     {
+        // Tìm đánh giá và kiểm tra quyền chỉnh sửa
         var review = await repository.FindAsync(request.CourseReviewId, ct);
         if (review is null || review.DeletedAt.HasValue)
         {
@@ -72,6 +78,7 @@ public sealed class CourseReviewCommandHandlers(
             throw new CourseReviewException("FORBIDDEN", "Only the author or authorized staff can update this course review.");
         }
 
+        // Cập nhật điểm đánh giá, nội dung, trạng thái ẩn danh và đồng bộ thẻ ngữ nghĩa
         review.OverallRating = request.Request.OverallRating;
         review.DifficultyRating = request.Request.DifficultyRating;
         review.WorkloadRating = request.Request.WorkloadRating;
@@ -91,6 +98,7 @@ public sealed class CourseReviewCommandHandlers(
         return Map(review, request.UserId, request.IsPrivileged);
     }
 
+    // Xóa mềm đánh giá môn học (chỉ tác giả hoặc nhân viên có quyền).
     public async Task Handle(DeleteCourseReviewCommand request, CancellationToken ct)
     {
         var review = await repository.FindAsync(request.CourseReviewId, ct);
@@ -110,6 +118,7 @@ public sealed class CourseReviewCommandHandlers(
         await repository.SaveAsync(review, ct);
     }
 
+    // Đồng bộ danh sách thẻ ngữ nghĩa gắn với đánh giá môn học.
     private void ApplyTags(CourseReview review, long[]? tagIds, long userId)
     {
         var ids = tagIds ?? [];

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// conversationRepository triển khai thao tác cơ sở dữ liệu cho cuộc hội thoại qua GORM.
 type conversationRepository struct {
 	db *gorm.DB
 }
@@ -70,6 +71,7 @@ func (r *conversationRepository) CreateDirectConversation(ctx context.Context, c
 	return conv, nil
 }
 
+// conversationWithRead kết hợp thông tin hội thoại với thời điểm đọc cuối của thành viên.
 type conversationWithRead struct {
 	domain.Conversation
 	LastReadAt *time.Time `gorm:"column:LastReadAt"`

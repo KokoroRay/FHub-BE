@@ -3,6 +3,7 @@ using Governance.Application.Features.Queries.AuditLogs;
 
 namespace Governance.Application.Validators.AuditLogs;
 
+// Validator kiểm tra định dạng tệp, giới hạn bản ghi và khoảng thời gian khi xuất nhật ký kiểm toán.
 public sealed class ExportSystemLogsValidator : AbstractValidator<ExportSystemLogsQuery>
 {
     private static readonly string[] AllowedFormats = ["csv", "json"];

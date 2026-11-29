@@ -7,6 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.CreateUser;
 
+// Lệnh tạo mới tài khoản người dùng bởi Admin.
 public record CreateUserCommand(
     string Email,
     string? FullName = null,
@@ -18,6 +19,7 @@ public record CreateUserCommand(
     string? Password = null
 ) : IRequest<CreateUserResultDto>;
 
+// Handler tạo tài khoản người dùng đã xác minh sẵn, gán vai trò và khởi tạo hồ sơ liên quan.
 public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, CreateUserResultDto>
 {
     private readonly IUserRepository _userRepository;
@@ -31,6 +33,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Creat
 
     public async Task<CreateUserResultDto> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
+        // Kiểm tra email bắt buộc và chống trùng lặp
         if (string.IsNullOrWhiteSpace(request.Email))
         {
             throw new IdentityValidationException(nameof(request.Email), "Email is required.");
@@ -43,6 +46,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Creat
             throw new ConflictException($"User with email '{request.Email}' already exists.");
         }
 
+        // Chuẩn hóa mã sinh viên, vai trò mặc định và băm mật khẩu
         var studentCode = request.StudentId ?? request.StudentCode;
         var roleCode = RoleConstants.NormalizeRole(request.Role ?? RoleConstants.Student);
         if (string.IsNullOrWhiteSpace(roleCode))
@@ -53,6 +57,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Creat
         var plainPassword = string.IsNullOrWhiteSpace(request.Password) ? "FHub@123456" : request.Password;
         var passwordHash = _passwordHasher.HashPassword(plainPassword);
 
+        // Khởi tạo và lưu bản ghi User ở trạng thái ACTIVE & VERIFIED
         var now = DateTime.UtcNow;
         var user = new User
         {
@@ -72,6 +77,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Creat
         await _userRepository.AddAsync(user, cancellationToken);
         await _userRepository.SaveChangesAsync(cancellationToken);
 
+        // Gán vai trò và đảm bảo tài khoản quản trị/hồ sơ được đồng bộ
         await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
         await _userRepository.SaveChangesAsync(cancellationToken);
 

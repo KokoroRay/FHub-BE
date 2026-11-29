@@ -6,6 +6,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Questions;
 
+// Xử lý các lệnh tạo, sửa, xóa câu trả lời và đánh dấu/gỡ câu trả lời hay nhất (Best Answer).
 public sealed class AnswerCommandHandlers(
     IQuestionRepository repository,
     TimeProvider clock) :
@@ -17,8 +18,10 @@ public sealed class AnswerCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Tạo câu trả lời mới cho câu hỏi đang mở.
     public async Task<AnswerDto> Handle(CreateAnswerCommand request, CancellationToken ct)
     {
+        // Kiểm tra câu hỏi tồn tại và chưa bị khóa/đóng thảo luận
         var question = await repository.FindQuestionAsync(request.QuestionId, ct);
         if (question is null || question.DeletedAt.HasValue)
         {
@@ -30,6 +33,7 @@ public sealed class AnswerCommandHandlers(
             throw new QuestionException("DISCUSSION_LOCKED", "Discussion is locked for new answers.");
         }
 
+        // Lưu câu trả lời mới và trả về DTO
         var answer = new Answer
         {
             QuestionId = request.QuestionId,
@@ -48,8 +52,10 @@ public sealed class AnswerCommandHandlers(
         return MapAnswer(answer, question.BestAnswerId, request.UserId, isPrivileged: false);
     }
 
+    // Cập nhật câu trả lời hiện có.
     public async Task<AnswerDto> Handle(UpdateAnswerCommand request, CancellationToken ct)
     {
+        // Tìm câu trả lời và kiểm tra quyền chỉnh sửa cũng như trạng thái khóa thảo luận
         var answer = await repository.FindAnswerAsync(request.AnswerId, ct);
         if (answer is null || answer.DeletedAt.HasValue)
         {
@@ -83,6 +89,7 @@ public sealed class AnswerCommandHandlers(
         return MapAnswer(answer, answer.Question.BestAnswerId, request.UserId, request.IsPrivileged);
     }
 
+    // Xóa mềm câu trả lời và tự động mở lại câu hỏi nếu đây là Best Answer.
     public async Task Handle(DeleteAnswerCommand request, CancellationToken ct)
     {
         var answer = await repository.FindAnswerAsync(request.AnswerId, ct);
@@ -104,6 +111,7 @@ public sealed class AnswerCommandHandlers(
         answer.DeletedAt = Now;
         answer.UpdatedAt = Now;
 
+        // Nếu câu trả lời bị xóa đang là Best Answer thì gỡ liên kết và đưa câu hỏi về trạng thái OPEN
         if (answer.Question.BestAnswerId == answer.AnswerId)
         {
             answer.Question.BestAnswerId = null;
@@ -119,6 +127,7 @@ public sealed class AnswerCommandHandlers(
         await repository.SaveAnswerAsync(answer, ct);
     }
 
+    // Đánh dấu một câu trả lời là Best Answer và chuyển câu hỏi sang trạng thái RESOLVED.
     public async Task<QuestionDetailDto> Handle(MarkBestAnswerCommand request, CancellationToken ct)
     {
         var question = await repository.FindQuestionWithDetailsAsync(request.QuestionId, ct);
@@ -149,6 +158,7 @@ public sealed class AnswerCommandHandlers(
         return QuestionCommandHandlers.MapDetail(question, request.UserId, request.IsPrivileged);
     }
 
+    // Gỡ đánh dấu Best Answer và mở lại trạng thái câu hỏi (OPEN).
     public async Task<QuestionDetailDto> Handle(UnmarkBestAnswerCommand request, CancellationToken ct)
     {
         var question = await repository.FindQuestionWithDetailsAsync(request.QuestionId, ct);

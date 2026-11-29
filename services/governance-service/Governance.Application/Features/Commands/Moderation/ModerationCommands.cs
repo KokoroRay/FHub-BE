@@ -9,6 +9,7 @@ using Governance.Domain.Exceptions;
 
 namespace Governance.Application.Features.Commands.Moderation;
 
+// Lệnh khóa hoặc mở khóa bình luận của một cuộc thảo luận.
 public sealed record LockUnlockDiscussionCommand(
     long DiscussionId,
     bool IsLocked,
@@ -16,6 +17,7 @@ public sealed record LockUnlockDiscussionCommand(
     string? Reason = null
 ) : IRequest<ModerationActionResponseDto>;
 
+// Lệnh ẩn hoặc hiện lại một nội dung cộng đồng.
 public sealed record HideUnhideContentCommand(
     string TargetType,
     long TargetId,
@@ -24,6 +26,7 @@ public sealed record HideUnhideContentCommand(
     string? Reason = null
 ) : IRequest<ModerationActionResponseDto>;
 
+// Lệnh ghim hoặc bỏ ghim một cuộc thảo luận trong cộng đồng/môn học.
 public sealed record PinUnpinDiscussionCommand(
     long DiscussionId,
     bool IsPinned,
@@ -32,6 +35,7 @@ public sealed record PinUnpinDiscussionCommand(
     long? CourseNodeId = null
 ) : IRequest<ModerationActionResponseDto>;
 
+// Lệnh phát cảnh báo vi phạm tới một người dùng cụ thể.
 public sealed record IssueWarningToUserCommand(
     long TargetUserId,
     long PerformedByStaffId,
@@ -39,6 +43,7 @@ public sealed record IssueWarningToUserCommand(
     DateTime? ExpiresAt = null
 ) : IRequest<ModerationActionResponseDto>;
 
+// Handler tổng hợp xử lý các lệnh kiểm duyệt cộng đồng (khóa, ẩn, ghim, phát cảnh báo).
 public sealed class ModerationCommandHandlers :
     IRequestHandler<LockUnlockDiscussionCommand, ModerationActionResponseDto>,
     IRequestHandler<HideUnhideContentCommand, ModerationActionResponseDto>,
@@ -56,6 +61,7 @@ public sealed class ModerationCommandHandlers :
         _accountRepo = accountRepo;
     }
 
+    // Đảm bảo nhân sự kiểm duyệt có bản ghi GovernanceAccount tương ứng (tạo mới nếu chưa có).
     private async Task<long> EnsureReviewerAccountIdAsync(long staffId, CancellationToken ct)
     {
         var account = await _accountRepo.GetByStaffIdAsync(staffId, ct);
@@ -74,6 +80,7 @@ public sealed class ModerationCommandHandlers :
         return account.GovernanceAccountId;
     }
 
+    // Xử lý khóa/mở khóa thảo luận và trả kết quả thao tác kiểm duyệt.
     public async Task<ModerationActionResponseDto> Handle(LockUnlockDiscussionCommand request, CancellationToken ct)
     {
         var reviewerAccountId = await EnsureReviewerAccountIdAsync(request.PerformedByStaffId, ct);
@@ -100,6 +107,7 @@ public sealed class ModerationCommandHandlers :
         );
     }
 
+    // Xử lý ẩn/hiện nội dung và trả kết quả thao tác kiểm duyệt.
     public async Task<ModerationActionResponseDto> Handle(HideUnhideContentCommand request, CancellationToken ct)
     {
         var reviewerAccountId = await EnsureReviewerAccountIdAsync(request.PerformedByStaffId, ct);
@@ -127,6 +135,7 @@ public sealed class ModerationCommandHandlers :
         );
     }
 
+    // Xử lý ghim/bỏ ghim thảo luận và trả kết quả thao tác kiểm duyệt.
     public async Task<ModerationActionResponseDto> Handle(PinUnpinDiscussionCommand request, CancellationToken ct)
     {
         var reviewerAccountId = await EnsureReviewerAccountIdAsync(request.PerformedByStaffId, ct);
@@ -155,6 +164,7 @@ public sealed class ModerationCommandHandlers :
         );
     }
 
+    // Kiểm tra hợp lệ và gửi cảnh báo vi phạm tới người dùng mục tiêu.
     public async Task<ModerationActionResponseDto> Handle(IssueWarningToUserCommand request, CancellationToken ct)
     {
         if (request.TargetUserId <= 0)

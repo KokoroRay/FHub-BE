@@ -10,25 +10,18 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Content.API.Controllers;
 
-/// <summary>
-/// Series Management endpoints (Student role).
-/// Students can create and manage their own series, and view published series from others.
-/// </summary>
+// Controller quản lý chuỗi nội dung (Series) dành cho sinh viên: tạo, quản lý mục con và xem series đã xuất bản
 [ApiController]
 [Route("api/content/series")]
-[Authorize(Roles = "Student")]
+[Authorize(Roles = "Student")] // Chỉ cho phép sinh viên truy cập các endpoint quản lý Series
 [Produces("application/json")]
 public sealed class SeriesController(IMediator mediator) : ControllerBase
 {
+    // Lấy UserId từ claim "sub" của JWT Token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new SeriesException("UNAUTHORIZED", "A valid subject claim is required.");
 
-    // ─── 1. Create Series ─────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Create a new series in DRAFT status.
-    /// Role: Student
-    /// </summary>
+    // Tạo mới một series ở trạng thái nháp (DRAFT)
     [HttpPost]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -41,14 +34,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.SeriesId }, OkData(result));
     }
 
-    // ─── 2. View Series List ──────────────────────────────────────────────────
-
-    /// <summary>
-    /// Returns a paginated list of series.
-    /// mine=true → caller's own series (all statuses).
-    /// mine=false → published series only.
-    /// Role: Student
-    /// </summary>
+    // Lấy danh sách series có phân trang (mine=true lấy toàn bộ của bản thân; mine=false chỉ lấy series PUBLISHED)
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<SeriesPage>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -66,13 +52,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return Ok(OkData(page));
     }
 
-    // ─── 3. View Series Detail ────────────────────────────────────────────────
-
-    /// <summary>
-    /// Returns the full detail of a series including ordered items.
-    /// Non-authors can only view PUBLISHED series.
-    /// Role: Student
-    /// </summary>
+    // Xem chi tiết một series kèm danh sách các mục đã sắp xếp (người khác chỉ xem được series PUBLISHED)
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -83,13 +63,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return Ok(OkData(result));
     }
 
-    // ─── 4. Update Series Metadata ────────────────────────────────────────────
-
-    /// <summary>
-    /// Update series metadata (title, description, cover, status).
-    /// Only the author can update.
-    /// Role: Student (own series only)
-    /// </summary>
+    // Cập nhật thông tin metadata của series (tiêu đề, mô tả, ảnh bìa, trạng thái - chỉ tác giả)
     [HttpPut("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -105,13 +79,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return Ok(OkData(result));
     }
 
-    // ─── 5. Add Content to Series ─────────────────────────────────────────────
-
-    /// <summary>
-    /// Add an Article or Workflow item to a series.
-    /// Body: { "contentType": "ARTICLE" | "WORKFLOW", "contentId": 123 }
-    /// Role: Student (own series only)
-    /// </summary>
+    // Thêm một mục nội dung (ARTICLE hoặc WORKFLOW) vào series của tác giả
     [HttpPost("{id:long}/items")]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -128,12 +96,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id }, OkData(result));
     }
 
-    // ─── 6. Remove Content from Series ───────────────────────────────────────
-
-    /// <summary>
-    /// Remove a specific item from a series by its SeriesItemId.
-    /// Role: Student (own series only)
-    /// </summary>
+    // Xóa một mục nội dung khỏi series theo SeriesItemId (chỉ tác giả)
     [HttpDelete("{id:long}/items/{itemId:long}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -145,13 +108,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return Ok(new ApiResponse<object>(true, "Series item removed successfully.", null));
     }
 
-    // ─── 7. Reorder Series Items ──────────────────────────────────────────────
-
-    /// <summary>
-    /// Atomically reorder all items in a series.
-    /// Client sends the full list: [{ "seriesItemId": 1, "newPosition": 2 }, ...]
-    /// Role: Student (own series only)
-    /// </summary>
+    // Sắp xếp lại thứ tự toàn bộ các mục trong series một cách nguyên tử (atomic)
     [HttpPut("{id:long}/items/reorder")]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -167,12 +124,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return Ok(OkData(result));
     }
 
-    // ─── 8. Delete Series ─────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Soft-delete a series (only the author may delete).
-    /// Role: Student (own series only)
-    /// </summary>
+    // Xóa mềm một series (chỉ tác giả sở hữu được phép xóa)
     [HttpDelete("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -184,8 +136,7 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return Ok(new ApiResponse<object>(true, "Series deleted successfully.", null));
     }
 
-    // ─── Helper ───────────────────────────────────────────────────────────────
-
+    // Đóng gói dữ liệu trả về theo định dạng ApiResponse thành công
     private static ApiResponse<T> OkData<T>(T data) =>
         new(true, "Request completed successfully.", data);
 }

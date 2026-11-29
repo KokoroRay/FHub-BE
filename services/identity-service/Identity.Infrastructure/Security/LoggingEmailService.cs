@@ -3,6 +3,7 @@ using Identity.Application.Interfaces;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ gửi email dạng ghi log ra console, dùng cho môi trường cục bộ hoặc kiểm thử không cần SMTP
 public sealed class LoggingEmailService : IEmailService
 {
     private readonly ILogger<LoggingEmailService> _logger;
@@ -12,6 +13,7 @@ public sealed class LoggingEmailService : IEmailService
         _logger = logger;
     }
 
+    // Ghi log mã đặt lại mật khẩu thay cho gửi email thực
     public Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("==================================================================");
@@ -22,6 +24,7 @@ public sealed class LoggingEmailService : IEmailService
         return Task.CompletedTask;
     }
 
+    // Ghi log mã OTP đăng ký tài khoản thay cho gửi email thực
     public Task SendRegistrationOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("==================================================================");
@@ -32,6 +35,7 @@ public sealed class LoggingEmailService : IEmailService
         return Task.CompletedTask;
     }
 
+    // Ghi log mã OTP xác thực 2 bước (2FA) thay cho gửi email thực
     public Task SendTwoFactorOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("==================================================================");

@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// blockService triển khai nghiệp vụ quản lý chặn và bỏ chặn người dùng.
 type blockService struct {
 	repo ports.IBlockRepository
 }

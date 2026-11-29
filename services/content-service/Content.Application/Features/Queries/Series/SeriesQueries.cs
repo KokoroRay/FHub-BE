@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Content.Application.Features.Queries.Series;
 
-/// <summary>Get a paginated list of series with optional filters.</summary>
+// Truy vấn danh sách chuỗi bài viết có phân trang và bộ lọc.
 public record GetSeriesListQuery(
     long UserId,
     bool Mine = false,
@@ -12,7 +12,7 @@ public record GetSeriesListQuery(
     int PageSize = 20,
     string? SortBy = null) : IRequest<SeriesPage>;
 
-/// <summary>Get the full detail of a series including all items.</summary>
+// Truy vấn chi tiết chuỗi bài viết bao gồm toàn bộ các mục bên trong.
 public record GetSeriesDetailQuery(
     long UserId,
     long SeriesId) : IRequest<SeriesDetailDto>;

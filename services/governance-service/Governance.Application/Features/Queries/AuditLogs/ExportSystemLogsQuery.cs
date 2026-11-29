@@ -7,9 +7,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.AuditLogs;
 
-/// <summary>
-/// Query: Export system audit logs to CSV or JSON format.
-/// </summary>
+// Truy vấn xuất nhật ký kiểm toán hệ thống ra định dạng CSV hoặc JSON.
 public sealed record ExportSystemLogsQuery(
     string Format = "csv",
     string? ActionType = null,
@@ -19,6 +17,7 @@ public sealed record ExportSystemLogsQuery(
     DateTime? ToUtc = null,
     int MaxRecords = 1000) : IRequest<ExportAuditLogsDto>;
 
+// Handler truy vấn nhật ký kiểm toán và kết xuất thành tệp JSON hoặc CSV (có UTF-8 BOM cho Excel).
 public sealed class ExportSystemLogsHandler
     : IRequestHandler<ExportSystemLogsQuery, ExportAuditLogsDto>
 {
@@ -35,6 +34,7 @@ public sealed class ExportSystemLogsHandler
         ExportSystemLogsQuery request,
         CancellationToken cancellationToken)
     {
+        // Bước 1: Truy vấn danh sách nhật ký theo bộ lọc và ánh xạ sang DTO chi tiết
         var parameters = new AuditLogExportParameters(
             request.ActionType,
             request.EntityType,
@@ -49,6 +49,7 @@ public sealed class ExportSystemLogsHandler
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
         var isJson = string.Equals(request.Format, "json", StringComparison.OrdinalIgnoreCase);
 
+        // Bước 2: Nếu yêu cầu JSON thì tuần tự hóa UTF-8 dạng thụt lề camelCase
         if (isJson)
         {
             var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(dtos, new JsonSerializerOptions
@@ -66,7 +67,7 @@ public sealed class ExportSystemLogsHandler
             };
         }
 
-        // Default to CSV with RFC 4180 escaping & UTF-8 BOM for Microsoft Excel compatibility
+        // Bước 3: Mặc định xuất CSV chuẩn RFC 4180 kèm UTF-8 BOM để mở trực tiếp trên Excel
         var sb = new StringBuilder();
         sb.AppendLine("AuditLogId,CreatedAt,ActorAccountId,ActorUserId,ActorRole,ActionType,EntityType,EntityId,IpAddress,OldValues,NewValues,UserAgent");
 
@@ -87,7 +88,7 @@ public sealed class ExportSystemLogsHandler
               .AppendLine();
         }
 
-        var preamble = Encoding.UTF8.GetPreamble(); // UTF-8 BOM (0xEF, 0xBB, 0xBF)
+        var preamble = Encoding.UTF8.GetPreamble(); // Byte đánh dấu UTF-8 BOM (0xEF, 0xBB, 0xBF)
         var contentBytes = Encoding.UTF8.GetBytes(sb.ToString());
         var fullBytes = new byte[preamble.Length + contentBytes.Length];
         Buffer.BlockCopy(preamble, 0, fullBytes, 0, preamble.Length);
@@ -102,6 +103,7 @@ public sealed class ExportSystemLogsHandler
         };
     }
 
+    // Thoát ký tự đặc biệt theo chuẩn CSV RFC 4180 (dấu phẩy, ngoặc kép, xuống dòng).
     private static string EscapeCsv(string? value)
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;

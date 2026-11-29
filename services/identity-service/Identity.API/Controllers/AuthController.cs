@@ -17,6 +17,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.API.Controllers;
 
+// Controller xử lý toàn bộ luồng xác thực: đăng ký, đăng nhập, 2FA, Google SSO, refresh token, đăng xuất và khôi phục mật khẩu
 [ApiController]
 [Route("api/auth")]
 [Route("api/identity/auth")]
@@ -29,9 +30,7 @@ public sealed class AuthController : ControllerBase
         _mediator = mediator;
     }
 
-    /// <summary>
-    /// 0A. Request registration verification OTP for a new student account.
-    /// </summary>
+    // Yêu cầu gửi mã OTP xác thực đăng ký cho tài khoản sinh viên mới
     [HttpPost("register/request-otp")]
     public async Task<ActionResult<ApiResponse<RegisterOtpResponseDto>>> RequestRegisterOtp(
         [FromBody] RegisterOtpRequest request,
@@ -46,9 +45,7 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<RegisterOtpResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 0B. Register new student / guest account via Email & Password with OTP verification.
-    /// </summary>
+    // Đăng ký tài khoản sinh viên/khách mới bằng Email & Mật khẩu kèm xác thực OTP
     [HttpPost("register")]
     public async Task<ActionResult<ApiResponse<LoginResponseDto>>> Register(
         [FromBody] RegisterRequest request,
@@ -74,10 +71,7 @@ public sealed class AuthController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, ApiResponse<LoginResponseDto>.Created(result, "Account registered successfully."));
     }
 
-    /// <summary>
-    /// 1. Process Login via Legacy Email & Password.
-    /// Supports Admin, Student, Alumni, School Representative, and Community Moderator accounts.
-    /// </summary>
+    // Đăng nhập bằng Email & Mật khẩu cho mọi loại tài khoản (Admin, Student, Alumni, Staff)
     [HttpPost("login")]
     [HttpPost("login/legacy")]
     public async Task<ActionResult<ApiResponse<LoginResponseDto>>> Login(
@@ -104,9 +98,7 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<LoginResponseDto>.Ok(result, message));
     }
 
-    /// <summary>
-    /// 2. Process Legacy Two-Factor Authentication (TOTP / Email OTP).
-    /// </summary>
+    // Xác thực bước 2 (TOTP / Email OTP) để hoàn tất phiên đăng nhập
     [HttpPost("2fa/verify")]
     public async Task<ActionResult<ApiResponse<LoginResponseDto>>> VerifyTwoFactor(
         [FromBody] TwoFactorVerifyRequest request,
@@ -129,9 +121,7 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<LoginResponseDto>.Ok(result, "Two-factor authentication verified successfully."));
     }
 
-    /// <summary>
-    /// 3. Process Login via Google SSO (OpenID Connect / ID Token).
-    /// </summary>
+    // Đăng nhập qua Google SSO bằng OpenID Connect ID Token
     [HttpPost("login/google")]
     public async Task<ActionResult<ApiResponse<LoginResponseDto>>> GoogleLogin(
         [FromBody] GoogleLoginRequest request,
@@ -152,9 +142,7 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<LoginResponseDto>.Ok(result, "Google SSO login successful."));
     }
 
-    /// <summary>
-    /// 3B. Process Token Refresh (Rotates refresh token and issues a new access token).
-    /// </summary>
+    // Làm mới phiên đăng nhập: xoay vòng refresh token và cấp access token mới
     [HttpPost("refresh")]
     [HttpPost("refresh-token")]
     public async Task<ActionResult<ApiResponse<LoginResponseDto>>> RefreshToken(
@@ -171,9 +159,7 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<LoginResponseDto>.Ok(result, "Token refreshed successfully."));
     }
 
-    /// <summary>
-    /// 4. Process Logout Session (Single session, current session, or all devices).
-    /// </summary>
+    // Đăng xuất phiên hiện tại, một phiên cụ thể hoặc toàn bộ thiết bị (yêu cầu đã đăng nhập)
     [Authorize]
     [HttpPost("logout")]
     public async Task<ActionResult<ApiResponse>> Logout(
@@ -183,8 +169,7 @@ public sealed class AuthController : ControllerBase
         var (userId, roles) = GetCurrentUserInfo();
         long? sessionId = request?.SessionId;
 
-        // If no specific sessionId or refreshToken is provided and LogoutAllDevices is false,
-        // use the current token's session ID (from the 'sid' claim)
+        // Nếu không truyền sessionId/refreshToken và không đăng xuất tất cả, mặc định lấy sid của phiên hiện tại
         if (sessionId == null && string.IsNullOrWhiteSpace(request?.RefreshToken) && request?.LogoutAllDevices != true)
         {
             sessionId = GetCurrentSessionId();
@@ -202,9 +187,7 @@ public sealed class AuthController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>
-    /// 5A. Process Password Recovery Request (Sends reset link/OTP to registered email).
-    /// </summary>
+    // Yêu cầu khôi phục mật khẩu (gửi link/OTP đặt lại về email đã đăng ký)
     [HttpPost("password-recovery/request")]
     [HttpPost("forgot-password")]
     public async Task<ActionResult<ApiResponse<PasswordRecoveryResponseDto>>> RequestPasswordRecovery(
@@ -220,9 +203,7 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<PasswordRecoveryResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 5B. Process Password Reset Confirmation (Verifies reset token and updates password).
-    /// </summary>
+    // Xác nhận đặt lại mật khẩu mới bằng mã/token khôi phục hợp lệ
     [HttpPost("password-recovery/reset")]
     [HttpPost("reset-password")]
     public async Task<ActionResult<ApiResponse>> ResetPassword(
@@ -240,10 +221,7 @@ public sealed class AuthController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>
-    /// 6. View Active Sessions & Devices List (Paginated).
-    /// Authenticated users view their own sessions; Admins can query any target userId.
-    /// </summary>
+    // Lấy danh sách phiên đăng nhập và thiết bị đang hoạt động có phân trang (Admin có thể tra cứu theo userId)
     [Authorize]
     [HttpGet("sessions")]
     [HttpGet("devices")]
@@ -271,8 +249,9 @@ public sealed class AuthController : ControllerBase
         return Ok(result);
     }
 
-    // ── Helper Methods ─────────────────────────────────────────────────────────
+    // ── Hàm hỗ trợ trích xuất thông tin từ JWT và HTTP Request ─────────────────
 
+    // Đọc UserId (claim "sub") và danh sách vai trò (claim "role") của người dùng hiện tại
     private (long UserId, List<string> Roles) GetCurrentUserInfo()
     {
         var subClaim = User.FindFirst("sub")?.Value
@@ -292,12 +271,14 @@ public sealed class AuthController : ControllerBase
         return (userId, roles);
     }
 
+    // Lấy SessionId hiện tại từ claim "sid" trong JWT nếu có
     private long? GetCurrentSessionId()
     {
         var sidClaim = User.FindFirst("sid")?.Value;
         return long.TryParse(sidClaim, out var sid) ? sid : null;
     }
 
+    // Lấy địa chỉ IP thực của client (ưu tiên header X-Forwarded-For khi đi qua reverse proxy)
     private string? GetClientIpAddress()
     {
         if (Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
@@ -309,8 +290,9 @@ public sealed class AuthController : ControllerBase
     }
 }
 
-// ── Request Models ─────────────────────────────────────────────────────────────
+// ── Các model request cho AuthController ───────────────────────────────────────
 
+// Payload yêu cầu đăng ký tài khoản mới
 public record RegisterRequest(
     string Email,
     string Password,
@@ -326,10 +308,12 @@ public record RegisterRequest(
     string? OtpCode = null
 );
 
+// Payload yêu cầu gửi mã OTP đăng ký
 public record RegisterOtpRequest(
     string Email
 );
 
+// Payload đăng nhập bằng Email & Mật khẩu
 public record LegacyLoginRequest(
     string Email,
     string Password,
@@ -340,6 +324,7 @@ public record LegacyLoginRequest(
     string? Browser = null
 );
 
+// Payload xác thực mã 2FA (TOTP hoặc Email OTP)
 public record TwoFactorVerifyRequest(
     string TwoFactorToken,
     string Code,
@@ -351,6 +336,7 @@ public record TwoFactorVerifyRequest(
     string? Browser = null
 );
 
+// Payload đăng nhập Google SSO bằng ID Token
 public record GoogleLoginRequest(
     string IdToken,
     string? DeviceFingerprint = null,
@@ -360,16 +346,19 @@ public record GoogleLoginRequest(
     string? Browser = null
 );
 
+// Payload đăng xuất phiên đăng nhập
 public record LogoutRequest(
     long? SessionId = null,
     string? RefreshToken = null,
     bool LogoutAllDevices = false
 );
 
+// Payload yêu cầu khôi phục mật khẩu
 public record PasswordRecoveryRequest(
     string Email
 );
 
+// Payload đặt lại mật khẩu mới
 public record ResetPasswordRequest(
     string Email,
     string ResetToken,
@@ -377,6 +366,7 @@ public record ResetPasswordRequest(
     string ConfirmPassword
 );
 
+// Payload làm mới access token bằng refresh token
 public record RefreshTokenRequest(
     string RefreshToken
 );

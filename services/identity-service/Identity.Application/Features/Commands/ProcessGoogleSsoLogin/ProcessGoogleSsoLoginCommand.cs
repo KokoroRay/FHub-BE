@@ -9,6 +9,7 @@ using Identity.Application.Validators;
 
 namespace Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
 
+// Lệnh đăng nhập bằng Google SSO kèm thông tin thiết bị và phiên kết nối.
 public sealed record ProcessGoogleSsoLoginCommand(
     string IdToken,
     string? DeviceFingerprint = null,
@@ -20,6 +21,7 @@ public sealed record ProcessGoogleSsoLoginCommand(
     string? UserAgent = null
 ) : IRequest<LoginResponseDto>;
 
+// Handler xử lý xác thực Google ID token, liên kết hoặc tự tạo tài khoản FPT, cấp phiên và JWT.
 public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandler<ProcessGoogleSsoLoginCommand, LoginResponseDto>
 {
     private readonly IUserRepository _userRepository;
@@ -50,6 +52,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
 
     public async Task<LoginResponseDto> Handle(ProcessGoogleSsoLoginCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Xác thực Google ID token và kiểm tra email đã xác minh thuộc hệ thống FPT
         var googleUser = await _googleTokenValidator.ValidateAsync(request.IdToken, cancellationToken);
 
         if (!googleUser.EmailVerified)
@@ -65,6 +68,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             throw new UnauthorizedException(emailError ?? "Email không thuộc hệ thống FPT. Vui lòng dùng email @fpt.edu.vn (K18 trở về trước) hoặc mẫu [Ten][HoLot].[MSSV]@gmail.com (K19 trở đi).");
         }
 
+        // Bước 2: Tìm tài khoản đã liên kết Google, liên kết email có sẵn hoặc tự động tạo tài khoản mới
         var normalizedEmail = googleUser.Email.Trim().ToUpperInvariant();
         var externalLogin = await _externalLoginRepository.GetByProviderAndProviderUserIdAsync("GOOGLE", googleUser.Subject, cancellationToken);
 
@@ -102,7 +106,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
         }
         else
         {
-            // Check if user already exists by email
+            // Kiểm tra tài khoản đã tồn tại theo email hay chưa
             var existingUser = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
             if (existingUser != null)
             {
@@ -112,7 +116,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                     throw new ForbiddenException($"Account status is {existingUser.AccountStatus}. Please contact support.");
                 }
 
-                // If existing user has no student code yet, enrich it from Google email
+                // Bổ sung mã sinh viên từ email Google nếu tài khoản cũ chưa có
                 if (string.IsNullOrWhiteSpace(existingUser.StudentCode))
                 {
                     var extracted = ExtractStudentCode(googleUser.Email);
@@ -123,7 +127,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                     }
                 }
 
-                // Verify user hasn't linked another Google account
+                // Đảm bảo email này chưa bị liên kết với một tài khoản Google khác
                 var existingGoogle = await _externalLoginRepository.GetByUserIdAndProviderAsync(existingUser.UserId, "GOOGLE", cancellationToken);
                 if (existingGoogle != null && existingGoogle.ProviderUserId != googleUser.Subject)
                 {
@@ -160,14 +164,14 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             }
             else
             {
-                // Auto-provision new User (Guest / Student)
+                // Tự động khởi tạo tài khoản mới (Sinh viên / Cựu sinh viên)
                 var studentCode = ExtractStudentCode(googleUser.Email);
 
                 user = new User
                 {
                     Email = googleUser.Email,
                     NormalizedEmail = normalizedEmail,
-                    PasswordHash = string.Empty, // No password set yet
+                    PasswordHash = string.Empty, // Chưa thiết lập mật khẩu đăng nhập trực tiếp
                     StudentCode = studentCode,
                     EmailVerifiedAt = DateTime.UtcNow,
                     VerificationStatus = "VERIFIED",
@@ -184,7 +188,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                 await _userRepository.AddAsync(user, cancellationToken);
                 await _userRepository.SaveChangesAsync(cancellationToken);
 
-                // Assign default Student role (base role for student, alumni, moderators, reps)
+                // Gán vai trò mặc định Student hoặc Alumni và khởi tạo hồ sơ liên quan
                 var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
                 await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
                 await _userRepository.SaveChangesAsync(cancellationToken);
@@ -205,7 +209,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             }
         }
 
-        // Upsert Device
+        // Bước 3: Thêm mới hoặc cập nhật thông tin thiết bị đăng nhập
         var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
             ? request.DeviceFingerprint.Trim()
             : "browser-google-" + (request.UserAgent?.GetHashCode() ?? 0);
@@ -221,7 +225,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                 DeviceType = request.DeviceType ?? "Desktop",
                 OperatingSystem = request.OperatingSystem,
                 Browser = request.Browser,
-                IsTrusted = true, // Google SSO authenticated device
+                IsTrusted = true, // Thiết bị đã xác thực qua Google SSO
                 FirstSeenAt = DateTime.UtcNow,
                 LastSeenAt = DateTime.UtcNow
             };
@@ -234,7 +238,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             await _deviceRepository.SaveChangesAsync(cancellationToken);
         }
 
-        // Create Session
+        // Bước 4: Tạo phiên đăng nhập mới và sinh refresh token
         var (refreshToken, refreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
         var session = new UserSession
         {
@@ -250,7 +254,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
         await _sessionRepository.AddAsync(session, cancellationToken);
         await _sessionRepository.SaveChangesAsync(cancellationToken);
 
-        // Fetch Roles & Inherited Roles
+        // Bước 5: Lấy vai trò hiệu lực, sinh JWT access token và ghi nhật ký đăng nhập thành công
         var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
         var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
 
@@ -280,9 +284,9 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
         };
     }
 
+    // Trích xuất mã sinh viên FPT từ địa chỉ email (ví dụ: HE163421, SE170001).
     private static string? ExtractStudentCode(string email)
     {
-        // Matches FPT student code pattern e.g. he163421, se170001, etc.
         var match = StudentCodeRegex().Match(email);
         return match.Success ? match.Value.ToUpperInvariant() : null;
     }
@@ -290,6 +294,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
     [GeneratedRegex(@"([a-zA-Z]{2}\d{6})(?=@|$)", RegexOptions.IgnoreCase)]
     private static partial Regex StudentCodeRegex();
 
+    // Ghi nhận lịch sử một lần thử đăng nhập Google SSO.
     private async Task RecordAttemptAsync(
         long? userId,
         string identifier,

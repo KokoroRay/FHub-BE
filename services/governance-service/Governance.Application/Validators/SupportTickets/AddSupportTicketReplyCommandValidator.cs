@@ -5,6 +5,7 @@ using Governance.Application.Features.Commands.SupportTickets;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra nội dung phản hồi và tệp đính kèm khi nhân sự trả lời phiếu hỗ trợ.
 public class AddSupportTicketReplyCommandValidator : AbstractValidator<AddSupportTicketReplyCommand>
 {
     private static readonly Regex HtmlTagRegex = new(@"<[^>]+>", RegexOptions.Compiled);

@@ -1,9 +1,6 @@
 namespace Taxonomy.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when attempting to create a CourseNode with a CourseCode that already exists.
-/// Maps to HTTP 409 Conflict.
-/// </summary>
+// Ngoại lệ phát sinh khi tạo môn học với mã môn (CourseCode) đã tồn tại (HTTP 409 Conflict)
 public sealed class CourseCodeAlreadyExistsException : ConflictException
 {
     public string CourseCode { get; }

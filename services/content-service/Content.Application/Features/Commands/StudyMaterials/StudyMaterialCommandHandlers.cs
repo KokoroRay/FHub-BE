@@ -7,6 +7,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.StudyMaterials;
 
+// Xử lý các lệnh tải tệp, thêm liên kết, cập nhật siêu dữ liệu và xóa mềm tài liệu học tập.
 public sealed class StudyMaterialCommandHandlers(
     IStudyMaterialRepository repository,
     IFileStorageService storageService,
@@ -19,6 +20,7 @@ public sealed class StudyMaterialCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Chuyển tiếp lệnh tải lên 1 tệp sang luồng xử lý chung cho nhiều tệp.
     public async Task<StudyMaterialDto> Handle(UploadStudyMaterialFileCommand request, CancellationToken ct)
     {
         var singleFileCommand = new UploadStudyMaterialFilesCommand(
@@ -29,6 +31,7 @@ public sealed class StudyMaterialCommandHandlers(
         return await Handle(singleFileCommand, ct);
     }
 
+    // Tải lên nhiều tệp tài liệu học tập: kiểm tra magic bytes, lưu tệp vật lý và tạo bản ghi cơ sở dữ liệu.
     public async Task<StudyMaterialDto> Handle(UploadStudyMaterialFilesCommand request, CancellationToken ct)
     {
         if (request.Files is null || request.Files.Count == 0)
@@ -36,7 +39,7 @@ public sealed class StudyMaterialCommandHandlers(
             throw new StudyMaterialException("VALIDATION_ERROR", "At least one non-empty file must be uploaded.");
         }
 
-        // 1. Validate magic bytes for all files before saving any to storage
+        // Bước 1: Kiểm tra magic bytes cho toàn bộ tệp trước khi lưu bất kỳ tệp nào lên bộ lưu trữ
         foreach (var file in request.Files)
         {
             var headerBytes = new byte[8];
@@ -54,7 +57,7 @@ public sealed class StudyMaterialCommandHandlers(
             }
         }
 
-        // 2. Save all physical files to storage
+        // Bước 2: Lưu toàn bộ tệp vật lý lên dịch vụ lưu trữ
         var savedFiles = new List<(string FileName, string StorageKey, string MimeType, long FileSizeBytes, int DisplayOrder)>();
         var order = 0;
         foreach (var file in request.Files)
@@ -68,7 +71,7 @@ public sealed class StudyMaterialCommandHandlers(
         var primary = savedFiles[0];
         var totalBytes = savedFiles.Sum(f => f.FileSizeBytes);
 
-        // 3. Create StudyMaterial entity with child StudyMaterialFile rows
+        // Bước 3: Khởi tạo thực thể StudyMaterial cùng các tệp con và đồng bộ thẻ ngữ nghĩa
         var material = new StudyMaterial
         {
             UploaderUserId = request.UserId,
@@ -108,6 +111,7 @@ public sealed class StudyMaterialCommandHandlers(
         return Map(material);
     }
 
+    // Thêm tài liệu học tập dạng liên kết ngoài (LINK) và gắn thẻ ngữ nghĩa.
     public async Task<StudyMaterialDto> Handle(AddStudyMaterialLinkCommand request, CancellationToken ct)
     {
         var material = new StudyMaterial
@@ -136,6 +140,7 @@ public sealed class StudyMaterialCommandHandlers(
         return Map(material);
     }
 
+    // Cập nhật siêu dữ liệu (tiêu đề, mô tả, môn học, liên kết, thẻ) của tài liệu học tập.
     public async Task<StudyMaterialDto> Handle(UpdateStudyMaterialMetadataCommand request, CancellationToken ct)
     {
         var material = await repository.FindAsync(request.StudyMaterialId, ct);
@@ -170,6 +175,7 @@ public sealed class StudyMaterialCommandHandlers(
         return Map(material);
     }
 
+    // Xóa mềm tài liệu học tập (chỉ người tải lên mới có quyền xóa).
     public async Task Handle(DeleteStudyMaterialCommand request, CancellationToken ct)
     {
         var material = await repository.FindAsync(request.StudyMaterialId, ct);
@@ -185,6 +191,7 @@ public sealed class StudyMaterialCommandHandlers(
         await repository.SaveAsync(material, ct);
     }
 
+    // Đồng bộ danh sách thẻ ngữ nghĩa gắn với tài liệu học tập.
     private void ApplyTags(StudyMaterial material, long[]? tagIds, long userId)
     {
         var ids = tagIds ?? [];

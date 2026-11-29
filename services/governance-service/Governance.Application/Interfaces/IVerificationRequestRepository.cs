@@ -2,9 +2,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Application.Interfaces;
 
-/// <summary>
-/// Repository contract for ManualVerificationRequest aggregate.
-/// </summary>
+// Giao diện repository quản lý yêu cầu xác minh thủ công ManualVerificationRequest.
 public interface IVerificationRequestRepository
 {
     Task<ManualVerificationRequest?> GetByIdAsync(long id, CancellationToken cancellationToken = default);

@@ -4,6 +4,7 @@ using Governance.Domain.Constants;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra tiêu đề, danh mục, mô tả và mức ưu tiên khi người dùng tạo phiếu hỗ trợ mới.
 public class CreateSupportTicketCommandValidator : AbstractValidator<CreateSupportTicketCommand>
 {
     public CreateSupportTicketCommandValidator()

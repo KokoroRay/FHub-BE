@@ -4,9 +4,7 @@ using Taxonomy.Application.DTOs.Majors;
 
 namespace Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
 
-/// <summary>
-/// Query to retrieve a paginated list of Majors with optional search and active status filter.
-/// </summary>
+// Query lấy danh sách ngành học phân trang kèm tìm kiếm và lọc trạng thái hoạt động
 public record GetMajorsListQuery(
     int PageNumber = 1,
     int PageSize = 20,

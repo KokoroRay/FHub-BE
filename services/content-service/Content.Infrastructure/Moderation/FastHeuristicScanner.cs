@@ -8,6 +8,7 @@ using StbImageSharp;
 
 namespace Content.Infrastructure.Moderation;
 
+// Kết quả quét nhanh tầng 1 (heuristic) cho văn bản
 public sealed class FastScanResult
 {
     public bool IsFlagged { get; init; }
@@ -17,26 +18,27 @@ public sealed class FastScanResult
     public string Reason { get; init; } = string.Empty;
 }
 
+// Bộ quét heuristic nhanh phía server cho văn bản, tên tệp và hình ảnh (NSFW / magic bytes)
 public static class FastHeuristicScanner
 {
-    // Severe keywords: 18+ porn, explicit slurs, vulgar insults, extremism, drugs
+    // Danh sách từ khóa vi phạm nghiêm trọng: 18+, thô tục nặng, cực đoan, ma túy, cờ bạc
     private static readonly string[] SevereKeywords =
     {
-        // Profanities & vulgar insults
+        // Ngôn từ chửi thề và xúc phạm thô tục
         "đụ má", "đụ mẹ", "địt mẹ", "địt cụ", "địt", "cặc", "lồn", "buồi", "thủ dâm",
         "hiếp dâm", "ấu dâm", "phản động", "chống phá", "mua ma túy", "bán cần sa",
         "thuốc lắc", "cờ bạc online", "đá gà trực tuyến", "đánh sập", "khủng bố",
         "vãi lồn", "vcl", "như cái lồn", "như cái lon", "như lồn", "như lon", "như cặc", "như buồi",
         "đồ chó", "thằng chó", "con đĩ", "đồ ngu", "óc chó", "dcm", "dkm", "đm",
 
-        // 18+ Adult, Nudity, Pornography & Escorts
+        // Nội dung 18+, khỏa thân, khiêu dâm và môi giới nhạy cảm
         "ảnh nóng", "clip nóng", "clip sex", "phim sex", "phim heo", "lộ clip", "link sex",
         "show hàng", "lộ hàng", "khoe hàng", "khoe thân", "khoe vú", "khoe bướm", "khoe cu",
         "chat sex", "gái gọi", "bán dâm", "khiêu dâm", "18+", "18 cộng", "khỏa thân",
         "nude", "porn", "không che"
     };
 
-    // Suspicious keywords: harassment, cheating, academic fraud, spam
+    // Danh sách từ khóa nghi vấn: quấy rối, gian lận học thuật, lừa đảo, spam
     private static readonly string[] SuspiciousKeywords =
     {
         "mẹ mày", "chết đi", "lừa đảo", "scam", "bùng kèo", "vay tiền nóng",
@@ -44,18 +46,18 @@ public static class FastHeuristicScanner
         "bao điểm", "chạy điểm", "dốt nát", "cút đi"
     };
 
-    // Regex to match teencode & disguised vulgar variations
-    // Explicitly requires separators (+, not *) between letters for words that conflict with standard Vietnamese vocabulary:
-    // "các" (plural word), "cạc" (card), "lớn" (large), "lợn" (pork), "buổi" (session) must NEVER be flagged.
+    // Regex phát hiện teencode và biến thể lách luật của từ tục
+    // Bắt buộc có ký tự ngăn cách (+) cho các từ dễ trùng tiếng Việt chuẩn như "các", "cạc", "lớn", "lợn", "buổi" để tránh báo nhầm
     private static readonly Regex TeencodeRegex = new(
         @"(?i)\b([dđ][._\s-]*m|[dđ][._\s-]*k[._\s-]*m|v[._\s-]*c[._\s-]*l|c[._\s-]+[aăặ][._\s-]+[ck]|cặk|kak|l[._\s-]+[oòóỏõọôồốổỗộ][._\s-]+n|lồz|loz|[dđ][._\s-]+[iìíỉĩị][._\s-]+t|[dđ]jt|b[._\s-]+[uùúủũụ][._\s-]+[oôòóỏõọôồốỗộ][._\s-]+i)\b",
         RegexOptions.Compiled);
 
+    // Regex phát hiện các cụm từ vi phạm nghiêm trọng (tục tĩu hoặc từ ghép 18+)
     private static readonly Regex SeverePhraseRegex = new(
         @"(?i)(\bnhư\s+(cái\s+)?(lon|lồn|cặc|buồi)\b|\b(ảnh|clip|video|link)\s*(nóng|sex|heo|18\+|lộ)\b)",
         RegexOptions.Compiled);
 
-    // Filename 18+ sensitive keywords
+    // Danh sách từ khóa nhạy cảm 18+ dùng để kiểm tra tên tệp tải lên
     private static readonly string[] SensitiveFileNameKeywords =
     {
         "nude", "sex", "porn", "anh-nong", "anh_nong", "clip-nong", "clip_nong",
@@ -63,6 +65,7 @@ public static class FastHeuristicScanner
         "lo-clip", "fuck", "dick", "pussy", "tit", "boobs"
     };
 
+    // Quét nhanh tiêu đề và nội dung văn bản qua 4 bước: từ khóa nặng -> cụm từ -> teencode -> từ khóa nghi vấn
     public static FastScanResult ScanText(string? title, string? content)
     {
         var combined = $"{title ?? ""} {content ?? ""}".Trim();
@@ -73,7 +76,7 @@ public static class FastHeuristicScanner
 
         var normalized = NormalizeText(combined);
 
-        // 1. Check Severe Keywords
+        // 1. Kiểm tra danh sách từ khóa vi phạm nghiêm trọng
         foreach (var keyword in SevereKeywords)
         {
             if (normalized.Contains(keyword, StringComparison.OrdinalIgnoreCase))
@@ -96,7 +99,7 @@ public static class FastHeuristicScanner
             }
         }
 
-        // 2. Check Severe Phrase Regex
+        // 2. Kiểm tra regex cụm từ vi phạm nghiêm trọng
         var severePhraseMatch = SeverePhraseRegex.Match(combined);
         if (severePhraseMatch.Success)
         {
@@ -110,21 +113,21 @@ public static class FastHeuristicScanner
             };
         }
 
-        // 3. Check Teencode Regex
+        // 3. Kiểm tra regex teencode / biến thể lách luật
         var match = TeencodeRegex.Match(combined);
         if (match.Success)
         {
             return new FastScanResult
             {
                 IsFlagged = true,
-                IsSevere = true, // Teencode profanities like d.m, l.o.n, c.a.c are severe violations
+                IsSevere = true, // Các biến thể teencode thô tục như d.m, l.o.n, c.a.c được tính là vi phạm nghiêm trọng
                 MatchedPattern = match.Value,
                 Category = "SEVERE_VULGARITY",
                 Reason = $"Phát hiện từ ngữ viết tắt hoặc biến thể xúc phạm: '{match.Value}'"
             };
         }
 
-        // 4. Check Suspicious Keywords
+        // 4. Kiểm tra danh sách từ khóa nghi vấn cần chuyển AI / kiểm duyệt viên đánh giá thêm
         foreach (var keyword in SuspiciousKeywords)
         {
             if (normalized.Contains(keyword, StringComparison.OrdinalIgnoreCase))
@@ -143,9 +146,7 @@ public static class FastHeuristicScanner
         return new FastScanResult { IsFlagged = false };
     }
 
-    /// <summary>
-    /// Checks if a file name carries explicit, 18+ or sexual terms.
-    /// </summary>
+    // Kiểm tra tên tệp có chứa từ khóa 18+ hoặc nhạy cảm hay không
     public static (bool IsFlagged, string? Reason) ScanFileName(string fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName)) return (false, null);
@@ -162,10 +163,7 @@ public static class FastHeuristicScanner
         return (false, null);
     }
 
-    /// <summary>
-    /// Analyzes an image stream for explicit NSFW / nudity content using YCbCr skin tone heuristic.
-    /// Fast execution (< 5ms) on downscaled 64x64 bitmap.
-    /// </summary>
+    // Phân tích nhanh luồng ảnh theo mô hình màu da YCbCr (lấy mẫu ~4096 điểm ảnh) để phát hiện ảnh NSFW/khỏa thân
     public static (bool IsNsfw, double SkinRatio, string? Reason) DetectNsfwSkinTone(Stream stream)
     {
         MemoryStream? tempMs = null;
@@ -204,11 +202,11 @@ public static class FastHeuristicScanner
                 int g = image.Data[index + 1];
                 int b = image.Data[index + 2];
 
-                // YCbCr skin tone detection model with adaptive Asian/fair-skin illumination tolerance:
+                // Chuyển đổi sang không gian màu YCbCr để nhận diện tông màu da (có biên độ cho da sáng/châu Á)
                 double cb = -0.168736 * r - 0.331264 * g + 0.5 * b + 128;
                 double cr = 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
 
-                // Exclude bright pastel warm illustration/canvas/slide backgrounds (e.g. #FCEEC7, #FFF4DC, yellow infographics)
+                // Loại trừ nền pastel ấm sáng thường gặp ở slide, ảnh minh họa hoặc infographic
                 double y = 0.299 * r + 0.587 * g + 0.114 * b;
                 bool isPastelBg = (r > 215 && g > 195 && b > 155 && y > 205);
                 if (isPastelBg)
@@ -217,8 +215,7 @@ public static class FastHeuristicScanner
                     continue;
                 }
 
-                // Standard human skin tone model:
-                // Real human skin has red clearly dominating green (r - g >= 12) and blue (r - b >= 15)
+                // Kiểm tra ngưỡng màu da thật: kênh đỏ trội hơn rõ rệt so với xanh lá (r - g >= 12) và xanh dương (r - b >= 15)
                 bool isSkin = (r > 80 && g > 30 && b > 15 &&
                                (r - g) >= 12 && r > b && (r - b) >= 15 &&
                                (cb >= 77 && cb <= 133) &&
@@ -269,9 +266,7 @@ public static class FastHeuristicScanner
         }
     }
 
-    /// <summary>
-    /// Fast validator for simple images and MIME signatures.
-    /// </summary>
+    // Kiểm tra dung lượng, mã độc SVG và chữ ký nhị phân (magic bytes) của tệp hình ảnh
     public static (bool IsValid, string? ErrorReason) ValidateImageBytes(byte[] bytes, string fileName)
     {
         if (bytes == null || bytes.Length == 0)
@@ -309,12 +304,13 @@ public static class FastHeuristicScanner
         return (true, null);
     }
 
+    // Chuẩn hóa văn bản về chữ thường và thay các ký tự phân tách đặc biệt bằng khoảng trắng
     private static string NormalizeText(string text)
     {
         var sb = new StringBuilder(text.Length);
         foreach (var c in text)
         {
-            // Replace common separators with spaces
+            // Thay thế các ký tự phân cách phổ biến bằng khoảng trắng để dễ khớp từ khóa
             if (c is '.' or '_' or '-' or '*' or '@' or '!' or '#' or '$' or '%' or '^' or '&' or '(' or ')' or '/' or '\\' or '|')
             {
                 sb.Append(' ');

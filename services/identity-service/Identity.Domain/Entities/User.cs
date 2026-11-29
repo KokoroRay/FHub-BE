@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Identity.Domain.Entities;
 
+// Entity đại diện cho tài khoản người dùng (sinh viên, cựu sinh viên, khách) trong hệ thống FHub
 public class User
 {
     public long UserId { get; set; }
@@ -22,6 +23,7 @@ public class User
     public DateTime? LockedUntil { get; set; }
     public string AccountStatus { get; set; } = "PENDING";
 
+    // Phân loại sinh viên/cựu sinh viên suy luận lúc runtime (không lưu trực tiếp xuống DB)
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string UserType { get; set; } = "STUDENT";
     public int TokenVersion { get; set; } = 0;
@@ -38,15 +40,17 @@ public class User
     public virtual ICollection<LoginAttempt> LoginAttempts { get; set; } = new List<LoginAttempt>();
     public virtual ICollection<AccountStatusHistory> AccountStatusHistories { get; set; } = new List<AccountStatusHistory>();
 
-    // Backward compatibility aliases
+    // Các thuộc tính alias giữ tương thích ngược với mã nguồn cũ
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public virtual ICollection<AccountDevice> UserDevices => AccountDevices;
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public virtual ICollection<AccountSession> UserSessions => AccountSessions;
 
+    // Kiểm tra tài khoản người dùng có đang bị khóa tạm thời không
     public bool IsLockedOut() => LockedUntil.HasValue && LockedUntil.Value > DateTime.UtcNow;
 
+    // Ghi nhận một lần đăng nhập sai và khóa tạm thời nếu vượt quá ngưỡng
     public void RecordFailedLogin(int maxFailedAttempts = 5, int lockoutMinutes = 15)
     {
         FailedLoginCount++;
@@ -57,6 +61,7 @@ public class User
         UpdatedAt = DateTime.UtcNow;
     }
 
+    // Đặt lại số lần đăng nhập sai và gỡ khóa tạm thời khi đăng nhập thành công
     public void ResetFailedLogin()
     {
         FailedLoginCount = 0;
@@ -64,10 +69,13 @@ public class User
         UpdatedAt = DateTime.UtcNow;
     }
 
+    // Kiểm tra tài khoản đang hoạt động và chưa bị xóa mềm
     public bool IsActive() => AccountStatus == Constants.AccountStatusConstants.Active && DeletedAt == null;
 
+    // Kiểm tra người dùng có được phân loại là cựu sinh viên (ALUMNI) hay không
     public bool IsAlumni() => string.Equals(UserType, "ALUMNI", StringComparison.OrdinalIgnoreCase);
 
+    // Suy luận trạng thái cựu sinh viên (ALUMNI) dựa trên khóa học trích xuất từ mã sinh viên hoặc tiền tố email FPT
     public void DetermineAlumniStatus(int graduatedCohortThreshold = 15)
     {
         var code = StudentCode;
@@ -79,11 +87,11 @@ public class User
 
         if (!string.IsNullOrWhiteSpace(code))
         {
-            // Match standard FPT student code pattern (e.g., HE163421, SE140001)
+            // Khớp định dạng mã sinh viên FPT chuẩn (ví dụ: HE163421, SE140001)
             var match = System.Text.RegularExpressions.Regex.Match(code, @"^[A-Za-z]{2}(\d{2})\d+$");
             if (!match.Success)
             {
-                // Fallback for email prefixes containing student codes (e.g., anhntkhe140001)
+                // Dự phòng cho tiền tố email có chứa mã sinh viên (ví dụ: anhntkhe140001)
                 match = System.Text.RegularExpressions.Regex.Match(code, @"[A-Za-z]+(1[0-9]|2[0-9])\d{4}");
             }
 

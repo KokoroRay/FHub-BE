@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// messageService triển khai nghiệp vụ gửi, xem lịch sử và thu hồi tin nhắn.
 type messageService struct {
 	msgRepo   ports.IMessageRepository
 	convRepo  ports.IConversationRepository

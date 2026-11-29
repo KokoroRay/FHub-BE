@@ -8,24 +8,15 @@ using Profile.Infrastructure.Persistence.Repositories;
 
 namespace Profile.Infrastructure;
 
-// ╔══════════════════════════════════════════════════════════════════════════════╗
-// ║  PROFILE SERVICE — INFRASTRUCTURE DEPENDENCY INJECTION (DI)                 ║
-// ║  Tầng: Infrastructure Layer                                                 ║
-// ║  Mục đích: Cấu hình và đăng ký các dịch vụ thuộc về kỹ thuật, kết nối DB,   ║
-// ║            cài đặt cụ thể của các Repositories.                             ║
-// ║                                                                              ║
-// ║  Tại sao cần file này?                                                      ║
-// ║  - Để giữ tầng API (Program.cs) sạch sẽ. API chỉ cần gọi                    ║
-// ║    services.AddInfrastructureServices() là mọi thứ liên quan đến DB,        ║
-// ║    Repositories sẽ được tự động tiêm (inject) vào.                          ║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
+// Lớp mở rộng đăng ký các dịch vụ tầng Infrastructure (DbContext, Repository, Integration Events)
 public static class DependencyInjection
 {
+    // Đăng ký kết nối PostgreSQL, các Repository và hệ thống Integration Events vào DI container
     public static IServiceCollection AddInfrastructureServices(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // 1. Lấy chuỗi kết nối (Connection String) từ appsettings.json hoặc env
+        // Lấy chuỗi kết nối từ appsettings.json hoặc ghép từ các biến môi trường PostgreSQL
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -37,23 +28,18 @@ public static class DependencyInjection
             connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Profile";
         }
 
-        // 2. Đăng ký ProfileDbContext (EF Core)
-        // - Sử dụng PostgreSQL (UseNpgsql).
-        // - Đổi tên bảng lịch sử Migration thành "__EFMigrationsHistory" và đặt trong schema "Profile"
-        //   để không bị đụng hàng với các service khác chung DB.
+        // Đăng ký ProfileDbContext dùng PostgreSQL với bảng lịch sử migration riêng trong schema Profile
         services.AddDbContext<ProfileDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
                 npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Profile")));
 
-        // 3. Đăng ký các Repositories
-        // - AddScoped: Mỗi request HTTP (API call) sẽ tạo ra 1 instance mới của Repository.
-        // - Khi tầng Application (Handlers) yêu cầu interface (ví dụ IUserProfileRepository),
-        //   hệ thống sẽ tự động cung cấp implementation (UserProfileRepository).
+        // Đăng ký các Repository theo vòng đời Scoped (mỗi HTTP request 1 instance)
         services.AddScoped<IUserProfileRepository, UserProfileRepository>();
         services.AddScoped<IMutedTagRepository, MutedTagRepository>();
         services.AddScoped<IProfileLinkRepository, ProfileLinkRepository>();
         services.AddScoped<IDataExportRequestRepository, DataExportRequestRepository>();
 
+        // Đăng ký hệ thống lắng nghe và phát sự kiện tích hợp (đăng ký nhận sự kiện từ identity-service và taxonomy-service)
         services.AddIntegrationEvents<ProfileDbContext, Profile.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "profile-service", "Profile", "identity-service", "taxonomy-service");
         return services;
     }

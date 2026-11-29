@@ -6,11 +6,7 @@ using System.Text.Json;
 
 namespace Governance.API.Middlewares;
 
-/// <summary>
-/// Global exception handling middleware.
-/// Maps known domain exceptions to appropriate HTTP responses.
-/// Unknown exceptions are treated as HTTP 500 to avoid leaking internals.
-/// </summary>
+// Middleware xử lý ngoại lệ toàn cục, ánh xạ exception nghiệp vụ sang HTTP response phù hợp
 public sealed class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
@@ -27,6 +23,7 @@ public sealed class ExceptionHandlingMiddleware
         _logger = logger;
     }
 
+    // Chặn và xử lý mọi ngoại lệ phát sinh trong pipeline HTTP
     public async Task Invoke(HttpContext context)
     {
         try
@@ -39,6 +36,7 @@ public sealed class ExceptionHandlingMiddleware
         }
     }
 
+    // Chuyển đổi từng loại exception thành mã trạng thái HTTP và payload JSON chuẩn hóa
     private Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
@@ -48,6 +46,7 @@ public sealed class ExceptionHandlingMiddleware
 
         switch (exception)
         {
+            // Lỗi kiểm tra dữ liệu đầu vào -> HTTP 400
             case GovernanceValidationException valEx:
                 statusCode = (int)HttpStatusCode.BadRequest;
                 response = new
@@ -60,6 +59,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Validation failure: {Message}", exception.Message);
                 break;
 
+            // Lỗi không tìm thấy tài nguyên -> HTTP 404
             case NotFoundException notFoundEx:
                 statusCode = (int)HttpStatusCode.NotFound;
                 response = new
@@ -72,6 +72,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Resource not found: {Message}", exception.Message);
                 break;
 
+            // Lỗi xung đột dữ liệu -> HTTP 409
             case ConflictException conflictEx:
                 statusCode = (int)HttpStatusCode.Conflict;
                 response = new
@@ -84,6 +85,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Resource conflict: {Message}", exception.Message);
                 break;
 
+            // Lỗi tham số không hợp lệ -> HTTP 400
             case ArgumentException argEx:
                 statusCode = (int)HttpStatusCode.BadRequest;
                 response = new
@@ -96,6 +98,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Bad argument: {Message}", exception.Message);
                 break;
 
+            // Các lỗi không xác định -> HTTP 500, ẩn chi tiết nội bộ
             default:
                 statusCode = (int)HttpStatusCode.InternalServerError;
                 response = new

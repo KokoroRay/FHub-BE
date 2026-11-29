@@ -4,6 +4,7 @@ using Content.Domain.Entities;
 
 namespace Content.Application.Interfaces;
 
+// Giao diện kho lưu trữ cho câu hỏi và câu trả lời của chuyên gia (Alumni Expert).
 public interface IAnswerRepository
 {
     Task<Question?> FindQuestionAsync(long questionId, CancellationToken ct);

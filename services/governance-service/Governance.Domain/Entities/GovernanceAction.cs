@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
+// Thực thể ghi nhận biện pháp xử lý kỷ luật hoặc kiểm duyệt (WARN, MUTE, SUSPEND, HIDE, LOCK, PIN...)
 public class GovernanceAction
 {
     public long GovernanceActionId { get; set; }
@@ -17,6 +18,7 @@ public class GovernanceAction
     public DateTime? RevertedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    // Bí danh tương thích ngược cho PerformedByGovernanceAccountId (không ánh xạ DB)
     [NotMapped]
     public long PerformedByAccountId
     {
@@ -24,6 +26,7 @@ public class GovernanceAction
         set => PerformedByGovernanceAccountId = value;
     }
 
+    // Bí danh tương thích ngược cho TargetId (không ánh xạ DB)
     [NotMapped]
     public long? TargetAccountId
     {

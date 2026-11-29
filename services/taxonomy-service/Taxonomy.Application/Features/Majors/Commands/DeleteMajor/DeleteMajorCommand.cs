@@ -2,8 +2,5 @@ using MediatR;
 
 namespace Taxonomy.Application.Features.Majors.Commands.DeleteMajor;
 
-/// <summary>
-/// Command to delete a Major taxonomy entity.
-/// Referential integrity is enforced: Majors with active campus or curriculum links cannot be deleted.
-/// </summary>
+// Command xóa ngành học theo ID (chặn xóa nếu còn liên kết với cơ sở hoặc khung chương trình)
 public record DeleteMajorCommand(long MajorId) : IRequest<bool>;

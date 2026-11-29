@@ -9,6 +9,7 @@ import (
 	"github.com/fhub/communication-service/pkg/logger"
 )
 
+// deliveryService triển khai nghiệp vụ xử lý và phân phối thông báo qua các kênh gửi.
 type deliveryService struct {
 	repo ports.IDeliveryRepository
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Repository Port (outbound – DB adapter implements this)
+// Cổng Repository (outbound – adapter cơ sở dữ liệu triển khai)
 // ─────────────────────────────────────────────────────────────────────────────
 
 // INotificationRepository định nghĩa giao thức giao tiếp với tầng cơ sở dữ liệu
@@ -35,12 +35,16 @@ type INotificationRepository interface {
 
 	// CountUnread trả về số thông báo chưa đọc của một account.
 	CountUnread(ctx context.Context, accountID int64) (int64, error)
+
+	// GetOrCreateAccountByUserID lấy hoặc tự động khởi tạo CommunicationAccount theo UserId.
 	GetOrCreateAccountByUserID(ctx context.Context, userID int64) (*domain.CommunicationAccount, error)
+
+	// CreateNotification lưu mới một bản ghi thông báo vào cơ sở dữ liệu.
 	CreateNotification(ctx context.Context, notif *domain.Notification) error
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Service Port (inbound – handler gọi vào đây)
+// Cổng Service (inbound – handler gọi vào đây)
 // ─────────────────────────────────────────────────────────────────────────────
 
 // INotificationService định nghĩa các nghiệp vụ liên quan đến Thông báo dành cho Student.
@@ -59,11 +63,13 @@ type INotificationService interface {
 	// DeleteNotification xoá một thông báo.
 	// Từ chối nếu thông báo là IsMandatory=true hoặc không thuộc về người dùng.
 	DeleteNotification(ctx context.Context, userID int64, notificationID int64) error
+
+	// CreateNotification tạo mới một thông báo cho người dùng theo payload yêu cầu.
 	CreateNotification(ctx context.Context, req CreateNotificationRequest) (*domain.Notification, error)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Request / Response DTOs dùng chung giữa handler và service
+// DTO Request / Response dùng chung giữa handler và service
 // ─────────────────────────────────────────────────────────────────────────────
 
 // NotificationFilter chứa các tham số lọc và phân trang khi liệt kê thông báo.
@@ -84,7 +90,7 @@ type NotificationListResult struct {
 	UnreadCount int64                  `json:"unread_count"`
 }
 
-// CreateNotificationRequest payload for creating a notification for a user
+// CreateNotificationRequest payload tạo mới thông báo gửi cho một người dùng.
 type CreateNotificationRequest struct {
 	RecipientUserID int64  `json:"recipient_user_id"`
 	Type            string `json:"type"`

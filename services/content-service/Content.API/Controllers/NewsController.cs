@@ -68,7 +68,10 @@ public sealed class NewsController(IMediator mediator) : ControllerBase
         => Ok(OkData(await mediator.Send(new GetNewsListQuery(TryGetStaffId(), search,
             semanticTagId, mine, status, pageNumber, pageSize), ct)));
 
+    // Gắn phiên bản dữ liệu vào header ETag của response
     private void SetEtag(uint version) => Response.Headers.ETag = $"\"{version}\"";
+
+    // Đọc và kiểm tra tính hợp lệ của phiên bản ETag từ header If-Match
     private uint RequiredVersion()
     {
         var value = Request.Headers.IfMatch.ToString();
@@ -78,5 +81,7 @@ public sealed class NewsController(IMediator mediator) : ControllerBase
             throw new ArticleException("INVALID_VERSION", "If-Match must contain one quoted numeric news version.");
         return version;
     }
+
+    // Đóng gói dữ liệu trả về theo định dạng ApiResponse thành công
     private static ApiResponse<T> OkData<T>(T data) => new(true, "Request completed successfully.", data);
 }

@@ -3,10 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Content.Application.Validators.Workflows;
 
-/// <summary>
-/// Pure static text-normalisation and validation rules for Workflow content (including Alumni Industry Workflows).
-/// No external dependencies – easy to unit-test in isolation.
-/// </summary>
+// Tập hợp quy tắc chuẩn hóa và kiểm tra văn bản tĩnh cho bài viết quy trình (Workflow).
 public static class WorkflowTextRules
 {
     public const int MinTitleLength = 3;
@@ -39,8 +36,7 @@ public static class WorkflowTextRules
         new(@"(\b(DROP\s+TABLE|ALTER\s+TABLE|TRUNCATE\s+TABLE|DELETE\s+FROM|INSERT\s+INTO|EXEC(\s+xp_)?|UNION\s+ALL\s+SELECT|UNION\s+SELECT)\b|'\s*OR\s*('?[0-9a-zA-Z]+'?\s*=\s*'?[0-9a-zA-Z]+'|1\s*=\s*1)|--\s*$|;\s*--|/\*[\s\S]*?\*/)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
-    // Allows Unicode letters, marks, digits, dashes (hyphen/en-dash/em-dash), spaces, and safe technical punctuation.
-    // Explicitly rejects @ $ ^ * ~ < > | { } [ ] ` and emojis/symbols.
+    // Chỉ cho phép chữ Unicode, số, dấu gạch nối, khoảng trắng và dấu câu kỹ thuật an toàn; chặn ký tự đặc biệt và emoji.
     private static readonly Regex PlainTextTitleWhitelistRegex =
         new(@"^[\p{L}\p{M}\p{N}\p{Pd} .,_:()'""?!/\\+&#%]+$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -51,16 +47,16 @@ public static class WorkflowTextRules
     private static readonly HashSet<string> AllowedStatuses =
         new(StringComparer.OrdinalIgnoreCase) { "DRAFT", "PUBLISHED" };
 
-    // ─── Normalisation ──────────────────────────────────────────────────────
+    // --- Chuẩn hóa ---
 
-    /// <summary>Collapses runs of whitespace to single spaces and trims edges.</summary>
+    // Gộp nhiều khoảng trắng liên tiếp thành một dấu cách và cắt khoảng trắng hai đầu.
     public static string NormalizeSingleLine(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
         return MultiWhitespaceRegex.Replace(value.Trim(), " ");
     }
 
-    // ─── Security & Character Helpers ────────────────────────────────────────
+    // --- Kiểm tra bảo mật & ký tự ---
 
     public static bool NotContainHtmlOrScript(string? text)
     {
@@ -88,7 +84,7 @@ public static class WorkflowTextRules
             var c = text[i];
             if (char.IsSurrogate(c))
             {
-                // Surrogate pairs in BMP+ (including emojis like 🚀, 😊) are disallowed in workflow plain text
+                // Không cho phép cặp ký tự surrogate ngoài BMP (bao gồm emoji) trong văn bản quy trình
                 return false;
             }
             var category = char.GetUnicodeCategory(c);
@@ -127,7 +123,7 @@ public static class WorkflowTextRules
         return true;
     }
 
-    // ─── Title validation ────────────────────────────────────────────────────
+    // --- Kiểm tra tiêu đề ---
 
     public static bool IsTitleValid(string? title, out string error)
     {
@@ -190,12 +186,12 @@ public static class WorkflowTextRules
         return true;
     }
 
-    // ─── Summary validation ──────────────────────────────────────────────────
+    // --- Kiểm tra tóm tắt ---
 
     public static bool IsSummaryValid(string? summary, out string error)
     {
         error = string.Empty;
-        if (summary is null) return true; // optional
+        if (summary is null) return true; // Không bắt buộc
 
         if (summary.Length > 0 && string.IsNullOrWhiteSpace(summary))
         {
@@ -239,7 +235,7 @@ public static class WorkflowTextRules
         return true;
     }
 
-    // ─── Status, CourseId, SemanticTagIds validation ─────────────────────────
+    // --- Kiểm tra Status, CourseId, SemanticTagIds ---
 
     public static bool IsStatusValid(string? status, out string error)
     {
@@ -296,12 +292,9 @@ public static class WorkflowTextRules
         return true;
     }
 
-    // ─── Steps validation ────────────────────────────────────────────────────
+    // --- Kiểm tra danh sách bước ---
 
-    /// <summary>
-    /// Validates the full steps collection.
-    /// Rules: 1..50 steps, StepNumber in 1..50, unique step numbers, valid title/content/mediaUrl.
-    /// </summary>
+    // Kiểm tra toàn bộ danh sách bước: từ 1 đến 50 bước, StepNumber duy nhất và tiêu đề/nội dung/mediaUrl hợp lệ.
     public static bool AreStepsValid(
         IReadOnlyList<(int StepNumber, string Title, string Content, string? MediaUrl)> steps,
         out string error)
@@ -393,8 +386,8 @@ public static class WorkflowTextRules
                 return false;
             }
 
-            // Strip fenced markdown code blocks (```...```) before checking HTML/SQL injection
-            // so legitimate code snippets like C #include <stdio.h>, C# List<T>, HTML, or SQL tutorials are allowed.
+            // Loại bỏ khối code Markdown (```...```) trước khi quét HTML/SQL injection
+            // để cho phép đoạn mã hợp lệ như C #include <stdio.h>, C# List<T> hay hướng dẫn SQL.
             var proseContent = FencedCodeBlockRegex.Replace(trimmedContent, string.Empty);
             if (!NotContainHtmlOrScript(proseContent) || !NotContainDangerousSqlKeywords(proseContent))
             {

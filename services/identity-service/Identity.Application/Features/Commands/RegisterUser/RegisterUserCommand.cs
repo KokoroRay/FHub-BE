@@ -9,6 +9,7 @@ using Identity.Application.Validators;
 
 namespace Identity.Application.Features.Commands.RegisterUser;
 
+// Lệnh tự đăng ký tài khoản mới bằng email FPT/K19+, mật khẩu và mã OTP (nếu có).
 public sealed record RegisterUserCommand(
     string Email,
     string Password,
@@ -25,6 +26,7 @@ public sealed record RegisterUserCommand(
     string? OtpCode = null
 ) : IRequest<LoginResponseDto>;
 
+// Handler xử lý đăng ký người dùng mới (hoặc đặt mật khẩu cho tài khoản SSO cũ), gán vai trò và tạo phiên đăng nhập.
 public sealed partial class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, LoginResponseDto>
 {
     private readonly IUserRepository _userRepository;
@@ -52,6 +54,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
 
     public async Task<LoginResponseDto> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Kiểm tra email FPT, mật khẩu và họ tên đầu vào
         if (string.IsNullOrWhiteSpace(request.Email))
         {
             throw new IdentityValidationException(nameof(request.Email), "Email is required.");
@@ -74,7 +77,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
 
-        // Validate registration OTP if OTP service is available
+        // Bước 2: Xác thực mã OTP đăng ký nếu dịch vụ OTP được cấu hình
         if (_registrationOtpService != null)
         {
             if (string.IsNullOrWhiteSpace(request.OtpCode))
@@ -93,6 +96,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
             }
         }
 
+        // Bước 3: Tạo mới User hoặc hoàn thiện mật khẩu cho tài khoản từng đăng nhập Google SSO
         var existing = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         var now = DateTime.UtcNow;
         var passwordHash = _passwordHasher.HashPassword(request.Password.Trim());
@@ -106,8 +110,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
                 throw new ConflictException("Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng quay lại đăng nhập hoặc dùng tính năng Quên mật khẩu.");
             }
 
-            // User previously registered/logged in via Google SSO without a password.
-            // Allow setting their password and completing profile setup seamlessly!
+            // Tài khoản trước đó đăng nhập bằng Google SSO chưa có mật khẩu -> cho phép thiết lập mật khẩu ngay
             existing.PasswordHash = passwordHash;
             existing.PasswordChangedAt = now;
             existing.UpdatedAt = now;
@@ -127,7 +130,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         }
         else
         {
-            // Student code resolution
+            // Xác định mã sinh viên từ input hoặc trích xuất từ email
             var studentCode = !string.IsNullOrWhiteSpace(request.StudentCode)
                 ? request.StudentCode.Trim().ToUpperInvariant()
                 : ExtractStudentCode(request.Email);
@@ -150,23 +153,22 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
                 UpdatedAt = now
             };
 
-            // Determine alumni status if student code is older cohort
+            // Xác định trạng thái cựu sinh viên (Alumni) nếu thuộc khóa cũ
             user.DetermineAlumniStatus();
 
             await _userRepository.AddAsync(user, cancellationToken);
             await _userRepository.SaveChangesAsync(cancellationToken);
         }
 
-        // Assign role: Student (base university role, also automatically inherits if Alumni)
+        // Bước 4: Gán vai trò Student/Alumni và đồng bộ tài khoản quản trị cùng hồ sơ người dùng
         var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
         await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
         await _userRepository.SaveChangesAsync(cancellationToken);
 
-        // Ensure profile & governance accounts
         await _userRepository.EnsureGovernanceAccountAsync(user.UserId, roleCode, cancellationToken);
         await _userRepository.EnsureProfileAsync(user.UserId, request.FullName.Trim(), cancellationToken);
 
-        // Upsert Device
+        // Bước 5: Lưu thiết bị, tạo phiên đăng nhập và cấp JWT/RefreshToken
         var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
             ? request.DeviceFingerprint.Trim()
             : "browser-reg-" + (request.UserAgent?.GetHashCode() ?? 0);
@@ -186,7 +188,6 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         await _deviceRepository.AddAsync(device, cancellationToken);
         await _deviceRepository.SaveChangesAsync(cancellationToken);
 
-        // Create Session
         var (refreshToken, refreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
         var session = new UserSession
         {
@@ -202,7 +203,6 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         await _sessionRepository.AddAsync(session, cancellationToken);
         await _sessionRepository.SaveChangesAsync(cancellationToken);
 
-        // Fetch Roles & Generate Token
         var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
         var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
 
@@ -232,6 +232,7 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         };
     }
 
+    // Trích xuất mã sinh viên FPT từ địa chỉ email.
     private static string? ExtractStudentCode(string email)
     {
         var match = StudentCodeRegex().Match(email);

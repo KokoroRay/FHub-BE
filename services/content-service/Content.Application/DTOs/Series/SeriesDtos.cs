@@ -1,38 +1,38 @@
 namespace Content.Application.DTOs.Series;
 
-// ─── Request DTOs ─────────────────────────────────────────────────────────────
+// --- Request DTOs ---
 
-/// <summary>Request to create a new series.</summary>
+// Payload tạo mới một chuỗi bài viết (Series).
 public record CreateSeriesRequest(
     string Title,
     string? Description,
     string? CoverImageUrl);
 
-/// <summary>Request to update series metadata (title, description, cover, status).</summary>
+// Payload cập nhật thông tin chuỗi bài viết (tiêu đề, mô tả, ảnh bìa, trạng thái).
 public record UpdateSeriesRequest(
     string Title,
     string? Description,
     string? CoverImageUrl,
     string Status);
 
-/// <summary>Request to add a content item (Article, Workflow, or Question) to a series.</summary>
+// Payload thêm một mục nội dung (ARTICLE, WORKFLOW hoặc QUESTION) vào chuỗi bài viết.
 public record AddSeriesItemRequest(
-    /// <summary>Content type: "ARTICLE", "WORKFLOW", or "QUESTION"</summary>
+    // Loại nội dung: "ARTICLE", "WORKFLOW" hoặc "QUESTION"
     string ContentType,
     long ContentId);
 
-/// <summary>A single entry in a reorder request.</summary>
+// Vị trí mới của một mục trong yêu cầu sắp xếp lại thứ tự.
 public record SeriesItemPositionRequest(
     long SeriesItemId,
     int NewPosition);
 
-/// <summary>Request to reorder all items in a series atomically.</summary>
+// Payload sắp xếp lại thứ tự toàn bộ các mục trong chuỗi bài viết.
 public record ReorderSeriesItemsRequest(
     IReadOnlyList<SeriesItemPositionRequest> Items);
 
-// ─── Response DTOs ────────────────────────────────────────────────────────────
+// --- Response DTOs ---
 
-/// <summary>Single item within a series.</summary>
+// Thông tin một mục nội dung thuộc chuỗi bài viết.
 public record SeriesItemDto(
     long SeriesItemId,
     long SeriesId,
@@ -42,7 +42,7 @@ public record SeriesItemDto(
     DateTime AddedAt,
     string? Title = null);
 
-/// <summary>Full series detail including all items.</summary>
+// Thông tin chi tiết đầy đủ của chuỗi bài viết kèm danh sách các mục.
 public record SeriesDetailDto(
     long SeriesId,
     long AuthorUserId,
@@ -55,7 +55,7 @@ public record SeriesDetailDto(
     DateTime UpdatedAt,
     IReadOnlyList<SeriesItemDto> Items);
 
-/// <summary>Lightweight series entry used in list responses.</summary>
+// Thông tin tóm tắt chuỗi bài viết hiển thị trong danh sách.
 public record SeriesListItemDto(
     long SeriesId,
     long AuthorUserId,
@@ -68,7 +68,7 @@ public record SeriesListItemDto(
     DateTime UpdatedAt,
     int ItemCount);
 
-/// <summary>Paginated list of series.</summary>
+// Kết quả phân trang danh sách chuỗi bài viết.
 public record SeriesPage(
     IReadOnlyList<SeriesListItemDto> Items,
     long TotalCount,

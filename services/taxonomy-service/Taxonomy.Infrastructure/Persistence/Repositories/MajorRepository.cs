@@ -5,9 +5,7 @@ using Taxonomy.Infrastructure.Persistence.Context;
 
 namespace Taxonomy.Infrastructure.Persistence.Repositories;
 
-/// <summary>
-/// EF Core implementation of <see cref="IMajorRepository"/>.
-/// </summary>
+// Triển khai EF Core cho IMajorRepository quản lý truy vấn ngành học và cấu trúc khung chương trình đào tạo
 public class MajorRepository : IMajorRepository
 {
     private readonly TaxonomyDbContext _context;
@@ -17,12 +15,14 @@ public class MajorRepository : IMajorRepository
         _context = context;
     }
 
+    // Tìm ngành học theo Id
     public async Task<Major?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         return await _context.Majors
             .FirstOrDefaultAsync(m => m.MajorId == id, cancellationToken);
     }
 
+    // Lấy chi tiết ngành học theo Id kèm cơ sở đào tạo, chuyên ngành, khung chương trình và môn học
     public async Task<Major?> GetByIdWithRelationsAsync(long id, CancellationToken cancellationToken = default)
     {
         return await _context.Majors
@@ -36,6 +36,7 @@ public class MajorRepository : IMajorRepository
             .FirstOrDefaultAsync(m => m.MajorId == id, cancellationToken);
     }
 
+    // Tìm ngành học theo mã MajorCode (không phân biệt hoa thường)
     public async Task<Major?> GetByCodeAsync(string code, CancellationToken cancellationToken = default)
     {
         var normalizedCode = code.Trim().ToUpperInvariant();
@@ -43,6 +44,7 @@ public class MajorRepository : IMajorRepository
             .FirstOrDefaultAsync(m => m.MajorCode.ToUpper() == normalizedCode, cancellationToken);
     }
 
+    // Lấy chi tiết ngành học theo mã MajorCode kèm toàn bộ quan hệ phân cấp cơ sở và khung chương trình
     public async Task<Major?> GetByCodeWithRelationsAsync(string code, CancellationToken cancellationToken = default)
     {
         var normalizedCode = code.Trim().ToUpperInvariant();
@@ -57,6 +59,7 @@ public class MajorRepository : IMajorRepository
             .FirstOrDefaultAsync(m => m.MajorCode.ToUpper() == normalizedCode, cancellationToken);
     }
 
+    // Lấy danh sách ngành học có phân trang, lọc trạng thái và tìm kiếm theo mã/tên ngành
     public async Task<(IEnumerable<Major> Items, int TotalCount)> GetPagedListAsync(
         int pageNumber,
         int pageSize,
@@ -90,6 +93,7 @@ public class MajorRepository : IMajorRepository
         return (items, totalCount);
     }
 
+    // Kiểm tra mã ngành đã tồn tại chưa (có thể loại trừ một Id khi cập nhật)
     public async Task<bool> ExistsCodeAsync(string code, long? excludeId = null, CancellationToken cancellationToken = default)
     {
         var normalizedCode = code.Trim().ToUpperInvariant();
@@ -98,6 +102,7 @@ public class MajorRepository : IMajorRepository
                            (!excludeId.HasValue || m.MajorId != excludeId.Value), cancellationToken);
     }
 
+    // Kiểm tra ngành học còn liên kết với cơ sở, chuyên ngành hoặc khung chương trình nào không (chặn xóa)
     public async Task<bool> HasLinkedAssociationsAsync(long majorId, CancellationToken cancellationToken = default)
     {
         var hasCampusMajors = await _context.CampusMajors
@@ -116,26 +121,31 @@ public class MajorRepository : IMajorRepository
         return hasCurricula;
     }
 
+    // Thêm mới thực thể Major vào DbContext
     public async Task AddAsync(Major major, CancellationToken cancellationToken = default)
     {
         await _context.Majors.AddAsync(major, cancellationToken);
     }
 
+    // Đánh dấu cập nhật thực thể Major
     public void Update(Major major)
     {
         _context.Majors.Update(major);
     }
 
+    // Đánh dấu xóa thực thể Major
     public void Delete(Major major)
     {
         _context.Majors.Remove(major);
     }
 
+    // Lưu mọi thay đổi xuống cơ sở dữ liệu
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return await _context.SaveChangesAsync(cancellationToken);
     }
 
+    // Thêm hoặc cập nhật môn học vào học kỳ của khung chương trình chuẩn thuộc ngành học
     public async Task AddCourseToCurriculumAsync(
         long majorId,
         short semesterNumber,
@@ -148,7 +158,7 @@ public class MajorRepository : IMajorRepository
     {
         var normCourseCode = courseCode.Trim().ToUpperInvariant();
 
-        // 1. Ensure Curriculum exists for this major via Specialization
+        // 1. Đảm bảo ngành đã có khung chương trình hoạt động (tự tạo chuyên ngành & khung chuẩn nếu chưa có)
         var curriculum = await _context.Curricula
             .FirstOrDefaultAsync(c => c.Specialization.MajorId == majorId && c.IsActive, cancellationToken);
 
@@ -190,7 +200,7 @@ public class MajorRepository : IMajorRepository
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        // 2. Ensure CourseNode exists
+        // 2. Đảm bảo môn học tồn tại trong bảng Course và bổ sung ghi chú môn tiên quyết nếu có
         var courseNode = await _context.Courses
             .FirstOrDefaultAsync(cn => cn.CourseCode.ToUpper() == normCourseCode, cancellationToken);
 
@@ -221,7 +231,7 @@ public class MajorRepository : IMajorRepository
             courseNode.UpdatedAt = DateTime.UtcNow;
         }
 
-        // 3. Link or update CurriculumCourse
+        // 3. Tạo mới hoặc cập nhật liên kết môn học trong bảng CurriculumCourses
         var existingLink = await _context.CurriculumCourses
             .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId && cc.CourseId == courseNode.CourseId, cancellationToken);
 
@@ -248,6 +258,7 @@ public class MajorRepository : IMajorRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    // Gỡ liên kết một môn học khỏi học kỳ trong khung chương trình của ngành
     public async Task<bool> RemoveCourseFromCurriculumAsync(
         long majorId,
         short semesterNumber,
@@ -273,7 +284,7 @@ public class MajorRepository : IMajorRepository
 
         if (link == null)
         {
-            // Fallback match by CourseNodeId in any semester of this curriculum
+            // Dự phòng: tìm liên kết theo CourseId ở bất kỳ học kỳ nào trong cùng khung chương trình
             link = await _context.CurriculumCourses
                 .FirstOrDefaultAsync(cc => cc.CurriculumId == curriculum.CurriculumId &&
                                            cc.CourseId == courseNode.CourseId, cancellationToken);

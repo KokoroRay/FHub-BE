@@ -4,20 +4,7 @@ using Profile.Domain.Exceptions;
 
 namespace Profile.Application.Behaviors;
 
-// ╔══════════════════════════════════════════════════════════════════════════════╗
-// ║  PROFILE SERVICE — VALIDATION BEHAVIOR (MediatR Pipeline)                   ║
-// ║  Tầng: Application Layer                                                    ║
-// ║  Mục đích: Tự động chạy tất cả Validators (FluentValidation) trước khi      ║
-// ║            MediatR gọi đến Handler tương ứng. Nếu có lỗi, tự động ném       ║
-// ║            Exception để chặn lại (Fail-fast).                               ║
-// ║                                                                              ║
-// ║  Lợi ích: Tách biệt hoàn toàn logic kiểm tra tính hợp lệ dữ liệu (Validate) ║
-// ║           ra khỏi logic nghiệp vụ chính (Business Logic) trong Handler.     ║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
-/// <summary>
-/// Chặn luồng request, kiểm tra validation. Nếu sai -> ném ProfileValidationException.
-/// Middleware sẽ bắt lỗi này và trả về JSON chuẩn RFC 7807 (400 Bad Request).
-/// </summary>
+// Pipeline behavior của MediatR tự động chạy FluentValidation trước khi vào Handler (ném ProfileValidationException nếu lỗi)
 public sealed class ValidationBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -27,18 +14,22 @@ public sealed class ValidationBehavior<TRequest, TResponse>
     public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
         => _validators = validators;
 
+    // Thực thi toàn bộ validator của request; nếu có lỗi thì gom theo tên trường và ném ngoại lệ
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
+        // Bỏ qua nếu request không có validator nào được đăng ký
         if (!_validators.Any())
             return await next(cancellationToken);
 
+        // Chạy song song tất cả các validator áp dụng cho request
         var context = new ValidationContext<TRequest>(request);
         var results = await Task.WhenAll(
             _validators.Select(v => v.ValidateAsync(context, cancellationToken)));
 
+        // Gom các lỗi validation thành Dictionary<TênTrường, DanhSáchThôngBáoLỗi>
         var failures = results
             .SelectMany(r => r.Errors)
             .Where(f => f != null)

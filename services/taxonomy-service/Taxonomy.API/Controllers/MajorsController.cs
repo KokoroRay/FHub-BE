@@ -14,11 +14,7 @@ using Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
 
 namespace Taxonomy.API.Controllers;
 
-/// <summary>
-/// Endpoints for Major Management (Taxonomy service).
-/// Mutation endpoints (Create, Update, Delete, AddCourse, RemoveCourse) require the Admin role.
-/// Query endpoints (GetList, GetById, GetByCode) are accessible to <c>Admin</c> and <c>Community Moderator</c> roles.
-/// </summary>
+// Controller quản lý danh mục ngành học (Major) và cấu trúc khung chương trình 9 học kỳ
 [ApiController]
 [Route("api/majors")]
 [Produces("application/json")]
@@ -33,13 +29,9 @@ public class MajorsController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// 1. Create a new Major (Admin only).
-    /// </summary>
-    /// <param name="request">Major creation payload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Tạo mới một ngành học
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền tạo ngành học
     [ProducesResponseType(typeof(ApiResponse<MajorDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -64,17 +56,9 @@ public class MajorsController : ControllerBase
             ApiResponse<MajorDto>.Created(result, "Major created successfully."));
     }
 
-    /// <summary>
-    /// 2. View Majors List with pagination, search, and active status filter.
-    /// Accessible by Admin and Community Moderator roles.
-    /// </summary>
-    /// <param name="search">Optional search term matching code or name.</param>
-    /// <param name="isActive">Optional active status filter.</param>
-    /// <param name="pageNumber">1-based page number (default 1).</param>
-    /// <param name="pageSize">Page size between 1 and 100 (default 20).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Lấy danh sách ngành học có phân trang, tìm kiếm và lọc trạng thái hoạt động
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(ApiResponse<PagedResult<MajorDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -97,14 +81,9 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<PagedResult<MajorDto>>.Ok(result, $"Retrieved {result.TotalCount} major(s)."));
     }
 
-    /// <summary>
-    /// 3A. View Major Detail by ID (includes linked campuses, curricula, and 9-semester matrix).
-    /// Accessible by Admin and Community Moderator roles.
-    /// </summary>
-    /// <param name="id">Primary key of the Major.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Xem chi tiết ngành học theo Id (gồm cơ sở liên kết, chương trình đào tạo và ma trận 9 học kỳ)
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -117,16 +96,10 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<MajorDetailDto>.Ok(result, "Major details retrieved successfully."));
     }
 
-    /// <summary>
-    /// 3B. View Major Detail by Major Code (e.g., 'SE', 'IA') with 9-semester matrix and prerequisites.
-    /// Supports direct matching for UI route /majors/:code.
-    /// Accessible by Admin and Community Moderator roles.
-    /// </summary>
-    /// <param name="code">Code of the Major.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Xem chi tiết ngành học theo mã ngành (ví dụ: 'SE', 'IA') kèm ma trận 9 học kỳ và môn tiên quyết
     [HttpGet("code/{code}")]
     [HttpGet("{code}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -139,15 +112,9 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<MajorDetailDto>.Ok(result, "Major details retrieved successfully."));
     }
 
-    /// <summary>
-    /// 4. Update an existing Major (Admin only).
-    /// MajorCode is immutable.
-    /// </summary>
-    /// <param name="id">Primary key of the Major to update.</param>
-    /// <param name="request">Update payload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Cập nhật thông tin ngành học theo Id (không thay đổi mã ngành MajorCode)
     [HttpPut("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền cập nhật ngành học
     [ProducesResponseType(typeof(ApiResponse<MajorDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -169,14 +136,9 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<MajorDto>.Ok(result, "Major updated successfully."));
     }
 
-    /// <summary>
-    /// 5. Delete a Major by ID (Admin only).
-    /// Verifies referential integrity: deletion is rejected with 409 Conflict if linked to campuses or curricula.
-    /// </summary>
-    /// <param name="id">Primary key of the Major to delete.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Xóa ngành học theo Id (trả 409 Conflict nếu vẫn còn liên kết với cơ sở hoặc chương trình đào tạo)
     [HttpDelete("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền xóa ngành học
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -190,14 +152,9 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse.Ok("Major deleted successfully."));
     }
 
-    /// <summary>
-    /// 6. Add or map a course node to a specific semester in this major's curriculum (Admin only).
-    /// </summary>
-    /// <param name="id">Primary key of the Major.</param>
-    /// <param name="request">Course node assignment payload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Thêm hoặc gắn môn học vào một học kỳ cụ thể trong chương trình đào tạo của ngành
     [HttpPost("{id:long}/curriculum-courses")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền chỉnh sửa khung chương trình
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -220,15 +177,9 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<MajorDetailDto>.Ok(result, $"Added course '{request.CourseCode}' to Semester {request.SemesterNumber}."));
     }
 
-    /// <summary>
-    /// 7. Remove a course node from a semester in this major's curriculum (Admin only).
-    /// </summary>
-    /// <param name="id">Primary key of the Major.</param>
-    /// <param name="courseCode">Course code to remove.</param>
-    /// <param name="semester">Semester number.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Gỡ môn học khỏi một học kỳ trong chương trình đào tạo của ngành
     [HttpDelete("{id:long}/curriculum-courses/{courseCode}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền chỉnh sửa khung chương trình
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveCourseFromSemester(

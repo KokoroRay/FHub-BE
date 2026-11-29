@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
 
+// Validator kiểm tra dữ liệu đầu vào cho CreateCampusCommand
 public class CreateCampusCommandValidator : AbstractValidator<CreateCampusCommand>
 {
     public CreateCampusCommandValidator()
@@ -34,6 +35,7 @@ public class CreateCampusCommandValidator : AbstractValidator<CreateCampusComman
             .Matches(@"^(?!\s)(?!.*\s{2,})(?!.*\s$).*$").When(x => !string.IsNullOrEmpty(x.Description)).WithMessage("Description must not contain leading/trailing spaces or multiple consecutive spaces.");
     }
 
+    // Kiểm tra chuỗi không chứa các ký tự đặc biệt bị cấm
     private bool NotContainForbiddenSpecialCharacters(string text)
     {
         if (string.IsNullOrEmpty(text)) return true;
@@ -41,10 +43,11 @@ public class CreateCampusCommandValidator : AbstractValidator<CreateCampusComman
         return !text.Any(c => forbidden.Contains(c));
     }
 
+    // Kiểm tra chuỗi không chứa thẻ HTML/XML hoặc mã script
     private bool NotContainHtmlTags(string? text)
     {
         if (string.IsNullOrEmpty(text)) return true;
-        // Basic check to prevent <tag> or <script>
+        // Kiểm tra cơ bản để chặn thẻ <tag> hoặc <script>
         return !System.Text.RegularExpressions.Regex.IsMatch(text, @"<[^>]+>");
     }
 }

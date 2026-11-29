@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 
 namespace Content.Application.Interfaces;
 
+// Giao diện gửi thông báo tới người dùng (qua dịch vụ thông báo nội bộ/sự kiện).
 public interface INotificationDispatcher
 {
     Task SendNotificationAsync(

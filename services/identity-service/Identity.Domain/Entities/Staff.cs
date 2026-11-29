@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Identity.Domain.Entities;
 
+// Entity đại diện cho tài khoản nhân sự vận hành (Admin, SchoolRepresentative, CommunityModerator, Staff)
 public class Staff
 {
     public long StaffId { get; set; }
@@ -36,8 +37,10 @@ public class Staff
     public virtual ICollection<LoginAttempt> LoginAttempts { get; set; } = new List<LoginAttempt>();
     public virtual ICollection<AccountStatusHistory> AccountStatusHistories { get; set; } = new List<AccountStatusHistory>();
 
+    // Kiểm tra tài khoản nhân sự có đang bị khóa tạm thời do đăng nhập sai nhiều lần không
     public bool IsLockedOut() => LockedUntil.HasValue && LockedUntil.Value > DateTime.UtcNow;
 
+    // Ghi nhận một lần đăng nhập thất bại và khóa tạm thời nếu vượt ngưỡng cho phép
     public void RecordFailedLogin(int maxFailedAttempts = 5, int lockoutMinutes = 15)
     {
         FailedLoginCount++;
@@ -48,6 +51,7 @@ public class Staff
         UpdatedAt = DateTime.UtcNow;
     }
 
+    // Đặt lại bộ đếm đăng nhập sai và gỡ khóa tạm thời sau khi đăng nhập thành công
     public void ResetFailedLogin()
     {
         FailedLoginCount = 0;
@@ -55,5 +59,6 @@ public class Staff
         UpdatedAt = DateTime.UtcNow;
     }
 
+    // Kiểm tra tài khoản nhân sự đang hoạt động và chưa bị xóa mềm
     public bool IsActive() => AccountStatus == Constants.AccountStatusConstants.Active && DeletedAt == null;
 }

@@ -3,6 +3,7 @@ using Governance.Application.Features.Commands.Verifications;
 
 namespace Governance.Application.Validators.Verifications;
 
+// Validator kiểm tra dữ liệu đầu vào khi quản trị viên duyệt hoặc từ chối yêu cầu xác minh thủ công.
 public sealed class ProcessVerificationRequestValidator : AbstractValidator<ProcessVerificationRequestCommand>
 {
     private static readonly string[] AllowedStatuses = ["APPROVED", "REJECTED"];

@@ -1,8 +1,6 @@
 namespace Governance.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when an AuditLog record is not found. Maps to HTTP 404.
-/// </summary>
+// Ngoại lệ khi không tìm thấy bản ghi AuditLog theo ID (ánh xạ sang HTTP 404)
 public sealed class AuditLogNotFoundException : NotFoundException
 {
     public AuditLogNotFoundException(long auditLogId)

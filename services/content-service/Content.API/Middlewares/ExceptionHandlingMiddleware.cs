@@ -6,17 +6,21 @@ using Npgsql;
 
 namespace Content.API.Middlewares;
 
+// Middleware bắt ngoại lệ toàn cục và ánh xạ sang mã trạng thái HTTP cùng định dạng ApiResponse chuẩn
 public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
 {
+    // Chặn ngoại lệ phát sinh trong pipeline xử lý request
     public async Task Invoke(HttpContext context)
     {
         try { await next(context); }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
+            // Client chủ động hủy kết nối trước khi nhận phản hồi (HTTP 499)
             if (!context.Response.HasStarted) context.Response.StatusCode = 499;
         }
         catch (Exception ex) when (!context.Response.HasStarted)
         {
+            // Ánh xạ các domain exception, lỗi validation và lỗi database sang mã HTTP tương ứng
             var (status, code, message) = ex switch
             {
                 ValidationException => (400, "VALIDATION_ERROR", "Invalid request."),
@@ -71,6 +75,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                 DbUpdateException { InnerException: NpgsqlException { IsTransient: true } } => (503, "DATABASE_UNAVAILABLE", "Database temporarily unavailable."),
                 _ => (500, "INTERNAL_ERROR", "An unexpected error occurred.")
             };
+            // Chỉ ghi log lỗi hệ thống (5xx) để tránh nhiễu log với các lỗi nghiệp vụ 4xx
             if (status >= 500) logger.LogError(ex, "Request failed: {Code}, TraceId={TraceId}", code, context.TraceIdentifier);
             context.Response.StatusCode = status;
             await context.Response.WriteAsJsonAsync(new ApiResponse<object>(false, message, null,

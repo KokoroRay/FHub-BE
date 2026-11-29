@@ -4,6 +4,7 @@ using Content.Domain.Entities;
 
 namespace Content.Application.Interfaces;
 
+// Giao diện kho lưu trữ đánh giá môn học.
 public interface ICourseReviewRepository
 {
     void Add(CourseReview review);

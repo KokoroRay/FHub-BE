@@ -1,8 +1,6 @@
 namespace Governance.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when a ManualVerificationRequest is not found. Maps to HTTP 404.
-/// </summary>
+// Ngoại lệ khi không tìm thấy yêu cầu xác minh thủ công theo ID (ánh xạ sang HTTP 404)
 public sealed class VerificationRequestNotFoundException : NotFoundException
 {
     public VerificationRequestNotFoundException(long id)

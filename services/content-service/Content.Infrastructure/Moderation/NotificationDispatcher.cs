@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Moderation;
 
+// Dịch vụ gửi thông báo kiểm duyệt sang communication-service qua HTTP (không chặn luồng chính nếu lỗi)
 public sealed class NotificationDispatcher : INotificationDispatcher
 {
     private readonly HttpClient _httpClient;
@@ -29,6 +30,7 @@ public sealed class NotificationDispatcher : INotificationDispatcher
         _communicationServiceUrl = configured.TrimEnd('/');
     }
 
+    // Gửi thông báo tới một người dùng cụ thể qua endpoint nội bộ của communication-service
     public async Task SendNotificationAsync(
         long recipientUserId,
         string type,
@@ -73,7 +75,7 @@ public sealed class NotificationDispatcher : INotificationDispatcher
         }
         catch (Exception ex)
         {
-            // Non-blocking notification dispatch
+            // Chỉ ghi cảnh báo để việc gửi thông báo không làm gián đoạn nghiệp vụ kiểm duyệt
             _logger.LogWarning(ex, "Could not send notification to user {UserId} via {Url}", recipientUserId, _communicationServiceUrl);
         }
     }

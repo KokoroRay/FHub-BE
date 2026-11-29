@@ -9,12 +9,14 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.SupportTickets;
 
+// Truy vấn chi tiết một phiếu hỗ trợ thuộc sở hữu của chính người dùng.
 public class GetOwnSupportTicketDetailQuery : IRequest<SupportTicketDetailDto>
 {
     public long SupportTicketId { get; set; }
     public long SubmitterUserId { get; set; }
 }
 
+// Handler lấy chi tiết phiếu hỗ trợ của sinh viên và lọc bỏ hoàn toàn ghi chú nội bộ hoặc tin nhắn đã xóa.
 public class GetOwnSupportTicketDetailQueryHandler : IRequestHandler<GetOwnSupportTicketDetailQuery, SupportTicketDetailDto>
 {
     private readonly ISupportTicketRepository _supportTicketRepository;
@@ -40,7 +42,7 @@ public class GetOwnSupportTicketDetailQueryHandler : IRequestHandler<GetOwnSuppo
 
         var dto = _mapper.Map<SupportTicketDetailDto>(ticket);
 
-        // Defense-in-depth: Ensure NO internal notes or deleted messages ever leak to student
+        // Bảo vệ nhiều lớp: đảm bảo không bao giờ rò rỉ ghi chú nội bộ hoặc tin nhắn đã xóa ra phía sinh viên
         if (dto.Messages != null)
         {
             dto.Messages = dto.Messages

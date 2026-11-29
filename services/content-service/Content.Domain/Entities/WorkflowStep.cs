@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể từng bước cụ thể trong một quy trình (Workflow) theo số thứ tự StepNumber
 public class WorkflowStep
 {
     public long WorkflowStepId { get; set; }

@@ -3,6 +3,7 @@ using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra challenge token và mã OTP 6 chữ số cho lệnh xác thực hai lớp.
 public sealed class ProcessLegacyTwoFactorValidator : AbstractValidator<ProcessLegacyTwoFactorCommand>
 {
     public ProcessLegacyTwoFactorValidator()

@@ -5,6 +5,7 @@ using Identity.Application.Interfaces;
 
 namespace Identity.Application.Features.Queries.GetUsersList;
 
+// Truy vấn danh sách người dùng có lọc theo từ khóa, vai trò, cơ sở, trạng thái và phân trang.
 public record GetUsersListQuery(
     string? Search = null,
     string? Role = null,
@@ -15,6 +16,7 @@ public record GetUsersListQuery(
     int PageSize = 20
 ) : IRequest<PagedResult<UserSummaryDto>>;
 
+// Handler chuẩn hóa tham số phân trang và truy vấn danh sách người dùng.
 public class GetUsersListQueryHandler : IRequestHandler<GetUsersListQuery, PagedResult<UserSummaryDto>>
 {
     private readonly IUserRepository _userRepository;

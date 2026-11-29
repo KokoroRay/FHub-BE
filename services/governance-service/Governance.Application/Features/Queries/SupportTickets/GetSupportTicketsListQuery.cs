@@ -7,6 +7,7 @@ using Governance.Application.DTOs.SupportTickets;
 
 namespace Governance.Application.Features.Queries.SupportTickets;
 
+// Truy vấn danh sách phiếu hỗ trợ toàn hệ thống có bộ lọc và phân trang cho nhân sự quản trị.
 public class GetSupportTicketsListQuery : IRequest<(IReadOnlyList<SupportTicketDto> Items, int TotalCount)>
 {
     public string? Status { get; set; }
@@ -19,6 +20,7 @@ public class GetSupportTicketsListQuery : IRequest<(IReadOnlyList<SupportTicketD
     public int PageSize { get; set; } = 10;
 }
 
+// Handler truy vấn danh sách phiếu hỗ trợ phân trang cho màn hình quản trị.
 public class GetSupportTicketsListQueryHandler : IRequestHandler<GetSupportTicketsListQuery, (IReadOnlyList<SupportTicketDto> Items, int TotalCount)>
 {
     private readonly ISupportTicketRepository _supportTicketRepository;

@@ -9,14 +9,18 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Governance.API.Controllers;
 
+// Controller quản lý báo cáo vi phạm nội dung từ người dùng và hàng đợi xử lý của kiểm duyệt viên
 [ApiController]
 [Route("api/governance/reports")]
+// Yêu cầu người dùng đã đăng nhập cho tất cả endpoint báo cáo
 [Authorize]
 public sealed class ReportsController(IMediator mediator) : ControllerBase
 {
+    // Lấy UserId từ claim "sub" của JWT token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new GovernanceException("UNAUTHORIZED: A valid subject claim is required.");
 
+    // Người dùng gửi báo cáo vi phạm nội dung vào hàng đợi kiểm duyệt
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateContentReportRequest request, CancellationToken ct)
     {
@@ -32,7 +36,9 @@ public sealed class ReportsController(IMediator mediator) : ControllerBase
         return StatusCode(201, ApiResponse<ContentReportDto>.Ok(result, "Content report submitted to moderation queue."));
     }
 
+    // Lấy danh sách báo cáo vi phạm có phân trang và lọc theo trạng thái, loại nội dung, mã lý do
     [HttpGet]
+    // Chỉ cho phép Moderator/Admin xem hàng đợi báo cáo
     [Authorize(Policy = "Moderator")]
     public async Task<IActionResult> List(
         CancellationToken ct,
@@ -46,6 +52,7 @@ public sealed class ReportsController(IMediator mediator) : ControllerBase
         return Ok(ApiResponse<PagedResult<ContentReportDto>>.Ok(result, $"Retrieved {result.TotalCount} report(s)."));
     }
 
+    // Xem chi tiết một báo cáo vi phạm theo ID
     [HttpGet("{id:long}")]
     [Authorize(Policy = "Moderator")]
     public async Task<IActionResult> Get(long id, CancellationToken ct)
@@ -54,11 +61,13 @@ public sealed class ReportsController(IMediator mediator) : ControllerBase
         return Ok(ApiResponse<ContentReportDetailDto>.Ok(result, "Content report retrieved successfully."));
     }
 
+    // Xử lý báo cáo vi phạm (chấp nhận/từ chối và áp dụng biện pháp kỷ luật nếu cần)
     [HttpPost("{id:long}/process")]
     [HttpPut("{id:long}/process")]
     [Authorize(Policy = "Moderator")]
     public async Task<IActionResult> Process(long id, [FromBody] ProcessReportRequest request, CancellationToken ct)
     {
+        // Thu thập địa chỉ IP và User-Agent của người xử lý để lưu vào nhật ký kiểm toán
         var ipAddress = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()
             ?? HttpContext.Connection.RemoteIpAddress?.ToString();
         var userAgent = HttpContext.Request.Headers.UserAgent.ToString();

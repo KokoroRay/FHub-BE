@@ -1,5 +1,6 @@
 namespace Taxonomy.Application.DTOs;
 
+// DTO đóng gói kết quả phân trang dùng chung cho các danh sách
 public class PagedResult<T>
 {
     public IEnumerable<T> Items { get; set; } = new List<T>();

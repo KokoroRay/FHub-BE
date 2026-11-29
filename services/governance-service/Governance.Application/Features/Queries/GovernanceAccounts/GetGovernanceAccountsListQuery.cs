@@ -6,16 +6,14 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.GovernanceAccounts;
 
-/// <summary>
-/// Query: Get paginated list of governance accounts.
-/// Supports filtering by role and active status.
-/// </summary>
+// Truy vấn danh sách tài khoản quản trị có phân trang, hỗ trợ lọc theo vai trò và trạng thái hoạt động.
 public sealed record GetGovernanceAccountsListQuery(
     string? GovernanceRole,
     bool? IsActive,
     int PageNumber,
     int PageSize) : IRequest<PagedResult<GovernanceAccountDto>>;
 
+// Handler truy vấn danh sách tài khoản quản trị phân trang.
 public sealed class GetGovernanceAccountsListHandler
     : IRequestHandler<GetGovernanceAccountsListQuery, PagedResult<GovernanceAccountDto>>
 {

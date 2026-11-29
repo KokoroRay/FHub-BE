@@ -3,10 +3,7 @@ using Taxonomy.Application.DTOs.Majors;
 
 namespace Taxonomy.Application.Features.Majors.Commands.UpdateMajor;
 
-/// <summary>
-/// Command to update an existing Major's metadata.
-/// Note: MajorCode is immutable to maintain referential and curriculum integrity.
-/// </summary>
+// Command cập nhật metadata ngành học (giữ cố định MajorCode để bảo toàn toàn vẹn khung chương trình)
 public record UpdateMajorCommand(
     long MajorId,
     string MajorName,

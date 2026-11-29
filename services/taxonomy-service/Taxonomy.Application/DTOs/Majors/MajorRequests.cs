@@ -1,8 +1,6 @@
 namespace Taxonomy.Application.DTOs.Majors;
 
-/// <summary>
-/// Request payload for creating a new Major.
-/// </summary>
+// Payload yêu cầu tạo mới ngành học
 public record CreateMajorRequest(
     string MajorCode,
     string MajorName,
@@ -10,9 +8,7 @@ public record CreateMajorRequest(
     bool IsActive = true
 );
 
-/// <summary>
-/// Request payload for updating an existing Major.
-/// </summary>
+// Payload yêu cầu cập nhật thông tin ngành học hiện có
 public record UpdateMajorRequest(
     string MajorName,
     string? Description = null,
@@ -23,9 +19,7 @@ public record UpdateMajorRequest(
     int? TotalCreditsRequired = null
 );
 
-/// <summary>
-/// Request payload for adding a course node to a specific semester in a major's curriculum.
-/// </summary>
+// Payload yêu cầu thêm môn học vào một học kỳ cụ thể trong khung chương trình của ngành
 public record AddCourseToSemesterRequest(
     short SemesterNumber,
     string CourseCode,

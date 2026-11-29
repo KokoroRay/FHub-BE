@@ -5,6 +5,7 @@ using Governance.Application.Features.Queries.SupportTickets;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra tham số lọc, tìm kiếm và phân trang cho danh sách phiếu hỗ trợ quản trị.
 public class GetSupportTicketsListQueryValidator : AbstractValidator<GetSupportTicketsListQuery>
 {
     private static readonly string[] ValidStatuses = { "OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED", "ON_HOLD", "WAITING" };

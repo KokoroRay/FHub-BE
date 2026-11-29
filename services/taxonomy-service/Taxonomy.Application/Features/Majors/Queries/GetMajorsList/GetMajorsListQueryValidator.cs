@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
 
+// Validator kiểm tra tham số phân trang cho GetMajorsListQuery
 public class GetMajorsListQueryValidator : AbstractValidator<GetMajorsListQuery>
 {
     public GetMajorsListQueryValidator()

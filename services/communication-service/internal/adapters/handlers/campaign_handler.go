@@ -43,6 +43,7 @@ func extractActorType(r *http.Request) string {
 	return "user"
 }
 
+// parseOptionalInt64 chuyển đổi chuỗi thành con trỏ int64 dương nếu hợp lệ, ngược lại trả về nil.
 func parseOptionalInt64(val string) *int64 {
 	val = strings.TrimSpace(val)
 	if val == "" {
@@ -54,6 +55,7 @@ func parseOptionalInt64(val string) *int64 {
 	return nil
 }
 
+// extractCampusID trích xuất CampusId từ header X-Campus-Id hoặc query param campusId.
 func extractCampusID(r *http.Request) *int64 {
 	if id := parseOptionalInt64(r.Header.Get("X-Campus-Id")); id != nil {
 		return id
@@ -61,6 +63,7 @@ func extractCampusID(r *http.Request) *int64 {
 	return parseOptionalInt64(r.URL.Query().Get("campusId"))
 }
 
+// extractMajorID trích xuất MajorId từ header X-Major-Id hoặc query param majorId.
 func extractMajorID(r *http.Request) *int64 {
 	if id := parseOptionalInt64(r.Header.Get("X-Major-Id")); id != nil {
 		return id
@@ -68,6 +71,7 @@ func extractMajorID(r *http.Request) *int64 {
 	return parseOptionalInt64(r.URL.Query().Get("majorId"))
 }
 
+// extractSpecializationID trích xuất SpecializationId từ header X-Specialization-Id hoặc query param specializationId.
 func extractSpecializationID(r *http.Request) *int64 {
 	if id := parseOptionalInt64(r.Header.Get("X-Specialization-Id")); id != nil {
 		return id

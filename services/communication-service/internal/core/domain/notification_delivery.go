@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// NotificationDelivery theo dõi trạng thái và lịch sử phân phối của một thông báo qua từng kênh
 type NotificationDelivery struct {
 	NotificationDeliveryId int64         `json:"notification_delivery_id" gorm:"primaryKey;autoIncrement;column:NotificationDeliveryId"`
 	NotificationId         int64         `json:"notification_id" gorm:"not null;column:NotificationId"`

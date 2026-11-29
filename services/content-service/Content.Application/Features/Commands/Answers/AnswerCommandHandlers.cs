@@ -7,9 +7,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Answers;
 
-/// <summary>
-/// Handles write operations for answering questions as an Alumni Expert and creating Q&amp;A questions.
-/// </summary>
+// Xử lý các lệnh ghi cho câu trả lời của Alumni Expert và tạo câu hỏi Hỏi & Đáp (Q&A).
 public sealed class AnswerCommandHandlers(
     IAnswerRepository repository,
     IRichTextSanitizer sanitizer,
@@ -21,10 +19,10 @@ public sealed class AnswerCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
-    // ─── Create Expert Answer ────────────────────────────────────────────────
-
+    // Tạo câu trả lời mới với tư cách Alumni Expert.
     public async Task<AnswerDetailDto> Handle(CreateExpertAnswerCommand request, CancellationToken ct)
     {
+        // Kiểm tra tham số đầu vào và quy tắc nội dung câu trả lời
         if (request.AuthorUserId <= 0)
             throw new AnswerException("VALIDATION_ERROR", "AuthorUserId must be a positive integer.");
 
@@ -36,6 +34,7 @@ public sealed class AnswerCommandHandlers(
         if (!AnswerTextRules.IsAnswerBodyValid(req.Body, req.IsAnonymous, out var validationError))
             throw new AnswerException("VALIDATION_ERROR", validationError);
 
+        // Kiểm tra câu hỏi tồn tại và không bị khóa bình luận/đóng thảo luận
         var question = await repository.FindQuestionAsync(request.QuestionId, ct);
         if (question is null || question.DeletedAt.HasValue)
             throw new AnswerException("NOT_FOUND", "Question not found.");
@@ -43,10 +42,12 @@ public sealed class AnswerCommandHandlers(
         if (question.AreCommentsLocked || question.Status is not ("OPEN" or "RESOLVED"))
             throw new AnswerException("QUESTION_LOCKED", "This question is locked or closed and cannot receive new answers.");
 
+        // Làm sạch HTML rich-text và kiểm tra lại độ dài văn bản đọc được
         var sanitizedBody = sanitizer.Sanitize(req.Body);
         if (!sanitizer.HasContent(sanitizedBody) || !AnswerTextRules.HasEnoughReadableText(sanitizedBody))
             throw new AnswerException("INVALID_CONTENT", "Answer body must contain at least 10 characters of readable text after sanitization.");
 
+        // Khởi tạo và lưu câu trả lời vào cơ sở dữ liệu
         var now = Now;
         var answer = new Answer
         {
@@ -68,10 +69,10 @@ public sealed class AnswerCommandHandlers(
         return MapAnswer(answer);
     }
 
-    // ─── Update Expert Answer ────────────────────────────────────────────────
-
+    // Cập nhật câu trả lời hiện có của Alumni Expert.
     public async Task<AnswerDetailDto> Handle(UpdateExpertAnswerCommand request, CancellationToken ct)
     {
+        // Kiểm tra đầu vào và quy tắc văn bản
         if (request.RequestingUserId <= 0 || request.QuestionId <= 0 || request.AnswerId <= 0)
             throw new AnswerException("VALIDATION_ERROR", "RequestingUserId, QuestionId, and AnswerId must be positive integers.");
 
@@ -80,6 +81,7 @@ public sealed class AnswerCommandHandlers(
         if (!AnswerTextRules.IsAnswerBodyValid(req.Body, req.IsAnonymous, out var validationError))
             throw new AnswerException("VALIDATION_ERROR", validationError);
 
+        // Kiểm tra trạng thái câu hỏi và quyền sở hữu câu trả lời
         var question = await repository.FindQuestionAsync(request.QuestionId, ct);
         if (question is null || question.DeletedAt.HasValue)
             throw new AnswerException("NOT_FOUND", "Question not found.");
@@ -97,13 +99,14 @@ public sealed class AnswerCommandHandlers(
         if (answer.Status != "PUBLISHED")
             throw new AnswerException("INVALID_STATE", "This answer cannot be edited in its current moderation state.");
 
+        // Làm sạch nội dung mới và đặt lại trạng thái xác minh trước khi lưu
         var sanitizedBody = sanitizer.Sanitize(req.Body);
         if (!sanitizer.HasContent(sanitizedBody) || !AnswerTextRules.HasEnoughReadableText(sanitizedBody))
             throw new AnswerException("INVALID_CONTENT", "Answer body must contain at least 10 characters of readable text after sanitization.");
 
         answer.Body = sanitizedBody;
         answer.IsAnonymous = false;
-        // Editing a verified answer invalidates prior moderator verification until re-reviewed
+        // Chỉnh sửa câu trả lời đã xác minh sẽ hủy xác minh cũ cho đến khi kiểm duyệt viên duyệt lại
         answer.IsModeratorVerified = false;
         answer.VerifiedByStaffId = null;
         answer.VerifiedAt = null;
@@ -114,13 +117,13 @@ public sealed class AnswerCommandHandlers(
         return MapAnswer(answer);
     }
 
-    // ─── Delete Expert Answer ────────────────────────────────────────────────
-
+    // Xóa mềm câu trả lời của Alumni Expert.
     public async Task Handle(DeleteExpertAnswerCommand request, CancellationToken ct)
     {
         if (request.RequestingUserId <= 0 || request.QuestionId <= 0 || request.AnswerId <= 0)
             throw new AnswerException("VALIDATION_ERROR", "RequestingUserId, QuestionId, and AnswerId must be positive integers.");
 
+        // Kiểm tra tồn tại và quyền tác giả trước khi đánh dấu xóa mềm
         var answer = await repository.FindAnswerAsync(request.AnswerId, ct);
         if (answer is null || answer.DeletedAt.HasValue || answer.QuestionId != request.QuestionId)
             throw new AnswerException("NOT_FOUND", "Answer not found.");
@@ -134,10 +137,10 @@ public sealed class AnswerCommandHandlers(
         await repository.SaveAnswerAsync(answer, ct);
     }
 
-    // ─── Create Question (Q&A support) ───────────────────────────────────────
-
+    // Tạo câu hỏi mới trong mục Hỏi & Đáp (Q&A).
     public async Task<QuestionDetailDto> Handle(CreateQuestionCommand request, CancellationToken ct)
     {
+        // Kiểm tra hợp lệ tiêu đề, nội dung, môn học và danh sách thẻ ngữ nghĩa
         if (request.AuthorUserId <= 0)
             throw new AnswerException("VALIDATION_ERROR", "AuthorUserId must be a positive integer.");
 
@@ -156,10 +159,12 @@ public sealed class AnswerCommandHandlers(
         if (tagIds.Length > AnswerTextRules.MaxSemanticTagsCount || tagIds.Any(id => id <= 0) || tagIds.Distinct().Count() != tagIds.Length)
             throw new AnswerException("VALIDATION_ERROR", "Provide at most 10 distinct positive SemanticTagIds.");
 
+        // Làm sạch HTML nội dung câu hỏi
         var sanitizedBody = sanitizer.Sanitize(req.Body);
         if (!sanitizer.HasContent(sanitizedBody) || !AnswerTextRules.HasEnoughReadableText(sanitizedBody))
             throw new AnswerException("INVALID_CONTENT", "Question body must contain at least 10 characters of readable text.");
 
+        // Khởi tạo câu hỏi, gắn thẻ ngữ nghĩa và lưu vào kho dữ liệu
         var now = Now;
         var question = new Question
         {

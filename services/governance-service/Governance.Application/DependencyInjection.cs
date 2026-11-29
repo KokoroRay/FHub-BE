@@ -8,26 +8,24 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Governance.Application;
 
-/// <summary>
-/// Extension method to register all Application layer services.
-/// </summary>
+// Phương thức mở rộng đăng ký các dịch vụ tầng Application vào DI container.
 public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // MediatR — auto-discovers all handlers in this assembly
+        // MediatR — tự động quét và đăng ký các handler cùng pipeline kiểm tra hợp lệ
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssembly(typeof(WipeUserAccountCommand).Assembly);
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
         });
 
-        // FluentValidation — auto-discovers all validators in this assembly
+        // FluentValidation — tự động đăng ký toàn bộ validator trong assembly
         services.AddValidatorsFromAssembly(
             typeof(WipeUserAccountValidator).Assembly,
             includeInternalTypes: true);
 
-        // AutoMapper — register all profiles in this assembly
+        // AutoMapper — đăng ký các profile ánh xạ trong assembly
         services.AddAutoMapper(cfg => cfg.AddMaps(typeof(GovernanceMappingProfile).Assembly));
 
         return services;

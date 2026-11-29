@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// notificationRepository triển khai thao tác cơ sở dữ liệu cho thông báo qua GORM.
 type notificationRepository struct {
 	db *gorm.DB
 }
@@ -156,7 +157,7 @@ func (r *notificationRepository) CountUnread(ctx context.Context, accountID int6
 	return count, err
 }
 
-// GetOrCreateAccountByUserID retrieves or creates a communication account for the user.
+// GetOrCreateAccountByUserID tìm hoặc tự động khởi tạo CommunicationAccount cho người dùng.
 func (r *notificationRepository) GetOrCreateAccountByUserID(ctx context.Context, userID int64) (*domain.CommunicationAccount, error) {
 	acc, err := r.GetAccountByUserID(ctx, userID)
 	if err == nil && acc != nil {
@@ -175,7 +176,7 @@ func (r *notificationRepository) GetOrCreateAccountByUserID(ctx context.Context,
 	return &newAcc, nil
 }
 
-// CreateNotification inserts a new notification into the database.
+// CreateNotification lưu mới một bản ghi thông báo vào cơ sở dữ liệu.
 func (r *notificationRepository) CreateNotification(ctx context.Context, notif *domain.Notification) error {
 	return r.db.WithContext(ctx).Create(notif).Error
 }

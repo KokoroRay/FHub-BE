@@ -1,8 +1,6 @@
 namespace Governance.Application.DTOs.GovernanceAccounts;
 
-/// <summary>
-/// Summary DTO for listing governance accounts.
-/// </summary>
+// DTO tóm tắt tài khoản quản trị dùng cho danh sách.
 public sealed class GovernanceAccountDto
 {
     public long GovernanceAccountId { get; init; }
@@ -13,9 +11,7 @@ public sealed class GovernanceAccountDto
     public DateTime UpdatedAt { get; init; }
 }
 
-/// <summary>
-/// Request payload for updating the governance role of an account.
-/// </summary>
+// Dữ liệu đầu vào khi cập nhật vai trò quản trị của tài khoản.
 public sealed record UpdateGovernanceRoleRequest(
     string GovernanceRole
 );

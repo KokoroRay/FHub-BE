@@ -3,6 +3,7 @@ using Governance.Application.Features.Queries.SupportTickets;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra ID phiếu và ID người gửi khi xem chi tiết phiếu hỗ trợ cá nhân.
 public class GetOwnSupportTicketDetailQueryValidator : AbstractValidator<GetOwnSupportTicketDetailQuery>
 {
     public GetOwnSupportTicketDetailQueryValidator()

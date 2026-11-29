@@ -7,6 +7,7 @@ import (
 	ws "github.com/fhub/communication-service/internal/adapters/websocket"
 )
 
+// SetupRouter đăng ký toàn bộ route HTTP/WebSocket cho communication-service và bọc middleware CORS.
 func SetupRouter(
 	campaignHandler *CampaignHandler,
 	deliveryHandler *DeliveryHandler,
@@ -18,6 +19,7 @@ func SetupRouter(
 ) http.Handler {
 	mux := http.NewServeMux()
 
+	// Endpoint kiểm tra trạng thái hoạt động của service
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -31,7 +33,7 @@ func SetupRouter(
 	mux.HandleFunc("GET /api/health/communication", healthHandler)
 	mux.HandleFunc("GET /api/communication/health", healthHandler)
 
-	// ─── Real-time WebSocket & Broadcast Events ──────────────────────────────
+	// ─── WebSocket thời gian thực và sự kiện nội bộ ──────────────────────────
 	if wsHandler == nil {
 		wsHandler = ws.NewHandler(ws.GetGlobalHub())
 	}
@@ -48,7 +50,7 @@ func SetupRouter(
 		mux.HandleFunc("PUT /api/communication/broadcasts/{id}", campaignHandler.UpdateBroadcast)
 		mux.HandleFunc("DELETE /api/communication/broadcasts/{id}", campaignHandler.DeleteBroadcast)
 
-		// Student Official Broadcasts Endpoints (FE-11 / UC19 / WBS 11.10 - 11.11)
+		// Endpoint xem thông báo chính thức dành cho sinh viên (FE-11 / UC19 / WBS 11.10 - 11.11)
 		mux.HandleFunc("GET /api/communication/student/broadcasts", campaignHandler.ListStudentBroadcasts)
 		mux.HandleFunc("GET /api/communication/student/broadcasts/{id}", campaignHandler.GetStudentBroadcastDetail)
 		mux.HandleFunc("PATCH /api/communication/student/broadcasts/{id}/read", campaignHandler.MarkStudentBroadcastAsRead)
@@ -59,7 +61,7 @@ func SetupRouter(
 		mux.HandleFunc("POST /api/communication/admin/deliveries/process", deliveryHandler.ProcessDeliveries)
 	}
 
-	// ─── Notification Management (Student) ───────────────────────────────────
+	// ─── Quản lý thông báo (Student) ─────────────────────────────────────────
 	// Lưu ý: route cụ thể hơn (read-all) phải đăng ký TRƯỚC route có path param ({id})
 	// để Go ServeMux ưu tiên khớp chính xác trước khi dùng wildcard.
 	if notificationHandler != nil {
@@ -70,14 +72,14 @@ func SetupRouter(
 		mux.HandleFunc("DELETE /api/communication/notifications/{id}", notificationHandler.DeleteNotification)
 	}
 
-	// ─── User Blocking Management (Student - WBS 10.7, 10.8, 10.9) ─────────────
+	// ─── Quản lý chặn người dùng (Student - WBS 10.7, 10.8, 10.9) ────────────
 	if blockHandler != nil {
 		mux.HandleFunc("GET /api/communication/blocks", blockHandler.ListBlockedUsers)
 		mux.HandleFunc("POST /api/communication/blocks", blockHandler.BlockUser)
 		mux.HandleFunc("DELETE /api/communication/blocks/{id}", blockHandler.UnblockUser)
 	}
 
-	// ─── Conversation Management (Student - WBS 10.1, 10.2, 10.3) ─────────────
+	// ─── Quản lý cuộc hội thoại (Student - WBS 10.1, 10.2, 10.3) ─────────────
 	if conversationHandler != nil {
 		mux.HandleFunc("POST /api/communication/conversations", conversationHandler.CreateConversation)
 		mux.HandleFunc("GET /api/communication/conversations", conversationHandler.ListConversations)
@@ -86,7 +88,7 @@ func SetupRouter(
 		mux.HandleFunc("DELETE /api/communication/conversations", conversationHandler.ClearAllConversations)
 	}
 
-	// ─── Message Management (Student - WBS 10.4, 10.5, 10.6) ──────────────────
+	// ─── Quản lý tin nhắn (Student - WBS 10.4, 10.5, 10.6) ───────────────────
 	if messageHandler != nil {
 		mux.HandleFunc("POST /api/communication/conversations/{id}/messages", messageHandler.SendMessage)
 		mux.HandleFunc("GET /api/communication/conversations/{id}/messages", messageHandler.ListMessages)
@@ -96,6 +98,7 @@ func SetupRouter(
 	return withCORS(mux)
 }
 
+// withCORS bổ sung header CORS cho các origin được phép và xử lý preflight OPTIONS.
 func withCORS(next http.Handler) http.Handler {
 	allowedOrigins := map[string]bool{
 		"https://fhub.com.vn":        true,

@@ -14,6 +14,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.SupportTickets;
 
+// Lệnh tạo mới phiếu hỗ trợ từ người dùng.
 public class CreateSupportTicketCommand : IRequest<SupportTicketDto>
 {
     public long SubmitterUserId { get; set; }
@@ -23,6 +24,7 @@ public class CreateSupportTicketCommand : IRequest<SupportTicketDto>
     public string? Priority { get; set; }
 }
 
+// Handler kiểm tra hạn mức, thời gian chờ chống spam, sinh mã phiếu duy nhất và lưu phiếu hỗ trợ mới.
 public class CreateSupportTicketCommandHandler : IRequestHandler<CreateSupportTicketCommand, SupportTicketDto>
 {
     private static readonly char[] AlphanumericChars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".ToCharArray();
@@ -37,7 +39,7 @@ public class CreateSupportTicketCommandHandler : IRequestHandler<CreateSupportTi
 
     public async Task<SupportTicketDto> Handle(CreateSupportTicketCommand request, CancellationToken cancellationToken)
     {
-        // 1. Check max active tickets per student quota
+        // Bước 1: Kiểm tra hạn mức số phiếu hỗ trợ đang mở tối đa của mỗi sinh viên
         var activeCount = await _supportTicketRepository.CountActiveBySubmitterIdAsync(request.SubmitterUserId, cancellationToken);
         if (activeCount >= SupportTicketConstants.Limits.MaxActiveTicketsPerStudent)
         {
@@ -46,7 +48,7 @@ public class CreateSupportTicketCommandHandler : IRequestHandler<CreateSupportTi
                 "Please wait until existing tickets are resolved or close unnecessary tickets before creating a new one.");
         }
 
-        // 2. Anti-spam creation cooldown check (60 seconds)
+        // Bước 2: Kiểm tra thời gian chờ chống spam tạo phiếu liên tục (60 giây)
         var latestCreationTime = await _supportTicketRepository.GetLatestTicketCreationTimeAsync(request.SubmitterUserId, cancellationToken);
         if (latestCreationTime.HasValue)
         {
@@ -59,7 +61,7 @@ public class CreateSupportTicketCommandHandler : IRequestHandler<CreateSupportTi
             }
         }
 
-        // 3. Generate unique TicketNumber with collision retry
+        // Bước 3: Sinh mã phiếu hỗ trợ duy nhất (có thử lại nếu trùng)
         var ticketNumber = string.Empty;
         var generated = false;
         for (var attempt = 0; attempt < SupportTicketConstants.Limits.TicketNumberGenerationAttempts; attempt++)
@@ -79,7 +81,7 @@ public class CreateSupportTicketCommandHandler : IRequestHandler<CreateSupportTi
             ticketNumber = $"TK-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
         }
 
-        // 4. Normalize and create entity
+        // Bước 4: Chuẩn hóa dữ liệu đầu vào, khởi tạo entity và lưu xuống CSDL
         var normalizedPriority = string.IsNullOrWhiteSpace(request.Priority)
             ? SupportTicketConstants.Priorities.Normal
             : SupportTicketTextRules.NormalizeCode(request.Priority);
@@ -103,6 +105,7 @@ public class CreateSupportTicketCommandHandler : IRequestHandler<CreateSupportTi
         return _mapper.Map<SupportTicketDto>(ticket);
     }
 
+    // Sinh mã phiếu ngẫu nhiên theo định dạng TK-yyyyMMdd-XXXXX.
     private static string GenerateTicketNumber()
     {
         var randomBytes = new byte[5];

@@ -9,6 +9,7 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// reputationService triển khai các nghiệp vụ tính điểm Karma, lịch sử giao dịch và quản lý quy tắc uy tín
 type reputationService struct {
 	ruleRepo     ports.IReputationRuleRepository
 	txRepo       ports.IReputationTransactionRepository
@@ -17,6 +18,7 @@ type reputationService struct {
 	eventBus     ports.IEventBus
 }
 
+// NewReputationService khởi tạo reputationService với các repository, badgeService và Event Bus
 func NewReputationService(
 	ruleRepo ports.IReputationRuleRepository,
 	txRepo ports.IReputationTransactionRepository,
@@ -33,6 +35,7 @@ func NewReputationService(
 	}
 }
 
+// getOrCreateAccount lấy tài khoản tương tác theo userId hoặc tự tạo mới nếu chưa có
 func (s *reputationService) getOrCreateAccount(ctx context.Context, userId int64) (*domain.EngagementAccount, error) {
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
@@ -53,12 +56,13 @@ func (s *reputationService) getOrCreateAccount(ctx context.Context, userId int64
 	return account, nil
 }
 
+// ProcessEvent xử lý một sự kiện Karma: chống trùng lặp, áp giới hạn ngày, cập nhật điểm và kích hoạt đánh giá Badge
 func (s *reputationService) ProcessEvent(ctx context.Context, req domain.ProcessReputationEventRequest) (*domain.ReputationTransactionResponse, error) {
 	if req.UserId <= 0 || strings.TrimSpace(req.RuleCode) == "" {
 		return nil, domain.ErrInvalidInput
 	}
 
-	// 1. Resolve Engagement Account
+	// 1. Lấy hoặc tạo tài khoản tương tác và kiểm tra trạng thái hoạt động
 	account, err := s.getOrCreateAccount(ctx, req.UserId)
 	if err != nil {
 		return nil, err
@@ -67,7 +71,7 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 		return nil, domain.ErrAccountDeactivated
 	}
 
-	// 2. Fetch & Validate Reputation Rule
+	// 2. Tra cứu và kiểm tra quy tắc tính điểm Karma
 	rule, err := s.ruleRepo.GetByCode(ctx, req.RuleCode)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -79,7 +83,7 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 		return nil, domain.ErrRuleInactive
 	}
 
-	// 3. Idempotency & Duplicate Event Prevention
+	// 3. Kiểm tra chống trùng lặp sự kiện (idempotency theo VoteId hoặc cặp SourceType/SourceId)
 	if req.VoteId != nil && *req.VoteId > 0 {
 		isDup, err := s.txRepo.CheckDuplicateVote(ctx, *req.VoteId)
 		if err != nil {
@@ -98,13 +102,13 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 		}
 	}
 
-	// 4. Determine Effective Points Delta & Apply Daily Limit Capping
+	// 4. Xác định điểm cộng/trừ thực tế và áp dụng giới hạn điểm theo ngày (DailyLimit)
 	pointsDelta := rule.PointsDelta
 	if req.PointsDeltaOverride != nil {
 		pointsDelta = *req.PointsDeltaOverride
 	}
 
-	// If positive gain and rule has a daily limit, enforce it
+	// Nếu là sự kiện cộng điểm và quy tắc có giới hạn ngày, kiểm tra và cắt ngọn điểm vượt hạn mức
 	if pointsDelta > 0 && rule.DailyLimit != nil && *rule.DailyLimit > 0 {
 		startOfDay := time.Now().UTC().Truncate(24 * time.Hour)
 		todayEarned, err := s.txRepo.GetTodayPointsByRule(ctx, account.EngagementAccountId, rule.ReputationRuleId, startOfDay)
@@ -121,13 +125,13 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 		}
 	}
 
-	// 5. Atomic Update of Karma Score
+	// 5. Cập nhật nguyên tử tổng điểm Karma của tài khoản
 	updatedAccount, err := s.accountRepo.UpdateScore(ctx, account.EngagementAccountId, pointsDelta)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
 
-	// 6. Record Reputation Transaction
+	// 6. Ghi nhận giao dịch điểm Karma vào lịch sử
 	description := req.Description
 	if description == nil || strings.TrimSpace(*description) == "" {
 		desc := rule.RuleName
@@ -150,7 +154,7 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 		return nil, domain.ErrInternal
 	}
 
-	// 7. Cascade Automated Badge Evaluator (System Worker 19.8)
+	// 7. Kích hoạt Worker đánh giá Badge bất đồng bộ qua Event Bus (hoặc goroutine dự phòng)
 	if s.eventBus != nil {
 		_ = s.eventBus.PublishBadgeEvaluation(ctx, req.UserId)
 	} else if s.badgeService != nil {
@@ -177,6 +181,7 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 	}, nil
 }
 
+// GetAccountByUserId lấy thông tin tài khoản tương tác và điểm Karma hiện tại của người dùng
 func (s *reputationService) GetAccountByUserId(ctx context.Context, userId int64) (*domain.EngagementAccountResponse, error) {
 	if userId <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -195,6 +200,7 @@ func (s *reputationService) GetAccountByUserId(ctx context.Context, userId int64
 	}, nil
 }
 
+// GetHistory lấy lịch sử giao dịch Karma có phân trang của người dùng
 func (s *reputationService) GetHistory(ctx context.Context, userId int64, limit int, offset int) (*domain.ReputationHistoryResponse, error) {
 	if userId <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -260,6 +266,7 @@ func (s *reputationService) GetHistory(ctx context.Context, userId int64, limit 
 	}, nil
 }
 
+// CreateRule tạo mới một quy tắc tính điểm Karma sau khi kiểm tra trùng mã quy tắc
 func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
 	if strings.TrimSpace(req.RuleCode) == "" || strings.TrimSpace(req.RuleName) == "" || strings.TrimSpace(req.EventType) == "" {
 		return nil, domain.ErrInvalidInput
@@ -316,6 +323,7 @@ func (s *reputationService) CreateRule(ctx context.Context, req domain.CreateRep
 	}, nil
 }
 
+// UpdateRule cập nhật thông tin một quy tắc tính điểm Karma hiện có
 func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req domain.UpdateReputationRuleRequest) (*domain.ReputationRuleResponse, error) {
 	if ruleId <= 0 || strings.TrimSpace(req.RuleName) == "" {
 		return nil, domain.ErrInvalidInput
@@ -364,8 +372,9 @@ func (s *reputationService) UpdateRule(ctx context.Context, ruleId int64, req do
 	}, nil
 }
 
+// ListRules lấy danh sách quy tắc tính điểm Karma có lọc, phân trang và sắp xếp
 func (s *reputationService) ListRules(ctx context.Context, params domain.ReputationRulesListParams) (*domain.PagedReputationRulesResult, error) {
-	// Normalize pagination defaults
+	// Chuẩn hóa giá trị phân trang mặc định
 	if params.Page < 1 {
 		params.Page = 1
 	}
@@ -407,6 +416,7 @@ func (s *reputationService) ListRules(ctx context.Context, params domain.Reputat
 	}, nil
 }
 
+// GetRuleById lấy thông tin chi tiết một quy tắc tính điểm Karma theo ID
 func (s *reputationService) GetRuleById(ctx context.Context, id int64) (*domain.ReputationRuleResponse, error) {
 	if id <= 0 {
 		return nil, domain.ErrInvalidInput

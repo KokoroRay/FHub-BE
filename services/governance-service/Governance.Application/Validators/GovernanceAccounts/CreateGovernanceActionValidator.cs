@@ -3,6 +3,7 @@ using Governance.Application.Features.Commands.GovernanceAccounts;
 
 namespace Governance.Application.Validators.GovernanceAccounts;
 
+// Validator kiểm tra dữ liệu đầu vào khi áp dụng hành động quản trị (SUSPEND, MUTE, WARN).
 public sealed class CreateGovernanceActionValidator : AbstractValidator<CreateGovernanceActionCommand>
 {
     private static readonly string[] AllowedTypes = ["SUSPEND", "MUTE", "WARN"];

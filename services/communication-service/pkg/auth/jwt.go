@@ -15,11 +15,13 @@ import (
 )
 
 var (
+	// Các lỗi xác thực JWT tiêu chuẩn
 	ErrInvalidToken = errors.New("invalid authorization token")
 	ErrTokenExpired = errors.New("token has expired")
 	ErrMissingAuth  = errors.New("missing authorization header or user identity")
 )
 
+// JWTClaims chứa thông tin định danh và phân quyền giải mã từ payload của JWT
 type JWTClaims struct {
 	Subject string   `json:"sub"`
 	Role    string   `json:"role,omitempty"`
@@ -29,6 +31,7 @@ type JWTClaims struct {
 	Issuer  string   `json:"iss"`
 }
 
+// UnmarshalJSON giải mã linh hoạt các trường role (chuỗi hoặc mảng) và is_staff (bool hoặc chuỗi)
 func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Subject string          `json:"sub"`
@@ -44,6 +47,7 @@ func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 	c.Exp = raw.Exp
 	c.Issuer = raw.Issuer
 
+	// Hỗ trợ claim role ở cả dạng một chuỗi đơn lẫn mảng chuỗi
 	if len(raw.Role) > 0 {
 		var single string
 		if err := json.Unmarshal(raw.Role, &single); err == nil {
@@ -60,6 +64,7 @@ func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 		}
 	}
 
+	// Hỗ trợ claim is_staff ở cả dạng boolean lẫn chuỗi "true"/"false"
 	if len(raw.IsStaff) > 0 {
 		var b bool
 		if err := json.Unmarshal(raw.IsStaff, &b); err == nil {
@@ -75,6 +80,7 @@ func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// HasStaffRole kiểm tra người dùng có thuộc nhóm quyền nhân viên/quản trị hay không
 func (c *JWTClaims) HasStaffRole() bool {
 	if c == nil {
 		return false
@@ -91,6 +97,7 @@ func (c *JWTClaims) HasStaffRole() bool {
 	return false
 }
 
+// GetSecretKey lấy khóa bí mật ký JWT từ biến môi trường hoặc dùng khóa mặc định
 func GetSecretKey() string {
 	key := os.Getenv("JWT_SECRET_KEY")
 	if key == "" {
@@ -102,12 +109,14 @@ func GetSecretKey() string {
 	return key
 }
 
+// VerifyToken xác thực chữ ký HMAC-SHA256, giải mã payload và kiểm tra hạn sử dụng của JWT
 func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 	parts := strings.Split(tokenString, ".")
 	if len(parts) != 3 {
 		return nil, ErrInvalidToken
 	}
 
+	// Tính và đối chiếu chữ ký HMAC-SHA256 của header.payload
 	contentToSign := parts[0] + "." + parts[1]
 	mac := hmac.New(sha256.New, []byte(secretKey))
 	mac.Write([]byte(contentToSign))
@@ -122,6 +131,7 @@ func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 		return nil, ErrInvalidToken
 	}
 
+	// Giải mã payload và kiểm tra thời điểm hết hạn
 	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
 		return nil, ErrInvalidToken
@@ -139,12 +149,13 @@ func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 	return &claims, nil
 }
 
+// isHeaderAuthPermitted kiểm tra request có được phép xác thực qua header nội bộ/test hay không
 func isHeaderAuthPermitted(r *http.Request) bool {
-	// Permitted during unit/integration tests
+	// Cho phép trong môi trường chạy unit/integration test
 	if flag.Lookup("test.v") != nil || os.Getenv("ALLOW_TEST_HEADER_AUTH") == "true" {
 		return true
 	}
-	// Permitted for trusted internal microservice calls with shared secret
+	// Cho phép các lời gọi nội bộ giữa microservice có kèm secret chia sẻ
 	internalSecret := strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_SECRET"))
 	if internalSecret != "" && r.Header.Get("X-Internal-Secret") == internalSecret {
 		return true
@@ -152,6 +163,7 @@ func isHeaderAuthPermitted(r *http.Request) bool {
 	return false
 }
 
+// ExtractClaimsFromRequest trích xuất và xác thực JWTClaims từ header Authorization, query param hoặc header nội bộ
 func ExtractClaimsFromRequest(r *http.Request) (*JWTClaims, error) {
 	var tokenString string
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
@@ -172,7 +184,7 @@ func ExtractClaimsFromRequest(r *http.Request) (*JWTClaims, error) {
 		return claims, nil
 	}
 
-	// Reject external client-supplied X-User-Id unless running in authorized test or internal context
+	// Từ chối X-User-Id do client bên ngoài gửi lên trừ khi thuộc ngữ cảnh test hoặc nội bộ hợp lệ
 	if isHeaderAuthPermitted(r) {
 		headerUserId := strings.TrimSpace(r.Header.Get("X-User-Id"))
 		if headerUserId == "" {
@@ -196,6 +208,7 @@ func ExtractClaimsFromRequest(r *http.Request) (*JWTClaims, error) {
 	return nil, ErrMissingAuth
 }
 
+// ExtractUserIdFromRequest lấy và chuyển đổi UserId dạng int64 dương từ thông tin xác thực của HTTP request
 func ExtractUserIdFromRequest(r *http.Request) (int64, error) {
 	claims, err := ExtractClaimsFromRequest(r)
 	if err == nil && claims != nil && claims.Subject != "" {

@@ -12,10 +12,7 @@ using Taxonomy.Application.Features.Specializations.Queries.GetSpecializationsLi
 
 namespace Taxonomy.API.Controllers;
 
-/// <summary>
-/// Admin Specialization Management endpoints (Taxonomy Service).
-/// Quản lý chuyên ngành đào tạo (trực thuộc ngành - Major).
-/// </summary>
+// Controller quản lý chuyên ngành đào tạo (trực thuộc ngành - Major)
 [ApiController]
 [Route("api/specializations")]
 [Produces("application/json")]
@@ -30,11 +27,9 @@ public class SpecializationsController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// 1. View Specialization List with pagination, keyword search, and major/active status filters.
-    /// </summary>
+    // Lấy danh sách chuyên ngành có phân trang, tìm kiếm và lọc theo ngành/trạng thái hoạt động
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SpecializationDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -58,11 +53,9 @@ public class SpecializationsController : ControllerBase
         return Ok(ApiResponse<PagedResult<SpecializationDto>>.Ok(result, $"Retrieved {result.TotalCount} specialization(s)."));
     }
 
-    /// <summary>
-    /// 2. View Specialization Detail by ID (includes parent major info and linked curricula).
-    /// </summary>
+    // Xem chi tiết chuyên ngành theo Id (kèm thông tin ngành cha và chương trình đào tạo liên kết)
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(ApiResponse<SpecializationDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
@@ -73,11 +66,9 @@ public class SpecializationsController : ControllerBase
         return Ok(ApiResponse<SpecializationDetailDto>.Ok(result, "Specialization details retrieved successfully."));
     }
 
-    /// <summary>
-    /// 3. Create a new Specialization under a Major (Admin only).
-    /// </summary>
+    // Tạo mới một chuyên ngành thuộc một ngành học
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền tạo chuyên ngành
     [ProducesResponseType(typeof(ApiResponse<SpecializationDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -106,11 +97,9 @@ public class SpecializationsController : ControllerBase
             ApiResponse<SpecializationDto>.Created(result, "Specialization created successfully."));
     }
 
-    /// <summary>
-    /// 4. Update an existing Specialization (Admin only).
-    /// </summary>
+    // Cập nhật thông tin chuyên ngành theo Id
     [HttpPut("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền cập nhật chuyên ngành
     [ProducesResponseType(typeof(ApiResponse<SpecializationDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -134,12 +123,9 @@ public class SpecializationsController : ControllerBase
         return Ok(ApiResponse<SpecializationDto>.Ok(result, "Specialization updated successfully."));
     }
 
-    /// <summary>
-    /// 5. Delete a Specialization by ID (Admin only).
-    /// Verifies referential integrity: deletion is rejected with 409 Conflict if linked to curricula.
-    /// </summary>
+    // Xóa chuyên ngành theo Id (trả 409 Conflict nếu vẫn còn liên kết với chương trình đào tạo)
     [HttpDelete("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền xóa chuyên ngành
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -153,6 +139,7 @@ public class SpecializationsController : ControllerBase
         return Ok(ApiResponse.Ok("Specialization deleted successfully."));
     }
 
+    // Trích xuất Id người dùng hiện tại từ JWT claims (trả null nếu không có)
     private long? GetCurrentUserId()
     {
         var claimVal = User?.FindFirst("sub")?.Value 

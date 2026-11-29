@@ -14,13 +14,11 @@ using Identity.Application.Features.Commands.DeleteUserAccount;
 
 namespace Identity.API.Controllers;
 
-/// <summary>
-/// Admin User & Role Management endpoints (Identity Service).
-/// Allows Administrators to inspect, assign, and revoke roles (e.g. promote to CommunityModerator).
-/// </summary>
+// Controller quản lý tài khoản người dùng và phân quyền vai trò (Identity Service)
 [ApiController]
 [Route("api/users")]
 [Route("api/identity/users")]
+// Yêu cầu người dùng đã đăng nhập cho toàn bộ endpoint trong controller
 [Authorize]
 [Produces("application/json")]
 public class UsersController : ControllerBase
@@ -34,9 +32,7 @@ public class UsersController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// 0A. List all registered users with pagination, search, and role filtering.
-    /// </summary>
+    // Lấy danh sách người dùng có phân trang, tìm kiếm và lọc theo vai trò, cơ sở, trạng thái
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<UserSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -56,9 +52,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<PagedResult<UserSummaryDto>>.Ok(result, $"Retrieved {result.Items.Count} user(s)."));
     }
 
-    /// <summary>
-    /// 0B. Get user details by ID.
-    /// </summary>
+    // Xem thông tin chi tiết một người dùng theo ID
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<UserSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -73,11 +67,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserSummaryDto>.Ok(result, $"Retrieved user {id}."));
     }
 
-    /// <summary>
-    /// 0C. Create a new user (Admin).
-    /// </summary>
-    /// <param name="request">User creation payload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Tạo mới tài khoản người dùng (chỉ dành cho Admin)
     [HttpPost]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<CreateUserResultDto>), StatusCodes.Status201Created)]
@@ -102,12 +92,7 @@ public class UsersController : ControllerBase
         return CreatedAtAction(nameof(GetRoles), new { id = result.UserId }, ApiResponse<CreateUserResultDto>.Created(result, "User created successfully."));
     }
 
-    /// <summary>
-    /// 1. Assign a Role to a User (e.g. promote to CommunityModerator or Admin).
-    /// </summary>
-    /// <param name="id">User ID to receive the role.</param>
-    /// <param name="request">Role assignment payload containing RoleCode.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Gán thêm vai trò cho người dùng (ví dụ nâng cấp lên CommunityModerator hoặc Admin)
     [HttpPost("{id:long}/roles")]
     [HttpPost("{id:long}/roles/assign")]
     [Authorize(Roles = "Admin")]
@@ -126,12 +111,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully assigned to user {id}."));
     }
 
-    /// <summary>
-    /// 2A. Revoke a Role from a User (via DELETE method).
-    /// </summary>
-    /// <param name="id">User ID whose role is being revoked.</param>
-    /// <param name="roleCode">Role code to revoke (e.g. CommunityModerator).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Thu hồi một vai trò khỏi người dùng qua phương thức DELETE (chỉ Admin)
     [HttpDelete("{id:long}/roles/{roleCode}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
@@ -150,12 +130,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{roleCode}' successfully revoked from user {id}."));
     }
 
-    /// <summary>
-    /// 2B. Revoke a Role from a User (via POST alias for compatibility with HTTP clients unable to send DELETE bodies).
-    /// </summary>
-    /// <param name="id">User ID whose role is being revoked.</param>
-    /// <param name="request">Role revocation payload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Thu hồi vai trò qua POST (endpoint thay thế cho client không gửi được body với DELETE)
     [HttpPost("{id:long}/roles/revoke")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
@@ -174,11 +149,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully revoked from user {id}."));
     }
 
-    /// <summary>
-    /// 3. Get all active and effective roles assigned to a User.
-    /// </summary>
-    /// <param name="id">User ID.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    // Lấy toàn bộ danh sách vai trò đang có hiệu lực của một người dùng (Admin hoặc Moderator)
     [HttpGet("{id:long}/roles")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -192,10 +163,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Retrieved roles for user {id}."));
     }
 
-    /// <summary>
-    /// 4. Cập nhật trạng thái tài khoản người dùng (VD: Khóa hoặc vô hiệu hóa).
-    /// Khi đổi thành SUSPENDED/DELETED, hệ thống tự động thu hồi mọi phiên đăng nhập (sessions) đang active.
-    /// </summary>
+    // Cập nhật trạng thái tài khoản người dùng; tự động thu hồi mọi phiên đang active khi đổi sang SUSPENDED/DELETED
     [HttpPatch("{id:long}/status")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse<UserDetailDto>), StatusCodes.Status200OK)]
@@ -209,7 +177,7 @@ public class UsersController : ControllerBase
         [FromBody] UpdateAccountStatusRequest request,
         CancellationToken cancellationToken)
     {
-        // Lấy AdminActorId (ID của Admin thực hiện) từ token (claim "sub")
+        // Lấy ID của Admin thực hiện thao tác từ claim "sub" trong token
         long? adminId = null;
         var subClaim = User.FindFirst("sub")?.Value 
             ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -228,10 +196,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserDetailDto>.Ok(result, $"User account status successfully updated to {result.AccountStatus}."));
     }
 
-    /// <summary>
-    /// 5. Xóa mềm (Soft Delete) tài khoản người dùng.
-    /// Đổi trạng thái thành DELETED, lưu ngày xóa, và thu hồi toàn bộ session đang active.
-    /// </summary>
+    // Xóa mềm tài khoản người dùng (đổi trạng thái DELETED, lưu thời điểm xóa và thu hồi toàn bộ phiên active)
     [HttpDelete("{id:long}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
@@ -245,6 +210,7 @@ public class UsersController : ControllerBase
         [FromBody] DeleteUserAccountRequest request,
         CancellationToken cancellationToken)
     {
+        // Lấy ID của Admin thực hiện thao tác từ claim "sub" trong token
         long? adminId = null;
         var subClaim = User.FindFirst("sub")?.Value 
             ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

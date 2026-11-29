@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Identity.Domain.Entities;
 
+// Entity lưu thông tin thiết bị đăng nhập của người dùng hoặc nhân sự (hỗ trợ thiết bị tin cậy 2FA)
 public class AccountDevice
 {
     public long DeviceId { get; set; }
@@ -22,6 +23,7 @@ public class AccountDevice
     public virtual Staff? Staff { get; set; }
     public virtual ICollection<AccountSession> AccountSessions { get; set; } = new List<AccountSession>();
 
+    // Cập nhật mốc thời gian hoạt động gần nhất và thông tin nhận diện thiết bị nếu có
     public void Touch(string? deviceName = null, string? deviceType = null, string? os = null, string? browser = null)
     {
         LastSeenAt = DateTime.UtcNow;

@@ -46,6 +46,7 @@ var validAudienceTypes = map[string]bool{
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+// campaignService triển khai nghiệp vụ quản lý chiến dịch thông báo chính thức (Official Broadcast).
 type campaignService struct {
 	repo ports.ICampaignRepository
 }
@@ -107,8 +108,9 @@ func validateCreateReq(req ports.CreateBroadcastReq) error {
 	return nil
 }
 
-// ─── Create Official Broadcast ────────────────────────────────────────────────
+// ─── Tạo thông báo chính thức (Official Broadcast) ────────────────────────────
 
+// CreateOfficialBroadcast kiểm tra quyền staff, xác thực dữ liệu và tạo mới chiến dịch thông báo chính thức.
 func (s *campaignService) CreateOfficialBroadcast(
 	ctx context.Context,
 	req ports.CreateBroadcastReq,
@@ -159,8 +161,9 @@ func (s *campaignService) CreateOfficialBroadcast(
 	return campaign, nil
 }
 
-// ─── List Broadcasts (School Representative) ──────────────────────────────────
+// ─── Danh sách Broadcast (School Representative) ────────────────────────────────
 
+// ListBroadcasts trả về danh sách phân trang các broadcast do chính actor tạo.
 func (s *campaignService) ListBroadcasts(
 	ctx context.Context,
 	actorID int64,
@@ -197,8 +200,9 @@ func (s *campaignService) ListBroadcasts(
 	}, nil
 }
 
-// ─── Get Broadcast Detail (School Representative) ─────────────────────────────
+// ─── Chi tiết Broadcast (School Representative) ─────────────────────────────────
 
+// GetBroadcastDetail lấy chi tiết một broadcast và áp dụng IDOR guard theo chủ sở hữu.
 func (s *campaignService) GetBroadcastDetail(
 	ctx context.Context,
 	id int64,
@@ -227,8 +231,9 @@ func (s *campaignService) GetBroadcastDetail(
 	return campaign, nil
 }
 
-// ─── Update Broadcast ─────────────────────────────────────────────────────────
+// ─── Cập nhật Broadcast ───────────────────────────────────────────────────────
 
+// UpdateBroadcast cập nhật từng phần nội dung, đối tượng nhận và trạng thái của broadcast.
 func (s *campaignService) UpdateBroadcast(
 	ctx context.Context,
 	id int64,
@@ -321,8 +326,9 @@ func (s *campaignService) UpdateBroadcast(
 	return campaign, nil
 }
 
-// ─── Delete Official Broadcast ────────────────────────────────────────────────
+// ─── Xóa mềm Broadcast ────────────────────────────────────────────────────────
 
+// DeleteOfficialBroadcast kiểm tra quyền sở hữu và đánh dấu xóa mềm broadcast (Status = DELETED).
 func (s *campaignService) DeleteOfficialBroadcast(
 	ctx context.Context,
 	id int64,

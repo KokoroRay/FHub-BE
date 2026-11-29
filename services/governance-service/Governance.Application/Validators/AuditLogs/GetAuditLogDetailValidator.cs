@@ -3,6 +3,7 @@ using Governance.Application.Features.Queries.AuditLogs;
 
 namespace Governance.Application.Validators.AuditLogs;
 
+// Validator kiểm tra mã ID hợp lệ khi xem chi tiết nhật ký kiểm toán.
 public sealed class GetAuditLogDetailValidator : AbstractValidator<GetAuditLogDetailQuery>
 {
     public GetAuditLogDetailValidator()

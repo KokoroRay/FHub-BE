@@ -1,9 +1,6 @@
 namespace Governance.Application.DTOs.AuditLogs;
 
-/// <summary>
-/// Detailed DTO for audit log single-item inspection.
-/// Includes full before/after snapshots and user agent details.
-/// </summary>
+// DTO chi tiết một bản ghi nhật ký kiểm toán, gồm dữ liệu trước/sau thay đổi và thông tin thiết bị.
 public sealed class AuditLogDetailDto
 {
     public long AuditLogId { get; init; }

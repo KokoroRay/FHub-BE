@@ -7,8 +7,10 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Queries.GetUserRoles;
 
+// Truy vấn danh sách vai trò trực tiếp và vai trò hiệu lực của một người dùng.
 public record GetUserRolesQuery(long TargetUserId) : IRequest<UserRolesResultDto>;
 
+// Handler lấy vai trò trực tiếp từ DB và suy diễn các vai trò kế thừa cho người dùng.
 public class GetUserRolesQueryHandler : IRequestHandler<GetUserRolesQuery, UserRolesResultDto>
 {
     private readonly IUserRepository _userRepository;

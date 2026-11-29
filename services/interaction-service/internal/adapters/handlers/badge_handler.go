@@ -10,17 +10,19 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// BadgeHandler xử lý các HTTP request liên quan đến quản lý và trao Badge
 type BadgeHandler struct {
 	badgeService ports.IBadgeService
 }
 
+// NewBadgeHandler khởi tạo BadgeHandler
 func NewBadgeHandler(s ports.IBadgeService) *BadgeHandler {
 	return &BadgeHandler{
 		badgeService: s,
 	}
 }
 
-// EvaluateBadges handles 19.8 automated or manual trigger of badge evaluation
+// EvaluateBadges xử lý kích hoạt đánh giá và trao Badge tự động cho một người dùng
 func (h *BadgeHandler) EvaluateBadges(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(r.URL.Path, "/")
 	// /api/badges/evaluate/{userId} -> ["", "api", "badges", "evaluate", "123"]
@@ -43,7 +45,7 @@ func (h *BadgeHandler) EvaluateBadges(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, result)
 }
 
-// GetUserBadges handles listing all earned active badges for a given user
+// GetUserBadges xử lý lấy danh sách Badge đang hiệu lực của một người dùng theo userId
 func (h *BadgeHandler) GetUserBadges(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(r.URL.Path, "/")
 	// /api/users/{userId}/badges -> ["", "api", "users", "123", "badges"]
@@ -66,7 +68,7 @@ func (h *BadgeHandler) GetUserBadges(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, badges)
 }
 
-// AwardManual handles Admin manually awarding a badge to a user
+// AwardManual xử lý yêu cầu trao Badge thủ công từ quản trị viên
 func (h *BadgeHandler) AwardManual(w http.ResponseWriter, r *http.Request) {
 	adminId, _ := extractUserId(r)
 
@@ -85,7 +87,7 @@ func (h *BadgeHandler) AwardManual(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, resp)
 }
 
-// RevokeBadge handles Admin revoking an awarded badge
+// RevokeBadge xử lý yêu cầu thu hồi Badge đã trao từ quản trị viên
 func (h *BadgeHandler) RevokeBadge(w http.ResponseWriter, r *http.Request) {
 	adminId, _ := extractUserId(r)
 
@@ -116,7 +118,7 @@ func (h *BadgeHandler) RevokeBadge(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// CreateBadge handles Admin defining a new achievement badge
+// CreateBadge xử lý tạo mới định nghĩa Badge từ quản trị viên
 func (h *BadgeHandler) CreateBadge(w http.ResponseWriter, r *http.Request) {
 	var req domain.CreateBadgeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -139,11 +141,7 @@ func (h *BadgeHandler) CreateBadge(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, badge)
 }
 
-// ListBadges handles retrieving achievement badges with filters, pagination, and sorting
-// Query params: is_active (bool), criteria_type (string), keyword (string),
-// page (int, default 1), page_size (int, default 20, max 100),
-// sort_by (badge_id|badge_code|badge_name|criteria_type|criteria_value|created_at|updated_at),
-// sort_dir (asc|desc)
+// ListBadges xử lý truy vấn danh sách Badge hỗ trợ lọc (is_active, criteria_type, keyword), phân trang và sắp xếp
 func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
@@ -154,7 +152,7 @@ func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
 		SortDir:      strings.TrimSpace(q.Get("sort_dir")),
 	}
 
-	// is_active filter
+	// Lọc theo trạng thái hoạt động
 	if activeStr := q.Get("is_active"); activeStr != "" {
 		if b, err := strconv.ParseBool(activeStr); err == nil {
 			params.IsActive = &b
@@ -164,7 +162,7 @@ func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// page
+	// Tham số số trang
 	if pageStr := q.Get("page"); pageStr != "" {
 		if v, err := strconv.Atoi(pageStr); err == nil && v > 0 {
 			params.Page = v
@@ -174,7 +172,7 @@ func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// page_size
+	// Tham số kích thước trang
 	if sizeStr := q.Get("page_size"); sizeStr != "" {
 		if v, err := strconv.Atoi(sizeStr); err == nil && v > 0 {
 			params.PageSize = v
@@ -193,7 +191,7 @@ func (h *BadgeHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, result)
 }
 
-// GetBadgeDetail handles viewing details of a specific badge rule
+// GetBadgeDetail xử lý xem thông tin chi tiết một định nghĩa Badge theo ID
 func (h *BadgeHandler) GetBadgeDetail(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	if idStr == "" {
@@ -215,7 +213,7 @@ func (h *BadgeHandler) GetBadgeDetail(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, badge)
 }
 
-// UpdateBadge handles Admin updating an existing achievement badge rule
+// UpdateBadge xử lý cập nhật định nghĩa Badge từ quản trị viên
 func (h *BadgeHandler) UpdateBadge(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	if idStr == "" {
@@ -249,7 +247,7 @@ func (h *BadgeHandler) UpdateBadge(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, badge)
 }
 
-// DeleteBadge handles Admin deleting an existing achievement badge rule
+// DeleteBadge xử lý xóa định nghĩa Badge từ quản trị viên
 func (h *BadgeHandler) DeleteBadge(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	if idStr == "" {
@@ -273,7 +271,7 @@ func (h *BadgeHandler) DeleteBadge(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetMyBadges handles listing all earned badges for the authenticated user
+// GetMyBadges xử lý lấy danh sách Badge đã đạt được của người dùng hiện tại
 func (h *BadgeHandler) GetMyBadges(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {

@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
+// Thực thể lưu trữ từng tin nhắn phản hồi hoặc ghi chú nội bộ trong phiếu hỗ trợ
 public class SupportTicketMessage
 {
     public long SupportTicketMessageId { get; set; }
@@ -16,6 +17,7 @@ public class SupportTicketMessage
     public DateTime? EditedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 
+    // Bí danh tương thích ngược cho SenderId (không ánh xạ DB)
     [NotMapped]
     public long SenderAccountId
     {

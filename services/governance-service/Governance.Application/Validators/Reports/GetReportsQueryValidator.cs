@@ -3,6 +3,7 @@ using Governance.Application.Features.Queries.Reports;
 
 namespace Governance.Application.Validators.Reports;
 
+// Validator kiểm tra tham số phân trang khi truy vấn danh sách báo cáo nội dung.
 public sealed class GetReportsQueryValidator : AbstractValidator<GetReportsQuery>
 {
     public GetReportsQueryValidator()

@@ -8,12 +8,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// bookmarkService triển khai các nghiệp vụ quản lý bookmark của người dùng
 type bookmarkService struct {
 	bookmarkRepo ports.IBookmarkRepository
 	targetRepo   ports.IEngagementTargetRepository
 	accountRepo  ports.IEngagementAccountRepository
 }
 
+// NewBookmarkService khởi tạo bookmarkService với các repository cần thiết
 func NewBookmarkService(
 	bookmarkRepo ports.IBookmarkRepository,
 	targetRepo ports.IEngagementTargetRepository,
@@ -26,6 +28,7 @@ func NewBookmarkService(
 	}
 }
 
+// getOrCreateAccount lấy tài khoản tương tác theo userId hoặc tự tạo mới nếu chưa có
 func (s *bookmarkService) getOrCreateAccount(ctx context.Context, userId int64) (*domain.EngagementAccount, error) {
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
@@ -46,6 +49,7 @@ func (s *bookmarkService) getOrCreateAccount(ctx context.Context, userId int64) 
 	return account, nil
 }
 
+// getOrCreateTarget lấy đối tượng tương tác hoặc tự tạo mới nếu chưa tồn tại
 func (s *bookmarkService) getOrCreateTarget(ctx context.Context, targetType string, externalTargetId int64) (*domain.EngagementTarget, error) {
 	target, err := s.targetRepo.GetByExternalIdAndType(ctx, externalTargetId, targetType)
 	if err != nil {
@@ -66,6 +70,7 @@ func (s *bookmarkService) getOrCreateTarget(ctx context.Context, targetType stri
 	return target, nil
 }
 
+// AddBookmark thêm mới bookmark hoặc khôi phục bookmark đã xóa mềm trước đó
 func (s *bookmarkService) AddBookmark(ctx context.Context, userId int64, req domain.AddBookmarkRequest) (*domain.BookmarkResponse, error) {
 	if err := domain.ValidateUserId(userId); err != nil {
 		return nil, err
@@ -92,12 +97,12 @@ func (s *bookmarkService) AddBookmark(ctx context.Context, userId int64, req dom
 	}
 
 	if existing != nil {
-		// Active bookmark already exists -> Conflict
+		// Bookmark đang hoạt động -> báo trùng lặp
 		if existing.RemovedAt == nil {
 			return nil, domain.ErrDuplicateBookmark
 		}
 
-		// Previously soft-deleted bookmark -> Reactivate
+		// Bookmark đã xóa mềm trước đó -> khôi phục lại
 		restored, err := s.bookmarkRepo.Restore(ctx, existing.BookmarkId, sanitizedNote)
 		if err != nil {
 			return nil, domain.ErrInternal
@@ -146,6 +151,7 @@ func (s *bookmarkService) AddBookmark(ctx context.Context, userId int64, req dom
 	}, nil
 }
 
+// RemoveBookmark xóa mềm bookmark thuộc quyền sở hữu của người dùng
 func (s *bookmarkService) RemoveBookmark(ctx context.Context, userId int64, bookmarkId int64) error {
 	if err := domain.ValidateUserId(userId); err != nil {
 		return err
@@ -164,11 +170,12 @@ func (s *bookmarkService) RemoveBookmark(ctx context.Context, userId int64, book
 
 	err = s.bookmarkRepo.Delete(ctx, bookmarkId, account.EngagementAccountId)
 	if err != nil {
-		return err // ErrNotFound or other DB error
+		return err // Trả về ErrNotFound hoặc lỗi cơ sở dữ liệu
 	}
 	return nil
 }
 
+// mapBookmarksToResponses chuyển đổi danh sách entity Bookmark sang DTO BookmarkResponse
 func mapBookmarksToResponses(bookmarks []domain.Bookmark) []domain.BookmarkResponse {
 	var responses []domain.BookmarkResponse
 	for _, b := range bookmarks {
@@ -200,6 +207,7 @@ func mapBookmarksToResponses(bookmarks []domain.Bookmark) []domain.BookmarkRespo
 	return responses
 }
 
+// ViewBookmarksList lấy toàn bộ danh sách bookmark đang hoạt động của người dùng
 func (s *bookmarkService) ViewBookmarksList(ctx context.Context, userId int64) ([]domain.BookmarkResponse, error) {
 	if err := domain.ValidateUserId(userId); err != nil {
 		return nil, err
@@ -221,6 +229,7 @@ func (s *bookmarkService) ViewBookmarksList(ctx context.Context, userId int64) (
 	return mapBookmarksToResponses(bookmarks), nil
 }
 
+// FilterBookmarksByType lọc danh sách bookmark của người dùng theo loại đối tượng
 func (s *bookmarkService) FilterBookmarksByType(ctx context.Context, userId int64, targetType string) ([]domain.BookmarkResponse, error) {
 	if err := domain.ValidateUserId(userId); err != nil {
 		return nil, err

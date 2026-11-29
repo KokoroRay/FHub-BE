@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// campaignRepository triển khai thao tác cơ sở dữ liệu cho chiến dịch thông báo qua GORM.
 type campaignRepository struct {
 	db *gorm.DB
 }

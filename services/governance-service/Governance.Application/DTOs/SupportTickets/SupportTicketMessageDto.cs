@@ -2,6 +2,7 @@ using System;
 
 namespace Governance.Application.DTOs.SupportTickets;
 
+// DTO biểu diễn một tin nhắn hoặc ghi chú nội bộ trong phiếu hỗ trợ.
 public class SupportTicketMessageDto
 {
     public long SupportTicketMessageId { get; set; }

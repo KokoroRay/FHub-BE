@@ -8,12 +8,14 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ProcessRefreshToken;
 
+// Lệnh làm mới access token bằng refresh token hiện tại.
 public record ProcessRefreshTokenCommand(
     string RefreshToken,
     string? IpAddress = null,
     string? UserAgent = null
 ) : IRequest<LoginResponseDto>;
 
+// Handler xác thực refresh token, xoay vòng (rotate) refresh token mới và cấp JWT access token cho Staff hoặc User.
 public sealed class ProcessRefreshTokenCommandHandler
     : IRequestHandler<ProcessRefreshTokenCommand, LoginResponseDto>
 {
@@ -38,6 +40,7 @@ public sealed class ProcessRefreshTokenCommandHandler
         ProcessRefreshTokenCommand request,
         CancellationToken cancellationToken)
     {
+        // Bước 1: Kiểm tra refresh token đầu vào, tìm phiên và xác minh phiên chưa bị thu hồi/hết hạn
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
         {
             throw new IdentityValidationException(nameof(request.RefreshToken), "Refresh token cannot be empty.");
@@ -56,7 +59,7 @@ public sealed class ProcessRefreshTokenCommandHandler
             throw new UnauthorizedException("Refresh token has expired. Please log in again.");
         }
 
-        // Handle Staff Session
+        // Bước 2: Xử lý làm mới phiên của Nhân sự (Staff)
         if (session.StaffId.HasValue)
         {
             var staff = await _staffRepository.GetByIdAsync(session.StaffId.Value, cancellationToken);
@@ -70,7 +73,7 @@ public sealed class ProcessRefreshTokenCommandHandler
             var roleCode = await _staffRepository.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken) ?? RoleConstants.Admin;
             var effectiveRoles = RoleConstants.ResolveEffectiveRoles(new[] { roleCode });
 
-            // Rotate refresh token
+            // Xoay vòng refresh token mới và gia hạn phiên 7 ngày
             var (newRefreshToken, newRefreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
             session.RefreshTokenHash = newRefreshTokenHash;
             session.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7);
@@ -105,7 +108,7 @@ public sealed class ProcessRefreshTokenCommandHandler
             };
         }
 
-        // Handle User Session
+        // Bước 3: Xử lý làm mới phiên của Người dùng (User)
         if (session.UserId.HasValue)
         {
             var user = await _userRepository.GetByIdAsync(session.UserId.Value, cancellationToken);
@@ -119,7 +122,7 @@ public sealed class ProcessRefreshTokenCommandHandler
             var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
             var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles);
 
-            // Rotate refresh token
+            // Xoay vòng refresh token mới và gia hạn phiên 7 ngày
             var (newRefreshToken, newRefreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
             session.RefreshTokenHash = newRefreshTokenHash;
             session.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7);

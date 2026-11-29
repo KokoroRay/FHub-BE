@@ -7,6 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
 
+// Lệnh hoàn tất bước xác thực hai lớp (2FA) bằng challenge token và mã OTP/TOTP.
 public sealed record ProcessLegacyTwoFactorCommand(
     string TwoFactorToken,
     string Code,
@@ -20,6 +21,7 @@ public sealed record ProcessLegacyTwoFactorCommand(
     string? UserAgent = null
 ) : IRequest<LoginResponseDto>;
 
+// Handler xác minh mã 2FA, ghi nhận thiết bị tin cậy và cấp phiên đăng nhập cùng JWT.
 public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<ProcessLegacyTwoFactorCommand, LoginResponseDto>
 {
     private readonly IUserRepository _userRepository;
@@ -53,6 +55,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
 
     public async Task<LoginResponseDto> Handle(ProcessLegacyTwoFactorCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Kiểm tra challenge token, số lần thử tối đa và trạng thái tài khoản
         var tokenHash = _jwtTokenGenerator.HashToken(request.TwoFactorToken.Trim());
         var challengeToken = await _tokenRepository.GetByTokenHashAsync(tokenHash, AuthTokenTypes.TwoFactorChallenge, cancellationToken);
 
@@ -87,7 +90,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
             throw new ForbiddenException("User account is inactive or not found.");
         }
 
-        // Verify OTP code
+        // Bước 2: Đối chiếu mã xác thực theo phương thức Email OTP hoặc TOTP
         var cleanCode = request.Code.Trim();
         var isValidCode = false;
         var method = string.IsNullOrWhiteSpace(user.TwoFactorMethod) ? TwoFactorMethods.Totp : user.TwoFactorMethod;
@@ -101,7 +104,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
         }
         else
         {
-            // TOTP RFC 6238
+            // Kiểm tra mã TOTP theo chuẩn RFC 6238
             if (!string.IsNullOrEmpty(user.TwoFactorSecretEncrypted))
             {
                 isValidCode = _twoFactorService.ValidateTotpCode(user.TwoFactorSecretEncrypted, cleanCode);
@@ -122,11 +125,11 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
             throw new UnauthorizedException($"Invalid verification code. {remaining} attempt(s) remaining.");
         }
 
-        // Success -> Mark challenge used
+        // Bước 3: Đánh dấu challenge token đã sử dụng
         challengeToken.MarkUsed();
         await _tokenRepository.SaveChangesAsync(cancellationToken);
 
-        // Upsert device
+        // Bước 4: Thêm mới hoặc cập nhật thiết bị (đánh dấu tin cậy nếu người dùng chọn)
         var fingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
             ? request.DeviceFingerprint.Trim()
             : "browser-2fa-" + (request.UserAgent?.GetHashCode() ?? 0);
@@ -159,7 +162,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
             await _deviceRepository.SaveChangesAsync(cancellationToken);
         }
 
-        // Create Session
+        // Bước 5: Tạo phiên đăng nhập và sinh cặp JWT/RefreshToken
         var (refreshToken, refreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
         var session = new UserSession
         {
@@ -175,7 +178,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
         await _sessionRepository.AddAsync(session, cancellationToken);
         await _sessionRepository.SaveChangesAsync(cancellationToken);
 
-        // Roles & Claims
+        // Bước 6: Lấy vai trò hiệu lực, sinh access token và ghi nhật ký đăng nhập thành công
         var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
         var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
 
@@ -204,6 +207,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
         };
     }
 
+    // Ghi nhận lịch sử một lần xác thực 2FA.
     private async Task RecordAttemptAsync(
         long? userId,
         string identifier,

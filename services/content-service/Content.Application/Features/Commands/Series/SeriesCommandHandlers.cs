@@ -7,6 +7,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Series;
 
+// Xử lý các lệnh quản lý chuỗi bài viết (Series): tạo, sửa, thêm/xóa mục, sắp xếp lại và xóa mềm.
 public sealed class SeriesCommandHandlers(
     ISeriesRepository repository,
     TimeProvider clock) :
@@ -19,8 +20,7 @@ public sealed class SeriesCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
-    // ─── Helper: load & guard ─────────────────────────────────────────────────
-
+    // Tải chuỗi bài viết và kiểm tra quyền sở hữu của tác giả.
     private async Task<Domain.Entities.Series> LoadAndGuardAsync(
         long seriesId, long userId, CancellationToken ct)
     {
@@ -32,8 +32,7 @@ public sealed class SeriesCommandHandlers(
         return series;
     }
 
-    // ─── Helper: Map to DTO ───────────────────────────────────────────────────
-
+    // Chuyển đổi thực thể Series sang SeriesDetailDto kèm danh sách mục đã sắp xếp.
     private static SeriesDetailDto Map(Domain.Entities.Series s) => new(
         s.SeriesId,
         s.AuthorUserId,
@@ -56,8 +55,7 @@ public sealed class SeriesCommandHandlers(
                 i.Article?.Title ?? i.Workflow?.Title ?? i.Question?.Title))
             .ToList());
 
-    // ─── 1. Create Series ─────────────────────────────────────────────────────
-
+    // Tạo chuỗi bài viết mới ở trạng thái nháp (DRAFT).
     public async Task<SeriesDetailDto> Handle(CreateSeriesCommand request, CancellationToken ct)
     {
         var req = request.Request;
@@ -82,8 +80,7 @@ public sealed class SeriesCommandHandlers(
         return Map(series);
     }
 
-    // ─── 2. Update Series Metadata ────────────────────────────────────────────
-
+    // Cập nhật siêu dữ liệu và trạng thái xuất bản của chuỗi bài viết.
     public async Task<SeriesDetailDto> Handle(UpdateSeriesCommand request, CancellationToken ct)
     {
         var req    = request.Request;
@@ -100,7 +97,7 @@ public sealed class SeriesCommandHandlers(
         series.CoverImageUrl = string.IsNullOrWhiteSpace(req.CoverImageUrl) ? null : req.CoverImageUrl.Trim();
         series.UpdatedAt     = Now;
 
-        // Manage PublishedAt when status changes
+        // Cập nhật mốc PublishedAt khi chuyển trạng thái xuất bản/nháp
         if (req.Status == "PUBLISHED" && series.Status != "PUBLISHED")
             series.PublishedAt = series.PublishedAt ?? Now;
         else if (req.Status == "DRAFT")
@@ -112,8 +109,7 @@ public sealed class SeriesCommandHandlers(
         return Map(series);
     }
 
-    // ─── 3. Add Content to Series ─────────────────────────────────────────────
-
+    // Thêm một mục nội dung (Article, Workflow hoặc Question) vào cuối chuỗi bài viết.
     public async Task<SeriesDetailDto> Handle(AddSeriesItemCommand request, CancellationToken ct)
     {
         var req    = request.Request;
@@ -126,7 +122,7 @@ public sealed class SeriesCommandHandlers(
         if (req.ContentId <= 0)
             throw new SeriesException("VALIDATION_ERROR", "ContentId must be a positive integer.");
 
-        // Check for duplicate
+        // Kiểm tra nội dung đã tồn tại trong chuỗi bài viết hay chưa
         bool alreadyAdded = contentType switch
         {
             "ARTICLE"  => series.SeriesItems.Any(i => i.ArticleId == req.ContentId),
@@ -154,14 +150,13 @@ public sealed class SeriesCommandHandlers(
 
         await repository.AddItemAsync(item, ct);
 
-        // Reload series to get fresh items list
+        // Nạp lại chuỗi bài viết để trả về danh sách mục mới nhất
         var refreshed = await repository.FindAsync(series.SeriesId, ct)
             ?? throw new SeriesException("NOT_FOUND", "Series not found after item addition.");
         return Map(refreshed);
     }
 
-    // ─── 4. Remove Content from Series ────────────────────────────────────────
-
+    // Gỡ bỏ một mục nội dung khỏi chuỗi bài viết.
     public async Task Handle(RemoveSeriesItemCommand request, CancellationToken ct)
     {
         var series = await LoadAndGuardAsync(request.SeriesId, request.UserId, ct);
@@ -173,8 +168,7 @@ public sealed class SeriesCommandHandlers(
         await repository.RemoveItemAsync(request.SeriesItemId, ct);
     }
 
-    // ─── 5. Reorder Series Items ──────────────────────────────────────────────
-
+    // Sắp xếp lại thứ tự vị trí toàn bộ các mục trong chuỗi bài viết.
     public async Task<SeriesDetailDto> Handle(ReorderSeriesItemsCommand request, CancellationToken ct)
     {
         var req    = request.Request;
@@ -183,14 +177,14 @@ public sealed class SeriesCommandHandlers(
         if (req.Items is null || req.Items.Count == 0)
             throw new SeriesException("VALIDATION_ERROR", "Reorder list must contain at least one item.");
 
-        // Validate all supplied IDs belong to this series
+        // Kiểm tra toàn bộ ID gửi lên đều thuộc chuỗi bài viết này
         var seriesItemIds = series.SeriesItems.Select(i => i.SeriesItemId).ToHashSet();
         var invalidIds = req.Items.Select(i => i.SeriesItemId).Where(id => !seriesItemIds.Contains(id)).ToList();
         if (invalidIds.Count > 0)
             throw new SeriesException("VALIDATION_ERROR",
                 $"Series item IDs not found in this series: {string.Join(", ", invalidIds)}.");
 
-        // Validate positions are positive and unique
+        // Kiểm tra các vị trí mới đều nguyên dương và không bị trùng lặp
         if (req.Items.Any(i => i.NewPosition < 1))
             throw new SeriesException("VALIDATION_ERROR", "All positions must be >= 1.");
 
@@ -211,8 +205,7 @@ public sealed class SeriesCommandHandlers(
         return Map(refreshed);
     }
 
-    // ─── 6. Delete Series ─────────────────────────────────────────────────────
-
+    // Xóa mềm chuỗi bài viết.
     public async Task Handle(DeleteSeriesCommand request, CancellationToken ct)
     {
         var series = await LoadAndGuardAsync(request.SeriesId, request.UserId, ct);

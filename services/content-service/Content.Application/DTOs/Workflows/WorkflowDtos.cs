@@ -1,11 +1,8 @@
 namespace Content.Application.DTOs.Workflows;
 
-// ─── Request DTOs ───────────────────────────────────────────────────────────
+// --- Request DTOs ---
 
-/// <summary>
-/// Payload for creating a new workflow post.
-/// Steps must contain at least one entry; StepNumbers must be unique and >= 1.
-/// </summary>
+// Payload tạo bài viết quy trình (Workflow); yêu cầu ít nhất 1 bước với StepNumber duy nhất >= 1.
 public sealed record CreateWorkflowRequest(
     string Title,
     string? Summary,
@@ -14,10 +11,7 @@ public sealed record CreateWorkflowRequest(
     long[]? SemanticTagIds = null,
     string Status = "DRAFT");
 
-/// <summary>
-/// Payload for updating an existing workflow post.
-/// Sending a new Steps list fully replaces the current steps.
-/// </summary>
+// Payload cập nhật bài viết quy trình; danh sách Steps gửi lên sẽ thay thế toàn bộ các bước hiện có.
 public sealed record UpdateWorkflowRequest(
     string Title,
     string? Summary,
@@ -26,16 +20,16 @@ public sealed record UpdateWorkflowRequest(
     IReadOnlyList<WorkflowStepRequest> Steps,
     long[]? SemanticTagIds = null);
 
-/// <summary>A single step inside a workflow create/update request.</summary>
+// Thông tin một bước trong yêu cầu tạo hoặc cập nhật quy trình.
 public sealed record WorkflowStepRequest(
     int StepNumber,
     string Title,
     string Content,
     string? MediaUrl = null);
 
-// ─── Response DTOs ──────────────────────────────────────────────────────────
+// --- Response DTOs ---
 
-/// <summary>Summarised workflow item used in list responses.</summary>
+// Thông tin tóm tắt của quy trình hiển thị trong danh sách.
 public sealed record WorkflowListItemDto(
     long WorkflowId,
     long AuthorUserId,
@@ -51,7 +45,7 @@ public sealed record WorkflowListItemDto(
     int StepCount,
     long[] SemanticTagIds);
 
-/// <summary>Full workflow detail including ordered steps and tags.</summary>
+// Thông tin chi tiết đầy đủ của quy trình kèm danh sách các bước và thẻ ngữ nghĩa.
 public sealed record WorkflowDetailDto(
     long WorkflowId,
     long AuthorUserId,
@@ -67,7 +61,7 @@ public sealed record WorkflowDetailDto(
     IReadOnlyList<WorkflowStepDto> Steps,
     long[] SemanticTagIds);
 
-/// <summary>A single step inside a workflow detail response.</summary>
+// Thông tin chi tiết của một bước trong quy trình.
 public sealed record WorkflowStepDto(
     long WorkflowStepId,
     int StepNumber,
@@ -77,7 +71,7 @@ public sealed record WorkflowStepDto(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
-/// <summary>Paged result wrapper for workflow list queries.</summary>
+// Kết quả phân trang danh sách quy trình.
 public sealed record WorkflowPage(
     IReadOnlyList<WorkflowListItemDto> Items,
     int TotalCount,

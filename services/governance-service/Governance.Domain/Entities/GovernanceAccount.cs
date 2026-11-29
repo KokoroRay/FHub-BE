@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
+// Thực thể đại diện cho tài khoản nhân sự quản trị/kiểm duyệt trong Governance Service
 public class GovernanceAccount
 {
     public long GovernanceAccountId { get; set; }
@@ -12,6 +13,7 @@ public class GovernanceAccount
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    // Bí danh tương thích ngược cho StaffId (không ánh xạ DB)
     [NotMapped]
     public long UserId
     {
@@ -19,6 +21,7 @@ public class GovernanceAccount
         set => StaffId = value;
     }
 
+    // Vai trò quản trị hiển thị ở tầng ứng dụng (không lưu trực tiếp trong bảng)
     [NotMapped]
     public string GovernanceRole { get; set; } = "STAFF";
 

@@ -5,9 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Content.Application.Validators.Answers;
 
-/// <summary>
-/// Pure static text-normalisation and validation rules for Alumni Expert Answers and Q&amp;A.
-/// </summary>
+// Tập hợp các quy tắc chuẩn hóa và kiểm tra văn bản tĩnh cho câu hỏi và câu trả lời của Alumni Expert.
 public static class AnswerTextRules
 {
     public const int MinPlainTextLength = 10;

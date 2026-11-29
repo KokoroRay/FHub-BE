@@ -1,8 +1,6 @@
 namespace Taxonomy.Application.DTOs.Courses;
 
-/// <summary>
-/// Detailed DTO for viewing a single course node (UC18.2 / WBS 16.3).
-/// </summary>
+// DTO chi tiết của một môn học bao gồm tag, khung chương trình và thống kê hub (UC18.2 / WBS 16.3)
 public sealed class CourseDetailDto
 {
     public long CourseId { get; init; }
@@ -23,6 +21,7 @@ public sealed class CourseDetailDto
     public CourseHubStatsDto HubStats { get; init; } = new();
 }
 
+// DTO thông tin khung chương trình, chuyên ngành hẹp, ngành và học kỳ chứa môn học
 public sealed class CourseCurriculumInfoDto
 {
     public long CurriculumId { get; init; }
@@ -38,6 +37,7 @@ public sealed class CourseCurriculumInfoDto
     public bool IsRequired { get; init; }
 }
 
+// DTO thống kê số lượng nội dung (câu hỏi, đánh giá, tài liệu, workflow) trong Course Hub
 public sealed class CourseHubStatsDto
 {
     public int QuestionsCount { get; init; } = 0;

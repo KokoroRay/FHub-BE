@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể chuỗi nội dung (Series) gom nhóm các bài viết, quy trình hoặc câu hỏi theo thứ tự
 public class Series
 {
     public long SeriesId { get; set; }

@@ -1,8 +1,6 @@
 namespace Content.Application.Validators.Series;
 
-/// <summary>
-/// Pure, stateless validation and normalisation rules for Series text fields.
-/// </summary>
+// Tập hợp các quy tắc chuẩn hóa và kiểm tra hợp lệ cho các trường văn bản của chuỗi bài viết (Series).
 public static class SeriesTextRules
 {
     private static readonly HashSet<string> ValidStatuses =
@@ -11,11 +9,11 @@ public static class SeriesTextRules
     private static readonly HashSet<string> ValidContentTypes =
         new(StringComparer.OrdinalIgnoreCase) { "ARTICLE", "WORKFLOW", "QUESTION" };
 
-    /// <summary>Collapses multiple internal whitespace runs into single spaces and trims.</summary>
+    // Gộp nhiều khoảng trắng liên tiếp thành một dấu cách và cắt khoảng trắng hai đầu.
     public static string NormalizeSingleLine(string input) =>
         System.Text.RegularExpressions.Regex.Replace(input.Trim(), @"\s+", " ");
 
-    /// <summary>Validates and normalises a series title.</summary>
+    // Kiểm tra và chuẩn hóa tiêu đề chuỗi bài viết.
     public static bool IsTitleValid(string raw, out string error)
     {
         var title = NormalizeSingleLine(raw);
@@ -33,7 +31,7 @@ public static class SeriesTextRules
         return true;
     }
 
-    /// <summary>Validates a series status string.</summary>
+    // Kiểm tra chuỗi trạng thái hợp lệ của Series (DRAFT hoặc PUBLISHED).
     public static bool IsStatusValid(string raw, out string error)
     {
         if (ValidStatuses.Contains(raw))
@@ -45,7 +43,7 @@ public static class SeriesTextRules
         return false;
     }
 
-    /// <summary>Validates a content type for series items.</summary>
+    // Kiểm tra loại nội dung hợp lệ của mục trong Series (ARTICLE, WORKFLOW hoặc QUESTION).
     public static bool IsContentTypeValid(string raw, out string error)
     {
         if (ValidContentTypes.Contains(raw.Trim().ToUpperInvariant()))

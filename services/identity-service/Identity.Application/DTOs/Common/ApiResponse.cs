@@ -1,5 +1,6 @@
 namespace Identity.Application.DTOs.Common;
 
+// Mẫu phản hồi API chuẩn không kèm dữ liệu.
 public sealed class ApiResponse
 {
     public bool Success { get; init; }
@@ -12,6 +13,7 @@ public sealed class ApiResponse
         => new() { Success = false, Message = message };
 }
 
+// Mẫu phản hồi API chuẩn kèm dữ liệu kiểu T.
 public sealed class ApiResponse<T>
 {
     public bool Success { get; init; }
@@ -28,6 +30,7 @@ public sealed class ApiResponse<T>
         => new() { Success = false, Message = message, Data = data };
 }
 
+// Kết quả phân trang dùng chung cho các truy vấn danh sách.
 public sealed class PagedResult<T>
 {
     public IReadOnlyList<T> Items { get; init; } = [];

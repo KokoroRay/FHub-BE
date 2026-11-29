@@ -7,6 +7,7 @@ from app.api.routes import health, search
 from app.vector_db.qdrant_client import get_qdrant_service
 from app.engine.embedder import get_embedder
 
+# Cấu hình logging toàn cục cho AI Service
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -14,20 +15,21 @@ logging.basicConfig(
 logger = logging.getLogger("ai_service")
 
 
+# Vòng đời khởi động và tắt ứng dụng FastAPI
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting FHub AI Semantic Search Service...")
     logger.info("Target Qdrant: %s", settings.QDRANT_URL)
     logger.info("Embedding Model: %s", settings.EMBEDDING_MODEL_NAME)
 
-    # 1. Initialize Qdrant collection & indexes
+    # Bước 1: Khởi tạo Qdrant collection và các Payload index cần thiết
     try:
         qdrant = get_qdrant_service()
         qdrant.ensure_collection()
     except Exception as e:
         logger.error("Failed to initialize Qdrant collection: %s", e)
 
-    # 2. Warm up model
+    # Bước 2: Warm-up model Embedding trước để giảm độ trễ cho request đầu tiên
     try:
         embedder = get_embedder()
         _ = embedder.embed_query("warm up")
@@ -35,11 +37,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Model warm-up warning (will load on first request): %s", e)
 
+    # Bàn giao quyền điều khiển cho FastAPI phục vụ request
     yield
 
     logger.info("Shutting down FHub AI Semantic Search Service...")
 
 
+# Khởi tạo ứng dụng FastAPI chính
 app = FastAPI(
     title="FHub AI Semantic Search Service",
     description="Vector & Semantic Search Engine for FHub Education Network powered by Qdrant & BAAI/bge-m3",
@@ -47,6 +51,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Cấu hình CORS middleware cho phép gọi API từ các nguồn frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -55,10 +60,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Đăng ký các router kiểm tra sức khỏe và tìm kiếm ngữ nghĩa
 app.include_router(health.router)
 app.include_router(search.router)
 
 
+# Điểm chạy trực tiếp service bằng Uvicorn
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host=settings.HOST, port=settings.PORT, reload=(settings.ENV == "development"))

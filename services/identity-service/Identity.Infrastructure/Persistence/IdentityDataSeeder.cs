@@ -7,6 +7,7 @@ using Identity.Infrastructure.Persistence.Context;
 
 namespace Identity.Infrastructure.Persistence;
 
+// Dịch vụ khởi tạo dữ liệu mặc định (vai trò hệ thống và tài khoản mẫu) cho cơ sở dữ liệu Identity
 public sealed class IdentityDataSeeder
 {
     private readonly IdentityDbContext _context;
@@ -23,6 +24,7 @@ public sealed class IdentityDataSeeder
         _logger = logger;
     }
 
+    // Chạy quy trình nạp vai trò và tài khoản mặc định một cách an toàn (idempotent)
     public async Task SeedAsync()
     {
         try
@@ -38,6 +40,7 @@ public sealed class IdentityDataSeeder
         }
     }
 
+    // Khởi tạo danh sách các vai trò hệ thống cốt lõi nếu chưa tồn tại trong bảng Roles
     private async Task SeedRolesAsync()
     {
         var roles = new[]
@@ -63,6 +66,7 @@ public sealed class IdentityDataSeeder
         await _context.SaveChangesAsync();
     }
 
+    // Model nội bộ mô tả thông tin tài khoản mẫu cần khởi tạo
     private sealed record SeedUserModel(
         string Email,
         string Password,
@@ -73,6 +77,7 @@ public sealed class IdentityDataSeeder
         string? StudentCode = null
     );
 
+    // Khởi tạo các tài khoản mẫu (Admin, Admin 2FA, Student, Alumni, Moderator, SchoolRep) và bản ghi Staff tương ứng
     private async Task SeedUsersAsync()
     {
         var seedUsers = new[]
@@ -115,13 +120,14 @@ public sealed class IdentityDataSeeder
                 await _context.Users.AddAsync(user);
                 await _context.SaveChangesAsync();
             }
-            // Existing credentials, status, lockout and MFA belong to the account owner.
+            // Không ghi đè thông tin đăng nhập, trạng thái, khóa hay 2FA của tài khoản đã tồn tại.
 
             var isStaffRole = item.RoleCode == RoleConstants.Admin ||
                               item.RoleCode == RoleConstants.CommunityModerator ||
                               item.RoleCode == RoleConstants.SchoolRepresentative ||
                               item.RoleCode == RoleConstants.Staff;
 
+            // Nếu là vai trò nhân sự thì đồng thời tạo bản ghi tương ứng trong bảng Staff nếu chưa có
             if (isStaffRole)
             {
                 var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == item.RoleCode);
@@ -150,7 +156,7 @@ public sealed class IdentityDataSeeder
                         });
                         await _context.SaveChangesAsync();
                     }
-                    // Never reset existing staff roles, status or credentials during deployment.
+                    // Không bao giờ reset vai trò, trạng thái hay mật khẩu của Staff đã tồn tại khi triển khai lại.
                 }
             }
         }

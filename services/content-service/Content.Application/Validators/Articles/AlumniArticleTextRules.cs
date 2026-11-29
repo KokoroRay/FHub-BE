@@ -4,9 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Content.Application.Validators.Articles;
 
-/// <summary>
-/// Pure static text-normalisation and validation rules for Alumni Career and Industry Articles.
-/// </summary>
+// Tập hợp các quy tắc chuẩn hóa và kiểm tra văn bản cho bài viết Career/Industry của Cựu sinh viên.
 public static class AlumniArticleTextRules
 {
     public const int MinTitleLength = 5;
@@ -32,8 +30,7 @@ public static class AlumniArticleTextRules
         new(@"(\b(DROP\s+TABLE|ALTER\s+TABLE|TRUNCATE\s+TABLE|DELETE\s+FROM|INSERT\s+INTO|EXEC(\s+xp_)?|UNION\s+ALL\s+SELECT|UNION\s+SELECT)\b|'\s*OR\s*('?[0-9a-zA-Z]+'?\s*=\s*'?[0-9a-zA-Z]+'|1\s*=\s*1)|--\s*$|;\s*--|/\*[\s\S]*?\*/)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
-    // Allows Unicode letters, marks, digits, dashes (hyphen/en-dash/em-dash), spaces, and safe technical punctuation.
-    // Explicitly rejects @ $ ^ * ~ < > | { } [ ] ` and emojis/symbols.
+    // Chỉ cho phép chữ Unicode, số, dấu gạch nối, khoảng trắng và dấu câu kỹ thuật an toàn; chặn ký tự đặc biệt và emoji.
     private static readonly Regex PlainTextTitleWhitelistRegex =
         new(@"^[\p{L}\p{M}\p{N}\p{Pd} .,_:()'""?!/\\+&#%]+$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);

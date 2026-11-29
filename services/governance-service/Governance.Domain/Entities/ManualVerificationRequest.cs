@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Governance.Domain.Entities;
 
+// Thực thể lưu trữ yêu cầu xác minh tài khoản sinh viên thủ công
 public class ManualVerificationRequest
 {
     public long ManualVerificationRequestId { get; set; }
@@ -17,6 +18,7 @@ public class ManualVerificationRequest
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
 
+    // Bí danh tương thích ngược cho RequesterUserId (không ánh xạ DB)
     [NotMapped]
     public long RequesterAccountId
     {
@@ -24,6 +26,7 @@ public class ManualVerificationRequest
         set => RequesterUserId = value;
     }
 
+    // Bí danh tương thích ngược cho ReviewerGovernanceAccountId (không ánh xạ DB)
     [NotMapped]
     public long? ReviewerAccountId
     {

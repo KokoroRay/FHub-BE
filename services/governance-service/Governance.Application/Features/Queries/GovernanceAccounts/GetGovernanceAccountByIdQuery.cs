@@ -6,12 +6,10 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.GovernanceAccounts;
 
-/// <summary>
-/// Query: Get detailed view of a single governance account,
-/// including its action history and verification requests.
-/// </summary>
+// Truy vấn thông tin chi tiết một tài khoản quản trị kèm lịch sử hành động và yêu cầu xác minh.
 public sealed record GetGovernanceAccountByIdQuery(long Id) : IRequest<GovernanceAccountDetailDto>;
 
+// Handler lấy chi tiết tài khoản quản trị theo ID.
 public sealed class GetGovernanceAccountByIdHandler
     : IRequestHandler<GetGovernanceAccountByIdQuery, GovernanceAccountDetailDto>
 {

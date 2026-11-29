@@ -7,6 +7,7 @@ using Governance.Application.DTOs.SupportTickets;
 
 namespace Governance.Application.Features.Commands.SupportTickets;
 
+// Lệnh nhân sự quản trị cập nhật trạng thái xử lý của phiếu hỗ trợ.
 public class UpdateSupportTicketStatusCommand : IRequest<SupportTicketDto>
 {
     public long SupportTicketId { get; set; }
@@ -14,6 +15,7 @@ public class UpdateSupportTicketStatusCommand : IRequest<SupportTicketDto>
     public long? HandlerAccountId { get; set; }
 }
 
+// Handler cập nhật trạng thái phiếu hỗ trợ cùng mốc thời gian ResolvedAt/ClosedAt tương ứng.
 public class UpdateSupportTicketStatusCommandHandler : IRequestHandler<UpdateSupportTicketStatusCommand, SupportTicketDto>
 {
     private readonly ISupportTicketRepository _supportTicketRepository;

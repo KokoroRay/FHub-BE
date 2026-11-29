@@ -1,9 +1,6 @@
 namespace Taxonomy.Application.DTOs.Majors;
 
-/// <summary>
-/// Detailed DTO for a Major including linked campus and curriculum summaries,
-/// plus the 9-semester curriculum matrix and prerequisites required by UI.
-/// </summary>
+// DTO chi tiết ngành học gồm cơ sở liên kết, khung chương trình và lộ trình đào tạo 9 học kỳ kèm môn tiên quyết
 public class MajorDetailDto : MajorDto
 {
     public string VietnameseName { get; set; } = string.Empty;
@@ -18,12 +15,11 @@ public class MajorDetailDto : MajorDto
     public IReadOnlyList<MajorCampusSummaryDto> Campuses { get; set; } = Array.Empty<MajorCampusSummaryDto>();
     public IReadOnlyList<MajorCurriculumSummaryDto> Curricula { get; set; } = Array.Empty<MajorCurriculumSummaryDto>();
 
-    /// <summary>
-    /// 9-Semester academic roadmap matrix with courses and prerequisites.
-    /// </summary>
+    // Lộ trình học tập 9 học kỳ kèm danh sách môn học và môn tiên quyết
     public IReadOnlyList<CurriculumRoadmapSemesterDto> CurriculumRoadmap { get; set; } = Array.Empty<CurriculumRoadmapSemesterDto>();
 }
 
+// DTO biểu diễn một học kỳ trong lộ trình chương trình đào tạo
 public class CurriculumRoadmapSemesterDto
 {
     public int Semester { get; set; }
@@ -31,6 +27,7 @@ public class CurriculumRoadmapSemesterDto
     public IReadOnlyList<CurriculumRoadmapCourseDto> Courses { get; set; } = Array.Empty<CurriculumRoadmapCourseDto>();
 }
 
+// DTO biểu diễn một môn học thuộc học kỳ trong lộ trình đào tạo
 public class CurriculumRoadmapCourseDto
 {
     public long CourseNodeId { get; set; }
@@ -41,6 +38,7 @@ public class CurriculumRoadmapCourseDto
     public bool IsMandatory { get; set; } = true;
 }
 
+// DTO tóm tắt cơ sở đào tạo có liên kết với ngành học
 public class MajorCampusSummaryDto
 {
     public long CampusId { get; set; }
@@ -50,6 +48,7 @@ public class MajorCampusSummaryDto
     public bool IsActive { get; set; }
 }
 
+// DTO tóm tắt khung chương trình đào tạo thuộc ngành học
 public class MajorCurriculumSummaryDto
 {
     public long CurriculumId { get; set; }

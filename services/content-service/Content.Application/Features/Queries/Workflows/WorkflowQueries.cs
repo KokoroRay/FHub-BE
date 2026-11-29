@@ -3,11 +3,7 @@ using MediatR;
 
 namespace Content.Application.Features.Queries.Workflows;
 
-/// <summary>
-/// Query: paginated list of workflows.
-/// When Mine=true returns the caller's own workflows (all statuses).
-/// When Mine=false returns only PUBLISHED workflows visible to everyone.
-/// </summary>
+// Truy vấn danh sách quy trình có phân trang (Mine=true lấy toàn bộ bài của mình, Mine=false chỉ lấy PUBLISHED).
 public sealed record GetWorkflowsListQuery(
     long UserId,
     long? CourseId = null,
@@ -17,7 +13,7 @@ public sealed record GetWorkflowsListQuery(
     int PageSize = 20,
     string? SortBy = null) : IRequest<WorkflowPage>;
 
-/// <summary>Query: full detail of a single workflow by id.</summary>
+// Truy vấn chi tiết đầy đủ của một quy trình theo ID.
 public sealed record GetWorkflowDetailQuery(
     long UserId,
     long WorkflowId) : IRequest<WorkflowDetailDto>;

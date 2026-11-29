@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// SetupRouter khởi tạo HTTP router với các service mặc định (không tiêm sẵn bookmarkService)
 func SetupRouter(
 	db *gorm.DB,
 	bus ports.IEventBus,
@@ -20,6 +21,7 @@ func SetupRouter(
 	return SetupRouterWithBookmark(db, bus, reputationService, badgeService, voteService, nil)
 }
 
+// SetupRouterWithBookmark cấu hình toàn bộ tuyến HTTP, khởi tạo dependency còn thiếu và gắn middleware CORS
 func SetupRouterWithBookmark(
 	db *gorm.DB,
 	bus ports.IEventBus,
@@ -30,6 +32,7 @@ func SetupRouterWithBookmark(
 ) http.Handler {
 	mux := http.NewServeMux()
 
+	// Đăng ký các endpoint kiểm tra sức khỏe (health check) của service
 	healthHandler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -45,6 +48,7 @@ func SetupRouterWithBookmark(
 
 	var followService ports.IFollowService
 
+	// Khởi tạo các repository và service mặc định từ GORM DB nếu chưa được truyền vào
 	if db != nil {
 		accountRepo := repositories.NewEngagementAccountRepository(db)
 		targetRepo := repositories.NewEngagementTargetRepository(db)
@@ -71,7 +75,7 @@ func SetupRouterWithBookmark(
 		followService = services.NewFollowService(followRepo, targetRepo, accountRepo)
 	}
 
-	// 1. Bookmarks routes
+	// 1. Tuyến API quản lý Bookmark
 	if bookmarkService != nil {
 		bookmarkHandler := NewBookmarkHandler(bookmarkService)
 		mux.HandleFunc("POST /api/bookmarks", bookmarkHandler.AddBookmark)
@@ -80,7 +84,7 @@ func SetupRouterWithBookmark(
 		mux.HandleFunc("GET /api/bookmarks", bookmarkHandler.ViewOrFilterBookmarks)
 	}
 
-	// 1.5 Votes routes
+	// 2. Tuyến API bình chọn (Vote) và thống kê lượt vote
 	if voteService != nil {
 		voteHandler := NewVoteHandler(voteService)
 		mux.HandleFunc("GET /api/interactions/me/votes", voteHandler.GetMyVotes)
@@ -89,7 +93,7 @@ func SetupRouterWithBookmark(
 		mux.HandleFunc("GET /api/votes/stats/{targetType}/{targetId}", voteHandler.GetVoteStats)
 	}
 
-	// 2. Badges routes (19.8 & Reputation Rule Management)
+	// 3. Tuyến API quản lý, đánh giá và trao Badge
 	if badgeService != nil {
 		badgeHandler := NewBadgeHandler(badgeService)
 		mux.HandleFunc("GET /api/interactions/me/badges", badgeHandler.GetMyBadges)
@@ -112,7 +116,7 @@ func SetupRouterWithBookmark(
 		mux.HandleFunc("DELETE /api/badges/{id}", badgeHandler.DeleteBadge)
 	}
 
-	// 3. Reputation & Karma routes (19.7, UC29.1, UC29.2)
+	// 4. Tuyến API điểm uy tín (Karma) và quy tắc tính điểm
 	if reputationService != nil {
 		reputationHandler := NewReputationHandler(reputationService)
 		mux.HandleFunc("POST /api/reputation/events", reputationHandler.ProcessEvent)
@@ -128,14 +132,14 @@ func SetupRouterWithBookmark(
 		mux.HandleFunc("PUT /api/reputation/rules/{id}", reputationHandler.UpdateRule)
 		mux.HandleFunc("PUT /api/admin/reputation/rules/{id}", reputationHandler.UpdateRule)
 
-		// UC09.1 & UC09.2: Student Reputation Rules aliases
+		// Đường dẫn alias cho sinh viên tra cứu quy tắc Karma
 		mux.HandleFunc("GET /api/interactions/rules", reputationHandler.ListRules)
 		mux.HandleFunc("GET /api/interactions/rules/{id}", reputationHandler.GetRuleDetail)
 		mux.HandleFunc("GET /api/interactions/reputation/rules", reputationHandler.ListRules)
 		mux.HandleFunc("GET /api/interactions/reputation/rules/{id}", reputationHandler.GetRuleDetail)
 	}
 
-	// 4. Follow routes
+	// 5. Tuyến API theo dõi người dùng (Follow)
 	if followService != nil {
 		followHandler := NewFollowHandler(followService)
 		mux.HandleFunc("POST /api/interactions/users/{id}/follow", followHandler.FollowUser)
@@ -150,6 +154,7 @@ func SetupRouterWithBookmark(
 	return withCORS(mux)
 }
 
+// withCORS là middleware thiết lập header CORS cho các origin được phép và xử lý preflight OPTIONS
 func withCORS(next http.Handler) http.Handler {
 	allowedOrigins := map[string]bool{
 		"https://fhub.com.vn":        true,

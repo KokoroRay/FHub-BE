@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.SemanticTags.Commands.UpdateSemanticTag;
 
+// Validator kiểm tra dữ liệu đầu vào cho UpdateSemanticTagCommand
 public class UpdateSemanticTagCommandValidator : AbstractValidator<UpdateSemanticTagCommand>
 {
     public UpdateSemanticTagCommandValidator()

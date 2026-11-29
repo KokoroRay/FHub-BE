@@ -1,21 +1,18 @@
 namespace Content.Application.DTOs.Answers;
 
-// ─── Request DTOs ───────────────────────────────────────────────────────────
+// --- Request DTOs ---
 
-/// <summary>
-/// Payload for answering a question as an Alumni Expert.
-/// IsAnonymous must be false for Alumni Expert answers so credentials can be verified.
-/// </summary>
+// Payload tạo câu trả lời với tư cách Alumni Expert (IsAnonymous phải là false để xác minh danh tính chuyên gia).
 public sealed record CreateExpertAnswerRequest(
     string Body,
     bool IsAnonymous = false);
 
-/// <summary>Payload for updating an existing Alumni Expert answer.</summary>
+// Payload cập nhật câu trả lời hiện có của Alumni Expert.
 public sealed record UpdateExpertAnswerRequest(
     string Body,
     bool IsAnonymous = false);
 
-/// <summary>Payload for creating a question in the Q&amp;A knowledge base.</summary>
+// Payload tạo câu hỏi mới trong kho tri thức hỏi đáp (Q&A).
 public sealed record CreateQuestionRequest(
     string Title,
     string Body,
@@ -23,9 +20,9 @@ public sealed record CreateQuestionRequest(
     bool IsAnonymous = false,
     long[]? SemanticTagIds = null);
 
-// ─── Response DTOs ──────────────────────────────────────────────────────────
+// --- Response DTOs ---
 
-/// <summary>Full detail of an Answer (including Alumni Expert verification status).</summary>
+// Thông tin chi tiết của một câu trả lời (bao gồm trạng thái xác minh của Alumni Expert).
 public sealed record AnswerDetailDto(
     long AnswerId,
     long QuestionId,
@@ -39,14 +36,14 @@ public sealed record AnswerDetailDto(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
-/// <summary>Paginated list of Answers for a Question.</summary>
+// Danh sách câu trả lời có phân trang cho một câu hỏi.
 public sealed record AnswerPage(
     IReadOnlyList<AnswerDetailDto> Items,
     int TotalCount,
     int PageNumber,
     int PageSize);
 
-/// <summary>Full detail of a Question.</summary>
+// Thông tin chi tiết đầy đủ của một câu hỏi.
 public sealed record QuestionDetailDto(
     long QuestionId,
     long AuthorUserId,

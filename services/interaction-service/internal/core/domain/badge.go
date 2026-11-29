@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Badge biểu diễn định nghĩa huy hiệu thành tích trong hệ thống
 type Badge struct {
 	BadgeId          int64     `json:"badge_id" gorm:"primaryKey;autoIncrement;column:BadgeId"`
 	BadgeCode        string    `json:"badge_code" gorm:"type:varchar(50);not null;unique;column:BadgeCode"`

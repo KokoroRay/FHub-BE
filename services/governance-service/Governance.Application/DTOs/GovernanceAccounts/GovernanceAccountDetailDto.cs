@@ -1,8 +1,6 @@
 namespace Governance.Application.DTOs.GovernanceAccounts;
 
-/// <summary>
-/// Summary DTO for a governance action taken against an account.
-/// </summary>
+// DTO tóm tắt một hành động quản trị áp dụng lên tài khoản.
 public sealed class GovernanceActionSummaryDto
 {
     public long GovernanceActionId { get; init; }
@@ -15,9 +13,7 @@ public sealed class GovernanceActionSummaryDto
     public DateTime CreatedAt { get; init; }
 }
 
-/// <summary>
-/// Summary DTO for manual verification requests linked to a governance account.
-/// </summary>
+// DTO tóm tắt yêu cầu xác minh thủ công gắn với tài khoản quản trị.
 public sealed class VerificationRequestSummaryDto
 {
     public long ManualVerificationRequestId { get; init; }
@@ -28,9 +24,7 @@ public sealed class VerificationRequestSummaryDto
     public DateTime? ReviewedAt { get; init; }
 }
 
-/// <summary>
-/// Detailed DTO for a single governance account — used in GET /api/governance-accounts/{id}.
-/// </summary>
+// DTO chi tiết một tài khoản quản trị dùng cho GET /api/governance-accounts/{id}.
 public sealed class GovernanceAccountDetailDto
 {
     public long GovernanceAccountId { get; init; }
@@ -40,9 +34,9 @@ public sealed class GovernanceAccountDetailDto
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
 
-    /// <summary>Governance actions targeting this account (punishments, wipes, etc.).</summary>
+    // Lịch sử hành động quản trị (xử phạt, xóa dữ liệu, v.v.) liên quan đến tài khoản.
     public IReadOnlyList<GovernanceActionSummaryDto> ActionHistory { get; init; } = [];
 
-    /// <summary>Verification requests submitted by this account.</summary>
+    // Danh sách yêu cầu xác minh gắn với tài khoản này.
     public IReadOnlyList<VerificationRequestSummaryDto> VerificationRequests { get; init; } = [];
 }

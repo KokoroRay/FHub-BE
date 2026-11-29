@@ -2,14 +2,14 @@ package domain
 
 import "time"
 
-// AddBookmarkRequest represents the payload for adding a new bookmark
+// AddBookmarkRequest là DTO yêu cầu thêm bookmark mới
 type AddBookmarkRequest struct {
 	TargetType       string `json:"target_type" binding:"required"`
 	ExternalTargetId int64  `json:"external_target_id" binding:"required"`
-	Note             string `json:"note"` // Optional
+	Note             string `json:"note"` // Tùy chọn
 }
 
-// BookmarkResponse represents the response model for a bookmark
+// BookmarkResponse là DTO trả về thông tin bookmark
 type BookmarkResponse struct {
 	BookmarkId          int64     `json:"bookmark_id"`
 	EngagementTargetId  int64     `json:"engagement_target_id"`

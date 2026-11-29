@@ -9,14 +9,17 @@ import (
 	"gorm.io/gorm"
 )
 
+// followRepository triển khai thao tác cơ sở dữ liệu cho bảng Follows bằng GORM
 type followRepository struct {
 	db *gorm.DB
 }
 
+// NewFollowRepository khởi tạo followRepository
 func NewFollowRepository(db *gorm.DB) ports.IFollowRepository {
 	return &followRepository{db: db}
 }
 
+// Follow tạo mới hoặc kích hoạt lại bản ghi theo dõi giữa tài khoản và đối tượng mục tiêu
 func (r *followRepository) Follow(ctx context.Context, accountId int64, targetId int64) error {
 	var follow domain.Follow
 	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
@@ -46,6 +49,7 @@ func (r *followRepository) Follow(ctx context.Context, accountId int64, targetId
 	return err
 }
 
+// Unfollow đánh dấu hủy theo dõi bằng cách cập nhật cột UnfollowedAt
 func (r *followRepository) Unfollow(ctx context.Context, accountId int64, targetId int64) error {
 	now := time.Now()
 	return r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
@@ -53,6 +57,7 @@ func (r *followRepository) Unfollow(ctx context.Context, accountId int64, target
 		Update("UnfollowedAt", &now).Error
 }
 
+// IsFollowing kiểm tra tài khoản có đang theo dõi đối tượng mục tiêu hay không
 func (r *followRepository) IsFollowing(ctx context.Context, accountId int64, targetId int64) (bool, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
@@ -61,6 +66,7 @@ func (r *followRepository) IsFollowing(ctx context.Context, accountId int64, tar
 	return count > 0, err
 }
 
+// GetFollowersCount đếm số lượng người đang theo dõi một đối tượng mục tiêu
 func (r *followRepository) GetFollowersCount(ctx context.Context, targetId int64) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows"`).
@@ -69,6 +75,7 @@ func (r *followRepository) GetFollowersCount(ctx context.Context, targetId int64
 	return count, err
 }
 
+// GetFollowingCount đếm số lượng người dùng mà một tài khoản đang theo dõi
 func (r *followRepository) GetFollowingCount(ctx context.Context, accountId int64) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Table(`"Interaction"."Follows" AS f`).
@@ -78,6 +85,7 @@ func (r *followRepository) GetFollowingCount(ctx context.Context, accountId int6
 	return count, err
 }
 
+// GetFollowers truy vấn danh sách người theo dõi một đối tượng mục tiêu có phân trang
 func (r *followRepository) GetFollowers(ctx context.Context, targetId int64, page int, pageSize int) ([]domain.FollowUserItem, int64, error) {
 	if page < 1 {
 		page = 1
@@ -125,6 +133,7 @@ func (r *followRepository) GetFollowers(ctx context.Context, targetId int64, pag
 	return items, totalCount, nil
 }
 
+// GetFollowing truy vấn danh sách người dùng mà tài khoản đang theo dõi có phân trang
 func (r *followRepository) GetFollowing(ctx context.Context, accountId int64, page int, pageSize int) ([]domain.FollowUserItem, int64, error) {
 	if page < 1 {
 		page = 1

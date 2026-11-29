@@ -2,7 +2,7 @@ package websocket
 
 import "time"
 
-// Event Type Constants
+// Hằng số các loại sự kiện thời gian thực truyền qua WebSocket
 const (
 	EventNotificationNew        = "NOTIFICATION_NEW"
 	EventChatMessageReceived    = "CHAT_MESSAGE_RECEIVED"

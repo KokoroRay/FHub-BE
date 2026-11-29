@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// ReputationRule biểu diễn quy tắc tính điểm uy tín (Karma) cho từng loại sự kiện
 type ReputationRule struct {
 	ReputationRuleId int64     `json:"reputation_rule_id" gorm:"primaryKey;autoIncrement;column:ReputationRuleId"`
 	RuleCode         string    `json:"rule_code" gorm:"type:varchar(50);not null;unique;column:RuleCode"`

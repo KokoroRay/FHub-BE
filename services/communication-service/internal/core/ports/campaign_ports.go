@@ -8,7 +8,7 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Repository Port (outbound – DB adapter implements this)
+// Cổng Repository (outbound – adapter cơ sở dữ liệu triển khai)
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ICampaignRepository định nghĩa giao thức với tầng DB cho Official Broadcasts.

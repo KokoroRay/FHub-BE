@@ -3,36 +3,36 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Series;
 
-/// <summary>Create a new series in DRAFT status.</summary>
+// Lệnh tạo mới chuỗi bài viết ở trạng thái nháp (DRAFT).
 public record CreateSeriesCommand(
     long UserId,
     CreateSeriesRequest Request) : IRequest<SeriesDetailDto>;
 
-/// <summary>Update series metadata (title, description, cover, status).</summary>
+// Lệnh cập nhật thông tin chuỗi bài viết (tiêu đề, mô tả, ảnh bìa, trạng thái).
 public record UpdateSeriesCommand(
     long UserId,
     long SeriesId,
     UpdateSeriesRequest Request) : IRequest<SeriesDetailDto>;
 
-/// <summary>Add an Article or Workflow to a series.</summary>
+// Lệnh thêm một mục nội dung (Article, Workflow hoặc Question) vào chuỗi bài viết.
 public record AddSeriesItemCommand(
     long UserId,
     long SeriesId,
     AddSeriesItemRequest Request) : IRequest<SeriesDetailDto>;
 
-/// <summary>Remove a content item from a series.</summary>
+// Lệnh xóa một mục nội dung khỏi chuỗi bài viết.
 public record RemoveSeriesItemCommand(
     long UserId,
     long SeriesId,
     long SeriesItemId) : IRequest;
 
-/// <summary>Atomically reorder all items in a series.</summary>
+// Lệnh sắp xếp lại thứ tự toàn bộ các mục trong chuỗi bài viết.
 public record ReorderSeriesItemsCommand(
     long UserId,
     long SeriesId,
     ReorderSeriesItemsRequest Request) : IRequest<SeriesDetailDto>;
 
-/// <summary>Soft-delete a series.</summary>
+// Lệnh xóa mềm chuỗi bài viết.
 public record DeleteSeriesCommand(
     long UserId,
     long SeriesId) : IRequest;

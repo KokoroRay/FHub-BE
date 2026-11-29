@@ -8,7 +8,7 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-// User Blocking Ports & DTOs (WBS 10.7, 10.8, 10.9 / UC13.7, UC13.8, UC13.9)
+// Cổng & DTO cho Chặn người dùng (WBS 10.7, 10.8, 10.9 / UC13.7, UC13.8, UC13.9)
 // ─────────────────────────────────────────────────────────────────────────────
 
 // IBlockRepository định nghĩa các thao tác cơ sở dữ liệu liên quan đến Chặn người dùng.
@@ -62,9 +62,10 @@ type BlockedUserListResult struct {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Conversation Ports & DTOs (WBS 10.1, 10.2, 10.3 / UC13.1, UC13.2, UC13.3)
+// Cổng & DTO cho Hội thoại (WBS 10.1, 10.2, 10.3 / UC13.1, UC13.2, UC13.3)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// IConversationRepository định nghĩa các thao tác cơ sở dữ liệu cho cuộc hội thoại.
 type IConversationRepository interface {
 	FindDirectConversationBetween(ctx context.Context, accountId1, accountId2 int64) (*domain.Conversation, error)
 	CreateDirectConversation(ctx context.Context, conv *domain.Conversation, participantAccountIds []int64) (*domain.Conversation, error)
@@ -76,6 +77,7 @@ type IConversationRepository interface {
 	ClearAllConversationsForAccount(ctx context.Context, accountId int64) error
 }
 
+// IConversationService định nghĩa các nghiệp vụ quản lý cuộc hội thoại trực tiếp.
 type IConversationService interface {
 	CreateConversation(ctx context.Context, userID int64, req CreateConversationRequest) (*ConversationDetailResult, error)
 	ListConversations(ctx context.Context, userID int64, pageNumber, pageSize int) (*ConversationListResult, error)
@@ -84,12 +86,14 @@ type IConversationService interface {
 	ClearAllConversations(ctx context.Context, userID int64) error
 }
 
+// CreateConversationRequest chứa dữ liệu đầu vào để tạo hoặc lấy cuộc hội thoại trực tiếp.
 type CreateConversationRequest struct {
 	TargetAccountId *int64  `json:"target_account_id,omitempty"`
 	TargetUserId    *int64  `json:"target_user_id,omitempty"`
 	InitialMessage  *string `json:"initial_message,omitempty"`
 }
 
+// ParticipantSummary biểu diễn thông tin tóm tắt của một thành viên trong hội thoại.
 type ParticipantSummary struct {
 	ConversationParticipantId int64      `json:"conversation_participant_id"`
 	CommunicationAccountId    int64      `json:"communication_account_id"`
@@ -102,6 +106,7 @@ type ParticipantSummary struct {
 	IsMuted                   bool       `json:"is_muted"`
 }
 
+// ConversationSummaryItem biểu diễn mục tóm tắt hội thoại trong danh sách của người dùng.
 type ConversationSummaryItem struct {
 	ConversationId   int64               `json:"conversation_id"`
 	ConversationType string              `json:"conversation_type"`
@@ -117,6 +122,7 @@ type ConversationSummaryItem struct {
 	UpdatedAt        time.Time           `json:"updated_at"`
 }
 
+// ConversationListResult chứa kết quả phân trang danh sách hội thoại.
 type ConversationListResult struct {
 	Items      []*ConversationSummaryItem `json:"items"`
 	TotalCount int64                      `json:"total_count"`
@@ -124,6 +130,7 @@ type ConversationListResult struct {
 	PageSize   int                        `json:"page_size"`
 }
 
+// ConversationDetailResult chứa thông tin chi tiết một cuộc hội thoại kèm danh sách thành viên.
 type ConversationDetailResult struct {
 	ConversationId   int64                 `json:"conversation_id"`
 	ConversationType string                `json:"conversation_type"`
@@ -137,9 +144,10 @@ type ConversationDetailResult struct {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Message Ports & DTOs (WBS 10.4, 10.5, 10.6 / UC13.4, UC13.5, UC13.6)
+// Cổng & DTO cho Tin nhắn (WBS 10.4, 10.5, 10.6 / UC13.4, UC13.5, UC13.6)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// IMessageRepository định nghĩa các thao tác cơ sở dữ liệu cho tin nhắn.
 type IMessageRepository interface {
 	CreateMessage(ctx context.Context, msg *domain.Message) error
 	ListMessages(ctx context.Context, conversationId int64, pageNumber, pageSize int) ([]*domain.Message, int64, error)
@@ -149,18 +157,21 @@ type IMessageRepository interface {
 	UpdateLastMessageAt(ctx context.Context, conversationId int64, sentAt time.Time) error
 }
 
+// IMessageService định nghĩa các nghiệp vụ gửi, xem và xóa tin nhắn.
 type IMessageService interface {
 	SendMessage(ctx context.Context, userID int64, conversationId int64, req SendMessageRequest) (*domain.Message, error)
 	ListMessages(ctx context.Context, userID int64, conversationId int64, pageNumber, pageSize int) (*MessageListResult, error)
 	DeleteMessage(ctx context.Context, userID int64, conversationId int64, messageId int64) error
 }
 
+// SendMessageRequest chứa dữ liệu đầu vào khi gửi một tin nhắn mới.
 type SendMessageRequest struct {
 	MessageType   string  `json:"message_type"`             // TEXT, IMAGE, FILE
 	Body          *string `json:"body,omitempty"`
 	AttachmentUrl *string `json:"attachment_url,omitempty"`
 }
 
+// MessageItem biểu diễn thông tin một tin nhắn trả về cho client.
 type MessageItem struct {
 	MessageId       int64      `json:"message_id"`
 	ConversationId  int64      `json:"conversation_id"`
@@ -175,6 +186,7 @@ type MessageItem struct {
 	IsMine          bool       `json:"is_mine"`
 }
 
+// MessageListResult chứa kết quả phân trang danh sách tin nhắn.
 type MessageListResult struct {
 	Items      []*MessageItem `json:"items"`
 	TotalCount int64          `json:"total_count"`

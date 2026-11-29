@@ -3,12 +3,10 @@ using Profile.Application.Features.Commands;
 
 namespace Profile.Application.Validators;
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Validator: UpdatePersonalInfoCommand
-// ══════════════════════════════════════════════════════════════════════════════
-
+// Validator kiểm tra dữ liệu đầu vào khi cập nhật thông tin cá nhân và danh sách liên kết
 public sealed class UpdatePersonalInfoValidator : AbstractValidator<UpdatePersonalInfoCommand>
 {
+    // Danh sách tên nền tảng mạng xã hội được hỗ trợ
     private static readonly HashSet<string> _allowedPlatforms = new(StringComparer.OrdinalIgnoreCase)
     {
         "GitHub", "LinkedIn", "Facebook", "Twitter", "Instagram", "YouTube", "Website", "Other"
@@ -16,6 +14,7 @@ public sealed class UpdatePersonalInfoValidator : AbstractValidator<UpdatePerson
 
     public UpdatePersonalInfoValidator()
     {
+        // Kiểm tra độ dài tên hiển thị, bio và tính hợp lệ của AvatarUrl
         RuleFor(x => x.DisplayName)
             .MaximumLength(100).WithMessage("DisplayName must not exceed 100 characters.")
             .When(x => x.DisplayName is not null);
@@ -30,10 +29,12 @@ public sealed class UpdatePersonalInfoValidator : AbstractValidator<UpdatePerson
             .WithMessage("AvatarUrl must be a valid absolute URL.")
             .When(x => !string.IsNullOrEmpty(x.AvatarUrl));
 
+        // Giới hạn tối đa 10 liên kết mạng xã hội cho mỗi hồ sơ
         RuleFor(x => x.Links)
             .NotNull().WithMessage("Links list must not be null.")
             .Must(links => links.Count <= 10).WithMessage("Cannot have more than 10 profile links.");
 
+        // Kiểm tra từng phần tử liên kết (tên nền tảng, URL tuyệt đối, thứ tự hiển thị)
         RuleForEach(x => x.Links).ChildRules(link =>
         {
             link.RuleFor(l => l.PlatformName)
@@ -52,10 +53,7 @@ public sealed class UpdatePersonalInfoValidator : AbstractValidator<UpdatePerson
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Validator: UpdateAcademicInfoCommand
-// ══════════════════════════════════════════════════════════════════════════════
-
+// Validator kiểm tra thông tin học thuật (ID dương, học kỳ 1-12, năm tốt nghiệp hợp lệ)
 public sealed class UpdateAcademicInfoValidator : AbstractValidator<UpdateAcademicInfoCommand>
 {
     private static readonly short CurrentYear = (short)DateTime.UtcNow.Year;
@@ -86,10 +84,7 @@ public sealed class UpdateAcademicInfoValidator : AbstractValidator<UpdateAcadem
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Validator: UpdateFeedPreferencesCommand
-// ══════════════════════════════════════════════════════════════════════════════
-
+// Validator kiểm tra chuỗi cấu hình feed (không rỗng, <= 10.000 ký tự và phải là JSON hợp lệ)
 public sealed class UpdateFeedPreferencesValidator : AbstractValidator<UpdateFeedPreferencesCommand>
 {
     public UpdateFeedPreferencesValidator()
@@ -100,6 +95,7 @@ public sealed class UpdateFeedPreferencesValidator : AbstractValidator<UpdateFee
             .Must(BeValidJson).WithMessage("FeedPreferenceJson must be valid JSON.");
     }
 
+    // Thử parse chuỗi bằng JsonDocument để xác nhận cú pháp JSON hợp lệ
     private static bool BeValidJson(string json)
     {
         try
@@ -114,10 +110,7 @@ public sealed class UpdateFeedPreferencesValidator : AbstractValidator<UpdateFee
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Validator: UpdatePrivacySettingsCommand
-// ══════════════════════════════════════════════════════════════════════════════
-
+// Validator kiểm tra cài đặt quyền riêng tư (ProfileVisibility thuộc tập giá trị cho phép)
 public sealed class UpdatePrivacySettingsValidator : AbstractValidator<UpdatePrivacySettingsCommand>
 {
     private static readonly string[] _allowedVisibilities = ["PUBLIC", "CONNECTIONS_ONLY", "PRIVATE"];
@@ -131,10 +124,7 @@ public sealed class UpdatePrivacySettingsValidator : AbstractValidator<UpdatePri
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Validator: AddMutedTagCommand
-// ══════════════════════════════════════════════════════════════════════════════
-
+// Validator kiểm tra đầu vào khi thêm tag bị chặn (UserId và SemanticTagId phải > 0)
 public sealed class AddMutedTagValidator : AbstractValidator<AddMutedTagCommand>
 {
     public AddMutedTagValidator()
@@ -147,10 +137,7 @@ public sealed class AddMutedTagValidator : AbstractValidator<AddMutedTagCommand>
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Validator: CreateDataExportRequestCommand
-// ══════════════════════════════════════════════════════════════════════════════
-
+// Validator kiểm tra định dạng xuất dữ liệu cá nhân (chỉ hỗ trợ JSON hoặc CSV)
 public sealed class CreateDataExportRequestValidator : AbstractValidator<CreateDataExportRequestCommand>
 {
     private static readonly string[] _allowedFormats = ["JSON", "CSV"];

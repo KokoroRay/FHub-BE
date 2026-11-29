@@ -4,30 +4,19 @@ using Microsoft.AspNetCore.Mvc;
 using Profile.Application.Features.Commands;
 using System.Security.Claims;
 
-// ╔══════════════════════════════════════════════════════════════════════════════╗
-// ║  PROFILE SERVICE — API CONTROLLER                                           ║
-// ║  Tầng: API Layer (Presentation)                                             ║
-// ║  Mục đích: Tiếp nhận các HTTP Request từ client, lấy thông tin bảo mật      ║
-// ║            (UserId từ JWT Token), khởi tạo Command và gửi cho MediatR.      ║
-// ║            Trả về JSON response theo format chuẩn kèm HTTP Status tương ứng.║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
 namespace Profile.API.Controllers;
 
-/// <summary>
-/// Profile Controller — quản lý hồ sơ cá nhân dành cho Student.
-/// Tất cả endpoints đều yêu cầu JWT hợp lệ.
-/// UserId được lấy trực tiếp từ JWT claim (không từ URL) để đảm bảo bảo mật.
-/// </summary>
+// Controller quản lý hồ sơ cá nhân, cài đặt, tag bị chặn và xuất dữ liệu của người dùng
 [ApiController]
 [Route("api/profiles")]
-[Authorize]
+[Authorize] // Mặc định yêu cầu JWT hợp lệ; UserId được lấy trực tiếp từ token để đảm bảo bảo mật
 public sealed class ProfilesController : ControllerBase
 {
     private readonly IMediator _mediator;
 
     public ProfilesController(IMediator mediator) => _mediator = mediator;
 
-    /// <summary>Lấy UserId từ JWT claim một cách an toàn.</summary>
+    // Lấy UserId từ claim NameIdentifier hoặc "sub" của JWT Token
     private long GetUserId()
     {
         var claim = User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -36,15 +25,12 @@ public sealed class ProfilesController : ControllerBase
         return long.Parse(claim);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // GET /api/profiles/{userId}
-    // Lấy thông tin public của một user
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpGet("{userId:long}")]
-    [AllowAnonymous]
+    [AllowAnonymous] // Cho phép xem hồ sơ công khai không cần đăng nhập (nếu đã đăng nhập sẽ truyền thêm requesterId để kiểm tra quyền xem hồ sơ PRIVATE)
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Lấy thông tin hồ sơ công khai của một người dùng theo userId
     public async Task<IActionResult> GetPublicProfile(long userId, CancellationToken cancellationToken)
     {
         var requesterId = User.Identity?.IsAuthenticated == true ? (long?)GetUserId() : null;
@@ -53,13 +39,10 @@ public sealed class ProfilesController : ControllerBase
         return Ok(result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // GET /api/profiles/me/preferences
-    // Lấy thông tin cài đặt của user
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpGet("me/preferences")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Lấy thông tin cài đặt quyền riêng tư và cấu hình feed của người dùng hiện tại
     public async Task<IActionResult> GetUserPreferences(CancellationToken cancellationToken)
     {
         var query = new Profile.Application.Features.Queries.GetUserPreferencesQuery(GetUserId());
@@ -67,19 +50,17 @@ public sealed class ProfilesController : ControllerBase
         return Ok(result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // PUT /api/profiles/me/personal-info
-    // Cập nhật thông tin cá nhân: DisplayName, Bio, AvatarUrl, Links
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpPut("me/personal-info")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Cập nhật thông tin cá nhân: tên hiển thị, bio, avatar và danh sách liên kết mạng xã hội
     public async Task<IActionResult> UpdatePersonalInfo(
         [FromBody] UpdatePersonalInfoRequest request,
         CancellationToken cancellationToken)
     {
+        // Ưu tiên FullName nếu có, ngược lại dùng DisplayName
         var resolvedName = !string.IsNullOrWhiteSpace(request.FullName) ? request.FullName : request.DisplayName;
         var command = new UpdatePersonalInfoCommand(
             GetUserId(),
@@ -94,15 +75,12 @@ public sealed class ProfilesController : ControllerBase
         return Ok(result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // PUT /api/profiles/me/academic-info
-    // Cập nhật thông tin học thuật: Campus, Major, Semester, GraduationYear
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpPut("me/academic-info")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Cập nhật thông tin học thuật: cơ sở (Campus), ngành học, chuyên ngành, học kỳ và năm tốt nghiệp
     public async Task<IActionResult> UpdateAcademicInfo(
         [FromBody] UpdateAcademicInfoRequest request,
         CancellationToken cancellationToken)
@@ -120,15 +98,12 @@ public sealed class ProfilesController : ControllerBase
         return Ok(result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // PUT /api/profiles/me/feed-preferences
-    // Cập nhật cấu hình thuật toán feed
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpPut("me/feed-preferences")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Cập nhật cấu hình cá nhân hóa thuật toán feed dưới dạng JSON
     public async Task<IActionResult> UpdateFeedPreferences(
         [FromBody] UpdateFeedPreferencesRequest request,
         CancellationToken cancellationToken)
@@ -138,15 +113,12 @@ public sealed class ProfilesController : ControllerBase
         return Ok(result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // PUT /api/profiles/me/privacy-settings
-    // Cập nhật cài đặt quyền riêng tư & công cụ tìm kiếm
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpPut("me/privacy-settings")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Cập nhật cài đặt quyền riêng tư và cho phép công cụ tìm kiếm lập chỉ mục
     public async Task<IActionResult> UpdatePrivacySettings(
         [FromBody] UpdatePrivacySettingsRequest request,
         CancellationToken cancellationToken)
@@ -163,16 +135,13 @@ public sealed class ProfilesController : ControllerBase
         return Ok(result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // POST /api/profiles/me/muted-tags
-    // Thêm tag vào danh sách bị chặn
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpPost("me/muted-tags")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    // Thêm một SemanticTag vào danh sách bị chặn trên feed của người dùng
     public async Task<IActionResult> AddMutedTag(
         [FromBody] AddMutedTagRequest request,
         CancellationToken cancellationToken)
@@ -182,14 +151,11 @@ public sealed class ProfilesController : ControllerBase
         return CreatedAtAction(nameof(AddMutedTag), result);
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // DELETE /api/profiles/me/muted-tags/{semanticTagId}
-    // Xóa tag khỏi danh sách bị chặn
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpDelete("me/muted-tags/{semanticTagId:long}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // Gỡ bỏ một SemanticTag khỏi danh sách bị chặn của người dùng
     public async Task<IActionResult> RemoveMutedTag(
         long semanticTagId,
         CancellationToken cancellationToken)
@@ -199,16 +165,13 @@ public sealed class ProfilesController : ControllerBase
         return NoContent();
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // POST /api/profiles/me/data-export
-    // Yêu cầu xuất dữ liệu cá nhân (GDPR Takeout)
-    // ══════════════════════════════════════════════════════════════════════════
     [HttpPost("me/data-export")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    // Gửi yêu cầu xuất dữ liệu cá nhân (GDPR Takeout), trả về 202 để xử lý nền
     public async Task<IActionResult> RequestDataExport(
         [FromBody] CreateDataExportRequest request,
         CancellationToken cancellationToken)
@@ -219,8 +182,7 @@ public sealed class ProfilesController : ControllerBase
     }
 }
 
-// ─── Request DTOs (API Input) ─────────────────────────────────────────────────
-
+// Payload yêu cầu cập nhật thông tin cá nhân
 public sealed record UpdatePersonalInfoRequest(
     string? DisplayName,
     string? FullName,
@@ -229,8 +191,10 @@ public sealed record UpdatePersonalInfoRequest(
     List<LinkItemRequest>? Links
 );
 
+// Payload đại diện cho một liên kết mạng xã hội trong yêu cầu cập nhật
 public sealed record LinkItemRequest(string PlatformName, string Url, int DisplayOrder = 0);
 
+// Payload yêu cầu cập nhật thông tin học thuật
 public sealed record UpdateAcademicInfoRequest(
     long? CampusId,
     long? MajorId,
@@ -239,8 +203,10 @@ public sealed record UpdateAcademicInfoRequest(
     short? GraduationYear
 );
 
+// Payload yêu cầu cập nhật cấu hình feed dạng JSON
 public sealed record UpdateFeedPreferencesRequest(string FeedPreferenceJson);
 
+// Payload yêu cầu cập nhật cài đặt quyền riêng tư
 public sealed record UpdatePrivacySettingsRequest(
     string ProfileVisibility,
     bool AllowSearchEngineIndexing,
@@ -248,6 +214,8 @@ public sealed record UpdatePrivacySettingsRequest(
     bool ShowContributionHistory
 );
 
+// Payload yêu cầu thêm tag bị chặn
 public sealed record AddMutedTagRequest(long SemanticTagId);
 
+// Payload yêu cầu xuất dữ liệu cá nhân (mặc định định dạng JSON)
 public sealed record CreateDataExportRequest(string ExportFormat = "JSON");

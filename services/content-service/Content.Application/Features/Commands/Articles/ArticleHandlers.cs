@@ -8,6 +8,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Articles;
 
+// Xử lý toàn bộ lệnh và truy vấn CRUD cho bài viết (ARTICLE), bao gồm kiểm duyệt AI, đồng bộ thẻ và dọn tệp ảnh.
 public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSanitizer sanitizer,
     TimeProvider clock, IContentModerationService? moderationService = null, IFileStorageService? fileStorage = null) :
     IRequestHandler<CreateArticleCommand, ArticleDto>,
@@ -18,13 +19,16 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Tạo bài viết mới và chạy kiểm duyệt AI nếu đăng công khai (PUBLISHED).
     public async Task<ArticleDto> Handle(CreateArticleCommand request, CancellationToken ct)
     {
+        // Áp dụng dữ liệu, làm sạch HTML, đồng bộ thẻ và lưu bài viết ban đầu
         var article = new Article { AuthorUserId = request.UserId, CreatedAt = Now, UpdatedAt = Now };
         Apply(article, request.Article);
         repository.Add(article);
         await repository.SaveAsync(article, ct);
 
+        // Chạy kiểm duyệt AI tự động cho bài viết xuất bản công khai
         if (moderationService != null && article.Status == "PUBLISHED")
         {
             var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
@@ -36,6 +40,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
                 ImageUrl: article.CoverImageUrl
             ), ct);
 
+            // Nếu vi phạm nặng: đánh dấu từ chối/xóa mềm, dọn ảnh đính kèm và báo lỗi cho người dùng
             if (scan.Action == "AUTO_REJECT")
             {
                 article.Status = "REJECTED";
@@ -74,8 +79,10 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         return Map(article);
     }
 
+    // Cập nhật bài viết với kiểm soát xung đột ETag (Version) và dọn ảnh cũ không còn sử dụng.
     public async Task<ArticleDto> Handle(UpdateArticleCommand request, CancellationToken ct)
     {
+        // Kiểm tra quyền tác giả, khớp ETag Version và tính hợp lệ của chuyển đổi trạng thái
         var article = await Owned(request.ArticleId, request.UserId, request.Version, ct);
         if (article.Status is not ("DRAFT" or "PUBLISHED"))
             throw new ArticleException("ARTICLE_LOCKED", "This article cannot be edited in its current moderation state.");
@@ -85,9 +92,11 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         var oldCover = article.CoverImageUrl;
         var oldContent = article.Content;
 
+        // Cập nhật nội dung, thẻ ngữ nghĩa và lưu thay đổi
         Apply(article, request.Article);
         await repository.SaveAsync(article, ct);
 
+        // Xóa ảnh bìa cũ hoặc ảnh trong Markdown đã bị gỡ bỏ khỏi bài viết
         if (fileStorage != null)
         {
             if (!string.IsNullOrWhiteSpace(oldCover) && oldCover != article.CoverImageUrl)
@@ -110,6 +119,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         return Map(article);
     }
 
+    // Xóa mềm bài viết và dọn sạch các tệp ảnh liên quan trên bộ lưu trữ.
     public async Task Handle(DeleteArticleCommand request, CancellationToken ct)
     {
         var article = await Owned(request.ArticleId, request.UserId, request.Version, ct);
@@ -117,6 +127,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         article.UpdatedAt = Now;
         await repository.SaveAsync(article, ct);
 
+        // Dọn ảnh bìa và các ảnh nhúng trong nội dung bài viết
         if (fileStorage != null)
         {
             if (!string.IsNullOrWhiteSpace(article.CoverImageUrl))
@@ -136,15 +147,17 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         }
     }
 
+    // Lấy chi tiết một bài viết (chỉ tác giả mới được xem bài DRAFT của mình).
     public async Task<ArticleDto> Handle(GetArticleQuery request, CancellationToken ct)
     {
         var article = await Find(request.ArticleId, ct);
         if (article.Status != "PUBLISHED" && !(article.Status == "DRAFT" && article.AuthorUserId == request.UserId))
             throw Missing();
-        // Also protect reads of legacy HTML stored before the sanitizer existed.
+        // Làm sạch lại HTML khi đọc để bảo vệ cả các bài viết cũ lưu trước khi có sanitizer
         return Map(article) with { Content = sanitizer.Sanitize(article.Content) };
     }
 
+    // Lấy danh sách bài viết có phân trang và bộ lọc.
     public Task<ArticlePage> Handle(GetArticlesQuery request, CancellationToken ct) => repository.ListAsync(request, ct);
 
     private async Task<Article> Find(long id, CancellationToken ct)
@@ -163,13 +176,14 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         return article;
     }
 
+    // Áp dụng dữ liệu từ request vào thực thể Article, làm sạch HTML và đồng bộ danh sách thẻ ngữ nghĩa.
     private void Apply(Article article, ArticleRequest request)
     {
         var html = sanitizer.Sanitize(request.Content);
         if (!sanitizer.HasContent(html))
             throw new ArticleException("INVALID_CONTENT", "Content must contain readable text or a valid image after sanitization.");
         var ids = request.SemanticTagIds ?? [];
-        // Cross-service IDs are logical references in DB_V3; this feature only owns their article associations.
+        // Các ID liên dịch vụ là tham chiếu logic trong DB_V3; tính năng này chỉ quản lý liên kết thẻ của bài viết
         article.Title = request.Title.Trim();
         article.Summary = string.IsNullOrWhiteSpace(request.Summary) ? null : request.Summary.Trim();
         article.Content = html;
@@ -177,6 +191,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         article.Status = request.Status;
         if (request.Status == "PUBLISHED") article.PublishedAt ??= Now;
         article.UpdatedAt = Now;
+        // Đồng bộ danh sách thẻ: gỡ thẻ không còn trong yêu cầu và thêm thẻ mới
         foreach (var tag in article.ContentTags.Where(t => !ids.Contains(t.SemanticTagId)).ToArray())
             article.ContentTags.Remove(tag);
         foreach (var id in ids.Where(id => article.ContentTags.All(t => t.SemanticTagId != id)))

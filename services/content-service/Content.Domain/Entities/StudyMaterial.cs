@@ -1,11 +1,13 @@
 namespace Content.Domain.Entities;
 
+// Thực thể tài liệu học tập (hỗ trợ tải tệp trực tiếp hoặc gắn liên kết ngoài)
 public class StudyMaterial
 {
     public long StudyMaterialId { get; set; }
     public long UploaderUserId { get; set; }
     public long? CourseId { get; set; }
 
+    // Thuộc tính bí danh tương thích ngược cho CourseId (không ánh xạ cột trong database)
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public long? CourseNodeId
     {

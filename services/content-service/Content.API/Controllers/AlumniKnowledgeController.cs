@@ -16,30 +16,21 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Content.API.Controllers;
 
-/// <summary>
-/// Verified Industry Knowledge endpoints for Alumni Experts:
-/// 1. Create Industry Workflow
-/// 2. Create Career and Industry Article
-/// 3. Answer Questions as an Alumni Expert
-/// </summary>
+// Controller quản lý tri thức ngành từ cựu sinh viên (Alumni): quy trình ngành, bài viết nghề nghiệp và giải đáp Q&A
 [ApiController]
 [Produces("application/json")]
-[RequestSizeLimit(1_048_576)]
+[RequestSizeLimit(1_048_576)] // Giới hạn kích thước request tối đa 1MiB
 public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBase
 {
+    // Lấy UserId từ claim "sub" của JWT Token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new ArticleException("UNAUTHORIZED", "A valid subject claim is required.");
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 1. CREATE INDUSTRY WORKFLOW (Role: Alumni)
-    // ═══════════════════════════════════════════════════════════════════════
+    // --- 1. Quản lý quy trình ngành (Industry Workflow) ---
 
-    /// <summary>
-    /// Create a new Industry Workflow as an Alumni Expert.
-    /// Role: Alumni
-    /// </summary>
+    // Tạo mới một quy trình ngành với vai trò cựu sinh viên (Alumni)
     [HttpPost("api/content/alumni/workflows")]
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ cho phép vai trò Alumni tạo quy trình ngành
     [ProducesResponseType(typeof(ApiResponse<WorkflowDetailDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -52,12 +43,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return CreatedAtAction(nameof(GetIndustryWorkflowById), new { id = result.WorkflowId }, OkData(result));
     }
 
-    /// <summary>
-    /// List Industry Workflows.
-    /// Role: Alumni, Student
-    /// </summary>
+    // Lấy danh sách quy trình ngành có phân trang và bộ lọc
     [HttpGet("api/content/alumni/workflows")]
-    [Authorize(Roles = "Alumni,Student")]
+    [Authorize(Roles = "Alumni,Student")] // Cho phép Alumni và Student xem danh sách
     [ProducesResponseType(typeof(ApiResponse<WorkflowPage>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListIndustryWorkflows(
         [FromQuery] long? courseId = null,
@@ -72,12 +60,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(page));
     }
 
-    /// <summary>
-    /// Get Industry Workflow detail by ID.
-    /// Role: Alumni, Student
-    /// </summary>
+    // Xem chi tiết một quy trình ngành theo ID
     [HttpGet("api/content/alumni/workflows/{id:long}")]
-    [Authorize(Roles = "Alumni,Student")]
+    [Authorize(Roles = "Alumni,Student")] // Cho phép Alumni và Student xem chi tiết
     [ProducesResponseType(typeof(ApiResponse<WorkflowDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetIndustryWorkflowById(long id, CancellationToken ct = default)
@@ -86,12 +71,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(result));
     }
 
-    /// <summary>
-    /// Update an Industry Workflow owned by the Alumni Expert.
-    /// Role: Alumni
-    /// </summary>
+    // Cập nhật quy trình ngành thuộc sở hữu của cựu sinh viên
     [HttpPut("api/content/alumni/workflows/{id:long}")]
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ Alumni sở hữu mới có quyền chỉnh sửa
     [ProducesResponseType(typeof(ApiResponse<WorkflowDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateIndustryWorkflow(
         long id,
@@ -102,12 +84,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(result));
     }
 
-    /// <summary>
-    /// Soft-delete an Industry Workflow owned by the Alumni Expert.
-    /// Role: Alumni
-    /// </summary>
+    // Xóa mềm quy trình ngành thuộc sở hữu của cựu sinh viên
     [HttpDelete("api/content/alumni/workflows/{id:long}")]
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ Alumni sở hữu mới có quyền xóa
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteIndustryWorkflow(long id, CancellationToken ct = default)
     {
@@ -115,17 +94,11 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(new ApiResponse<object>(true, "Industry workflow deleted successfully.", null));
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 2. CREATE CAREER AND INDUSTRY ARTICLE (Role: Alumni)
-    // ═══════════════════════════════════════════════════════════════════════
+    // --- 2. Quản lý bài viết nghề nghiệp và ngành (Career / Industry Article) ---
 
-    /// <summary>
-    /// Create a new Career or Industry Article as an Alumni Expert.
-    /// Supports ArticleType in { "CAREER_ARTICLE", "INDUSTRY_ARTICLE", "ARTICLE" }.
-    /// Role: Alumni
-    /// </summary>
+    // Tạo bài viết nghề nghiệp hoặc kiến thức ngành (hỗ trợ CAREER_ARTICLE, INDUSTRY_ARTICLE, ARTICLE)
     [HttpPost("api/content/alumni/articles")]
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ cho phép vai trò Alumni đăng bài
     [ProducesResponseType(typeof(ApiResponse<ArticleDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -135,17 +108,13 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         CancellationToken ct = default)
     {
         var article = await mediator.Send(new CreateAlumniArticleCommand(UserId, request), ct);
-        SetEtag(article.Version);
+        SetEtag(article.Version); // Gắn ETag để kiểm soát xung đột phiên bản
         return CreatedAtAction(nameof(GetCareerOrIndustryArticle), new { id = article.ArticleId }, OkData(article));
     }
 
-    /// <summary>
-    /// Update an existing Career or Industry Article owned by the Alumni Expert.
-    /// Requires strong ETag in If-Match header.
-    /// Role: Alumni
-    /// </summary>
+    // Cập nhật bài viết nghề nghiệp/ngành của Alumni (yêu cầu header If-Match chứa ETag hiện tại)
     [HttpPut("api/content/alumni/articles/{id:long}")]
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ Alumni sở hữu mới được cập nhật
     [ProducesResponseType(typeof(ApiResponse<ArticleDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateCareerOrIndustryArticle(
         long id,
@@ -157,13 +126,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(article));
     }
 
-    /// <summary>
-    /// Soft-delete a Career or Industry Article owned by the Alumni Expert.
-    /// Requires strong ETag in If-Match header.
-    /// Role: Alumni
-    /// </summary>
+    // Xóa mềm bài viết nghề nghiệp/ngành của Alumni (yêu cầu header If-Match chứa ETag hiện tại)
     [HttpDelete("api/content/alumni/articles/{id:long}")]
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ Alumni sở hữu mới được xóa
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteCareerOrIndustryArticle(long id, CancellationToken ct = default)
     {
@@ -171,12 +136,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(new ApiResponse<object>(true, "Article deleted.", null));
     }
 
-    /// <summary>
-    /// Get a Career or Industry Article detail by ID.
-    /// Role: Alumni, Student
-    /// </summary>
+    // Xem chi tiết một bài viết nghề nghiệp/ngành theo ID
     [HttpGet("api/content/alumni/articles/{id:long}")]
-    [Authorize(Roles = "Alumni,Student")]
+    [Authorize(Roles = "Alumni,Student")] // Cho phép Alumni và Student đọc bài viết
     [ProducesResponseType(typeof(ApiResponse<ArticleDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCareerOrIndustryArticle(long id, CancellationToken ct = default)
     {
@@ -185,12 +147,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(article));
     }
 
-    /// <summary>
-    /// List Career and Industry Articles with optional filtering.
-    /// Role: Alumni, Student
-    /// </summary>
+    // Lấy danh sách bài viết nghề nghiệp/ngành có bộ lọc tìm kiếm, tác giả, tag và trạng thái
     [HttpGet("api/content/alumni/articles")]
-    [Authorize(Roles = "Alumni,Student")]
+    [Authorize(Roles = "Alumni,Student")] // Cho phép Alumni và Student duyệt danh sách bài viết
     [ProducesResponseType(typeof(ApiResponse<ArticlePage>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListCareerOrIndustryArticles(
         [FromQuery] string? search = null,
@@ -208,17 +167,12 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(page));
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 3. ANSWER QUESTIONS AS AN ALUMNI EXPERT (Role: Alumni)
-    // ═══════════════════════════════════════════════════════════════════════
+    // --- 3. Giải đáp câu hỏi với vai trò chuyên gia cựu sinh viên (Alumni Expert) ---
 
-    /// <summary>
-    /// Answer an open question as an Alumni Expert.
-    /// Role: Alumni
-    /// </summary>
+    // Gửi câu trả lời chuyên gia cho một câu hỏi đang mở
     [HttpPost("api/content/alumni/questions/{questionId:long}/answers")]
 
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ vai trò Alumni được trả lời với tư cách chuyên gia
     [ProducesResponseType(typeof(ApiResponse<AnswerDetailDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -237,13 +191,10 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
             OkData(result));
     }
 
-    /// <summary>
-    /// List answers for a question (verified answers ordered first).
-    /// Role: Alumni, Student
-    /// </summary>
+    // Lấy danh sách câu trả lời của một câu hỏi (ưu tiên các câu trả lời đã xác thực lên đầu)
     [HttpGet("api/content/alumni/questions/{questionId:long}/answers")]
 
-    [Authorize(Roles = "Alumni,Student")]
+    [Authorize(Roles = "Alumni,Student")] // Cho phép Alumni và Student xem câu trả lời
     [ProducesResponseType(typeof(ApiResponse<AnswerPage>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListQuestionAnswers(
         long questionId,
@@ -255,13 +206,10 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(page));
     }
 
-    /// <summary>
-    /// Get a single answer detail by ID.
-    /// Role: Alumni, Student
-    /// </summary>
+    // Xem chi tiết một câu trả lời theo ID
     [HttpGet("api/content/alumni/questions/{questionId:long}/answers/{answerId:long}")]
 
-    [Authorize(Roles = "Alumni,Student")]
+    [Authorize(Roles = "Alumni,Student")] // Cho phép Alumni và Student xem chi tiết câu trả lời
     [ProducesResponseType(typeof(ApiResponse<AnswerDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetExpertAnswerById(
@@ -273,13 +221,10 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(result));
     }
 
-    /// <summary>
-    /// Update an existing Alumni Expert answer (only the original author may update).
-    /// Role: Alumni
-    /// </summary>
+    // Cập nhật câu trả lời chuyên gia (chỉ tác giả gốc được phép sửa)
     [HttpPut("api/content/alumni/questions/{questionId:long}/answers/{answerId:long}")]
 
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ Alumni sở hữu câu trả lời được cập nhật
     [ProducesResponseType(typeof(ApiResponse<AnswerDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateExpertAnswer(
         long questionId,
@@ -291,13 +236,10 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(result));
     }
 
-    /// <summary>
-    /// Soft-delete an existing Alumni Expert answer (only the original author may delete).
-    /// Role: Alumni
-    /// </summary>
+    // Xóa mềm câu trả lời chuyên gia (chỉ tác giả gốc được phép xóa)
     [HttpDelete("api/content/alumni/questions/{questionId:long}/answers/{answerId:long}")]
 
-    [Authorize(Roles = "Alumni")]
+    [Authorize(Roles = "Alumni")] // Chỉ Alumni sở hữu câu trả lời được xóa
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteExpertAnswer(
         long questionId,
@@ -308,14 +250,11 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(new ApiResponse<object>(true, "Expert answer deleted successfully.", null));
     }
 
-    // ─── Q&A Question Support Endpoints ──────────────────────────────────────
+    // --- Các endpoint hỗ trợ tạo và xem câu hỏi Q&A ---
 
-    /// <summary>
-    /// Create a new Question in the Q&amp;A knowledge base.
-    /// Role: Student, Alumni
-    /// </summary>
+    // Tạo câu hỏi mới trong kho tri thức Q&A
     [HttpPost("api/content/alumni/questions")]
-    [Authorize(Roles = "Student,Alumni")]
+    [Authorize(Roles = "Student,Alumni")] // Cho phép sinh viên và cựu sinh viên đặt câu hỏi
     [ProducesResponseType(typeof(ApiResponse<QuestionDetailDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateQuestion(
         [FromBody] CreateQuestionRequest request,
@@ -325,12 +264,9 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return CreatedAtAction(nameof(GetQuestionById), new { questionId = result.QuestionId }, OkData(result));
     }
 
-    /// <summary>
-    /// Get Question detail by ID.
-    /// Role: Student, Alumni
-    /// </summary>
+    // Xem chi tiết một câu hỏi theo ID
     [HttpGet("api/content/alumni/questions/{questionId:long}")]
-    [Authorize(Roles = "Student,Alumni")]
+    [Authorize(Roles = "Student,Alumni")] // Cho phép sinh viên và cựu sinh viên xem câu hỏi
     [ProducesResponseType(typeof(ApiResponse<QuestionDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQuestionById(long questionId, CancellationToken ct = default)
     {
@@ -338,10 +274,12 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return Ok(OkData(result));
     }
 
-    // ─── Helpers ─────────────────────────────────────────────────────────────
+    // --- Các hàm hỗ trợ nội bộ ---
 
+    // Gắn phiên bản dữ liệu vào header ETag của response
     private void SetEtag(uint version) => Response.Headers.ETag = $"\"{version}\"";
 
+    // Đọc và kiểm tra tính hợp lệ của phiên bản ETag từ header If-Match
     private uint RequiredVersion()
     {
         var value = Request.Headers.IfMatch.ToString();
@@ -353,6 +291,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         return version;
     }
 
+    // Đóng gói dữ liệu trả về theo định dạng ApiResponse thành công
     private static ApiResponse<T> OkData<T>(T data) => new(true, "Request completed successfully.", data);
 }
 

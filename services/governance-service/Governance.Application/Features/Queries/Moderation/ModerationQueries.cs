@@ -8,6 +8,7 @@ using Governance.Domain.Exceptions;
 
 namespace Governance.Application.Features.Queries.Moderation;
 
+// Truy vấn danh sách nội dung cộng đồng cần kiểm duyệt có phân trang và bộ lọc.
 public sealed record GetCommunityContentListQuery(
     string? ContentType = null,
     string? Status = null,
@@ -17,11 +18,13 @@ public sealed record GetCommunityContentListQuery(
     int PageSize = 20
 ) : IRequest<PagedResult<CommunityContentItemDto>>;
 
+// Truy vấn chi tiết một nội dung cộng đồng kèm báo cáo liên quan và lịch sử kiểm duyệt.
 public sealed record GetCommunityContentDetailQuery(
     string TargetType,
     long TargetId
 ) : IRequest<CommunityContentDetailDto>;
 
+// Handler xử lý các truy vấn danh sách và chi tiết nội dung cộng đồng phục vụ kiểm duyệt.
 public sealed class ModerationQueryHandlers :
     IRequestHandler<GetCommunityContentListQuery, PagedResult<CommunityContentItemDto>>,
     IRequestHandler<GetCommunityContentDetailQuery, CommunityContentDetailDto>

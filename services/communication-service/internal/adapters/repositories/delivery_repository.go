@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// deliveryRepository triển khai thao tác cơ sở dữ liệu cho phân phối thông báo qua GORM.
 type deliveryRepository struct {
 	db *gorm.DB
 }

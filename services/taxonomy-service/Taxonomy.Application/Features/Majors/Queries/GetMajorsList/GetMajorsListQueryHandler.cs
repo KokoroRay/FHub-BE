@@ -5,6 +5,7 @@ using Taxonomy.Domain.Interfaces;
 
 namespace Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
 
+// Handler xử lý truy vấn danh sách ngành học phân trang
 public class GetMajorsListQueryHandler : IRequestHandler<GetMajorsListQuery, PagedResult<MajorDto>>
 {
     private readonly IMajorRepository _majorRepository;
@@ -16,6 +17,7 @@ public class GetMajorsListQueryHandler : IRequestHandler<GetMajorsListQuery, Pag
 
     public async Task<PagedResult<MajorDto>> Handle(GetMajorsListQuery request, CancellationToken cancellationToken)
     {
+        // Truy vấn danh sách ngành học phân trang theo bộ lọc
         var (items, totalCount) = await _majorRepository.GetPagedListAsync(
             request.PageNumber,
             request.PageSize,
@@ -23,6 +25,7 @@ public class GetMajorsListQueryHandler : IRequestHandler<GetMajorsListQuery, Pag
             request.IsActive,
             cancellationToken);
 
+        // Ánh xạ danh sách entity sang MajorDto
         var dtos = items.Select(m => new MajorDto
         {
             MajorId = m.MajorId,

@@ -6,6 +6,7 @@ using Taxonomy.Domain.Interfaces;
 
 namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusById;
 
+// Handler xử lý truy vấn thông tin cơ sở đào tạo theo ID
 public class GetCampusByIdQueryHandler : IRequestHandler<GetCampusByIdQuery, CampusDto>
 {
     private readonly ICampusRepository _campusRepository;
@@ -17,12 +18,14 @@ public class GetCampusByIdQueryHandler : IRequestHandler<GetCampusByIdQuery, Cam
 
     public async Task<CampusDto> Handle(GetCampusByIdQuery request, CancellationToken cancellationToken)
     {
+        // Tìm cơ sở theo ID; ném NotFoundException nếu không tồn tại
         var campus = await _campusRepository.GetByIdAsync(request.CampusId, cancellationToken);
         if (campus == null)
         {
             throw new NotFoundException(nameof(Campus), request.CampusId);
         }
 
+        // Ánh xạ entity Campus sang CampusDto
         return new CampusDto
         {
             CampusId = campus.CampusId,

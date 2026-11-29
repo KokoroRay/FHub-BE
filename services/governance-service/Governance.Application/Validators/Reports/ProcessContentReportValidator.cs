@@ -5,6 +5,7 @@ using Governance.Application.Features.Commands.Reports;
 
 namespace Governance.Application.Validators.Reports;
 
+// Validator kiểm tra trạng thái xử lý, ghi chú và hành động kiểm duyệt khi duyệt báo cáo nội dung.
 public sealed class ProcessContentReportValidator : AbstractValidator<ProcessContentReportCommand>
 {
     private static readonly string[] AllowedStatuses = ["ACCEPTED", "RESOLVED", "REJECTED", "ESCALATED"];

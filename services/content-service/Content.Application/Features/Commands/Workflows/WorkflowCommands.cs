@@ -3,24 +3,18 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Workflows;
 
-/// <summary>Command: create a new workflow post with its initial steps.</summary>
+// Lệnh tạo mới bài viết quy trình kèm danh sách các bước ban đầu.
 public sealed record CreateWorkflowCommand(
     long AuthorUserId,
     CreateWorkflowRequest Request) : IRequest<WorkflowDetailDto>;
 
-/// <summary>
-/// Command: update an existing workflow post.
-/// Only the original author may update. Steps are fully replaced.
-/// </summary>
+// Lệnh cập nhật bài viết quy trình (chỉ tác giả gốc được phép sửa; thay thế toàn bộ danh sách bước).
 public sealed record UpdateWorkflowCommand(
     long RequestingUserId,
     long WorkflowId,
     UpdateWorkflowRequest Request) : IRequest<WorkflowDetailDto>;
 
-/// <summary>
-/// Command: soft-delete a workflow post.
-/// Only the original author may delete.
-/// </summary>
+// Lệnh xóa mềm bài viết quy trình (chỉ tác giả gốc được phép xóa).
 public sealed record DeleteWorkflowCommand(
     long RequestingUserId,
     long WorkflowId) : IRequest;

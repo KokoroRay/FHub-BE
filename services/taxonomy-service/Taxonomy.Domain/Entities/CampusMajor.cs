@@ -1,5 +1,6 @@
 namespace Taxonomy.Domain.Entities;
 
+// Thực thể bảng nối thể hiện mối quan hệ nhiều-nhiều giữa Cơ sở (Campus) và Ngành học (Major)
 public class CampusMajor
 {
     public long CampusMajorId { get; set; }

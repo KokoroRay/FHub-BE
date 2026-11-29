@@ -4,11 +4,7 @@ using Governance.Domain.Exceptions;
 
 namespace Governance.Application.Behaviors;
 
-/// <summary>
-/// MediatR pipeline behavior that runs all registered FluentValidation validators
-/// before the request handler. Throws <see cref="ValidationException"/> (domain)
-/// on failure so the ExceptionHandlingMiddleware maps it to HTTP 400.
-/// </summary>
+// Pipeline behavior của MediatR chạy các FluentValidation validator trước handler; ném GovernanceValidationException khi lỗi để middleware trả HTTP 400.
 public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
@@ -24,17 +20,21 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
+        // Bỏ qua nếu request không có validator nào được đăng ký
         if (!_validators.Any())
             return await next();
 
+        // Chạy song song tất cả validator cho request hiện tại
         var validationResults = await Task.WhenAll(
             _validators.Select(v => v.ValidateAsync(new ValidationContext<TRequest>(request), cancellationToken)));
 
+        // Gom toàn bộ lỗi xác thực từ các validator
         var failures = validationResults
             .SelectMany(r => r.Errors)
             .Where(f => f is not null)
             .ToList();
 
+        // Nếu có lỗi, nhóm theo tên thuộc tính và ném ngoại lệ xác thực
         if (failures.Count > 0)
         {
             var errors = failures

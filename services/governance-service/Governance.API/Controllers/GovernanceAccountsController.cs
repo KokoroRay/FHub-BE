@@ -8,12 +8,10 @@ using Governance.Application.Features.Queries.GovernanceAccounts;
 
 namespace Governance.API.Controllers;
 
-/// <summary>
-/// Admin endpoints for managing user governance accounts.
-/// All operations require the Admin role.
-/// </summary>
+// Controller quản lý tài khoản quản trị (Governance Accounts)
 [ApiController]
 [Route("api/governance-accounts")]
+// Chỉ cho phép Admin thực hiện các thao tác quản lý tài khoản quản trị
 [Authorize(Roles = "Admin")]
 [Produces("application/json")]
 public sealed class GovernanceAccountsController : ControllerBase
@@ -27,10 +25,7 @@ public sealed class GovernanceAccountsController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// Returns a paginated list of governance accounts.
-    /// Supports filtering by governance role and active status.
-    /// </summary>
+    // Lấy danh sách tài khoản quản trị có phân trang và lọc theo vai trò, trạng thái hoạt động
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<GovernanceAccountDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -51,10 +46,7 @@ public sealed class GovernanceAccountsController : ControllerBase
             $"Retrieved {result.TotalCount} governance account(s)."));
     }
 
-    /// <summary>
-    /// Returns the full detail of a single governance account,
-    /// including its action history and verification requests.
-    /// </summary>
+    // Xem chi tiết một tài khoản quản trị kèm lịch sử hành động và yêu cầu xác minh
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<GovernanceAccountDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
@@ -68,12 +60,7 @@ public sealed class GovernanceAccountsController : ControllerBase
         return Ok(ApiResponse<GovernanceAccountDetailDto>.Ok(result));
     }
 
-    /// <summary>
-    /// Applies a governance action (SUSPEND | MUTE | WARN) to a target account.
-    /// SUSPEND also deactivates the account immediately.
-    /// </summary>
-    /// <param name="id">GovernanceAccountId of the target account.</param>
-    /// <param name="request">Action details including type, reason, and optional expiry.</param>
+    // Áp dụng biện pháp xử lý (SUSPEND | MUTE | WARN) lên tài khoản mục tiêu; SUSPEND sẽ vô hiệu hóa tài khoản ngay lập tức
     [HttpPost("{id:long}/actions")]
     [ProducesResponseType(typeof(ApiResponse<GovernanceActionDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -103,9 +90,7 @@ public sealed class GovernanceAccountsController : ControllerBase
             ApiResponse<GovernanceActionDto>.Created(result, $"Governance action '{request.ActionType}' applied successfully."));
     }
 
-    /// <summary>
-    /// Updates the governance role of a target account (e.g. promoting to COMMUNITYMODERATOR or ADMIN).
-    /// </summary>
+    // Cập nhật vai trò quản trị của tài khoản (ví dụ: nâng quyền lên COMMUNITYMODERATOR hoặc ADMIN)
     [HttpPut("{id:long}/role")]
     [ProducesResponseType(typeof(ApiResponse<GovernanceAccountDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -122,12 +107,7 @@ public sealed class GovernanceAccountsController : ControllerBase
         return Ok(ApiResponse<GovernanceAccountDto>.Ok(result, $"Account role updated to '{result.GovernanceRole}'."));
     }
 
-    /// <summary>
-    /// Permanently deactivates a governance account and records a WIPE_DATA audit entry.
-    /// This is a soft-wipe — downstream services handle actual data erasure via events.
-    /// </summary>
-    /// <param name="id">GovernanceAccountId of the target account to wipe.</param>
-    /// <param name="request">Wipe request body containing mandatory reason.</param>
+    // Vô hiệu hóa vĩnh viễn tài khoản và ghi nhận nhật ký WIPE_DATA (xóa mềm; dữ liệu chi tiết do các service liên quan xử lý qua event)
     [HttpDelete("{id:long}/wipe")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -149,6 +129,7 @@ public sealed class GovernanceAccountsController : ControllerBase
         return Ok(ApiResponse.Ok($"Account '{id}' has been wiped and deactivated successfully."));
     }
 
+    // Lấy ID tài khoản người thực hiện từ claim JWT, header X-Governance-Account-Id hoặc mặc định là 1
     private long GetActorAccountId()
     {
         var subClaim = User.FindFirst("sub")?.Value 

@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Vote biểu diễn lượt bình chọn (upvote/downvote) của người dùng trên một đối tượng nội dung
 type Vote struct {
 	VoteId              int64              `json:"vote_id" gorm:"primaryKey;autoIncrement;column:VoteId"`
 	EngagementTargetId  int64              `json:"engagement_target_id" gorm:"not null;uniqueIndex:uq_votes_engagementaccountid_engagementtargetid,priority:2;column:EngagementTargetId"`

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// blockRepository triển khai thao tác cơ sở dữ liệu cho quan hệ chặn người dùng qua GORM.
 type blockRepository struct {
 	db *gorm.DB
 }
