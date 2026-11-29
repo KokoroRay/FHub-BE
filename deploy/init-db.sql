@@ -597,6 +597,8 @@ CREATE TABLE IF NOT EXISTS "Content"."Comments" (
 DO $$ BEGIN ALTER TABLE "Content"."SeriesItems" ADD CONSTRAINT "fk_seriesitems_series" FOREIGN KEY ("SeriesId") REFERENCES "Content"."Series"("SeriesId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE "Content"."SeriesItems" ADD CONSTRAINT "fk_seriesitems_articles" FOREIGN KEY ("ArticleId") REFERENCES "Content"."Articles"("ArticleId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE "Content"."SeriesItems" ADD CONSTRAINT "fk_seriesitems_workflows" FOREIGN KEY ("WorkflowId") REFERENCES "Content"."Workflows"("WorkflowId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ALTER TABLE "Content"."SeriesItems" ADD COLUMN IF NOT EXISTS "QuestionId" BIGINT NULL;
+DO $$ BEGIN ALTER TABLE "Content"."SeriesItems" ADD CONSTRAINT "fk_seriesitems_questions" FOREIGN KEY ("QuestionId") REFERENCES "Content"."Questions"("QuestionId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE "Content"."WorkflowSteps" ADD CONSTRAINT "fk_workflowsteps_workflows" FOREIGN KEY ("WorkflowId") REFERENCES "Content"."Workflows"("WorkflowId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE "Content"."ContentTags" ADD CONSTRAINT "fk_contenttags_studymaterials" FOREIGN KEY ("StudyMaterialId") REFERENCES "Content"."StudyMaterials"("StudyMaterialId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER TABLE "Content"."ContentTags" ADD CONSTRAINT "fk_contenttags_coursereviews" FOREIGN KEY ("CourseReviewId") REFERENCES "Content"."CourseReviews"("CourseReviewId"); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
