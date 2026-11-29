@@ -1,23 +1,19 @@
 namespace Governance.Application.DTOs.GovernanceAccounts;
 
-/// <summary>
-/// Request body for applying a governance action (SUSPEND, MUTE, WARN, etc.).
-/// </summary>
+// Dữ liệu yêu cầu áp dụng hành động quản trị (SUSPEND, MUTE, WARN, v.v.).
 public sealed class CreateGovernanceActionRequest
 {
-    /// <summary>Action type: SUSPEND | MUTE | WARN</summary>
+    // Loại hành động: SUSPEND | MUTE | WARN
     public string ActionType { get; init; } = string.Empty;
 
-    /// <summary>Mandatory business reason for auditing.</summary>
+    // Lý do nghiệp vụ bắt buộc để lưu vết kiểm toán
     public string Reason { get; init; } = string.Empty;
 
-    /// <summary>Optional expiry — null means permanent (for SUSPEND this is a hard-delete guard).</summary>
+    // Thời điểm hết hiệu lực (tùy chọn; null nghĩa là vĩnh viễn)
     public DateTime? ExpiresAt { get; init; }
 }
 
-/// <summary>
-/// Response DTO returned after a governance action is recorded.
-/// </summary>
+// DTO phản hồi sau khi ghi nhận hành động quản trị.
 public sealed class GovernanceActionDto
 {
     public long GovernanceActionId { get; init; }
@@ -29,11 +25,9 @@ public sealed class GovernanceActionDto
     public DateTime CreatedAt { get; init; }
 }
 
-/// <summary>
-/// Request body for wipe-data (permanent account deactivation + audit log).
-/// </summary>
+// Dữ liệu yêu cầu xóa sạch dữ liệu tài khoản (vô hiệu hóa vĩnh viễn kèm ghi nhật ký).
 public sealed class WipeUserAccountRequest
 {
-    /// <summary>Mandatory business reason for the wipe action.</summary>
+    // Lý do nghiệp vụ bắt buộc cho thao tác xóa tài khoản
     public string Reason { get; init; } = string.Empty;
 }

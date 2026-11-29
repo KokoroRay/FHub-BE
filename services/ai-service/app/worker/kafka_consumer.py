@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.engine.embedder import get_embedder
 from app.vector_db.qdrant_client import get_qdrant_service
 
+# Cấu hình logging cho Kafka Worker đồng bộ dữ liệu sang Qdrant
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -14,7 +15,9 @@ logging.basicConfig(
 logger = logging.getLogger("ai_service.worker")
 
 
+# Xử lý từng sự kiện CDC từ Kafka để cập nhật hoặc xóa Vector tương ứng trên Qdrant
 async def process_event(event: Dict[str, Any], embedder, qdrant):
+    # Trích xuất thông tin định danh bản ghi và dữ liệu Payload từ event
     schema = event.get("schema", "")
     table = event.get("table", "")
     key = str(event.get("key", ""))
@@ -24,7 +27,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
     if not key:
         return
 
-    # Check soft delete
+    # Kiểm tra xóa cứng hoặc xóa mềm (DeletedAt) để gỡ bỏ thực thể khỏi Qdrant
     if is_deleted or data.get("DeletedAt") is not None:
         if table == "Articles":
             qdrant.delete_entity("ARTICLE", key)
@@ -39,7 +42,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         logger.info("Deleted entity %s:%s from Qdrant", table, key)
         return
 
-    # 1. Articles
+    # 1. Đồng bộ bảng Articles (chỉ lập chỉ mục bài viết đã PUBLISHED, ngược lại xóa)
     if table == "Articles":
         status = data.get("Status", "DRAFT")
         if status == "PUBLISHED":
@@ -64,7 +67,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         else:
             qdrant.delete_entity("ARTICLE", key)
 
-    # 2. Questions
+    # 2. Đồng bộ bảng Questions (chỉ lập chỉ mục câu hỏi OPEN hoặc RESOLVED)
     elif table == "Questions":
         status = data.get("Status", "OPEN")
         if status in ["OPEN", "RESOLVED"]:
@@ -90,7 +93,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         else:
             qdrant.delete_entity("QUESTION", key)
 
-    # 3. StudyMaterials
+    # 3. Đồng bộ bảng StudyMaterials (chỉ lập chỉ mục tài liệu đã PUBLISHED)
     elif table == "StudyMaterials":
         status = data.get("Status", "PUBLISHED")
         if status == "PUBLISHED":
@@ -117,7 +120,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         else:
             qdrant.delete_entity("STUDY_MATERIAL", key)
 
-    # 4. Courses
+    # 4. Đồng bộ bảng Course (chỉ lập chỉ mục môn học đang ACTIVE)
     elif table == "Course":
         status = data.get("Status", "ACTIVE")
         if status == "ACTIVE":
@@ -146,7 +149,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         else:
             qdrant.delete_entity("COURSE", key)
 
-    # 5. UserProfiles
+    # 5. Đồng bộ bảng UserProfiles (chỉ lập chỉ mục hồ sơ để chế độ PUBLIC)
     elif table == "UserProfiles":
         visibility = data.get("ProfileVisibility", "PUBLIC")
         if visibility == "PUBLIC":
@@ -177,15 +180,18 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             qdrant.delete_entity("USER", key)
 
 
+# Hàm chính khởi chạy Kafka consumer lắng nghe các topic và đồng bộ vào Qdrant
 async def main():
     logger.info("Starting AI Pipeline Kafka Worker...")
     logger.info("Connecting to Kafka: %s", settings.KAFKA_BOOTSTRAP_SERVERS)
     logger.info("Subscribing to topics: %s", settings.KAFKA_TOPICS)
 
+    # Bước 1: Chuẩn bị Qdrant collection và nạp Embedder
     qdrant = get_qdrant_service()
     qdrant.ensure_collection()
     embedder = get_embedder()
 
+    # Bước 2: Khởi tạo AIOKafkaConsumer đăng ký các topic sự kiện
     consumer = AIOKafkaConsumer(
         *settings.KAFKA_TOPICS,
         bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
@@ -194,6 +200,7 @@ async def main():
         enable_auto_commit=True,
     )
 
+    # Bước 3: Thử kết nối Kafka với cơ chế exponential backoff (tối đa 10 lần)
     max_retries = 10
     retry_count = 0
     while retry_count < max_retries:
@@ -207,6 +214,7 @@ async def main():
             logger.warning("Kafka not ready yet (%s). Retrying in %ds...", e, wait_time)
             await asyncio.sleep(wait_time)
 
+    # Bước 4: Đọc và xử lý từng message JSON từ Kafka cho đến khi worker dừng
     try:
         async for msg in consumer:
             try:
@@ -219,5 +227,6 @@ async def main():
         logger.info("Kafka consumer stopped.")
 
 
+# Điểm chạy worker bất đồng bộ bằng asyncio
 if __name__ == "__main__":
     asyncio.run(main())

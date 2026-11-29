@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Message đại diện cho một tin nhắn được gửi trong cuộc hội thoại
 type Message struct {
 	MessageId       int64                 `json:"message_id" gorm:"primaryKey;autoIncrement;column:MessageId"`
 	ConversationId  int64                 `json:"conversation_id" gorm:"not null;column:ConversationId"`

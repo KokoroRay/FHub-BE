@@ -3,6 +3,7 @@ using Taxonomy.Application.DTOs;
 
 namespace Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
 
+// Command tạo mới cơ sở đào tạo (Campus)
 public record CreateCampusCommand : IRequest<CampusDto>
 {
     public string CampusCode { get; init; } = string.Empty;

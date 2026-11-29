@@ -8,6 +8,7 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// Config lưu trữ các tham số cấu hình môi trường của interaction-service
 type Config struct {
 	Port        string
 	DatabaseURL string
@@ -15,6 +16,7 @@ type Config struct {
 	Environment string
 }
 
+// LoadConfig đọc biến môi trường và file .env để khởi tạo cấu hình ứng dụng
 func LoadConfig() *Config {
 	// Tìm nạp .env ở thư mục hiện tại hoặc thư mục service khi chạy từ GoLand/thư mục gốc
 	_ = godotenv.Load(".env", "FHub-BE/services/interaction-service/.env", "../.env", "../../.env")

@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Follow biểu diễn mối quan hệ theo dõi giữa tài khoản người dùng và đối tượng mục tiêu
 type Follow struct {
 	FollowId            int64              `json:"follow_id" gorm:"primaryKey;autoIncrement;column:FollowId"`
 	EngagementTargetId  int64              `json:"engagement_target_id" gorm:"not null;uniqueIndex:uq_follows_engagementaccountid_engagementtargetid,priority:2;column:EngagementTargetId"`

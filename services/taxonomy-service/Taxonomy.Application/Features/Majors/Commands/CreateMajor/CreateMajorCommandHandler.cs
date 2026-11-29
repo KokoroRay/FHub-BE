@@ -6,6 +6,7 @@ using Taxonomy.Domain.Interfaces;
 
 namespace Taxonomy.Application.Features.Majors.Commands.CreateMajor;
 
+// Handler xử lý tạo mới ngành học
 public class CreateMajorCommandHandler : IRequestHandler<CreateMajorCommand, MajorDto>
 {
     private readonly IMajorRepository _majorRepository;
@@ -17,6 +18,7 @@ public class CreateMajorCommandHandler : IRequestHandler<CreateMajorCommand, Maj
 
     public async Task<MajorDto> Handle(CreateMajorCommand request, CancellationToken cancellationToken)
     {
+        // Chuẩn hóa mã ngành và kiểm tra trùng lặp
         var normalizedCode = request.MajorCode.Trim().ToUpperInvariant();
 
         var exists = await _majorRepository.ExistsCodeAsync(normalizedCode, null, cancellationToken);
@@ -25,6 +27,7 @@ public class CreateMajorCommandHandler : IRequestHandler<CreateMajorCommand, Maj
             throw new ConflictException($"Major with code '{normalizedCode}' already exists.");
         }
 
+        // Khởi tạo entity Major và lưu vào cơ sở dữ liệu
         var major = new Major
         {
             MajorCode = normalizedCode,

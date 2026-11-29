@@ -1,8 +1,6 @@
 namespace Governance.Application.DTOs.AuditLogs;
 
-/// <summary>
-/// Summary DTO for audit log list views.
-/// </summary>
+// DTO tóm tắt bản ghi nhật ký kiểm toán dùng cho màn hình danh sách.
 public sealed class AuditLogDto
 {
     public long AuditLogId { get; init; }

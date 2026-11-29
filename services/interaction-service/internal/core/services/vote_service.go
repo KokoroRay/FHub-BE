@@ -8,12 +8,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// voteService triển khai các nghiệp vụ bình chọn (upvote/downvote) và thống kê vote
 type voteService struct {
 	voteRepo    ports.IVoteRepository
 	targetRepo  ports.IEngagementTargetRepository
 	accountRepo ports.IEngagementAccountRepository
 }
 
+// NewVoteService khởi tạo voteService với các repository cần thiết
 func NewVoteService(
 	vr ports.IVoteRepository,
 	ar ports.IEngagementAccountRepository,
@@ -26,7 +28,7 @@ func NewVoteService(
 	}
 }
 
-// getOrCreateAccount resolves or lazily provisions an EngagementAccount for the user.
+// getOrCreateAccount lấy tài khoản tương tác theo userId hoặc tự tạo mới nếu chưa có
 func (s *voteService) getOrCreateAccount(ctx context.Context, userId int64) (*domain.EngagementAccount, error) {
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
@@ -47,7 +49,7 @@ func (s *voteService) getOrCreateAccount(ctx context.Context, userId int64) (*do
 	return account, nil
 }
 
-// getOrCreateTarget resolves or lazily provisions an EngagementTarget for the external content.
+// getOrCreateTarget lấy đối tượng nội dung mục tiêu hoặc tự tạo mới nếu chưa tồn tại
 func (s *voteService) getOrCreateTarget(ctx context.Context, targetType string, externalTargetId int64) (*domain.EngagementTarget, error) {
 	target, err := s.targetRepo.GetByExternalIdAndType(ctx, externalTargetId, targetType)
 	if err != nil {
@@ -68,7 +70,7 @@ func (s *voteService) getOrCreateTarget(ctx context.Context, targetType string, 
 	return target, nil
 }
 
-// mapVote converts a Vote entity to a VoteResponse DTO.
+// mapVote chuyển đổi entity Vote sang DTO VoteResponse
 func mapVote(v *domain.Vote, targetType string, externalTargetId int64) *domain.VoteResponse {
 	return &domain.VoteResponse{
 		VoteId:     v.VoteId,
@@ -81,8 +83,7 @@ func mapVote(v *domain.Vote, targetType string, externalTargetId int64) *domain.
 	}
 }
 
-// ─── GetUserVoteHistory ──────────────────────────────────────────────────────
-
+// GetUserVoteHistory lấy lịch sử các lượt vote của người dùng
 func (s *voteService) GetUserVoteHistory(ctx context.Context, userId int64) ([]domain.Vote, error) {
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
@@ -94,15 +95,9 @@ func (s *voteService) GetUserVoteHistory(ctx context.Context, userId int64) ([]d
 	return s.voteRepo.GetVotesByAccountId(ctx, account.EngagementAccountId)
 }
 
-// ─── ProcessVote ─────────────────────────────────────────────────────────────
-
-// ProcessVote implements toggle-vote logic:
-//   - No existing vote  → create with requested value.
-//   - Existing revoked  → reactivate with requested value.
-//   - Same value        → toggle off (revoke).
-//   - Different value   → change direction (update value).
+// ProcessVote xử lý thao tác vote theo cơ chế toggle (tạo mới, khôi phục, hủy khi trùng giá trị, hoặc đổi chiều vote)
 func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.ProcessVoteRequest) (*domain.VoteResponse, error) {
-	// Validate input
+	// Kiểm tra tính hợp lệ của dữ liệu đầu vào
 	if err := domain.ValidateProcessVoteRequest(&req); err != nil {
 		return nil, err
 	}
@@ -129,7 +124,7 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 	now := time.Now()
 
 	if existing == nil {
-		// No vote yet → create fresh
+		// Chưa từng vote -> tạo bản ghi vote mới
 		vote := &domain.Vote{
 			EngagementTargetId:  target.EngagementTargetId,
 			EngagementAccountId: account.EngagementAccountId,
@@ -144,7 +139,7 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 	}
 
 	if existing.RevokedAt != nil {
-		// Previously revoked → reactivate with new value
+		// Đã hủy trước đó -> kích hoạt lại với giá trị mới
 		existing.RevokedAt = nil
 		existing.VoteValue = req.VoteValue
 		existing.UpdatedAt = now
@@ -154,9 +149,9 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 		return mapVote(existing, targetType, req.TargetId), nil
 	}
 
-	// Active vote exists
+	// Đang có vote hiệu lực
 	if existing.VoteValue == req.VoteValue {
-		// Same direction → toggle off (revoke)
+		// Vote lại cùng chiều -> hủy vote (toggle off)
 		existing.RevokedAt = &now
 		existing.UpdatedAt = now
 		if err := s.voteRepo.UpdateVote(ctx, existing); err != nil {
@@ -165,7 +160,7 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 		return mapVote(existing, targetType, req.TargetId), nil
 	}
 
-	// Different direction → change vote
+	// Vote khác chiều -> chuyển đổi hướng vote
 	existing.VoteValue = req.VoteValue
 	existing.UpdatedAt = now
 	if err := s.voteRepo.UpdateVote(ctx, existing); err != nil {
@@ -174,8 +169,7 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 	return mapVote(existing, targetType, req.TargetId), nil
 }
 
-// ─── RemoveVote ──────────────────────────────────────────────────────────────
-
+// RemoveVote thu hồi vote đang hoạt động của người dùng trên một đối tượng
 func (s *voteService) RemoveVote(ctx context.Context, userId int64, targetType string, targetId int64) error {
 	canonicalType, err := domain.NormalizeVoteTargetType(targetType)
 	if err != nil {
@@ -218,8 +212,7 @@ func (s *voteService) RemoveVote(ctx context.Context, userId int64, targetType s
 	return nil
 }
 
-// ─── GetVoteStats ─────────────────────────────────────────────────────────────
-
+// GetVoteStats thống kê tổng upvote, downvote, điểm ròng và trạng thái vote của người gọi
 func (s *voteService) GetVoteStats(ctx context.Context, userId int64, targetType string, targetId int64) (*domain.VoteStatsResponse, error) {
 	canonicalType, err := domain.NormalizeVoteTargetType(targetType)
 	if err != nil {
@@ -233,7 +226,7 @@ func (s *voteService) GetVoteStats(ctx context.Context, userId int64, targetType
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
-	// Target not found means no votes have been cast yet → return zeroes
+	// Chưa có bản ghi đối tượng nghĩa là chưa có lượt vote nào -> trả về 0
 	if target == nil {
 		return &domain.VoteStatsResponse{
 			TargetType:    canonicalType,
@@ -262,7 +255,7 @@ func (s *voteService) GetVoteStats(ctx context.Context, userId int64, targetType
 		NetScore:      upvotes - downvotes,
 	}
 
-	// Resolve caller's current vote (best-effort, no error if account missing)
+	// Tra cứu vote hiện tại của người gọi nếu có tài khoản
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err == nil && account != nil {
 		myVote, vErr := s.voteRepo.GetByAccountAndTarget(ctx, account.EngagementAccountId, target.EngagementTargetId)

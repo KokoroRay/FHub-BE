@@ -1,8 +1,6 @@
 namespace Governance.Application.DTOs.AuditLogs;
 
-/// <summary>
-/// Result DTO for system logs file export.
-/// </summary>
+// DTO kết quả xuất tệp nhật ký kiểm toán hệ thống.
 public sealed class ExportAuditLogsDto
 {
     public byte[] FileBytes { get; init; } = [];

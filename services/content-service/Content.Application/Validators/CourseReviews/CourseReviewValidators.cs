@@ -4,6 +4,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.CourseReviews;
 
+// Bộ kiểm tra hợp lệ cho payload tạo đánh giá môn học.
 public sealed class CreateCourseReviewRequestValidator : AbstractValidator<CreateCourseReviewRequest>
 {
     public CreateCourseReviewRequestValidator()
@@ -70,6 +71,7 @@ public sealed class CreateCourseReviewRequestValidator : AbstractValidator<Creat
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo đánh giá môn học.
 public sealed class CreateCourseReviewCommandValidator : AbstractValidator<CreateCourseReviewCommand>
 {
     public CreateCourseReviewCommandValidator()
@@ -83,6 +85,7 @@ public sealed class CreateCourseReviewCommandValidator : AbstractValidator<Creat
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload cập nhật đánh giá môn học.
 public sealed class UpdateCourseReviewRequestValidator : AbstractValidator<UpdateCourseReviewRequest>
 {
     public UpdateCourseReviewRequestValidator()
@@ -136,6 +139,7 @@ public sealed class UpdateCourseReviewRequestValidator : AbstractValidator<Updat
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật đánh giá môn học.
 public sealed class UpdateCourseReviewCommandValidator : AbstractValidator<UpdateCourseReviewCommand>
 {
     public UpdateCourseReviewCommandValidator()
@@ -152,6 +156,7 @@ public sealed class UpdateCourseReviewCommandValidator : AbstractValidator<Updat
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa đánh giá môn học.
 public sealed class DeleteCourseReviewCommandValidator : AbstractValidator<DeleteCourseReviewCommand>
 {
     public DeleteCourseReviewCommandValidator()
@@ -164,6 +169,7 @@ public sealed class DeleteCourseReviewCommandValidator : AbstractValidator<Delet
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách đánh giá môn học.
 public sealed class GetCourseReviewsListQueryValidator : AbstractValidator<Features.Queries.CourseReviews.GetCourseReviewsListQuery>
 {
     private static readonly HashSet<string> AllowedSortFields = new(StringComparer.OrdinalIgnoreCase)
@@ -237,6 +243,7 @@ public sealed class GetCourseReviewsListQueryValidator : AbstractValidator<Featu
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết đánh giá môn học.
 public sealed class GetCourseReviewDetailQueryValidator : AbstractValidator<Features.Queries.CourseReviews.GetCourseReviewDetailQuery>
 {
     public GetCourseReviewDetailQueryValidator()

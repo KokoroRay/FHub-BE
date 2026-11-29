@@ -7,6 +7,7 @@ using Identity.Application.Interfaces;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ gửi email giao dịch (OTP đăng ký, đặt lại mật khẩu, 2FA) qua giao thức SMTP
 public sealed class SmtpEmailService : IEmailService
 {
     private readonly IConfiguration _configuration;
@@ -18,6 +19,7 @@ public sealed class SmtpEmailService : IEmailService
         _logger = logger;
     }
 
+    // Gửi email HTML chứa mã OTP đặt lại mật khẩu
     public async Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default)
     {
         var subject = "[FHub] Mã OTP đặt lại mật khẩu tài khoản của bạn";
@@ -86,6 +88,7 @@ public sealed class SmtpEmailService : IEmailService
         await SendEmailInternalAsync(toEmail, subject, htmlBody, resetToken, "Password Reset", cancellationToken);
     }
 
+    // Gửi email HTML chứa mã OTP xác thực đăng ký tài khoản mới
     public async Task SendRegistrationOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default)
     {
         var subject = "[FHub] Mã xác thực đăng ký tài khoản mới của bạn";
@@ -154,6 +157,7 @@ public sealed class SmtpEmailService : IEmailService
         await SendEmailInternalAsync(toEmail, subject, htmlBody, otpCode, "Registration OTP", cancellationToken);
     }
 
+    // Gửi email HTML chứa mã OTP xác thực 2 bước (2FA)
     public async Task SendTwoFactorOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default)
     {
         var subject = "[FHub] Mã xác thực đăng nhập 2 bước (2FA OTP)";
@@ -179,6 +183,7 @@ public sealed class SmtpEmailService : IEmailService
         await SendEmailInternalAsync(toEmail, subject, htmlBody, otpCode, "2FA OTP", cancellationToken);
     }
 
+    // Đọc cấu hình SMTP, gửi email HTML và ghi log dự phòng (không ném lỗi ra ngoài khi môi trường offline)
     private async Task SendEmailInternalAsync(
         string toEmail,
         string subject,
@@ -187,12 +192,13 @@ public sealed class SmtpEmailService : IEmailService
         string purpose,
         CancellationToken cancellationToken)
     {
-        // Fallback logger for audit and dev visibility
+        // Ghi log dự phòng phục vụ kiểm toán và theo dõi mã OTP ở môi trường phát triển
         _logger.LogInformation("==================================================================");
         _logger.LogInformation(" [EMAIL SERVICE] {Purpose} for: {ToEmail}", purpose, toEmail);
         _logger.LogInformation(" [EMAIL SERVICE] Token / Code: {TokenOrCode}", tokenOrCode);
         _logger.LogInformation("==================================================================");
 
+        // Đọc thông số máy chủ SMTP từ biến môi trường hoặc appsettings
         var host = _configuration["SMTP_HOST"]
             ?? _configuration["Smtp:Host"]
             ?? "smtp-relay.brevo.com";
@@ -217,6 +223,7 @@ public sealed class SmtpEmailService : IEmailService
             ?? _configuration["Smtp:FromName"]
             ?? "FHub Education Network";
 
+        // Bỏ qua bước gửi SMTP thực nếu chưa cấu hình đầy đủ thông tin đăng nhập
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(password))
         {
             _logger.LogWarning("[SmtpEmailService] SMTP credentials missing. Email delivery skipped; logged to console.");
@@ -231,7 +238,7 @@ public sealed class SmtpEmailService : IEmailService
                 UseDefaultCredentials = false,
                 Credentials = new NetworkCredential(user.Trim(), password.Trim()),
                 DeliveryMethod = SmtpDeliveryMethod.Network,
-                Timeout = 15000 // 15s timeout
+                Timeout = 15000 // Giới hạn thời gian chờ 15 giây
             };
 
             using var message = new MailMessage
@@ -253,7 +260,7 @@ public sealed class SmtpEmailService : IEmailService
         {
             _logger.LogError(ex, "[SmtpEmailService] Failed to send {Purpose} email to {ToEmail} via {Host}:{Port}.",
                 purpose, toEmail, host, port);
-            // Do not rethrow to avoid breaking user flow in offline/dev environments
+            // Không ném lại ngoại lệ để tránh làm gián đoạn luồng người dùng ở môi trường phát triển/offline
         }
     }
 }

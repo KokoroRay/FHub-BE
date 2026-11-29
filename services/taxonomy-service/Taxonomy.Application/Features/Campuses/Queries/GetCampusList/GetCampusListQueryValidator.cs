@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusList;
 
+// Validator kiểm tra tham số phân trang và từ khóa tìm kiếm cho GetCampusListQuery
 public class GetCampusListQueryValidator : AbstractValidator<GetCampusListQuery>
 {
     public GetCampusListQueryValidator()
@@ -19,6 +20,7 @@ public class GetCampusListQueryValidator : AbstractValidator<GetCampusListQuery>
             .When(x => !string.IsNullOrEmpty(x.SearchTerm));
     }
 
+    // Kiểm tra từ khóa không chứa thẻ HTML/XML hoặc mã script
     private static bool NotContainHtmlTags(string? text)
     {
         if (string.IsNullOrEmpty(text)) return true;

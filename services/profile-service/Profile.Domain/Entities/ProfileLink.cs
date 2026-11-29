@@ -2,6 +2,7 @@ using System;
 
 namespace Profile.Domain.Entities;
 
+// Entity lưu một liên kết mạng xã hội hoặc website gắn trên hồ sơ người dùng
 public class ProfileLink
 {
     public long ProfileLinkId { get; set; }

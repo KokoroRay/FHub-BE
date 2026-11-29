@@ -3,26 +3,26 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Answers;
 
-/// <summary>Command: post a new answer to an open question as an Alumni Expert.</summary>
+// Lệnh đăng câu trả lời mới cho câu hỏi đang mở với tư cách Alumni Expert.
 public sealed record CreateExpertAnswerCommand(
     long AuthorUserId,
     long QuestionId,
     CreateExpertAnswerRequest Request) : IRequest<AnswerDetailDto>;
 
-/// <summary>Command: update an existing Alumni Expert answer.</summary>
+// Lệnh cập nhật câu trả lời hiện có của Alumni Expert.
 public sealed record UpdateExpertAnswerCommand(
     long RequestingUserId,
     long QuestionId,
     long AnswerId,
     UpdateExpertAnswerRequest Request) : IRequest<AnswerDetailDto>;
 
-/// <summary>Command: soft-delete an existing Alumni Expert answer.</summary>
+// Lệnh xóa mềm câu trả lời hiện có của Alumni Expert.
 public sealed record DeleteExpertAnswerCommand(
     long RequestingUserId,
     long QuestionId,
     long AnswerId) : IRequest;
 
-/// <summary>Command: create a new question in the Q&amp;A knowledge base.</summary>
+// Lệnh tạo câu hỏi mới trong kho tri thức hỏi đáp (Q&A).
 public sealed record CreateQuestionCommand(
     long AuthorUserId,
     CreateQuestionRequest Request) : IRequest<QuestionDetailDto>;

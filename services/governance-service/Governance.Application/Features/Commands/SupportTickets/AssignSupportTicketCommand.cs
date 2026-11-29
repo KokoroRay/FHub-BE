@@ -8,12 +8,14 @@ using Governance.Application.Interfaces;
 
 namespace Governance.Application.Features.Commands.SupportTickets;
 
+// Lệnh phân công nhân sự phụ trách xử lý một phiếu hỗ trợ.
 public class AssignSupportTicketCommand : IRequest<SupportTicketDto>
 {
     public long SupportTicketId { get; set; }
     public long HandlerAccountId { get; set; }
 }
 
+// Handler gán người xử lý cho phiếu hỗ trợ và chuyển sang IN_PROGRESS nếu phiếu đang chờ.
 public class AssignSupportTicketCommandHandler : IRequestHandler<AssignSupportTicketCommand, SupportTicketDto>
 {
     private readonly ISupportTicketRepository _supportTicketRepository;

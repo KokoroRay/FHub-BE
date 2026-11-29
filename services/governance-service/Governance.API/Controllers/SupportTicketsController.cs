@@ -8,8 +8,10 @@ using Governance.Application.Features.Queries.SupportTickets;
 
 namespace Governance.API.Controllers;
 
+// Controller quản lý phiếu hỗ trợ (Support Ticket) dành cho Admin và Moderator
 [ApiController]
 [Route("api/support-tickets")]
+// Chỉ cho phép Admin và Moderator truy cập các endpoint xử lý phiếu hỗ trợ
 [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
 [Produces("application/json")]
 public sealed class SupportTicketsController : ControllerBase
@@ -23,6 +25,7 @@ public sealed class SupportTicketsController : ControllerBase
         _logger = logger;
     }
 
+    // Lấy danh sách phiếu hỗ trợ có phân trang và lọc theo trạng thái, độ ưu tiên, danh mục, người gửi/xử lý
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SupportTicketDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -65,6 +68,7 @@ public sealed class SupportTicketsController : ControllerBase
             $"Retrieved {result.TotalCount} support ticket(s)."));
     }
 
+    // Xem chi tiết một phiếu hỗ trợ kèm danh sách tin nhắn trao đổi
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -79,6 +83,7 @@ public sealed class SupportTicketsController : ControllerBase
         return Ok(ApiResponse<SupportTicketDetailDto>.Ok(result));
     }
 
+    // Gửi phản hồi hoặc ghi chú nội bộ vào phiếu hỗ trợ
     [HttpPost("{id:long}/replies")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketMessageDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -113,6 +118,7 @@ public sealed class SupportTicketsController : ControllerBase
             ApiResponse<SupportTicketMessageDto>.Created(result, "Reply added successfully."));
     }
 
+    // Cập nhật trạng thái xử lý của phiếu hỗ trợ
     [HttpPatch("{id:long}/status")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -142,6 +148,7 @@ public sealed class SupportTicketsController : ControllerBase
         return Ok(ApiResponse<SupportTicketDto>.Ok(result, "Support ticket status updated successfully."));
     }
 
+    // Nhận xử lý phiếu hỗ trợ (gán phiếu cho nhân sự hiện tại)
     [HttpPatch("{id:long}/assign")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -168,6 +175,7 @@ public sealed class SupportTicketsController : ControllerBase
         return Ok(ApiResponse<SupportTicketDto>.Ok(result, "Support ticket assigned successfully."));
     }
 
+    // Lấy ID tài khoản người xử lý từ claim JWT hoặc header X-Governance-Account-Id
     private bool TryGetActorAccountId(out long accountId)
     {
         accountId = 0;
@@ -190,6 +198,7 @@ public sealed class SupportTicketsController : ControllerBase
     }
 }
 
+// Payload gửi phản hồi hoặc ghi chú nội bộ cho phiếu hỗ trợ
 public class AddSupportTicketReplyRequest
 {
     public string Body { get; set; } = string.Empty;
@@ -197,6 +206,7 @@ public class AddSupportTicketReplyRequest
     public bool IsInternalNote { get; set; }
 }
 
+// Payload cập nhật trạng thái phiếu hỗ trợ
 public class UpdateSupportTicketStatusRequest
 {
     public string Status { get; set; } = string.Empty;

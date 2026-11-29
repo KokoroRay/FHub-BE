@@ -9,7 +9,7 @@ import (
 	"github.com/fhub/interaction-service/pkg/logger"
 )
 
-// KarmaEventProcessor represents the 19.7 [SYSTEM] background worker
+// KarmaEventProcessor là Worker nền lắng nghe Event Bus và xử lý các sự kiện tính điểm Karma
 type KarmaEventProcessor struct {
 	bus               ports.IEventBus
 	reputationService ports.IReputationService
@@ -18,6 +18,7 @@ type KarmaEventProcessor struct {
 	wg                sync.WaitGroup
 }
 
+// NewKarmaEventProcessor khởi tạo KarmaEventProcessor với số lượng goroutine worker chỉ định
 func NewKarmaEventProcessor(
 	bus ports.IEventBus,
 	reputationService ports.IReputationService,
@@ -34,10 +35,12 @@ func NewKarmaEventProcessor(
 	}
 }
 
+// Start khởi chạy pool goroutine tiêu thụ và xử lý các sự kiện Karma từ Event Bus
 func (p *KarmaEventProcessor) Start(ctx context.Context) {
 	eventChan := p.bus.SubscribeReputationEvents()
 	logger.Info(fmt.Sprintf("Starting Karma Calculation & Event Processor [SYSTEM] with %d workers", p.workerCount))
 
+	// Khởi tạo các worker xử lý song song sự kiện cộng/trừ Karma
 	for i := 1; i <= p.workerCount; i++ {
 		p.wg.Add(1)
 		go func(workerId int) {
@@ -52,7 +55,7 @@ func (p *KarmaEventProcessor) Start(ctx context.Context) {
 					if !ok {
 						return
 					}
-					// Process the incoming reputation event
+					// Gọi ReputationService xử lý sự kiện và cập nhật điểm Karma
 					resp, err := p.reputationService.ProcessEvent(ctx, event)
 					if err != nil {
 						logger.Warn(fmt.Sprintf("[Worker-%d] Failed to process reputation event for User %d, Rule %s: %v",
@@ -67,6 +70,7 @@ func (p *KarmaEventProcessor) Start(ctx context.Context) {
 	}
 }
 
+// Stop gửi tín hiệu dừng và chờ toàn bộ worker xử lý Karma kết thúc an toàn
 func (p *KarmaEventProcessor) Stop() {
 	close(p.stopChan)
 	p.wg.Wait()

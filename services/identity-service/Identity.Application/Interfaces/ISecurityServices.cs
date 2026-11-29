@@ -2,12 +2,14 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Interfaces;
 
+// Dịch vụ băm và kiểm tra mật khẩu.
 public interface IPasswordHasher
 {
     string HashPassword(string password);
     bool VerifyPassword(string password, string passwordHash);
 }
 
+// Dịch vụ sinh JWT access token, refresh token và băm token.
 public interface IJwtTokenGenerator
 {
     string GenerateAccessToken(User user, IEnumerable<string> effectiveRoles, long sessionId);
@@ -17,6 +19,7 @@ public interface IJwtTokenGenerator
     int AccessTokenExpirationSeconds { get; }
 }
 
+// Dịch vụ xử lý xác thực hai lớp (TOTP, Email OTP và mã khôi phục mật khẩu).
 public interface ITwoFactorService
 {
     string GenerateSecret();
@@ -31,6 +34,7 @@ public interface ITwoFactorService
     }
 }
 
+// Thông tin tài khoản Google trích xuất từ ID token sau khi xác thực.
 public record GoogleUserInfo
 {
     public string Subject { get; init; } = string.Empty;
@@ -40,11 +44,13 @@ public record GoogleUserInfo
     public string? HostedDomain { get; init; }
 }
 
+// Dịch vụ xác thực Google ID token.
 public interface IGoogleTokenValidator
 {
     Task<GoogleUserInfo> ValidateAsync(string idToken, CancellationToken cancellationToken = default);
 }
 
+// Dịch vụ gửi email xác thực (đặt lại mật khẩu, OTP 2FA, OTP đăng ký).
 public interface IEmailService
 {
     Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default);
@@ -52,6 +58,7 @@ public interface IEmailService
     Task SendRegistrationOtpEmailAsync(string toEmail, string otpCode, CancellationToken cancellationToken = default);
 }
 
+// Dịch vụ lưu trữ và kiểm tra mã OTP dùng cho luồng đăng ký tài khoản.
 public interface IRegistrationOtpService
 {
     void StoreOtp(string email, string plainOtp, string otpHash, TimeSpan? expiry = null);

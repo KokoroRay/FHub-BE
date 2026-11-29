@@ -3,6 +3,7 @@ using Taxonomy.Application.DTOs;
 
 namespace Taxonomy.Application.Features.Campuses.Commands.UpdateCampus;
 
+// Command cập nhật thông tin cơ sở đào tạo (Campus)
 public record UpdateCampusCommand : IRequest<CampusDto>
 {
     public long CampusId { get; init; }

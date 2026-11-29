@@ -3,6 +3,7 @@ using Identity.Application.Features.Commands.ProcessLogoutSession;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra UserId và điều kiện đăng xuất (tất cả thiết bị, SessionId hoặc RefreshToken).
 public sealed class ProcessLogoutSessionValidator : AbstractValidator<ProcessLogoutSessionCommand>
 {
     public ProcessLogoutSessionValidator()

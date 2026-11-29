@@ -1,8 +1,6 @@
 namespace Governance.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when one or more validation rules fail. Maps to HTTP 400.
-/// </summary>
+// Ngoại lệ khi dữ liệu đầu vào vi phạm một hoặc nhiều quy tắc kiểm tra (ánh xạ sang HTTP 400)
 public sealed class GovernanceValidationException : GovernanceException
 {
     public IDictionary<string, string[]> Errors { get; }

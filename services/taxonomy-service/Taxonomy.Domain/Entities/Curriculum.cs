@@ -1,5 +1,6 @@
 namespace Taxonomy.Domain.Entities;
 
+// Thực thể đại diện cho một khung chương trình đào tạo (Curriculum) thuộc một chuyên ngành
 public class Curriculum
 {
     public long CurriculumId { get; set; }
@@ -13,6 +14,7 @@ public class Curriculum
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    // Suy xuất MajorId từ Specialization cha nếu đã nạp, ngược lại dùng giá trị tạm (không ánh xạ DB)
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public long MajorId
     {

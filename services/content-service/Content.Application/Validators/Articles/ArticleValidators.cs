@@ -6,6 +6,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.Articles;
 
+// Bộ kiểm tra hợp lệ cho payload bài viết/tin tức (tiêu đề, nội dung, ảnh bìa, thẻ).
 public sealed class ArticleRequestValidator : AbstractValidator<ArticleRequest>
 {
     public ArticleRequestValidator()
@@ -24,6 +25,7 @@ public sealed class ArticleRequestValidator : AbstractValidator<ArticleRequest>
         && uri.Scheme is "http" or "https" && !string.IsNullOrEmpty(uri.Host) && string.IsNullOrEmpty(uri.UserInfo);
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo bài viết mới.
 public sealed class CreateArticleValidator : AbstractValidator<CreateArticleCommand>
 {
     public CreateArticleValidator()
@@ -32,6 +34,7 @@ public sealed class CreateArticleValidator : AbstractValidator<CreateArticleComm
         RuleFor(x => x.Article).NotNull().SetValidator(new ArticleRequestValidator());
     }
 }
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật bài viết.
 public sealed class UpdateArticleValidator : AbstractValidator<UpdateArticleCommand>
 {
     public UpdateArticleValidator()
@@ -42,6 +45,7 @@ public sealed class UpdateArticleValidator : AbstractValidator<UpdateArticleComm
         RuleFor(x => x.Article).NotNull().SetValidator(new ArticleRequestValidator());
     }
 }
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm bài viết.
 public sealed class DeleteArticleValidator : AbstractValidator<DeleteArticleCommand>
 {
     public DeleteArticleValidator()
@@ -51,6 +55,7 @@ public sealed class DeleteArticleValidator : AbstractValidator<DeleteArticleComm
         RuleFor(x => x.Version).GreaterThan(0u);
     }
 }
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết bài viết.
 public sealed class GetArticleValidator : AbstractValidator<GetArticleQuery>
 {
     public GetArticleValidator()
@@ -59,6 +64,7 @@ public sealed class GetArticleValidator : AbstractValidator<GetArticleQuery>
         RuleFor(x => x.ArticleId).GreaterThan(0);
     }
 }
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách bài viết.
 public sealed class GetArticlesValidator : AbstractValidator<GetArticlesQuery>
 {
     public GetArticlesValidator()

@@ -1,8 +1,6 @@
 namespace Governance.Application.DTOs.Common;
 
-/// <summary>
-/// Standard paginated result wrapper.
-/// </summary>
+// Kết quả phân trang chuẩn cho các API danh sách.
 public sealed class PagedResult<T>
 {
     public IReadOnlyList<T> Items { get; init; } = [];

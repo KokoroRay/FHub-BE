@@ -4,11 +4,8 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Behaviors;
 
-/// <summary>
-/// MediatR pipeline behavior that runs all registered FluentValidation validators
-/// before the request handler. Throws <see cref="IdentityValidationException"/>
-/// on failure so the ExceptionHandlingMiddleware maps it to HTTP 400.
-/// </summary>
+// Pipeline behavior của MediatR chạy tất cả validator FluentValidation trước khi vào handler.
+// Ném IdentityValidationException khi không hợp lệ để middleware trả về HTTP 400.
 public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
@@ -27,6 +24,7 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         if (!_validators.Any())
             return await next();
 
+        // Chạy song song tất cả validator đã đăng ký cho request hiện tại
         var context = new ValidationContext<TRequest>(request);
 
         var validationResults = await Task.WhenAll(
@@ -37,6 +35,7 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
             .Where(f => f is not null)
             .ToList();
 
+        // Gom nhóm lỗi theo tên thuộc tính và ném ngoại lệ nếu có lỗi
         if (failures.Count > 0)
         {
             var errors = failures

@@ -1,9 +1,6 @@
 namespace Taxonomy.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when a CourseNode with the specified identifier is not found in the repository.
-/// Maps to HTTP 404 Not Found.
-/// </summary>
+// Ngoại lệ phát sinh khi không tìm thấy môn học theo mã định danh yêu cầu (HTTP 404 Not Found)
 public sealed class CourseNodeNotFoundException : NotFoundException
 {
     public long CourseNodeId { get; }

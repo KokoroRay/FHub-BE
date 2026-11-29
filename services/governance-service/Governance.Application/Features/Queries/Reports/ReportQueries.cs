@@ -4,8 +4,10 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.Reports;
 
+// Truy vấn chi tiết một báo cáo nội dung theo ID.
 public sealed record GetReportQuery(long UserId, long ReportId) : IRequest<ContentReportDetailDto>;
 
+// Truy vấn danh sách báo cáo nội dung có lọc theo trạng thái, loại đối tượng, mã lý do và phân trang.
 public sealed record GetReportsQuery(
     long UserId,
     string? Status = null,

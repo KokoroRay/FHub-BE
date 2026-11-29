@@ -3,6 +3,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Infrastructure.Persistence.Context;
 
+// DbContext chính của Governance Service, kế thừa IntegrationDbContext để hỗ trợ outbox/projection
 public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
 {
     public GovernanceDbContext(DbContextOptions<GovernanceDbContext> options) : base(options, "Governance")
@@ -17,11 +18,13 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<GovernanceAction> GovernanceActions => Set<GovernanceAction>();
 
+    // Cấu hình schema, bảng, khóa ngoại, chỉ mục và giá trị mặc định cho toàn bộ thực thể Governance
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("Governance");
 
+        // Cấu hình bảng GovernanceAccounts (tài khoản nhân sự quản trị)
         modelBuilder.Entity<GovernanceAccount>(entity =>
         {
             entity.ToTable("GovernanceAccounts");
@@ -35,6 +38,7 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
             entity.HasIndex(e => e.StaffId, "uq_governanceaccounts_staffid").IsUnique();
         });
 
+        // Cấu hình bảng ContentReports (báo cáo vi phạm nội dung)
         modelBuilder.Entity<ContentReport>(entity =>
         {
             entity.ToTable("ContentReports");
@@ -58,6 +62,7 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_contentreports_reviewer");
         });
 
+        // Cấu hình bảng ManualVerificationRequests (yêu cầu xác minh sinh viên thủ công)
         modelBuilder.Entity<ManualVerificationRequest>(entity =>
         {
             entity.ToTable("ManualVerificationRequests");
@@ -80,6 +85,7 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_manualverification_reviewer");
         });
 
+        // Cấu hình bảng SupportTickets (phiếu hỗ trợ người dùng)
         modelBuilder.Entity<SupportTicket>(entity =>
         {
             entity.ToTable("SupportTickets");
@@ -106,6 +112,7 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_supporttickets_handler");
         });
 
+        // Cấu hình bảng SupportTicketMessages (tin nhắn trao đổi trong phiếu hỗ trợ)
         modelBuilder.Entity<SupportTicketMessage>(entity =>
         {
             entity.ToTable("SupportTicketMessages");
@@ -128,6 +135,7 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_supportticketmessages_ticket");
         });
 
+        // Cấu hình bảng AuditLogs (nhật ký kiểm toán hệ thống)
         modelBuilder.Entity<AuditLog>(entity =>
         {
             entity.ToTable("AuditLogs");
@@ -149,6 +157,7 @@ public class GovernanceDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_auditlogs_actor");
         });
 
+        // Cấu hình bảng GovernanceActions (biện pháp kỷ luật và kiểm duyệt đã áp dụng)
         modelBuilder.Entity<GovernanceAction>(entity =>
         {
             entity.ToTable("GovernanceActions");

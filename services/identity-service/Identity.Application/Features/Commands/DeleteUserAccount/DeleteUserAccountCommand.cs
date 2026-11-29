@@ -7,18 +7,14 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.DeleteUserAccount;
 
-/// <summary>
-/// Lệnh: Admin thực hiện xóa mềm (soft-delete) tài khoản người dùng.
-/// Hành động này sẽ chuyển trạng thái (AccountStatus) sang DELETED, cập nhật DeletedAt = now,
-/// ghi lại lịch sử vào AccountStatusHistory và tự động thu hồi (revoke) toàn bộ session đang active.
-/// Lưu ý: Admin không thể dùng API này để tự xóa tài khoản của chính mình.
-/// </summary>
+// Lệnh Admin xóa mềm tài khoản người dùng (chuyển sang DELETED, ghi lịch sử và thu hồi phiên).
 public record DeleteUserAccountCommand(
     long TargetUserId,
     string Reason,
     long? AdminActorId = null
 ) : IRequest<ApiResponse>;
 
+// Handler xử lý xóa mềm tài khoản người dùng, chặn tự xóa và chặn xóa Admin cuối cùng.
 public sealed class DeleteUserAccountCommandHandler
     : IRequestHandler<DeleteUserAccountCommand, ApiResponse>
 {

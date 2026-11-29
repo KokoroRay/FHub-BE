@@ -2,6 +2,7 @@ using System;
 
 namespace Identity.Domain.Entities;
 
+// Entity ghi nhận từng lần thử đăng nhập (thành công hoặc thất bại) phục vụ giám sát an ninh
 public class LoginAttempt
 {
     public long LoginAttemptId { get; set; }

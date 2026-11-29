@@ -1,5 +1,6 @@
 namespace Taxonomy.Domain.Entities;
 
+// Thực thể đại diện cho một ngành đào tạo (Major)
 public class Major
 {
     public long MajorId { get; set; }
@@ -15,6 +16,7 @@ public class Major
     public virtual ICollection<CampusMajor> CampusMajors { get; set; } = new List<CampusMajor>();
     public virtual ICollection<Specialization> Specializations { get; set; } = new List<Specialization>();
 
+    // Tổng hợp danh sách chương trình đào tạo từ các chuyên ngành con nếu đã nạp (không ánh xạ DB)
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public virtual ICollection<Curriculum> Curricula
     {

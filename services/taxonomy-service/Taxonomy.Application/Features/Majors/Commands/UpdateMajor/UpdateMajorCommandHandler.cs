@@ -6,6 +6,7 @@ using Taxonomy.Domain.Interfaces;
 
 namespace Taxonomy.Application.Features.Majors.Commands.UpdateMajor;
 
+// Handler xử lý cập nhật thông tin ngành học
 public class UpdateMajorCommandHandler : IRequestHandler<UpdateMajorCommand, MajorDto>
 {
     private readonly IMajorRepository _majorRepository;
@@ -17,12 +18,14 @@ public class UpdateMajorCommandHandler : IRequestHandler<UpdateMajorCommand, Maj
 
     public async Task<MajorDto> Handle(UpdateMajorCommand request, CancellationToken cancellationToken)
     {
+        // Tìm ngành học cần cập nhật; báo lỗi nếu không tồn tại
         var major = await _majorRepository.GetByIdAsync(request.MajorId, cancellationToken);
         if (major == null)
         {
             throw new NotFoundException(nameof(Major), request.MajorId);
         }
 
+        // Cập nhật tên, mô tả, trạng thái hoạt động và lưu xuống cơ sở dữ liệu
         major.MajorName = request.MajorName.Trim();
         major.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
         major.IsActive = request.IsActive;

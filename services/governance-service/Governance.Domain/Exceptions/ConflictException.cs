@@ -1,8 +1,6 @@
 namespace Governance.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when an operation would conflict with current state. Maps to HTTP 409.
-/// </summary>
+// Ngoại lệ khi thao tác xung đột với trạng thái dữ liệu hiện tại (ánh xạ sang HTTP 409)
 public class ConflictException : GovernanceException
 {
     public ConflictException(string message)

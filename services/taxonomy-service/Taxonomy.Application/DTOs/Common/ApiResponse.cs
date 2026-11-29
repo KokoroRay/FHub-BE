@@ -1,9 +1,6 @@
 ﻿namespace Taxonomy.Application.DTOs.Common;
 
-/// <summary>
-/// Standardised API response envelope returned by every endpoint.
-/// </summary>
-/// <typeparam name="T">Payload type.</typeparam>
+// Khuôn mẫu phản hồi API chuẩn hóa có kèm dữ liệu payload trả về từ endpoint
 public sealed class ApiResponse<T>
 {
     public bool Success { get; init; }
@@ -26,9 +23,7 @@ public sealed class ApiResponse<T>
         => Fail(message, new[] { singleError });
 }
 
-/// <summary>
-/// Non-generic variant for responses with no payload (e.g., Delete).
-/// </summary>
+// Biến thể phản hồi API không có dữ liệu payload (ví dụ: thao tác xóa)
 public sealed class ApiResponse
 {
     public bool Success { get; init; }

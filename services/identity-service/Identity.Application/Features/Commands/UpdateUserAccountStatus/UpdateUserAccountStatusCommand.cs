@@ -7,10 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.UpdateUserAccountStatus;
 
-/// <summary>
-/// Lệnh: Admin thay đổi trạng thái tài khoản của người dùng (ACTIVE, SUSPENDED, LOCKED, PENDING).
-/// Nếu đổi thành SUSPENDED hoặc DELETED, hệ thống sẽ tự động thu hồi (revoke) toàn bộ session đang hoạt động.
-/// </summary>
+// Lệnh Admin thay đổi trạng thái tài khoản người dùng (ACTIVE, SUSPENDED, LOCKED, PENDING) và thu hồi phiên nếu đình chỉ/xóa.
 public record UpdateUserAccountStatusCommand(
     long TargetUserId,
     string NewStatus,
@@ -18,6 +15,7 @@ public record UpdateUserAccountStatusCommand(
     long? AdminActorId = null
 ) : IRequest<UserDetailDto>;
 
+// Handler xử lý cập nhật trạng thái tài khoản người dùng, ghi lịch sử và trả về chi tiết mới nhất.
 public sealed class UpdateUserAccountStatusCommandHandler
     : IRequestHandler<UpdateUserAccountStatusCommand, UserDetailDto>
 {

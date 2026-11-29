@@ -1,8 +1,6 @@
 ﻿namespace Taxonomy.Application.DTOs.Common;
 
-/// <summary>
-/// Generic paged result wrapper returned by list queries.
-/// </summary>
+// Lớp bọc kết quả phân trang dùng chung cho các truy vấn danh sách
 public sealed class PagedResult<T>
 {
     public IReadOnlyList<T> Items { get; init; } = Array.Empty<T>();

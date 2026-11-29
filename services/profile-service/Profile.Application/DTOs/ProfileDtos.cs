@@ -1,15 +1,6 @@
-// ╔══════════════════════════════════════════════════════════════════════════════╗
-// ║  PROFILE SERVICE — DATA TRANSFER OBJECTS (DTOs)                             ║
-// ║  Tầng: Application Layer                                                    ║
-// ║  Mục đích: Định nghĩa các object chứa dữ liệu trả về cho API Controller.    ║
-// ║            Giúp tách biệt cấu trúc Database (Domain Entities) khỏi          ║
-// ║            cấu trúc Response trả về cho Frontend.                           ║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
 namespace Profile.Application.DTOs;
 
-// ─── UserProfile DTOs ─────────────────────────────────────────────────────────
-
-/// <summary>Chi tiết đầy đủ hồ sơ người dùng.</summary>
+// DTO trả về thông tin chi tiết đầy đủ của hồ sơ người dùng kèm liên kết và tag bị chặn
 public sealed record UserProfileDto(
     long ProfileId,
     long UserId,
@@ -31,8 +22,7 @@ public sealed record UserProfileDto(
     List<MutedTagDto> MutedTags
 );
 
-// ─── ProfileLink DTOs ─────────────────────────────────────────────────────────
-
+// DTO đại diện cho một liên kết mạng xã hội trên hồ sơ người dùng
 public sealed record ProfileLinkDto(
     long ProfileLinkId,
     string PlatformName,
@@ -40,16 +30,14 @@ public sealed record ProfileLinkDto(
     int DisplayOrder
 );
 
-// ─── MutedTag DTOs ────────────────────────────────────────────────────────────
-
+// DTO đại diện cho một tag đã bị người dùng chặn trên feed
 public sealed record MutedTagDto(
     long MutedTagId,
     long SemanticTagId,
     DateTime MutedAt
 );
 
-// ─── DataExportRequest DTOs ───────────────────────────────────────────────────
-
+// DTO trả về trạng thái yêu cầu xuất dữ liệu cá nhân (GDPR Takeout)
 public sealed record DataExportRequestDto(
     long DataExportRequestId,
     long ProfileId,

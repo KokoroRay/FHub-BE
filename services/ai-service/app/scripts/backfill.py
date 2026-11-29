@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.engine.embedder import get_embedder
 from app.vector_db.qdrant_client import get_qdrant_service, generate_point_id
 
+# Cấu hình logging cho script backfill dữ liệu ban đầu
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -14,6 +15,7 @@ logging.basicConfig(
 logger = logging.getLogger("ai_service.backfill")
 
 
+# Mở kết nối PostgreSQL tới DB IAM Master (chứa Content & Taxonomy)
 def get_lxc103_connection():
     return psycopg2.connect(
         host=settings.DB_IAM_MASTER_HOST,
@@ -25,6 +27,7 @@ def get_lxc103_connection():
     )
 
 
+# Mở kết nối PostgreSQL tới DB High Throughput (chứa Profile & Identity)
 def get_lxc101_connection():
     return psycopg2.connect(
         host=settings.DB_HIGH_THROUGHPUT_HOST,
@@ -36,8 +39,10 @@ def get_lxc101_connection():
     )
 
 
+# Backfill toàn bộ câu hỏi chưa bị xóa từ Content.Questions lên Qdrant
 def backfill_questions(qdrant, embedder):
     logger.info("--- Backfilling Questions from Content.Questions ---")
+    # Bước 1: Đọc danh sách câu hỏi hợp lệ từ PostgreSQL
     conn = get_lxc103_connection()
     try:
         with conn.cursor() as cur:
@@ -54,8 +59,11 @@ def backfill_questions(qdrant, embedder):
     if not questions:
         return
 
+    # Bước 2: Ghép tiêu đề + nội dung rút gọn và tạo Vector Embedding hàng loạt
     texts = [f"Câu hỏi: {q['Title']}\n{(q['Body'] or '')[:1500]}" for q in questions]
     vectors = embedder.embed_documents(texts)
+
+    # Bước 3: Đóng gói PointStruct kèm Payload và upsert hàng loạt vào Qdrant
     points = []
     for q, vec in zip(questions, vectors):
         qid = q["QuestionId"]
@@ -79,8 +87,10 @@ def backfill_questions(qdrant, embedder):
     logger.info("Questions backfill finished. Total: %d", len(points))
 
 
+# Backfill hồ sơ người dùng công khai từ Profile.UserProfiles kết hợp Identity.Users
 def backfill_users(qdrant, embedder):
     logger.info("--- Backfilling Users from Profile.UserProfiles & Identity.Users ---")
+    # Bước 1: Truy vấn hồ sơ công khai kèm mã sinh viên, email và trạng thái tài khoản
     conn = get_lxc101_connection()
     try:
         with conn.cursor() as cur:
@@ -100,6 +110,7 @@ def backfill_users(qdrant, embedder):
     if not users:
         return
 
+    # Bước 2: Tổng hợp văn bản mô tả sinh viên và tạo Vector Embedding
     texts = []
     for u in users:
         fname = u["FullName"] or ""
@@ -110,6 +121,8 @@ def backfill_users(qdrant, embedder):
         texts.append(f"Sinh viên: {fname} ({dname}) - Mã SV: {scode} - Email: {email}. Giới thiệu: {bio}")
 
     vectors = embedder.embed_documents(texts)
+
+    # Bước 3: Đóng gói PointStruct kèm metadata (campus_id, major_id, student_code) và upsert
     points = []
     for u, vec in zip(users, vectors):
         uid = u["UserId"]
@@ -137,8 +150,10 @@ def backfill_users(qdrant, embedder):
     logger.info("Users backfill finished. Total: %d", len(points))
 
 
+# Backfill toàn bộ danh mục môn học từ Taxonomy.Course theo từng batch
 def backfill_courses(qdrant, embedder):
     logger.info("--- Backfilling Courses from Taxonomy.Course ---")
+    # Bước 1: Đọc toàn bộ danh sách môn học từ PostgreSQL
     conn = get_lxc103_connection()
     try:
         with conn.cursor() as cur:
@@ -151,6 +166,7 @@ def backfill_courses(qdrant, embedder):
         conn.close()
 
     logger.info("Found %d courses.", len(courses))
+    # Bước 2: Chia nhỏ theo batch_size để tạo Embedding và upsert dần vào Qdrant
     batch_size = 32
     total_indexed = 0
 
@@ -190,25 +206,26 @@ def backfill_courses(qdrant, embedder):
     logger.info("Courses backfill finished. Total: %d", total_indexed)
 
 
+# Hàm điều phối quá trình backfill toàn bộ dữ liệu ban đầu vào Qdrant
 def run_backfill():
     logger.info("=== Starting Initial Data Backfill to Qdrant ===")
     qdrant = get_qdrant_service()
     qdrant.ensure_collection()
     embedder = get_embedder()
 
-    # 1. Questions (small & fast)
+    # 1. Backfill câu hỏi (dữ liệu nhỏ, xử lý nhanh)
     try:
         backfill_questions(qdrant, embedder)
     except Exception as e:
         logger.error("Failed backfilling questions: %s", e)
 
-    # 2. Users (small & fast)
+    # 2. Backfill hồ sơ người dùng (dữ liệu nhỏ, xử lý nhanh)
     try:
         backfill_users(qdrant, embedder)
     except Exception as e:
         logger.error("Failed backfilling users: %s", e)
 
-    # 3. Courses (large)
+    # 3. Backfill môn học (dữ liệu lớn, xử lý theo batch)
     try:
         backfill_courses(qdrant, embedder)
     except Exception as e:
@@ -217,5 +234,6 @@ def run_backfill():
     logger.info("=== Backfill Complete! ===")
 
 
+# Cho phép chạy trực tiếp script backfill từ dòng lệnh
 if __name__ == "__main__":
     run_backfill()

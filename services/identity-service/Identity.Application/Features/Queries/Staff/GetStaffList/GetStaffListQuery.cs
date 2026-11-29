@@ -5,6 +5,7 @@ using Identity.Application.Interfaces;
 
 namespace Identity.Application.Features.Queries.Staff.GetStaffList;
 
+// Truy vấn danh sách nhân sự có lọc theo từ khóa, vai trò, cơ sở, trạng thái và phân trang.
 public record GetStaffListQuery(
     string? Search = null,
     string? Role = null,
@@ -15,6 +16,7 @@ public record GetStaffListQuery(
     int PageSize = 20
 ) : IRequest<PagedResult<StaffSummaryDto>>;
 
+// Handler chuẩn hóa tham số phân trang và truy vấn danh sách nhân sự.
 public class GetStaffListQueryHandler : IRequestHandler<GetStaffListQuery, PagedResult<StaffSummaryDto>>
 {
     private readonly IStaffRepository _staffRepository;

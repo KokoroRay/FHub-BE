@@ -7,6 +7,7 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.SemanticTags.Commands.CreateSemanticTag;
 
+// Command tạo mới thẻ ngữ nghĩa (SemanticTag)
 public record CreateSemanticTagCommand(
     string TagName,
     string? Description,
@@ -15,6 +16,7 @@ public record CreateSemanticTagCommand(
     long? CreatedByUserId
 ) : IRequest<SemanticTagDto>;
 
+// Handler xử lý tạo mới thẻ ngữ nghĩa
 public sealed class CreateSemanticTagCommandHandler : IRequestHandler<CreateSemanticTagCommand, SemanticTagDto>
 {
     private readonly ISemanticTagRepository _repository;
@@ -26,6 +28,7 @@ public sealed class CreateSemanticTagCommandHandler : IRequestHandler<CreateSema
 
     public async Task<SemanticTagDto> Handle(CreateSemanticTagCommand request, CancellationToken cancellationToken)
     {
+        // Kiểm tra tên thẻ đầu vào và chuẩn hóa sang dạng slug
         if (string.IsNullOrWhiteSpace(request.TagName))
             throw new ValidationException(nameof(request.TagName), "Tên thẻ ngữ nghĩa không được để trống.");
 
@@ -37,12 +40,14 @@ public sealed class CreateSemanticTagCommandHandler : IRequestHandler<CreateSema
         if (await _repository.ExistsNormalizedNameAsync(normalized, null, cancellationToken))
             throw new ConflictException($"Thẻ ngữ nghĩa với tên chuẩn hóa '{normalized}' đã tồn tại trong hệ thống.");
 
+        // Chuẩn hóa và kiểm tra trạng thái thẻ hợp lệ
         var status = string.IsNullOrWhiteSpace(request.Status) ? "ACTIVE" : request.Status.Trim().ToUpperInvariant();
         if (status != "ACTIVE" && status != "PENDING" && status != "INACTIVE")
         {
             throw new ValidationException(nameof(request.Status), "Trạng thái thẻ chỉ có thể là ACTIVE, PENDING hoặc INACTIVE.");
         }
 
+        // Khởi tạo entity SemanticTag và lưu vào cơ sở dữ liệu
         var entity = new SemanticTag
         {
             TagName = request.TagName.Trim(),

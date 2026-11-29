@@ -6,7 +6,7 @@ import (
 	"github.com/fhub/interaction-service/internal/core/domain"
 )
 
-// IEventBus defines an asynchronous event publisher and subscriber for system background workers
+// IEventBus định nghĩa giao diện phát và đăng ký sự kiện bất đồng bộ cho các Worker nền
 type IEventBus interface {
 	PublishReputationEvent(ctx context.Context, event domain.ProcessReputationEventRequest) error
 	PublishBadgeEvaluation(ctx context.Context, userId int64) error

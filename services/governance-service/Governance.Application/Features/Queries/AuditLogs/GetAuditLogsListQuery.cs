@@ -6,9 +6,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.AuditLogs;
 
-/// <summary>
-/// Query: Retrieve paginated audit logs with multi-field filtering.
-/// </summary>
+// Truy vấn danh sách nhật ký kiểm toán có phân trang và lọc đa trường.
 public sealed record GetAuditLogsListQuery(
     string? ActionType = null,
     string? EntityType = null,
@@ -19,6 +17,7 @@ public sealed record GetAuditLogsListQuery(
     int PageNumber = 1,
     int PageSize = 20) : IRequest<PagedResult<AuditLogDto>>;
 
+// Handler truy vấn danh sách nhật ký kiểm toán phân trang.
 public sealed class GetAuditLogsListHandler
     : IRequestHandler<GetAuditLogsListQuery, PagedResult<AuditLogDto>>
 {

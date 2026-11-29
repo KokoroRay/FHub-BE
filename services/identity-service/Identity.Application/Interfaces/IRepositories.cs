@@ -4,6 +4,7 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Interfaces;
 
+// Repository quản lý tài khoản người dùng, vai trò, hồ sơ và trạng thái tài khoản.
 public interface IUserRepository
 {
     Task<User?> GetByIdAsync(long userId, CancellationToken cancellationToken = default);
@@ -26,13 +27,10 @@ public interface IUserRepository
         int pageSize,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Gets a single user with enriched profile data for the Admin detail view.</summary>
+    // Lấy thông tin chi tiết một người dùng kèm dữ liệu hồ sơ cho màn hình Admin.
     Task<UserDetailDto?> GetUserDetailAsync(long userId, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Updates the AccountStatus of a User, writes an AccountStatusHistory record,
-    /// and — when newStatus is SUSPENDED or DELETED — revokes all active sessions.
-    /// </summary>
+    // Cập nhật AccountStatus của người dùng, ghi lịch sử thay đổi và thu hồi toàn bộ phiên đang hoạt động khi SUSPENDED hoặc DELETED.
     Task UpdateAccountStatusAsync(
         long userId,
         string newStatus,
@@ -41,22 +39,19 @@ public interface IUserRepository
         long? adminActorId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Soft-deletes a User: sets AccountStatus = DELETED, DeletedAt = now,
-    /// writes AccountStatusHistory, and revokes all active sessions.
-    /// </summary>
+    // Xóa mềm tài khoản: đặt AccountStatus = DELETED, DeletedAt = hiện tại, ghi lịch sử và thu hồi toàn bộ phiên đang hoạt động.
     Task SoftDeleteAsync(
         long userId,
         string? reason,
         long? adminActorId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the status change history for a User, newest first.</summary>
+    // Trả về lịch sử thay đổi trạng thái của người dùng, sắp xếp mới nhất trước.
     Task<List<AccountStatusHistoryDto>> GetStatusHistoryAsync(
         long userId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Marks the user's VerificationStatus = VERIFIED after Manual Verification approval.</summary>
+    // Đánh dấu VerificationStatus = VERIFIED sau khi phê duyệt xác minh thủ công.
     Task MarkUserVerifiedAsync(
         long userId,
         string verificationMethod,
@@ -65,6 +60,7 @@ public interface IUserRepository
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
+// Repository quản lý tài khoản nhân sự, vai trò và trạng thái tài khoản.
 public interface IStaffRepository
 {
     Task<Staff?> GetByIdAsync(long staffId, CancellationToken cancellationToken = default);
@@ -104,6 +100,7 @@ public interface IStaffRepository
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
+// Repository quản lý phiên đăng nhập và refresh token của người dùng/nhân sự.
 public interface IUserSessionRepository
 {
     Task<UserSession?> GetByIdAsync(long sessionId, CancellationToken cancellationToken = default);
@@ -115,6 +112,7 @@ public interface IUserSessionRepository
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
+// Repository quản lý danh sách thiết bị đăng nhập theo dấu vân tay thiết bị.
 public interface IUserDeviceRepository
 {
     Task<UserDevice?> GetByIdAsync(long deviceId, CancellationToken cancellationToken = default);
@@ -125,6 +123,7 @@ public interface IUserDeviceRepository
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
+// Repository quản lý các mã token xác thực ngắn hạn (2FA, đặt lại mật khẩu).
 public interface IAuthTokenRepository
 {
     Task<AuthToken?> GetByTokenHashAsync(string tokenHash, string tokenType, CancellationToken cancellationToken = default);
@@ -134,6 +133,7 @@ public interface IAuthTokenRepository
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
+// Repository quản lý liên kết đăng nhập bên thứ ba (Google SSO).
 public interface IExternalLoginRepository
 {
     Task<ExternalLogin?> GetByProviderAndProviderUserIdAsync(string provider, string providerUserId, CancellationToken cancellationToken = default);
@@ -142,6 +142,7 @@ public interface IExternalLoginRepository
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
+// Repository ghi nhận nhật ký các lần thử đăng nhập (thành công và thất bại).
 public interface ILoginAttemptRepository
 {
     Task AddAsync(LoginAttempt attempt, CancellationToken cancellationToken = default);

@@ -1,8 +1,9 @@
 namespace Content.Domain.Entities;
 
+// Thực thể bài viết (bao gồm bài viết thông thường, tin tức, bài viết nghề nghiệp và kiến thức ngành)
 public class Article
 {
-    // PostgreSQL xmin: optimistic concurrency without changing the DB-first schema.
+    // Cột hệ thống xmin của PostgreSQL dùng cho kiểm soát đồng thời lạc quan (optimistic concurrency)
     public uint Version { get; set; }
     public long ArticleId { get; set; }
     public long? AuthorUserId { get; set; }

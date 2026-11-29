@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// UserBlock lưu quan hệ chặn giao tiếp giữa hai tài khoản người dùng
 type UserBlock struct {
 	UserBlockId      int64                 `json:"user_block_id" gorm:"primaryKey;autoIncrement;column:UserBlockId"`
 	BlockerAccountId int64                 `json:"blocker_account_id" gorm:"not null;uniqueIndex:uq_userblocks_blocker_blocked,priority:1;column:BlockerAccountId"`

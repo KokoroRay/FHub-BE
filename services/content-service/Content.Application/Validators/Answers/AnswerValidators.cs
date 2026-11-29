@@ -4,6 +4,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.Answers;
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo câu trả lời của Alumni Expert.
 public sealed class CreateExpertAnswerValidator : AbstractValidator<CreateExpertAnswerCommand>
 {
     public CreateExpertAnswerValidator()
@@ -32,6 +33,7 @@ public sealed class CreateExpertAnswerValidator : AbstractValidator<CreateExpert
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật câu trả lời của Alumni Expert.
 public sealed class UpdateExpertAnswerValidator : AbstractValidator<UpdateExpertAnswerCommand>
 {
     public UpdateExpertAnswerValidator()
@@ -53,6 +55,7 @@ public sealed class UpdateExpertAnswerValidator : AbstractValidator<UpdateExpert
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm câu trả lời của Alumni Expert.
 public sealed class DeleteExpertAnswerValidator : AbstractValidator<DeleteExpertAnswerCommand>
 {
     public DeleteExpertAnswerValidator()
@@ -63,6 +66,7 @@ public sealed class DeleteExpertAnswerValidator : AbstractValidator<DeleteExpert
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách câu trả lời theo câu hỏi.
 public sealed class GetQuestionAnswersValidator : AbstractValidator<GetQuestionAnswersQuery>
 {
     public GetQuestionAnswersValidator()
@@ -74,6 +78,7 @@ public sealed class GetQuestionAnswersValidator : AbstractValidator<GetQuestionA
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết câu trả lời.
 public sealed class GetAnswerDetailValidator : AbstractValidator<GetAnswerDetailQuery>
 {
     public GetAnswerDetailValidator()
@@ -84,6 +89,7 @@ public sealed class GetAnswerDetailValidator : AbstractValidator<GetAnswerDetail
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo câu hỏi mới.
 public sealed class CreateQuestionValidator : AbstractValidator<CreateQuestionCommand>
 {
     public CreateQuestionValidator()
@@ -114,6 +120,7 @@ public sealed class CreateQuestionValidator : AbstractValidator<CreateQuestionCo
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết câu hỏi.
 public sealed class GetQuestionDetailValidator : AbstractValidator<GetQuestionDetailQuery>
 {
     public GetQuestionDetailValidator()

@@ -8,17 +8,19 @@ import (
 	"github.com/fhub/interaction-service/internal/core/services"
 )
 
+// FollowHandler xử lý các HTTP request theo dõi, bỏ theo dõi và thống kê người theo dõi
 type FollowHandler struct {
 	followService ports.IFollowService
 }
 
+// NewFollowHandler khởi tạo FollowHandler
 func NewFollowHandler(s ports.IFollowService) *FollowHandler {
 	return &FollowHandler{
 		followService: s,
 	}
 }
 
-// FollowUser handles POST/PUT /api/interactions/users/{id}/follow
+// FollowUser xử lý POST/PUT /api/interactions/users/{id}/follow để theo dõi người dùng
 func (h *FollowHandler) FollowUser(w http.ResponseWriter, r *http.Request) {
 	currentUserId, err := extractUserId(r)
 	if err != nil {
@@ -51,7 +53,7 @@ func (h *FollowHandler) FollowUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// UnfollowUser handles DELETE /api/interactions/users/{id}/follow
+// UnfollowUser xử lý DELETE /api/interactions/users/{id}/follow để bỏ theo dõi người dùng
 func (h *FollowHandler) UnfollowUser(w http.ResponseWriter, r *http.Request) {
 	currentUserId, err := extractUserId(r)
 	if err != nil {
@@ -80,7 +82,7 @@ func (h *FollowHandler) UnfollowUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetFollowStatus handles GET /api/interactions/users/{id}/follow-status
+// GetFollowStatus xử lý GET /api/interactions/users/{id}/follow-status để kiểm tra trạng thái theo dõi
 func (h *FollowHandler) GetFollowStatus(w http.ResponseWriter, r *http.Request) {
 	currentUserId, _ := extractUserId(r)
 
@@ -100,7 +102,7 @@ func (h *FollowHandler) GetFollowStatus(w http.ResponseWriter, r *http.Request) 
 	respondWithJSON(w, http.StatusOK, res)
 }
 
-// GetFollowStats handles GET /api/interactions/users/{id}/follow-stats
+// GetFollowStats xử lý GET /api/interactions/users/{id}/follow-stats để lấy thống kê theo dõi
 func (h *FollowHandler) GetFollowStats(w http.ResponseWriter, r *http.Request) {
 	currentUserId, _ := extractUserId(r)
 
@@ -120,7 +122,7 @@ func (h *FollowHandler) GetFollowStats(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, stats)
 }
 
-// GetFollowers handles GET /api/interactions/users/{id}/followers
+// GetFollowers xử lý GET /api/interactions/users/{id}/followers để lấy danh sách người theo dõi
 func (h *FollowHandler) GetFollowers(w http.ResponseWriter, r *http.Request) {
 	targetIdStr := r.PathValue("id")
 	targetUserId, err := strconv.ParseInt(targetIdStr, 10, 64)
@@ -151,7 +153,7 @@ func (h *FollowHandler) GetFollowers(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, res)
 }
 
-// GetFollowing handles GET /api/interactions/users/{id}/following
+// GetFollowing xử lý GET /api/interactions/users/{id}/following để lấy danh sách đang theo dõi
 func (h *FollowHandler) GetFollowing(w http.ResponseWriter, r *http.Request) {
 	targetIdStr := r.PathValue("id")
 	targetUserId, err := strconv.ParseInt(targetIdStr, 10, 64)

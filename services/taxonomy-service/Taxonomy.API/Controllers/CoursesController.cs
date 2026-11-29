@@ -9,10 +9,7 @@ using Taxonomy.Application.Features.Queries.Courses;
 
 namespace Taxonomy.API.Controllers;
 
-/// <summary>
-/// Admin Course Management endpoints (Taxonomy Service).
-/// Quản lý danh mục môn học của hệ thống.
-/// </summary>
+// Controller quản lý danh mục môn học (Course Nodes) và tính năng theo dõi môn học
 [ApiController]
 [Route("api/courses")]
 [Route("api/course-nodes")]
@@ -27,13 +24,9 @@ public class CoursesController : ControllerBase
         _mediator = mediator;
     }
 
-    /// <summary>
-    /// UC18.1 / WBS 16.2: Khám phá danh sách không gian môn học (Course Nodes) có phân trang và bộ lọc phong phú.
-    /// Hỗ trợ tìm kiếm theo Mã môn (CourseCode), Tên môn, Campus, Major, Semester, Tags.
-    /// Trả về trạng thái is_following nếu sinh viên đã đăng nhập.
-    /// </summary>
+    // Lấy danh sách môn học có phân trang, tìm kiếm và bộ lọc theo cơ sở, ngành, học kỳ, thẻ; trả kèm trạng thái theo dõi nếu đã đăng nhập
     [HttpGet]
-    [AllowAnonymous]
+    [AllowAnonymous] // Cho phép tra cứu công khai danh sách môn học
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CourseDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<CourseDto>>>> GetCourses(
         [FromQuery] string? search,
@@ -48,7 +41,7 @@ public class CoursesController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var currentUserId = GetCurrentUserId();
-        // Mặc định sinh viên chỉ xem môn học đang hoạt động nếu không truyền isActive
+        // Mặc định chỉ lấy môn học đang hoạt động nếu không truyền tham số isActive
         var effectiveIsActive = isActive ?? true;
 
         var query = new GetCoursesQuery(
@@ -67,12 +60,9 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<PagedResult<CourseDto>>.Ok(result, $"Lấy thành công {result.Items.Count} môn học."));
     }
 
-    /// <summary>
-    /// UC18.2 / WBS 16.3: Xem chi tiết không gian môn học (Course Node Detail).
-    /// Hiển thị metadata môn học, tags, chương trình đào tạo & ngành học liên kết, số lượng followers và trạng thái theo dõi.
-    /// </summary>
+    // Xem chi tiết một môn học kèm thẻ, chương trình đào tạo liên kết, số người theo dõi và trạng thái theo dõi
     [HttpGet("{id:long}")]
-    [AllowAnonymous]
+    [AllowAnonymous] // Cho phép xem công khai chi tiết môn học
     [ProducesResponseType(typeof(ApiResponse<CourseDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<CourseDetailDto>>> GetCourseById(
@@ -85,9 +75,7 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<CourseDetailDto>.Ok(result, $"Lấy thông tin môn học {id} thành công."));
     }
 
-    /// <summary>
-    /// UC18.3 / WBS 16.6: Sinh viên theo dõi không gian môn học (Follow Course Node).
-    /// </summary>
+    // Sinh viên theo dõi một không gian môn học (yêu cầu userId hợp lệ)
     [HttpPost("{id:long}/follow")]
     [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -107,9 +95,7 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// UC18.3 / WBS 16.6: Sinh viên hủy theo dõi không gian môn học (Unfollow Course Node).
-    /// </summary>
+    // Sinh viên hủy theo dõi một không gian môn học (yêu cầu userId hợp lệ)
     [HttpDelete("{id:long}/follow")]
     [HttpPost("{id:long}/unfollow")]
     [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
@@ -130,11 +116,9 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// Admin tạo môn học mới.
-    /// </summary>
+    // Tạo mới một môn học
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền tạo môn học
     [ProducesResponseType(typeof(ApiResponse<CourseDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -158,11 +142,9 @@ public class CoursesController : ControllerBase
             ApiResponse<CourseDto>.Created(result, "Tạo môn học mới thành công."));
     }
 
-    /// <summary>
-    /// Admin cập nhật thông tin môn học.
-    /// </summary>
+    // Cập nhật thông tin môn học theo Id
     [HttpPut("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền cập nhật môn học
     [ProducesResponseType(typeof(ApiResponse<CourseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -189,11 +171,9 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<CourseDto>.Ok(result, "Cập nhật thông tin môn học thành công."));
     }
 
-    /// <summary>
-    /// Admin xóa mềm (Deactivate) một môn học.
-    /// </summary>
+    // Xóa mềm (ngừng kích hoạt) một môn học
     [HttpDelete("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền xóa mềm môn học
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -210,6 +190,7 @@ public class CoursesController : ControllerBase
         return Ok(result);
     }
 
+    // Trích xuất Id người dùng hiện tại từ JWT claims hoặc header X-User-Id (trả null nếu ẩn danh)
     private long? GetCurrentUserId()
     {
         var claimVal = User.FindFirst("sub")?.Value 

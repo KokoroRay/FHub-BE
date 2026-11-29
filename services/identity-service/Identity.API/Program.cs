@@ -9,18 +9,20 @@ using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Context;
 
-// Load local .env file if present
+// Nạp file .env cục bộ nếu có
 EnvLoader.Load();
 
+// Bật chế độ tương thích timestamp cũ cho Npgsql (PostgreSQL)
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Controllers, OpenAPI, HealthChecks & CORS ──────────────────────────────────
+// ── Cấu hình Controllers, OpenAPI, HealthChecks & CORS ─────────────────────────
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
+// Cấu hình chính sách CORS cho các frontend domain được phép truy cập
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FHubCorsPolicy", policy =>
@@ -38,7 +40,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// ── Authentication (JWT Bearer) ───────────────────────────────────────────────
+// ── Cấu hình xác thực JWT Bearer ──────────────────────────────────────────────
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
     ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
@@ -48,6 +50,7 @@ var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Giữ nguyên tên claim gốc (sub, role) thay vì tự động map sang URI của Microsoft
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -64,6 +67,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
+            // Kiểm tra claim "sub" phải là ID số nguyên dương hợp lệ sau khi xác thực token
             OnTokenValidated = ctx =>
             {
                 if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
@@ -75,22 +79,23 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+// Định nghĩa các policy phân quyền dùng trong controller
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireAuthenticatedUser().RequireRole("Admin"));
     options.AddPolicy("Student", policy => policy.RequireAuthenticatedUser().RequireRole("Student"));
 });
 
-// ── Register Clean Architecture Layers ─────────────────────────────────────────
+// ── Đăng ký các tầng Clean Architecture (Application & Infrastructure) ─────────
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// ── Global Exception Handling ─────────────────────────────────────────────────
+// ── Middleware xử lý ngoại lệ toàn cục ────────────────────────────────────────
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// ── Database initialization & Data Seeding ────────────────────────────────────
+// ── Khởi tạo cơ sở dữ liệu & nạp dữ liệu mẫu (Data Seeding) ───────────────────
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -99,6 +104,7 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<IdentityDbContext>();
         if (app.Environment.IsProduction())
         {
+            // Ở môi trường production ưu tiên chạy migration, fallback sang EnsureCreated nếu lỗi
             try { context.Database.Migrate(); }
             catch { context.Database.EnsureCreated(); }
         }
@@ -107,6 +113,7 @@ using (var scope = app.Services.CreateScope())
             context.Database.EnsureCreated();
         }
 
+        // Chạy seeder để đảm bảo dữ liệu vai trò và tài khoản mặc định luôn tồn tại
         var seeder = services.GetRequiredService<IdentityDataSeeder>();
         seeder.SeedAsync().GetAwaiter().GetResult();
     }
@@ -117,16 +124,19 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Đăng ký các endpoint kiểm tra sức khỏe dịch vụ (Health Check)
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/api/health/identity");
 app.MapHealthChecks("/api/identity/health");
 
+// Bật OpenAPI và chuyển hướng HTTPS ở môi trường phát triển
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseHttpsRedirection();
 }
 
+// Thiết lập pipeline middleware xử lý request HTTP
 app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
@@ -134,5 +144,5 @@ app.MapControllers();
 
 app.Run();
 
-// Accessible for WebApplicationFactory in integration tests
+// Mở public partial class Program để hỗ trợ WebApplicationFactory trong integration test
 public partial class Program { }

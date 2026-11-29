@@ -1,6 +1,7 @@
 namespace Content.Application.Validators;
 
+// Bộ kiểm tra hợp lệ mẫu cho CreateContentCommand (placeholder).
 public class CreateContentValidator
 {
-    // FluentValidation logic placeholder
+    // Logic FluentValidation tạm thời
 }

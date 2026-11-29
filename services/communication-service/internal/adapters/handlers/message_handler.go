@@ -22,6 +22,7 @@ func NewMessageHandler(svc ports.IMessageService) *MessageHandler {
 	return &MessageHandler{service: svc}
 }
 
+// mapMessageError chuyển đổi lỗi nghiệp vụ tin nhắn thành mã trạng thái HTTP tương ứng.
 func mapMessageError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, services.ErrMessageValidation):
@@ -50,6 +51,7 @@ func mapMessageError(w http.ResponseWriter, err error) {
 // Body: { "body"?: string, "message_type"?: string, "attachment_url"?: string }
 // ─────────────────────────────────────────────────────────────────────────────
 
+// SendMessage xử lý yêu cầu gửi tin nhắn mới và phát sự kiện thời gian thực qua WebSocket Hub.
 func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -83,7 +85,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Real-time broadcast via WebSocket Hub
+	// Phát sự kiện tin nhắn mới theo thời gian thực qua WebSocket Hub
 	hub := ws.GetGlobalHub()
 	evt := ws.NewEvent(ws.EventChatMessageReceived, map[string]interface{}{
 		"conversationId": convID,
@@ -100,6 +102,7 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 // Query params: page (int), page_size (int)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ListMessages trả về danh sách phân trang tin nhắn trong một cuộc trò chuyện.
 func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -149,6 +152,7 @@ func (h *MessageHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 // DELETE /api/communication/conversations/{id}/messages/{messageId}
 // ─────────────────────────────────────────────────────────────────────────────
 
+// DeleteMessage thu hồi tin nhắn của người gửi và phát sự kiện cập nhật qua WebSocket Hub.
 func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -175,7 +179,7 @@ func (h *MessageHandler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Real-time broadcast message deletion via WebSocket Hub
+	// Phát sự kiện thu hồi tin nhắn theo thời gian thực qua WebSocket Hub
 	hub := ws.GetGlobalHub()
 	evt := ws.NewEvent("CHAT_MESSAGE_DELETED", map[string]interface{}{
 		"conversationId": convID,

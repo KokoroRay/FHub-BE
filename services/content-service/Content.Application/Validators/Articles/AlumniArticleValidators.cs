@@ -4,6 +4,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.Articles;
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo bài viết Career/Industry của Cựu sinh viên.
 public sealed class CreateAlumniArticleValidator : AbstractValidator<CreateAlumniArticleCommand>
 {
     public CreateAlumniArticleValidator()
@@ -59,6 +60,7 @@ public sealed class CreateAlumniArticleValidator : AbstractValidator<CreateAlumn
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật bài viết Career/Industry của Cựu sinh viên.
 public sealed class UpdateAlumniArticleValidator : AbstractValidator<UpdateAlumniArticleCommand>
 {
     public UpdateAlumniArticleValidator()
@@ -116,6 +118,7 @@ public sealed class UpdateAlumniArticleValidator : AbstractValidator<UpdateAlumn
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm bài viết của Cựu sinh viên.
 public sealed class DeleteAlumniArticleValidator : AbstractValidator<DeleteAlumniArticleCommand>
 {
     public DeleteAlumniArticleValidator()
@@ -126,6 +129,7 @@ public sealed class DeleteAlumniArticleValidator : AbstractValidator<DeleteAlumn
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết bài viết của Cựu sinh viên.
 public sealed class GetAlumniArticleValidator : AbstractValidator<GetAlumniArticleQuery>
 {
     public GetAlumniArticleValidator()
@@ -135,6 +139,7 @@ public sealed class GetAlumniArticleValidator : AbstractValidator<GetAlumniArtic
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách bài viết của Cựu sinh viên.
 public sealed class GetAlumniArticlesValidator : AbstractValidator<GetAlumniArticlesQuery>
 {
     public GetAlumniArticlesValidator()

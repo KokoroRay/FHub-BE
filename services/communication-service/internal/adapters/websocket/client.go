@@ -132,6 +132,7 @@ func (c *Client) writePump() {
 	}
 }
 
+// String trả về chuỗi mô tả ngắn gọn của Client phục vụ ghi log.
 func (c *Client) String() string {
 	return fmt.Sprintf("Client[User:%d, Role:%s]", c.UserID, c.Role)
 }

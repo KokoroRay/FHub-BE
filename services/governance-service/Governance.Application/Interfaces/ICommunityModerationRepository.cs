@@ -5,6 +5,7 @@ using Governance.Application.DTOs.Moderation;
 
 namespace Governance.Application.Interfaces;
 
+// Giao diện repository thực hiện kiểm duyệt nội dung cộng đồng và cảnh báo người dùng.
 public interface ICommunityModerationRepository
 {
     Task<bool> LockUnlockDiscussionAsync(long discussionId, bool isLocked, long reviewerAccountId, string? reason, CancellationToken ct = default);

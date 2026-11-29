@@ -21,6 +21,7 @@ func NewBlockHandler(svc ports.IBlockService) *BlockHandler {
 	return &BlockHandler{service: svc}
 }
 
+// mapBlockError chuyển đổi lỗi nghiệp vụ chặn người dùng thành mã trạng thái HTTP tương ứng.
 func mapBlockError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, services.ErrCannotBlockSelf):
@@ -43,6 +44,7 @@ func mapBlockError(w http.ResponseWriter, err error) {
 // Query params: page (int), page_size (int)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ListBlockedUsers trả về danh sách phân trang người dùng đang bị chặn bởi người dùng hiện tại.
 func (h *BlockHandler) ListBlockedUsers(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -86,6 +88,7 @@ func (h *BlockHandler) ListBlockedUsers(w http.ResponseWriter, r *http.Request) 
 // Body: { "target_account_id"?: int, "target_user_id"?: int, "reason"?: string }
 // ─────────────────────────────────────────────────────────────────────────────
 
+// BlockUser xử lý yêu cầu chặn một tài khoản/người dùng khác.
 func (h *BlockHandler) BlockUser(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -126,6 +129,7 @@ func (h *BlockHandler) BlockUser(w http.ResponseWriter, r *http.Request) {
 // DELETE /api/communication/blocks/{id}
 // ─────────────────────────────────────────────────────────────────────────────
 
+// UnblockUser xử lý yêu cầu bỏ chặn người dùng theo block ID hoặc account ID.
 func (h *BlockHandler) UnblockUser(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {

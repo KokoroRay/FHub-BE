@@ -1,5 +1,6 @@
 namespace Taxonomy.Application.DTOs;
 
+// DTO biểu diễn thông tin cơ sở (Campus) trả về cho client
 public class CampusDto
 {
     public long CampusId { get; set; }

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Content.Application.Validators.CourseReviews;
 
+// Tập hợp quy tắc chuẩn hóa và kiểm tra văn bản an toàn cho đánh giá môn học.
 public static class CourseReviewTextRules
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);

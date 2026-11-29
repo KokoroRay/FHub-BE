@@ -1,8 +1,6 @@
 namespace Governance.Application.DTOs.Common;
 
-/// <summary>
-/// Standard API response envelope (non-generic — for operations that return no data body).
-/// </summary>
+// Khung phản hồi API chuẩn không kèm dữ liệu trả về.
 public sealed class ApiResponse
 {
     public bool Success { get; init; }
@@ -15,9 +13,7 @@ public sealed class ApiResponse
         => new() { Success = false, Message = message };
 }
 
-/// <summary>
-/// Standard API response envelope with a typed data payload.
-/// </summary>
+// Khung phản hồi API chuẩn có kèm dữ liệu kiểu generic T.
 public sealed class ApiResponse<T>
 {
     public bool Success { get; init; }

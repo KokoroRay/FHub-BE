@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// EngagementTarget biểu diễn đối tượng nội dung bên ngoài được tương tác (vote, bookmark)
 type EngagementTarget struct {
 	EngagementTargetId int64     `json:"engagement_target_id" gorm:"primaryKey;autoIncrement;column:EngagementTargetId"`
 	TargetType         string    `json:"target_type" gorm:"type:varchar(50);not null;uniqueIndex:uq_engagementtargets_targettype_externaltargetid,priority:1;column:TargetType"`

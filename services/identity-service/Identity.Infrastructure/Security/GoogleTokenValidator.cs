@@ -6,6 +6,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ xác thực Google ID Token cho luồng đăng nhập Google SSO
 public sealed class GoogleTokenValidator : IGoogleTokenValidator
 {
     private readonly HttpClient _httpClient;
@@ -22,6 +23,7 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
         _logger = logger;
     }
 
+    // Xác thực Google ID Token (hỗ trợ mock token ở môi trường Dev/Test và gọi Google tokeninfo ở Production)
     public async Task<GoogleUserInfo> ValidateAsync(string idToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(idToken))
@@ -38,8 +40,8 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
             || env.Equals("Testing", StringComparison.OrdinalIgnoreCase)
             || env.Equals("Local", StringComparison.OrdinalIgnoreCase);
 
-        // ── Development / Testing Bypass ───────────────────────────────────────────
-        // Allows Postman and unit/integration testing without requiring an interactive browser Google login
+        // ── Chế độ giả lập cho môi trường Development / Testing ────────────────────
+        // Cho phép kiểm thử bằng Postman hoặc unit/integration test mà không cần đăng nhập Google qua trình duyệt
         if (isDevOrTest && (token.StartsWith("dev_google_", StringComparison.OrdinalIgnoreCase) || token.StartsWith("test_google_", StringComparison.OrdinalIgnoreCase)))
         {
             var parts = token.Split('_', 3);
@@ -58,7 +60,7 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
             };
         }
 
-        // ── Production / Real Google Verification ────────────────────────────────
+        // ── Xác thực thực tế với Google OAuth2 tokeninfo endpoint ──────────────────
         try
         {
             var response = await _httpClient.GetAsync($"https://oauth2.googleapis.com/tokeninfo?id_token={Uri.EscapeDataString(token)}", cancellationToken);
@@ -73,6 +75,7 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
+            // Kiểm tra các claim bắt buộc (sub và email) trong payload trả về từ Google
             if (!root.TryGetProperty("sub", out var subProp) || string.IsNullOrWhiteSpace(subProp.GetString()))
             {
                 throw new UnauthorizedException("Invalid Google token payload: missing 'sub' claim.");
@@ -89,6 +92,7 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
             var name = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
             var hd = root.TryGetProperty("hd", out var hdProp) ? hdProp.GetString() : null;
 
+            // Đối chiếu claim "aud" với GOOGLE_CLIENT_ID cấu hình và ghi cảnh báo nếu không khớp
             var expectedClientId = _configuration["GOOGLE_CLIENT_ID"]
                 ?? _configuration["Authentication:Google:ClientId"];
 

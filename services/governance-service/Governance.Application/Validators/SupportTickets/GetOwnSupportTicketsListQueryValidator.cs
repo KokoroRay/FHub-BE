@@ -4,6 +4,7 @@ using Governance.Domain.Constants;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra tham số lọc, tìm kiếm và phân trang cho danh sách phiếu hỗ trợ cá nhân.
 public class GetOwnSupportTicketsListQueryValidator : AbstractValidator<GetOwnSupportTicketsListQuery>
 {
     public GetOwnSupportTicketsListQueryValidator()

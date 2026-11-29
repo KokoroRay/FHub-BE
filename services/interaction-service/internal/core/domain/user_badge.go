@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// UserBadge biểu diễn bản ghi huy hiệu (Badge) đã được trao cho một tài khoản người dùng
 type UserBadge struct {
 	UserBadgeId         int64              `json:"user_badge_id" gorm:"primaryKey;autoIncrement;column:UserBadgeId"`
 	BadgeId             int64              `json:"badge_id" gorm:"not null;uniqueIndex:uq_userbadges_engagementaccountid_badgeid,priority:2;column:BadgeId"`

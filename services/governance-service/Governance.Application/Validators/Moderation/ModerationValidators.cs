@@ -6,6 +6,7 @@ using Governance.Application.Features.Queries.Moderation;
 
 namespace Governance.Application.Validators.Moderation;
 
+// Validator kiểm tra tham số lệnh khóa/mở khóa thảo luận.
 public sealed class LockUnlockDiscussionCommandValidator : AbstractValidator<LockUnlockDiscussionCommand>
 {
     public LockUnlockDiscussionCommandValidator()
@@ -25,6 +26,7 @@ public sealed class LockUnlockDiscussionCommandValidator : AbstractValidator<Loc
     }
 }
 
+// Validator kiểm tra tham số lệnh ẩn/hiện nội dung cộng đồng.
 public sealed class HideUnhideContentCommandValidator : AbstractValidator<HideUnhideContentCommand>
 {
     private static readonly string[] AllowedTargetTypes = ["QUESTION", "DISCUSSION", "ARTICLE", "ANSWER", "COMMENT"];
@@ -52,6 +54,7 @@ public sealed class HideUnhideContentCommandValidator : AbstractValidator<HideUn
     }
 }
 
+// Validator kiểm tra tham số lệnh ghim/bỏ ghim thảo luận.
 public sealed class PinUnpinDiscussionCommandValidator : AbstractValidator<PinUnpinDiscussionCommand>
 {
     public PinUnpinDiscussionCommandValidator()
@@ -76,6 +79,7 @@ public sealed class PinUnpinDiscussionCommandValidator : AbstractValidator<PinUn
     }
 }
 
+// Validator kiểm tra tham số lệnh phát cảnh báo tới người dùng.
 public sealed class IssueWarningToUserCommandValidator : AbstractValidator<IssueWarningToUserCommand>
 {
     public IssueWarningToUserCommandValidator()
@@ -103,6 +107,7 @@ public sealed class IssueWarningToUserCommandValidator : AbstractValidator<Issue
     }
 }
 
+// Validator kiểm tra tham số phân trang và bộ lọc danh sách nội dung cộng đồng.
 public sealed class GetCommunityContentListQueryValidator : AbstractValidator<GetCommunityContentListQuery>
 {
     public GetCommunityContentListQueryValidator()
@@ -122,6 +127,7 @@ public sealed class GetCommunityContentListQueryValidator : AbstractValidator<Ge
     }
 }
 
+// Validator kiểm tra loại và ID khi xem chi tiết nội dung cộng đồng.
 public sealed class GetCommunityContentDetailQueryValidator : AbstractValidator<GetCommunityContentDetailQuery>
 {
     public GetCommunityContentDetailQueryValidator()

@@ -3,12 +3,12 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Articles;
 
-/// <summary>Command: create a new Career or Industry article as an Alumni.</summary>
+// Lệnh tạo bài viết hướng nghiệp hoặc chia sẻ ngành (Career/Industry) bởi Cựu sinh viên.
 public sealed record CreateAlumniArticleCommand(long UserId, ArticleRequest Article) : IRequest<ArticleDto>;
 
-/// <summary>Command: update an existing Career or Industry article owned by the Alumni.</summary>
+// Lệnh cập nhật bài viết Career/Industry của Cựu sinh viên (kiểm soát phiên bản ETag).
 public sealed record UpdateAlumniArticleCommand(long UserId, long ArticleId, uint Version, ArticleRequest Article) : IRequest<ArticleDto>;
 
-/// <summary>Command: soft-delete an existing Career or Industry article owned by the Alumni.</summary>
+// Lệnh xóa mềm bài viết Career/Industry của Cựu sinh viên (kiểm soát phiên bản ETag).
 public sealed record DeleteAlumniArticleCommand(long UserId, long ArticleId, uint Version) : IRequest;
 

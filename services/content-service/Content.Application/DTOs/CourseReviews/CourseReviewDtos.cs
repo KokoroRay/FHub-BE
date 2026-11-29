@@ -1,5 +1,6 @@
 namespace Content.Application.DTOs.CourseReviews;
 
+// Payload tạo đánh giá môn học mới.
 public sealed record CreateCourseReviewRequest(
     long CourseId,
     string SemesterCode,
@@ -13,6 +14,7 @@ public sealed record CreateCourseReviewRequest(
     bool IsAnonymous = false,
     long[]? SemanticTagIds = null);
 
+// Payload cập nhật đánh giá môn học hiện có.
 public sealed record UpdateCourseReviewRequest(
     short OverallRating,
     short DifficultyRating,
@@ -23,6 +25,7 @@ public sealed record UpdateCourseReviewRequest(
     bool? IsAnonymous = null,
     long[]? SemanticTagIds = null);
 
+// Thông tin chi tiết đầy đủ của một đánh giá môn học.
 public sealed record CourseReviewDto(
     long CourseReviewId,
     long? AuthorUserId,
@@ -42,6 +45,7 @@ public sealed record CourseReviewDto(
     DateTime UpdatedAt,
     long[] SemanticTagIds);
 
+// Thông tin đánh giá môn học hiển thị trong danh sách.
 public sealed record CourseReviewListItemDto(
     long CourseReviewId,
     long? AuthorUserId,
@@ -61,6 +65,7 @@ public sealed record CourseReviewListItemDto(
     DateTime UpdatedAt,
     long[] SemanticTagIds);
 
+// Kết quả phân trang danh sách đánh giá môn học.
 public sealed record CourseReviewPage(
     IReadOnlyList<CourseReviewListItemDto> Items,
     int TotalCount,

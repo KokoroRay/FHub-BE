@@ -3,6 +3,7 @@ using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Persistence.Context;
 
+// DbContext chính của Identity Service, kế thừa IntegrationDbContext để hỗ trợ Outbox/Inbox messaging trong schema Identity
 public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
 {
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options) : base(options, "Identity")
@@ -19,18 +20,20 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
     public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<AccountStatusHistory> AccountStatusHistory => Set<AccountStatusHistory>();
 
-    // Aliases for backward compatibility
+    // Alias giữ tương thích ngược với các repository cũ
     public DbSet<AccountDevice> UserDevices => AccountDevices;
     public DbSet<AccountSession> UserSessions => AccountSessions;
 
+    // Cấu hình schema, bảng, khóa chính, chỉ mục duy nhất và quan hệ khóa ngoại cho toàn bộ entity
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("Identity");
 
-        // Ignore legacy UserRole if present in domain
+        // Bỏ qua entity UserRole cũ không còn dùng trong mô hình bảng hiện tại
         modelBuilder.Ignore<UserRole>();
 
+        // Cấu hình bảng Users (tài khoản người dùng/sinh viên)
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("Users");
@@ -63,11 +66,13 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .IsUnique()
                   .HasDatabaseName("uq_users_normalizedemail");
 
+            // Bỏ qua các thuộc tính suy luận runtime và alias tương thích ngược
             entity.Ignore(e => e.UserType);
             entity.Ignore(e => e.UserDevices);
             entity.Ignore(e => e.UserSessions);
         });
 
+        // Cấu hình bảng Roles (danh mục vai trò phân quyền)
         modelBuilder.Entity<Role>(entity =>
         {
             entity.ToTable("Roles");
@@ -87,6 +92,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasDatabaseName("uq_roles_rolecode");
         });
 
+        // Cấu hình bảng Staff (tài khoản nhân sự vận hành liên kết 1-nhiều với Roles)
         modelBuilder.Entity<Staff>(entity =>
         {
             entity.ToTable("Staff");
@@ -125,6 +131,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_staff_roles");
         });
 
+        // Cấu hình bảng ExternalLogins (liên kết tài khoản SSO như Google)
         modelBuilder.Entity<ExternalLogin>(entity =>
         {
             entity.ToTable("ExternalLogins");
@@ -162,6 +169,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_extlogins_staff");
         });
 
+        // Cấu hình bảng AccountDevices (thiết bị đăng nhập và trạng thái tin cậy)
         modelBuilder.Entity<AccountDevice>(entity =>
         {
             entity.ToTable("AccountDevices");
@@ -195,6 +203,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_accountdevices_staff");
         });
 
+        // Cấu hình bảng AccountSessions (phiên đăng nhập và refresh token đã băm)
         modelBuilder.Entity<AccountSession>(entity =>
         {
             entity.ToTable("AccountSessions");
@@ -233,6 +242,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_accountsessions_devices");
         });
 
+        // Cấu hình bảng AuthTokens (token dùng một lần cho 2FA và đặt lại mật khẩu)
         modelBuilder.Entity<AuthToken>(entity =>
         {
             entity.ToTable("AuthTokens");
@@ -265,6 +275,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_authtokens_staff");
         });
 
+        // Cấu hình bảng LoginAttempts (nhật ký các lần thử đăng nhập)
         modelBuilder.Entity<LoginAttempt>(entity =>
         {
             entity.ToTable("LoginAttempts");
@@ -293,6 +304,7 @@ public class IdentityDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_loginattempts_staff");
         });
 
+        // Cấu hình bảng AccountStatusHistory (lịch sử thay đổi trạng thái tài khoản)
         modelBuilder.Entity<AccountStatusHistory>(entity =>
         {
             entity.ToTable("AccountStatusHistory");

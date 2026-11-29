@@ -2,6 +2,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Application.Interfaces;
 
+// Giao diện repository quản lý phiếu hỗ trợ SupportTicket và tin nhắn trao đổi.
 public interface ISupportTicketRepository
 {
     Task<SupportTicket?> GetByIdAsync(long id, CancellationToken cancellationToken = default);

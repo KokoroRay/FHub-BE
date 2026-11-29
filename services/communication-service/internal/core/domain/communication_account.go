@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// CommunicationAccount đại diện cho tài khoản giao tiếp và cấu hình nhận tin nhắn, thông báo của người dùng/nhân viên
 type CommunicationAccount struct {
 	CommunicationAccountId    int64      `json:"communication_account_id" gorm:"primaryKey;autoIncrement;column:CommunicationAccountId"`
 	UserId                    *int64     `json:"user_id,omitempty" gorm:"unique;column:UserId"`

@@ -6,11 +6,13 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.GovernanceAccounts;
 
+// Lệnh cập nhật vai trò quản trị cho tài khoản.
 public sealed record UpdateGovernanceAccountRoleCommand(
     long TargetAccountId,
     string GovernanceRole,
     long PerformedByAccountId) : IRequest<GovernanceAccountDto>;
 
+// Handler xử lý cập nhật vai trò quản trị và ghi nhận hành động UPDATE_ROLE.
 public sealed class UpdateGovernanceAccountRoleHandler : IRequestHandler<UpdateGovernanceAccountRoleCommand, GovernanceAccountDto>
 {
     private readonly IGovernanceAccountRepository _accountRepository;
@@ -37,6 +39,7 @@ public sealed class UpdateGovernanceAccountRoleHandler : IRequestHandler<UpdateG
 
     public async Task<GovernanceAccountDto> Handle(UpdateGovernanceAccountRoleCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Kiểm tra và chuẩn hóa vai trò đầu vào
         if (string.IsNullOrWhiteSpace(request.GovernanceRole))
         {
             throw new GovernanceValidationException("Role", "Governance role cannot be empty.");
@@ -48,7 +51,7 @@ public sealed class UpdateGovernanceAccountRoleHandler : IRequestHandler<UpdateG
             throw new GovernanceValidationException("Role", $"Invalid governance role '{request.GovernanceRole}'. Allowed: USER, COMMUNITYMODERATOR, STAFF, ADMIN.");
         }
 
-        // Map synonyms to standard values
+        // Quy đổi các tên vai trò tương đương về chuẩn thống nhất
         if (normalizedRole is "COMMUNITY_MODERATOR" or "MODERATOR")
         {
             normalizedRole = "COMMUNITYMODERATOR";
@@ -58,12 +61,14 @@ public sealed class UpdateGovernanceAccountRoleHandler : IRequestHandler<UpdateG
             normalizedRole = "USER";
         }
 
+        // Bước 2: Tải tài khoản mục tiêu và cập nhật vai trò mới
         var target = await _accountRepository.GetByIdAsync(request.TargetAccountId, cancellationToken)
             ?? throw new GovernanceAccountNotFoundException(request.TargetAccountId);
 
         target.GovernanceRole = normalizedRole;
         target.UpdatedAt = DateTime.UtcNow;
 
+        // Bước 3: Lưu vết hành động thay đổi vai trò và ghi xuống CSDL
         var action = new GovernanceAction
         {
             PerformedByAccountId = request.PerformedByAccountId,

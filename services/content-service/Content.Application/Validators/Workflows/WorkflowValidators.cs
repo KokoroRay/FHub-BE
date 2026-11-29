@@ -4,6 +4,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.Workflows;
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo mới bài viết quy trình.
 public sealed class CreateWorkflowValidator : AbstractValidator<CreateWorkflowCommand>
 {
     public CreateWorkflowValidator()
@@ -66,6 +67,7 @@ public sealed class CreateWorkflowValidator : AbstractValidator<CreateWorkflowCo
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật bài viết quy trình.
 public sealed class UpdateWorkflowValidator : AbstractValidator<UpdateWorkflowCommand>
 {
     public UpdateWorkflowValidator()
@@ -132,6 +134,7 @@ public sealed class UpdateWorkflowValidator : AbstractValidator<UpdateWorkflowCo
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm bài viết quy trình.
 public sealed class DeleteWorkflowValidator : AbstractValidator<DeleteWorkflowCommand>
 {
     public DeleteWorkflowValidator()
@@ -141,6 +144,7 @@ public sealed class DeleteWorkflowValidator : AbstractValidator<DeleteWorkflowCo
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết bài viết quy trình.
 public sealed class GetWorkflowDetailValidator : AbstractValidator<GetWorkflowDetailQuery>
 {
     public GetWorkflowDetailValidator()
@@ -150,6 +154,7 @@ public sealed class GetWorkflowDetailValidator : AbstractValidator<GetWorkflowDe
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách bài viết quy trình.
 public sealed class GetWorkflowsListValidator : AbstractValidator<GetWorkflowsListQuery>
 {
     private static readonly HashSet<string> AllowedSorts = new(StringComparer.OrdinalIgnoreCase)

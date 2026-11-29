@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Governance.Application.DTOs.Moderation;
 
+// Dữ liệu yêu cầu phát cảnh báo cho người dùng.
 public sealed record IssueWarningRequest(
     long TargetUserId = 0,
     string? Reason = null,
@@ -13,6 +14,7 @@ public sealed record IssueWarningRequest(
     DateTime? ExpiresAt = null
 )
 {
+    // Chuẩn hóa lý do cảnh báo từ Reason, WarningMessage hoặc WarningType.
     public string ResolvedReason
     {
         get
@@ -34,10 +36,12 @@ public sealed record IssueWarningRequest(
     }
 };
 
+// Dữ liệu yêu cầu thực hiện thao tác kiểm duyệt nội dung (ghim, khóa bình luận, xóa).
 public sealed record ModerationActionRequest(
     string? Reason = null
 );
 
+// DTO phản hồi kết quả thao tác kiểm duyệt nội dung hoặc phát cảnh báo.
 public sealed record ModerationActionResponseDto(
     bool Success,
     string Message,
@@ -47,6 +51,7 @@ public sealed record ModerationActionResponseDto(
     DateTime Timestamp
 );
 
+// DTO tóm tắt một nội dung cộng đồng (câu hỏi hoặc bài viết) trong danh sách kiểm duyệt.
 public sealed record CommunityContentItemDto(
     long Id,
     string ContentType, // QUESTION | ARTICLE
@@ -63,6 +68,7 @@ public sealed record CommunityContentItemDto(
     DateTime UpdatedAt
 );
 
+// DTO chi tiết nội dung cộng đồng kèm báo cáo liên quan và lịch sử kiểm duyệt.
 public sealed record CommunityContentDetailDto(
     long Id,
     string ContentType,
@@ -81,6 +87,7 @@ public sealed record CommunityContentDetailDto(
     List<CommunityActionSummaryDto> ActionHistory
 );
 
+// DTO tóm tắt báo cáo vi phạm liên quan đến một nội dung cộng đồng.
 public sealed record CommunityReportSummaryDto(
     long ContentReportId,
     long ReporterUserId,
@@ -90,6 +97,7 @@ public sealed record CommunityReportSummaryDto(
     DateTime SubmittedAt
 );
 
+// DTO tóm tắt hành động kiểm duyệt đã thực hiện trên nội dung cộng đồng.
 public sealed record CommunityActionSummaryDto(
     long GovernanceActionId,
     string ActionType,

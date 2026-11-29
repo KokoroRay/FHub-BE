@@ -2,9 +2,7 @@ using Governance.Domain.Entities;
 
 namespace Governance.Application.Interfaces;
 
-/// <summary>
-/// Repository contract for GovernanceAction — write-only audit trail.
-/// </summary>
+// Giao diện repository ghi nhận lịch sử hành động quản trị GovernanceAction.
 public interface IGovernanceActionRepository
 {
     Task AddAsync(GovernanceAction action, CancellationToken cancellationToken = default);

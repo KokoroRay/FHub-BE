@@ -8,6 +8,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.Staff.CreateStaff;
 
+// Lệnh tạo mới tài khoản nhân sự (Admin, Moderator, SchoolRepresentative) bởi Admin.
 public record CreateStaffCommand(
     string Email,
     string? FullName = null,
@@ -19,6 +20,7 @@ public record CreateStaffCommand(
     long? AdminActorId = null
 ) : IRequest<StaffResultDto>;
 
+// Handler kiểm tra trùng email toàn hệ thống, xác thực vai trò nhân sự, tạo bản ghi Staff và tài khoản quản trị liên quan.
 public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, StaffResultDto>
 {
     private readonly IStaffRepository _staffRepository;
@@ -37,7 +39,7 @@ public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, Sta
 
     public async Task<StaffResultDto> Handle(CreateStaffCommand request, CancellationToken cancellationToken)
     {
-        // ── 1. Validate Email ───────────────────────────────────────────────
+        // Bước 1: Kiểm tra định dạng email đầu vào
         if (string.IsNullOrWhiteSpace(request.Email) || !request.Email.Contains('@'))
         {
             throw new IdentityValidationException(nameof(request.Email), "A valid email address is required.");
@@ -45,7 +47,7 @@ public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, Sta
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
 
-        // ── 2. Guard: Cross-Entity Global Email Uniqueness ──────────────────
+        // Bước 2: Đảm bảo email là duy nhất trên cả bảng Staff và bảng User
         var existingStaff = await _staffRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         if (existingStaff != null)
         {
@@ -58,7 +60,7 @@ public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, Sta
             throw new ConflictException($"An account with email '{request.Email}' already exists in the system as a regular user.");
         }
 
-        // ── 3. Validate Role ────────────────────────────────────────────────
+        // Bước 3: Kiểm tra vai trò thuộc nhóm vai trò vận hành (Staff)
         var rawRole = !string.IsNullOrWhiteSpace(request.Role) ? request.Role : RoleConstants.SchoolRepresentative;
         var roleCode = RoleConstants.NormalizeRole(rawRole);
 
@@ -75,7 +77,7 @@ public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, Sta
             throw new NotFoundException(nameof(Role), roleCode);
         }
 
-        // ── 4. StaffCode Resolution & Uniqueness Guard ──────────────────────
+        // Bước 4: Xác định mã nhân sự (kiểm tra trùng hoặc tự sinh theo tiền tố vai trò)
         string staffCode;
         if (!string.IsNullOrWhiteSpace(request.StaffCode))
         {
@@ -98,11 +100,11 @@ public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, Sta
             staffCode = $"{prefix}{Random.Shared.Next(1000, 9999)}";
         }
 
-        // ── 5. Password Hashing ─────────────────────────────────────────────
+        // Bước 5: Băm mật khẩu (dùng mật khẩu mặc định nếu không truyền)
         var plainPassword = string.IsNullOrWhiteSpace(request.Password) ? "FHub@Staff2026!" : request.Password;
         var passwordHash = _passwordHasher.HashPassword(plainPassword);
 
-        // ── 6. Entity Creation ──────────────────────────────────────────────
+        // Bước 6: Khởi tạo và lưu bản ghi Staff ở trạng thái ACTIVE & VERIFIED
         var now = DateTime.UtcNow;
         var staff = new Identity.Domain.Entities.Staff
         {
@@ -123,7 +125,7 @@ public class CreateStaffCommandHandler : IRequestHandler<CreateStaffCommand, Sta
         await _staffRepository.AddAsync(staff, cancellationToken);
         await _staffRepository.SaveChangesAsync(cancellationToken);
 
-        // ── 7. Ensure Governance Account if Moderator or Admin ──────────────
+        // Bước 7: Đồng bộ tài khoản quản trị (Governance) nếu là Moderator hoặc Admin
         await _staffRepository.EnsureGovernanceAccountAsync(staff.StaffId, roleCode, cancellationToken);
 
         var displayName = !string.IsNullOrWhiteSpace(request.FullName)

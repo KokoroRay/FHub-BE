@@ -7,14 +7,15 @@ using Governance.Application;
 using Governance.Infrastructure;
 using Governance.Infrastructure.Persistence.Context;
 
-// Load local .env file if present
+// Nạp file .env cục bộ nếu tồn tại
 Governance.API.EnvLoader.Load();
 
+// Bật chế độ timestamp legacy của Npgsql để tương thích với kiểu DateTime cũ
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Controllers, OpenAPI, HealthChecks & CORS ─────────────────────────────────
+// Đăng ký Controllers, OpenAPI, HealthChecks và chính sách CORS
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
@@ -36,7 +37,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// ── Authentication (JWT Bearer) ───────────────────────────────────────────────
+// Cấu hình xác thực JWT Bearer
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
     ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
@@ -46,6 +47,7 @@ var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Giữ nguyên tên claim gốc từ JWT (không ánh xạ sang claim mặc định của Microsoft)
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -62,6 +64,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
+            // Kiểm tra claim "sub" phải là số nguyên dương hợp lệ sau khi xác thực token
             OnTokenValidated = ctx =>
             {
                 if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
@@ -71,6 +74,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+// Cấu hình chính sách phân quyền cho Moderator và Admin
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("Moderator", policy =>
@@ -79,16 +83,16 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser().RequireRole("CommunityModerator", "Moderator", "Admin"));
 });
 
-// ── Clean Architecture Layers ─────────────────────────────────────────────────
+// Đăng ký các dịch vụ của tầng Application và Infrastructure theo Clean Architecture
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// ── Global Exception Handler ──────────────────────────────────────────────────
+// Middleware xử lý ngoại lệ toàn cục
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// ── Database initialization ───────────────────────────────────────────────────
+// Khởi tạo cơ sở dữ liệu và seed tài khoản quản trị mặc định nếu chưa có
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -105,6 +109,7 @@ using (var scope = app.Services.CreateScope())
             context.Database.EnsureCreated();
         }
 
+        // Tạo dữ liệu mẫu cho bảng GovernanceAccounts khi bảng còn trống
         if (!context.GovernanceAccounts.Any())
         {
             context.GovernanceAccounts.AddRange(
@@ -124,16 +129,19 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Ánh xạ các endpoint kiểm tra sức khỏe dịch vụ (Health Checks)
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/api/health/governance");
 app.MapHealthChecks("/api/governance/health");
 
+// Bật OpenAPI và chuyển hướng HTTPS trong môi trường Development
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseHttpsRedirection();
 }
 
+// Cấu hình pipeline xử lý HTTP request
 app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
@@ -141,5 +149,5 @@ app.MapControllers();
 
 app.Run();
 
-// Accessible for WebApplicationFactory in integration tests
+// Khai báo partial để WebApplicationFactory truy cập trong integration test
 public partial class Program { }

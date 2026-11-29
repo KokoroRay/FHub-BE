@@ -4,6 +4,7 @@ using Taxonomy.Domain.Interfaces;
 
 namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusList;
 
+// Handler xử lý truy vấn danh sách cơ sở đào tạo có phân trang
 public class GetCampusListQueryHandler : IRequestHandler<GetCampusListQuery, PagedResult<CampusDto>>
 {
     private readonly ICampusRepository _campusRepository;
@@ -15,6 +16,7 @@ public class GetCampusListQueryHandler : IRequestHandler<GetCampusListQuery, Pag
 
     public async Task<PagedResult<CampusDto>> Handle(GetCampusListQuery request, CancellationToken cancellationToken)
     {
+        // Truy vấn danh sách cơ sở theo trang và bộ lọc từ repository
         var (items, totalCount) = await _campusRepository.GetPagedListAsync(
             request.PageNumber,
             request.PageSize,
@@ -22,6 +24,7 @@ public class GetCampusListQueryHandler : IRequestHandler<GetCampusListQuery, Pag
             request.IsActive,
             cancellationToken);
 
+        // Ánh xạ danh sách entity sang CampusDto
         var dtos = items.Select(campus => new CampusDto
         {
             CampusId = campus.CampusId,

@@ -3,6 +3,7 @@ using Identity.Application.Features.Commands.RequestPasswordRecovery;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra địa chỉ email cho lệnh yêu cầu khôi phục mật khẩu.
 public sealed class RequestPasswordRecoveryValidator : AbstractValidator<RequestPasswordRecoveryCommand>
 {
     public RequestPasswordRecoveryValidator()

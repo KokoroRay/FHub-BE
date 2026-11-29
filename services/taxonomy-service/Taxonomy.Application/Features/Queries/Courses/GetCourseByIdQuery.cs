@@ -6,12 +6,10 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.Queries.Courses;
 
-/// <summary>
-/// Query: Lấy chi tiết không gian môn học (Course Node Detail - UC18.2 / WBS 16.3).
-/// Trả về metadata, tags, danh sách chương trình đào tạo & ngành liên kết, số followers và trạng thái theo dõi.
-/// </summary>
+// Query lấy chi tiết môn học kèm tag, khung chương trình liên kết, số người theo dõi và trạng thái theo dõi (UC18.2 / WBS 16.3)
 public record GetCourseByIdQuery(long CourseId, long? CurrentUserId = null) : IRequest<CourseDetailDto>;
 
+// Handler xử lý truy vấn chi tiết môn học theo ID
 public sealed class GetCourseByIdQueryHandler : IRequestHandler<GetCourseByIdQuery, CourseDetailDto>
 {
     private readonly ICourseNodeRepository _repository;
@@ -23,6 +21,7 @@ public sealed class GetCourseByIdQueryHandler : IRequestHandler<GetCourseByIdQue
 
     public async Task<CourseDetailDto> Handle(GetCourseByIdQuery request, CancellationToken cancellationToken)
     {
+        // Kiểm tra ID môn học hợp lệ và tải đầy đủ thông tin liên kết
         if (request.CourseId <= 0)
             throw new ValidationException(nameof(request.CourseId), "ID môn học không hợp lệ.");
 
@@ -31,6 +30,7 @@ public sealed class GetCourseByIdQueryHandler : IRequestHandler<GetCourseByIdQue
         if (cn == null)
             throw new NotFoundException(nameof(CourseNode), request.CourseId);
 
+        // Tính tổng số người đang theo dõi và kiểm tra người dùng hiện tại có đang theo dõi hay không
         var isFollowing = false;
         var followersCount = 0;
 
@@ -43,12 +43,14 @@ public sealed class GetCourseByIdQueryHandler : IRequestHandler<GetCourseByIdQue
             }
         }
 
+        // Gom danh sách tên semantic tag duy nhất của môn học
         var tags = cn.CourseTags?
             .Where(ct => ct.SemanticTag != null)
             .Select(ct => ct.SemanticTag.TagName)
             .Distinct()
             .ToList() ?? new List<string>();
 
+        // Ánh xạ danh sách khung chương trình, chuyên ngành hẹp và ngành học liên kết
         var curricula = cn.CurriculumCourses?
             .Select(cc => new CourseCurriculumInfoDto
             {

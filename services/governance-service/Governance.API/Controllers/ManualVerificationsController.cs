@@ -10,13 +10,7 @@ using System.Security.Claims;
 
 namespace Governance.API.Controllers;
 
-/// <summary>
-/// Endpoints quản lý yêu cầu xác minh tài khoản thủ công.
-/// - Student: nộp yêu cầu (POST /)
-/// - Admin: xem danh sách yêu cầu (GET /)
-/// - Admin: xem chi tiết yêu cầu của user (GET /user/{userId})
-/// - Admin: duyệt/từ chối yêu cầu (PUT /{id}/process)
-/// </summary>
+// Controller quản lý yêu cầu xác minh tài khoản thủ công (Student nộp yêu cầu, Admin/Moderator xem và xét duyệt)
 [ApiController]
 [Route("api/manual-verifications")]
 [Produces("application/json")]
@@ -42,11 +36,9 @@ public sealed class ManualVerificationsController : ControllerBase
         _logger = logger;
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // GET /api/manual-verifications
-    // Admin: Xem danh sách yêu cầu xác minh tài khoản
-    // ══════════════════════════════════════════════════════════════════════════
+    // Lấy danh sách yêu cầu xác minh tài khoản có lọc theo trạng thái và phân trang
     [HttpGet]
+    // Chỉ cho phép Admin và Moderator xem danh sách yêu cầu xác minh
     [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManualVerificationRequestDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetList(
@@ -60,10 +52,7 @@ public sealed class ManualVerificationsController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<ManualVerificationRequestDto>>.Ok(dtos, $"Retrieved {dtos.Count} verification request(s)."));
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // GET /api/manual-verifications/user/{userId}
-    // Xem yêu cầu xác minh gần nhất của user
-    // ══════════════════════════════════════════════════════════════════════════
+    // Lấy yêu cầu xác minh gần nhất hoặc đang chờ duyệt của một người dùng theo userId
     [HttpGet("user/{userId:long}")]
     [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto?>), StatusCodes.Status200OK)]
@@ -77,10 +66,7 @@ public sealed class ManualVerificationsController : ControllerBase
         return Ok(ApiResponse<ManualVerificationRequestDto?>.Ok(dto));
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // GET /api/manual-verifications/{id}
-    // Xem chi tiết yêu cầu xác minh theo ID
-    // ══════════════════════════════════════════════════════════════════════════
+    // Xem chi tiết một yêu cầu xác minh theo ID
     [HttpGet("{id:long}")]
     [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
@@ -97,13 +83,9 @@ public sealed class ManualVerificationsController : ControllerBase
         return Ok(ApiResponse<ManualVerificationRequestDto>.Ok(dto));
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // POST /api/manual-verifications
-    // Student: Nộp yêu cầu xác minh tài khoản
-    // ══════════════════════════════════════════════════════════════════════════
-
-    /// <summary>Student nộp yêu cầu xác minh tài khoản thủ công.</summary>
+    // Sinh viên nộp yêu cầu xác minh tài khoản thủ công
     [HttpPost]
+    // Yêu cầu người dùng đã đăng nhập
     [Authorize]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -114,6 +96,7 @@ public sealed class ManualVerificationsController : ControllerBase
         [FromBody] SubmitVerificationRequest request,
         CancellationToken cancellationToken = default)
     {
+        // Lấy ID người gửi yêu cầu từ JWT token
         var subClaim = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!long.TryParse(subClaim, out var requesterUserId) || requesterUserId <= 0)
         {
@@ -133,12 +116,7 @@ public sealed class ManualVerificationsController : ControllerBase
                 "Verification request submitted successfully. Please wait for admin review."));
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // PUT /api/manual-verifications/{id}/process
-    // Admin: Duyệt hoặc từ chối yêu cầu
-    // ══════════════════════════════════════════════════════════════════════════
-
-    /// <summary>Admin duyệt hoặc từ chối yêu cầu. Chỉ xử lý yêu cầu PENDING.</summary>
+    // Admin hoặc Moderator duyệt hoặc từ chối yêu cầu xác minh đang ở trạng thái PENDING
     [HttpPut("{id:long}/process")]
     [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto>), StatusCodes.Status200OK)]
@@ -152,6 +130,7 @@ public sealed class ManualVerificationsController : ControllerBase
         [FromBody] ProcessVerificationRequest request,
         CancellationToken cancellationToken = default)
     {
+        // Xác định ID người duyệt từ JWT claim hoặc fallback sang header X-Governance-Account-Id
         var subClaim = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         long reviewerAccountId;
         if (!long.TryParse(subClaim, out reviewerAccountId) || reviewerAccountId <= 0)
@@ -163,7 +142,7 @@ public sealed class ManualVerificationsController : ControllerBase
             }
         }
 
-        // Ensure reviewer GovernanceAccount exists in Governance DB
+        // Đảm bảo tài khoản quản trị của người duyệt đã tồn tại trong Governance DB, nếu chưa có thì tự động tạo mới
         var reviewer = await _accountRepository.GetByStaffIdAsync(reviewerAccountId, cancellationToken)
             ?? await _accountRepository.GetByIdAsync(reviewerAccountId, cancellationToken);
         if (reviewer == null)
@@ -191,7 +170,7 @@ public sealed class ManualVerificationsController : ControllerBase
     }
 }
 
-/// <summary>Request body để Student nộp yêu cầu xác minh.</summary>
+// Payload yêu cầu xác minh tài khoản thủ công do sinh viên gửi lên
 public sealed record SubmitVerificationRequest(
     string VerificationType,
     string? StudentCode,

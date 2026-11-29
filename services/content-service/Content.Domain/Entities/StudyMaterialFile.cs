@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể tệp đính kèm thuộc một tài liệu học tập (hỗ trợ tài liệu gồm nhiều tệp)
 public class StudyMaterialFile
 {
     public long StudyMaterialFileId { get; set; }

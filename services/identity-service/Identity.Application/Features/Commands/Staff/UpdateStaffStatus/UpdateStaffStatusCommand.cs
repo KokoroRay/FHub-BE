@@ -9,6 +9,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.Staff.UpdateStaffStatus;
 
+// Lệnh Admin thay đổi trạng thái tài khoản nhân sự (ACTIVE, SUSPENDED, LOCKED, PENDING, DELETED).
 public record UpdateStaffStatusCommand(
     long TargetStaffId,
     string NewStatus,
@@ -16,6 +17,7 @@ public record UpdateStaffStatusCommand(
     long? AdminActorId = null
 ) : IRequest<StaffDetailDto>;
 
+// Handler xử lý cập nhật trạng thái nhân sự, chặn tự đình chỉ/khóa và chặn vô hiệu hóa Admin cuối cùng.
 public sealed class UpdateStaffStatusCommandHandler
     : IRequestHandler<UpdateStaffStatusCommand, StaffDetailDto>
 {
@@ -30,7 +32,7 @@ public sealed class UpdateStaffStatusCommandHandler
         UpdateStaffStatusCommand request,
         CancellationToken cancellationToken)
     {
-        // ── 1. Input Validation ─────────────────────────────────────────────
+        // Bước 1: Kiểm tra StaffId, trạng thái hợp lệ và lý do thay đổi
         if (request.TargetStaffId <= 0)
         {
             throw new IdentityValidationException(nameof(request.TargetStaffId), "Staff ID must be greater than 0.");
@@ -53,7 +55,7 @@ public sealed class UpdateStaffStatusCommandHandler
                 "Reason is required and must be at least 5 characters long.");
         }
 
-        // ── 2. Guard: Self-Action Guard ─────────────────────────────────────
+        // Bước 2: Chặn Admin tự đình chỉ, khóa hoặc xóa tài khoản của chính mình
         if (request.AdminActorId.HasValue && request.AdminActorId.Value == request.TargetStaffId)
         {
             if (normalizedNewStatus.Equals(AccountStatusConstants.Suspended, StringComparison.OrdinalIgnoreCase)
@@ -64,7 +66,7 @@ public sealed class UpdateStaffStatusCommandHandler
             }
         }
 
-        // ── 3. Find Staff & Guard: Already Deleted ──────────────────────────
+        // Bước 3: Tìm nhân sự và chặn cập nhật nếu tài khoản đã bị xóa mềm
         var staff = await _staffRepository.GetByIdAsync(request.TargetStaffId, cancellationToken);
         if (staff == null)
         {
@@ -76,14 +78,14 @@ public sealed class UpdateStaffStatusCommandHandler
             throw new ConflictException($"Staff account '{request.TargetStaffId}' has already been deleted.");
         }
 
-        // ── 4. Idempotency Check ────────────────────────────────────────────
+        // Bước 4: Kiểm tra idempotent nếu trạng thái mới trùng với trạng thái hiện tại
         if (staff.AccountStatus.Equals(normalizedNewStatus, StringComparison.OrdinalIgnoreCase))
         {
             var current = await _staffRepository.GetStaffDetailAsync(request.TargetStaffId, cancellationToken);
             return current ?? throw new NotFoundException(nameof(Identity.Domain.Entities.Staff), request.TargetStaffId);
         }
 
-        // ── 5. Guard: Last Admin Protection ─────────────────────────────────
+        // Bước 5: Bảo vệ Admin đang hoạt động cuối cùng trong hệ thống
         var roleCode = staff.Role?.RoleCode ?? await _staffRepository.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken);
         if (string.Equals(roleCode, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
         {
@@ -99,7 +101,7 @@ public sealed class UpdateStaffStatusCommandHandler
             }
         }
 
-        // ── 6. Update in Repository ─────────────────────────────────────────
+        // Bước 6: Cập nhật trạng thái trong repository, lưu DB và trả về chi tiết mới nhất
         await _staffRepository.UpdateAccountStatusAsync(
             staffId: request.TargetStaffId,
             newStatus: normalizedNewStatus,

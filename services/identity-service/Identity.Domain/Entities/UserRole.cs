@@ -2,6 +2,7 @@ using System;
 
 namespace Identity.Domain.Entities;
 
+// Entity trung gian liên kết người dùng (User) với vai trò (Role) được gán
 public class UserRole
 {
     public long UserRoleId { get; set; }

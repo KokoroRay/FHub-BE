@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm/schema"
 )
 
+// ConnectDatabase khởi tạo kết nối PostgreSQL qua GORM, cấu hình connection pool và kiểm tra schema
 func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{
@@ -27,7 +28,7 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to get database instance: %w", err)
 	}
 
-	// Production connection pool tuning
+	// Tinh chỉnh connection pool cho môi trường chạy thực tế
 	sqlDB.SetMaxOpenConns(50)
 	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetConnMaxLifetime(time.Hour)
@@ -37,6 +38,7 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
+	// Kiểm tra sự tồn tại của schema riêng trước khi sử dụng
 	if cfg.Schema != "" {
 		var exists bool
 		if err := db.Raw("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname=?)", cfg.Schema).Scan(&exists).Error; err != nil {
@@ -51,6 +53,7 @@ func ConnectDatabase(cfg *Config) (*gorm.DB, error) {
 	return db, nil
 }
 
+// AutoMigrate tự động cập nhật schema bảng cho các entity domain của communication-service
 func AutoMigrate(db *gorm.DB) error {
 	if db == nil {
 		return nil

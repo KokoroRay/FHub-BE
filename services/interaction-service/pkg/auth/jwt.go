@@ -14,12 +14,14 @@ import (
 	"time"
 )
 
+// Các lỗi xác thực JWT phổ biến
 var (
 	ErrInvalidToken   = errors.New("invalid authorization token")
 	ErrTokenExpired   = errors.New("token has expired")
 	ErrMissingAuth    = errors.New("missing authorization header or user identity")
 )
 
+// JWTClaims chứa thông tin định danh và phân quyền giải mã từ JWT payload
 type JWTClaims struct {
 	Subject string   `json:"sub"`
 	Role    string   `json:"role,omitempty"`
@@ -29,6 +31,7 @@ type JWTClaims struct {
 	Issuer  string   `json:"iss"`
 }
 
+// UnmarshalJSON tùy biến giải mã JWTClaims để hỗ trợ trường role dạng chuỗi hoặc mảng và is_staff dạng bool/chuỗi
 func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Subject string          `json:"sub"`
@@ -75,7 +78,7 @@ func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// GetSecretKey retrieves the secret key from environment or default production fallback
+// GetSecretKey lấy khóa bí mật JWT từ biến môi trường
 func GetSecretKey() string {
 	key := os.Getenv("JWT_SECRET_KEY")
 	if key == "" {
@@ -84,14 +87,14 @@ func GetSecretKey() string {
 	return key
 }
 
-// VerifyToken verifies an HMAC-SHA256 JWT token using standard RFC 7519
+// VerifyToken xác thực chữ ký HMAC-SHA256, giải mã payload và kiểm tra hạn sử dụng của JWT
 func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 	parts := strings.Split(tokenString, ".")
 	if len(parts) != 3 {
 		return nil, ErrInvalidToken
 	}
 
-	// 1. Verify signature
+	// 1. Xác thực chữ ký HMAC-SHA256
 	contentToSign := parts[0] + "." + parts[1]
 	mac := hmac.New(sha256.New, []byte(secretKey))
 	mac.Write([]byte(contentToSign))
@@ -106,7 +109,7 @@ func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 		return nil, ErrInvalidToken
 	}
 
-	// 2. Decode payload
+	// 2. Giải mã phần payload
 	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
 		return nil, ErrInvalidToken
@@ -117,7 +120,7 @@ func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 		return nil, ErrInvalidToken
 	}
 
-	// 3. Verify expiration
+	// 3. Kiểm tra thời gian hết hạn của token
 	if claims.Exp > 0 && time.Now().Unix() > claims.Exp {
 		return nil, ErrTokenExpired
 	}
@@ -125,12 +128,13 @@ func VerifyToken(tokenString string, secretKey string) (*JWTClaims, error) {
 	return &claims, nil
 }
 
+// isHeaderAuthPermitted kiểm tra request có được phép xác thực qua header nội bộ hay trong môi trường test không
 func isHeaderAuthPermitted(r *http.Request) bool {
-	// Permitted during unit/integration tests
+	// Cho phép khi chạy unit/integration test
 	if flag.Lookup("test.v") != nil || os.Getenv("ALLOW_TEST_HEADER_AUTH") == "true" {
 		return true
 	}
-	// Permitted for trusted internal microservice calls with shared secret
+	// Cho phép các lời gọi nội bộ giữa microservice có secret hợp lệ
 	internalSecret := strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_SECRET"))
 	if internalSecret != "" && r.Header.Get("X-Internal-Secret") == internalSecret {
 		return true
@@ -138,7 +142,7 @@ func isHeaderAuthPermitted(r *http.Request) bool {
 	return false
 }
 
-// ExtractUserIdFromRequest extracts the user ID from JWT Authorization header, or internal context
+// ExtractUserIdFromRequest trích xuất ID người dùng từ header Authorization JWT hoặc header nội bộ
 func ExtractUserIdFromRequest(r *http.Request) (int64, error) {
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
 	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
@@ -155,7 +159,7 @@ func ExtractUserIdFromRequest(r *http.Request) (int64, error) {
 		return 0, ErrInvalidToken
 	}
 
-	// Reject external client-supplied X-User-Id unless running in authorized test or internal context
+	// Chỉ chấp nhận header X-User-Id khi chạy trong môi trường test hoặc gọi nội bộ hợp lệ
 	if isHeaderAuthPermitted(r) {
 		headerUserId := strings.TrimSpace(r.Header.Get("X-User-Id"))
 		if headerUserId != "" {

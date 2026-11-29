@@ -4,9 +4,7 @@ using Identity.Application.DTOs.Users;
 
 namespace Identity.Application.DTOs.Staff;
 
-/// <summary>
-/// Summary DTO for listing staff members with role, department, and campus details.
-/// </summary>
+// DTO tóm tắt thông tin nhân sự cho danh sách quản trị (vai trò, phòng ban, cơ sở).
 public class StaffSummaryDto
 {
     public long StaffId { get; set; }
@@ -24,9 +22,7 @@ public class StaffSummaryDto
     public DateTime? LastLoginAt { get; set; }
 }
 
-/// <summary>
-/// Rich staff detail DTO for Admin view — includes security metadata and status history.
-/// </summary>
+// DTO chi tiết nhân sự cho màn hình Admin, bao gồm thông tin bảo mật và lịch sử trạng thái.
 public class StaffDetailDto : StaffSummaryDto
 {
     public DateTime? EmailVerifiedAt { get; set; }
@@ -41,13 +37,11 @@ public class StaffDetailDto : StaffSummaryDto
     public DateTime? DeletedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
-    /// <summary>Status change history, newest first.</summary>
+    // Lịch sử thay đổi trạng thái, sắp xếp mới nhất trước.
     public List<AccountStatusHistoryDto> StatusHistory { get; set; } = new();
 }
 
-/// <summary>
-/// Request payload for creating a new staff member by Admin.
-/// </summary>
+// Payload yêu cầu tạo mới tài khoản nhân sự bởi Admin.
 public record CreateStaffRequest(
     string Email,
     string? FullName = null,
@@ -59,9 +53,7 @@ public record CreateStaffRequest(
     string? Password = null
 );
 
-/// <summary>
-/// Result DTO returned after creating a new staff member.
-/// </summary>
+// DTO kết quả trả về sau khi tạo mới nhân sự.
 public class StaffResultDto
 {
     public long StaffId { get; set; }
@@ -75,9 +67,7 @@ public class StaffResultDto
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>
-/// Request payload for updating staff profile and role.
-/// </summary>
+// Payload yêu cầu cập nhật hồ sơ và vai trò của nhân sự.
 public record UpdateStaffRequest(
     string? FullName = null,
     string? Department = null,
@@ -86,17 +76,13 @@ public record UpdateStaffRequest(
     string? RoleCode = null
 );
 
-/// <summary>
-/// Admin request to update a staff member's account status (PATCH /api/staff/{id}/status).
-/// </summary>
+// Yêu cầu của Admin để cập nhật trạng thái tài khoản nhân sự (PATCH /api/staff/{id}/status).
 public record UpdateStaffStatusRequest(
     string NewStatus,
     string Reason
 );
 
-/// <summary>
-/// Admin request to soft-delete a staff account (DELETE /api/staff/{id}).
-/// </summary>
+// Yêu cầu của Admin để xóa mềm tài khoản nhân sự (DELETE /api/staff/{id}).
 public record DeleteStaffRequest(
     string Reason
 );

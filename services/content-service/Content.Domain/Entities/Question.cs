@@ -1,11 +1,13 @@
 namespace Content.Domain.Entities;
 
+// Thực thể câu hỏi trong mục Hỏi & Đáp (Q&A), hỗ trợ gắn môn học và chọn câu trả lời hay nhất
 public class Question
 {
     public long QuestionId { get; set; }
     public long AuthorUserId { get; set; }
     public long? CourseId { get; set; }
 
+    // Thuộc tính bí danh tương thích ngược cho CourseId (không ánh xạ cột trong database)
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public long? CourseNodeId
     {

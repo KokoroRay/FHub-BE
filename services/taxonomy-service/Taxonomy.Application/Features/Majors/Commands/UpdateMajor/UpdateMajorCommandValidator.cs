@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Majors.Commands.UpdateMajor;
 
+// Validator kiểm tra dữ liệu đầu vào cho UpdateMajorCommand
 public class UpdateMajorCommandValidator : AbstractValidator<UpdateMajorCommand>
 {
     public UpdateMajorCommandValidator()

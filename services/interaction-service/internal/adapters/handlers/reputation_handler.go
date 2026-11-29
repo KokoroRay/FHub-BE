@@ -10,16 +10,19 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// ReputationHandler xử lý các HTTP request liên quan đến điểm Karma và quy tắc tính điểm uy tín
 type ReputationHandler struct {
 	reputationService ports.IReputationService
 }
 
+// NewReputationHandler khởi tạo ReputationHandler
 func NewReputationHandler(s ports.IReputationService) *ReputationHandler {
 	return &ReputationHandler{
 		reputationService: s,
 	}
 }
 
+// handleReputationDomainError ánh xạ lỗi nghiệp vụ Karma và Badge sang mã trạng thái HTTP
 func handleReputationDomainError(w http.ResponseWriter, err error) {
 	switch err {
 	case domain.ErrNotFound, domain.ErrRuleNotFound, domain.ErrBadgeNotFound:
@@ -39,7 +42,7 @@ func handleReputationDomainError(w http.ResponseWriter, err error) {
 	}
 }
 
-// ProcessEvent handles 19.7 reputation event simulation / manual execution
+// ProcessEvent xử lý sự kiện cộng/trừ điểm Karma theo yêu cầu trực tiếp hoặc mô phỏng
 func (h *ReputationHandler) ProcessEvent(w http.ResponseWriter, r *http.Request) {
 	var req domain.ProcessReputationEventRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -47,7 +50,7 @@ func (h *ReputationHandler) ProcessEvent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// If userId not provided in body, check X-User-Id header
+	// Nếu body không truyền userId thì lấy từ token/header xác thực
 	if req.UserId <= 0 {
 		if uid, err := extractUserId(r); err == nil && uid > 0 {
 			req.UserId = uid
@@ -63,7 +66,7 @@ func (h *ReputationHandler) ProcessEvent(w http.ResponseWriter, r *http.Request)
 	respondWithJSON(w, http.StatusOK, resp)
 }
 
-// GetAccount handles fetching karma account status
+// GetAccount xử lý lấy thông tin tài khoản tương tác và điểm Karma hiện tại
 func (h *ReputationHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("userId")
 	if idStr == "" {
@@ -87,7 +90,7 @@ func (h *ReputationHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, resp)
 }
 
-// GetHistory handles paginated reputation history
+// GetHistory xử lý lấy lịch sử giao dịch Karma có phân trang
 func (h *ReputationHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("userId")
 	if idStr == "" {
@@ -124,11 +127,7 @@ func (h *ReputationHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, resp)
 }
 
-// ListRules handles UC29.1: View Reputation Rules List
-// Query params: is_active (bool), event_type (string), keyword (string),
-// page (int, default 1), page_size (int, default 20, max 100),
-// sort_by (rule_id|rule_code|rule_name|event_type|points_delta|created_at|updated_at),
-// sort_dir (asc|desc)
+// ListRules xử lý lấy danh sách quy tắc Karma hỗ trợ lọc (is_active, event_type, keyword), phân trang và sắp xếp
 func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
@@ -144,7 +143,7 @@ func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 		SortDir:   strings.TrimSpace(q.Get("sort_dir")),
 	}
 
-	// is_active filter
+	// Lọc theo trạng thái hoạt động
 	if activeStr := q.Get("is_active"); activeStr != "" {
 		if strings.EqualFold(activeStr, "all") {
 			params.IsActive = nil
@@ -156,7 +155,7 @@ func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// page
+	// Tham số số trang
 	if pageStr := q.Get("page"); pageStr != "" {
 		if v, err := strconv.Atoi(pageStr); err == nil && v > 0 {
 			params.Page = v
@@ -166,7 +165,7 @@ func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// page_size
+	// Tham số kích thước trang
 	if sizeStr := q.Get("page_size"); sizeStr != "" {
 		if v, err := strconv.Atoi(sizeStr); err == nil && v > 0 {
 			params.PageSize = v
@@ -184,7 +183,7 @@ func (h *ReputationHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, result)
 }
 
-// GetRuleDetail handles UC29.2: View Rule Detail
+// GetRuleDetail xử lý xem thông tin chi tiết một quy tắc Karma theo ID
 func (h *ReputationHandler) GetRuleDetail(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	if idStr == "" {
@@ -207,9 +206,9 @@ func (h *ReputationHandler) GetRuleDetail(w http.ResponseWriter, r *http.Request
 	respondWithJSON(w, http.StatusOK, rule)
 }
 
-// CreateRule handles Admin creating a new reputation rule
+// CreateRule xử lý tạo mới quy tắc Karma từ quản trị viên
 func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
-	// Students have read-only access (UC09)
+	// Sinh viên chỉ có quyền xem quy tắc tính điểm
 	if role := extractUserRole(r); strings.EqualFold(role, "Student") {
 		respondWithError(w, http.StatusForbidden, "Students have read-only access to reputation rules")
 		return
@@ -236,9 +235,9 @@ func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, rule)
 }
 
-// UpdateRule handles Admin updating an existing reputation rule
+// UpdateRule xử lý cập nhật quy tắc Karma từ quản trị viên
 func (h *ReputationHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
-	// Students have read-only access (UC09)
+	// Sinh viên chỉ có quyền xem quy tắc tính điểm
 	if role := extractUserRole(r); strings.EqualFold(role, "Student") {
 		respondWithError(w, http.StatusForbidden, "Students have read-only access to reputation rules")
 		return

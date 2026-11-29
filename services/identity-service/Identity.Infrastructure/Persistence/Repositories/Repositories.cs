@@ -8,6 +8,7 @@ using Identity.Infrastructure.Persistence.Context;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
+// Repository truy xuất và quản lý tài khoản người dùng (Users), vai trò, trạng thái và hồ sơ đọc kèm
 public sealed class UserRepository : IUserRepository
 {
     private readonly IdentityDbContext _context;
@@ -17,12 +18,14 @@ public sealed class UserRepository : IUserRepository
         _context = context;
     }
 
+    // Tìm người dùng theo UserId
     public async Task<User?> GetByIdAsync(long userId, CancellationToken cancellationToken = default)
     {
         return await _context.Users
             .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
     }
 
+    // Tìm người dùng theo email (chuẩn hóa chữ hoa trước khi so khớp)
     public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = email.Trim().ToUpperInvariant();
@@ -30,12 +33,14 @@ public sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.NormalizedEmail == normalized, cancellationToken);
     }
 
+    // Tìm người dùng theo NormalizedEmail đã chuẩn hóa sẵn
     public async Task<User?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
     {
         return await _context.Users
             .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
     }
 
+    // Lấy danh sách vai trò của người dùng (ưu tiên vai trò Staff nếu cùng email, sau đó suy luận Alumni/Student)
     public async Task<List<string>> GetRolesByUserIdAsync(long userId, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
@@ -56,11 +61,13 @@ public sealed class UserRepository : IUserRepository
         return new List<string> { Identity.Domain.Constants.RoleConstants.Student };
     }
 
+    // Thêm mới bản ghi người dùng vào DbContext
     public async Task AddAsync(User user, CancellationToken cancellationToken = default)
     {
         await _context.Users.AddAsync(user, cancellationToken);
     }
 
+    // Gán vai trò vận hành cho người dùng bằng cách cập nhật hoặc tạo bản ghi tương ứng trong bảng Staff
     public async Task AssignRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
         if (roleCode is RoleConstants.Student or RoleConstants.Alumni) return;
@@ -94,6 +101,7 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
+    // Thu hồi vai trò nhân sự của người dùng (hạ về vai trò Student hoặc đánh dấu xóa mềm bản ghi Staff)
     public async Task RevokeRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
@@ -114,6 +122,7 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
+    // Đếm số lượng tài khoản Admin đang hoạt động (tránh thu hồi hoặc xóa Admin cuối cùng)
     public async Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken = default)
     {
         var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == Identity.Domain.Constants.RoleConstants.Admin, cancellationToken);
@@ -123,16 +132,17 @@ public sealed class UserRepository : IUserRepository
             .CountAsync(s => s.RoleId == adminRole.RoleId && s.DeletedAt == null && s.AccountStatus == "ACTIVE", cancellationToken);
     }
 
-    // Staff lifecycle events are emitted by IdentityDbContext in the same transaction.
-    // Governance's consumer provisions its own account using StaffId, never UserId.
+    // Sự kiện vòng đời Staff đã được IdentityDbContext phát trong cùng transaction; Governance tự khởi tạo tài khoản theo StaffId
     public Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
+    // Đẩy lệnh profile.requested vào hàng đợi messaging để profile-service tạo hồ sơ người dùng tương ứng
     public Task EnsureProfileAsync(long userId, string fullName, CancellationToken cancellationToken = default)
         => _context.MessagingEnabled
             ? _context.EnqueueCommand("profile.requested", userId.ToString(), new { userId, fullName }, cancellationToken)
             : Task.CompletedTask;
 
+    // Truy vấn danh sách người dùng có phân trang, lọc theo từ khóa/vai trò/cơ sở/trạng thái và bổ sung họ tên/avatar từ bảng projection
     public async Task<(List<UserSummaryDto> Items, int TotalCount)> GetUsersPagedAsync(
         string? search,
         string? role,
@@ -198,7 +208,7 @@ public sealed class UserRepository : IUserRepository
                 (s, r) => new { s.NormalizedEmail, r.RoleCode })
             .ToListAsync(cancellationToken);
 
-        // Optional profile enrichment from Profile schema if present
+        // Bổ sung thông tin họ tên và ảnh đại diện từ bảng projection Read_Profile_UserProfiles nếu tồn tại
         var profileMap = new Dictionary<long, (string FullName, string? AvatarUrl)>();
         try
         {
@@ -225,7 +235,7 @@ public sealed class UserRepository : IUserRepository
         }
         catch
         {
-            // Fallback if Profile schema is separate
+            // Bỏ qua lỗi nếu bảng projection của Profile chưa được khởi tạo
         }
 
         var items = users.Select(u =>
@@ -285,10 +295,7 @@ public sealed class UserRepository : IUserRepository
         return (items, totalCount);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // GetUserDetailAsync
-    // ─────────────────────────────────────────────────────────────────────────
-
+    // Lấy chi tiết đầy đủ của một người dùng gồm vai trò, hồ sơ hiển thị, thông tin bảo mật và lịch sử trạng thái
     public async Task<UserDetailDto?> GetUserDetailAsync(long userId, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users
@@ -297,14 +304,13 @@ public sealed class UserRepository : IUserRepository
 
         if (user == null) return null;
 
-        // Roles
+        // Lấy danh sách vai trò và cơ sở học tập
         var roles = await GetRolesByUserIdAsync(userId, cancellationToken);
         var primaryRole = roles.FirstOrDefault() ?? RoleConstants.Student;
 
-        // Campus
         var campusCode = ResolveCampusFromStudentCode(user.StudentCode);
 
-        // Profile enrichment
+        // Truy vấn bổ sung họ tên và avatar từ bảng projection của profile-service nếu có
         string displayName;
         string? avatarUrl = null;
         try
@@ -336,7 +342,7 @@ public sealed class UserRepository : IUserRepository
             displayName = BuildDisplayName(user, primaryRole);
         }
 
-        // Status History
+        // Lấy lịch sử thay đổi trạng thái tài khoản
         var history = await GetStatusHistoryAsync(userId, cancellationToken);
 
         return new UserDetailDto
@@ -356,7 +362,7 @@ public sealed class UserRepository : IUserRepository
             Karma = 0,
             CreatedAt = user.CreatedAt,
             LastLoginAt = user.LastLoginAt,
-            // Security fields
+            // Các trường thông tin bảo mật và xác minh
             EmailVerifiedAt = user.EmailVerifiedAt,
             VerificationMethod = user.VerificationMethod,
             VerifiedAt = user.VerifiedAt,
@@ -371,10 +377,7 @@ public sealed class UserRepository : IUserRepository
         };
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // GetStatusHistoryAsync
-    // ─────────────────────────────────────────────────────────────────────────
-
+    // Lấy lịch sử thay đổi trạng thái của một người dùng theo thứ tự mới nhất trước
     public async Task<List<AccountStatusHistoryDto>> GetStatusHistoryAsync(
         long userId,
         CancellationToken cancellationToken = default)
@@ -395,10 +398,7 @@ public sealed class UserRepository : IUserRepository
             .ToListAsync(cancellationToken);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // UpdateAccountStatusAsync
-    // ─────────────────────────────────────────────────────────────────────────
-
+    // Cập nhật trạng thái tài khoản người dùng, ghi lịch sử audit và thu hồi toàn bộ phiên nếu khóa/xóa
     public async Task UpdateAccountStatusAsync(
         long userId,
         string newStatus,
@@ -415,7 +415,7 @@ public sealed class UserRepository : IUserRepository
         user.AccountStatus = newStatus;
         user.UpdatedAt = DateTime.UtcNow;
 
-        // Write AccountStatusHistory record
+        // Ghi bản ghi lịch sử thay đổi trạng thái tài khoản
         var historyEntry = new AccountStatusHistory
         {
             UserId = userId,
@@ -427,7 +427,7 @@ public sealed class UserRepository : IUserRepository
         };
         await _context.AccountStatusHistory.AddAsync(historyEntry, cancellationToken);
 
-        // Revoke all active sessions when suspending or deleting
+        // Thu hồi toàn bộ phiên đang hoạt động khi tạm ngưng hoặc xóa tài khoản
         if (newStatus.Equals(AccountStatusConstants.Suspended, StringComparison.OrdinalIgnoreCase)
             || newStatus.Equals(AccountStatusConstants.Deleted, StringComparison.OrdinalIgnoreCase))
         {
@@ -435,10 +435,7 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // SoftDeleteAsync
-    // ─────────────────────────────────────────────────────────────────────────
-
+    // Xóa mềm tài khoản người dùng: đổi trạng thái DELETED, tăng TokenVersion và thu hồi mọi phiên
     public async Task SoftDeleteAsync(
         long userId,
         string? reason,
@@ -455,10 +452,10 @@ public sealed class UserRepository : IUserRepository
         user.AccountStatus = AccountStatusConstants.Deleted;
         user.DeletedAt = now;
         user.UpdatedAt = now;
-        // Increment token version to invalidate all issued JWTs
+        // Tăng TokenVersion để vô hiệu hóa tất cả JWT đã cấp trước đó
         user.TokenVersion++;
 
-        // Write AccountStatusHistory record
+        // Ghi lịch sử thay đổi trạng thái sang DELETED
         await _context.AccountStatusHistory.AddAsync(new AccountStatusHistory
         {
             UserId = userId,
@@ -469,14 +466,11 @@ public sealed class UserRepository : IUserRepository
             ChangedAt = now
         }, cancellationToken);
 
-        // Revoke all active sessions
+        // Thu hồi toàn bộ phiên đăng nhập đang hoạt động
         await RevokeAllActiveSessionsAsync(userId, $"Account deleted by admin (actor: {adminActorId})", cancellationToken);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // MarkUserVerifiedAsync
-    // ─────────────────────────────────────────────────────────────────────────
-
+    // Đánh dấu người dùng đã được xác minh kèm phương thức xác minh
     public async Task MarkUserVerifiedAsync(
         long userId,
         string verificationMethod,
@@ -492,10 +486,9 @@ public sealed class UserRepository : IUserRepository
         user.UpdatedAt = DateTime.UtcNow;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Private helpers
-    // ─────────────────────────────────────────────────────────────────────────
+    // ── Hàm hỗ trợ nội bộ cho UserRepository ───────────────────────────────────
 
+    // Thu hồi tất cả các phiên đăng nhập đang còn hiệu lực của người dùng
     private async Task RevokeAllActiveSessionsAsync(
         long userId,
         string revokeReason,
@@ -517,6 +510,7 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
+    // Suy luận mã cơ sở học tập FPT (HL, DN, CT, QN) từ 2 ký tự đầu của mã sinh viên
     private static string ResolveCampusFromStudentCode(string? studentCode)
     {
         if (string.IsNullOrEmpty(studentCode)) return "HL";
@@ -531,6 +525,7 @@ public sealed class UserRepository : IUserRepository
         };
     }
 
+    // Tạo tên hiển thị mặc định từ tiền tố email khi chưa có dữ liệu hồ sơ từ profile-service
     private static string BuildDisplayName(User user, string primaryRole)
     {
         if (primaryRole.Equals(RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
@@ -541,12 +536,14 @@ public sealed class UserRepository : IUserRepository
             .ToTitleCase(emailPrefix.Replace('.', ' ').Replace('_', ' '));
     }
 
+    // Lưu các thay đổi xuống cơ sở dữ liệu
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
 }
 
+// Repository quản lý phiên đăng nhập (AccountSession) của người dùng và nhân sự
 public sealed class UserSessionRepository : IUserSessionRepository
 {
     private readonly IdentityDbContext _context;
@@ -625,6 +622,7 @@ public sealed class UserSessionRepository : IUserSessionRepository
     }
 }
 
+// Repository quản lý thiết bị đăng nhập (AccountDevice) theo dấu vân tay thiết bị
 public sealed class UserDeviceRepository : IUserDeviceRepository
 {
     private readonly IdentityDbContext _context;
@@ -670,6 +668,7 @@ public sealed class UserDeviceRepository : IUserDeviceRepository
     }
 }
 
+// Repository quản lý token xác thực dùng một lần (2FA challenge, đặt lại mật khẩu)
 public sealed class AuthTokenRepository : IAuthTokenRepository
 {
     private readonly IdentityDbContext _context;
@@ -710,6 +709,7 @@ public sealed class AuthTokenRepository : IAuthTokenRepository
     }
 }
 
+// Repository quản lý liên kết đăng nhập bên thứ ba (Google SSO)
 public sealed class ExternalLoginRepository : IExternalLoginRepository
 {
     private readonly IdentityDbContext _context;
@@ -742,6 +742,7 @@ public sealed class ExternalLoginRepository : IExternalLoginRepository
     }
 }
 
+// Repository ghi nhận lịch sử các lần thử đăng nhập (LoginAttempt)
 public sealed class LoginAttemptRepository : ILoginAttemptRepository
 {
     private readonly IdentityDbContext _context;
@@ -762,6 +763,7 @@ public sealed class LoginAttemptRepository : ILoginAttemptRepository
     }
 }
 
+// Repository truy xuất và quản lý tài khoản nhân sự vận hành (Staff), vai trò và trạng thái
 public sealed class StaffRepository : IStaffRepository
 {
     private readonly IdentityDbContext _context;
@@ -966,6 +968,7 @@ public sealed class StaffRepository : IStaffRepository
             .ToListAsync(cancellationToken);
     }
 
+    // Cập nhật trạng thái tài khoản nhân sự, ghi lịch sử audit và thu hồi toàn bộ phiên khi khóa/xóa
     public async Task UpdateAccountStatusAsync(
         long staffId,
         string newStatus,
@@ -1000,6 +1003,7 @@ public sealed class StaffRepository : IStaffRepository
         }
     }
 
+    // Xóa mềm tài khoản nhân sự: đổi trạng thái DELETED, tăng TokenVersion và thu hồi toàn bộ phiên
     public async Task SoftDeleteAsync(
         long staffId,
         string? reason,
@@ -1031,11 +1035,11 @@ public sealed class StaffRepository : IStaffRepository
         await RevokeAllActiveStaffSessionsAsync(staffId, $"Staff account deleted by admin (actor: {adminActorId})", cancellationToken);
     }
 
-    // Staff lifecycle events are emitted by IdentityDbContext in the same transaction.
-    // Governance's consumer provisions its own account using StaffId, never UserId.
+    // Sự kiện vòng đời Staff đã được IdentityDbContext phát trong cùng transaction; Governance tự khởi tạo tài khoản theo StaffId
     public Task EnsureGovernanceAccountAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
+    // Thu hồi tất cả các phiên đăng nhập còn hiệu lực của nhân sự
     private async Task RevokeAllActiveStaffSessionsAsync(
         long staffId,
         string revokeReason,
@@ -1057,6 +1061,7 @@ public sealed class StaffRepository : IStaffRepository
         }
     }
 
+    // Tạo tên hiển thị mặc định cho nhân sự từ vai trò hoặc tiền tố email
     private static string BuildDefaultDisplayName(Staff s)
     {
         if (s.Role?.RoleCode.Equals(RoleConstants.Admin, StringComparison.OrdinalIgnoreCase) == true)
@@ -1067,6 +1072,7 @@ public sealed class StaffRepository : IStaffRepository
             .ToTitleCase(emailPrefix.Replace('.', ' ').Replace('_', ' '));
     }
 
+    // Ánh xạ vai trò nhân sự sang tên phòng ban hiển thị tương ứng
     private static string BuildDepartment(string? roleCode)
     {
         if (string.Equals(roleCode, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
@@ -1079,6 +1085,7 @@ public sealed class StaffRepository : IStaffRepository
         return "Phòng Công tác Sinh viên (IC-PDP)";
     }
 
+    // Suy luận cơ sở công tác từ mã nhân sự (mặc định Hòa Lạc - HL)
     private static string BuildCampus(string? staffCode)
     {
         if (string.IsNullOrEmpty(staffCode)) return "HL";

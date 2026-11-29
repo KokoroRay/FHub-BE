@@ -2,6 +2,7 @@ using System;
 
 namespace Identity.Domain.Entities;
 
+// Entity lưu lịch sử thay đổi trạng thái tài khoản phục vụ kiểm toán (audit)
 public class AccountStatusHistory
 {
     public long StatusHistoryId { get; set; }
@@ -15,6 +16,7 @@ public class AccountStatusHistory
     public string? SourceActorType { get; set; }
     public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
 
+    // Thuộc tính alias không ánh xạ DB, giữ tương thích ngược với mã nguồn cũ
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public long? SourceActionId
     {

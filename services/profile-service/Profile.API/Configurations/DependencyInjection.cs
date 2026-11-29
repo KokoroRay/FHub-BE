@@ -7,10 +7,13 @@ using Profile.Application.Interfaces;
 
 namespace Profile.API.Configurations;
 
+// Lớp mở rộng đăng ký DI cho tầng API (Infrastructure và Application)
 public static class DependencyInjection
 {
+    // Đăng ký DbContext PostgreSQL và các Repository vào DI container
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
+        // Lấy chuỗi kết nối từ cấu hình hoặc ghép từ các biến môi trường PostgreSQL
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -22,11 +25,12 @@ public static class DependencyInjection
             connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Profile";
         }
 
+        // Cấu hình EF Core sử dụng PostgreSQL với bảng lịch sử migration riêng trong schema Profile
         services.AddDbContext<ProfileDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
                 npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Profile")));
 
-        // Repositories
+        // Đăng ký các Repository theo vòng đời Scoped (mỗi HTTP request 1 instance)
         services.AddScoped<IUserProfileRepository, UserProfileRepository>();
         services.AddScoped<IMutedTagRepository, MutedTagRepository>();
         services.AddScoped<IProfileLinkRepository, ProfileLinkRepository>();
@@ -35,9 +39,10 @@ public static class DependencyInjection
         return services;
     }
 
+    // Đăng ký các dịch vụ tầng Application (MediatR, AutoMapper, FluentValidation)
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Gọi Application DI để register MediatR, AutoMapper, FluentValidation
+        // Ủy quyền cho tầng Application tự đăng ký các dịch vụ của mình
         Profile.Application.DependencyInjection.AddApplicationServices(services);
         return services;
     }

@@ -13,8 +13,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Moderation;
 
+// Dịch vụ điều phối quy trình kiểm duyệt nội dung: quét nhanh heuristic -> AI DeepSeek -> tạm giữ, kháng cáo và xử lý của BQT
 public sealed class ContentModerationService : IContentModerationService
 {
+    // Trả về thời gian UTC dạng Unspecified để khớp kiểu timestamp without time zone của PostgreSQL
     private static DateTime NowUnspecified => DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
 
     private readonly ContentDbContext _db;
@@ -37,9 +39,10 @@ public sealed class ContentModerationService : IContentModerationService
         _fileStorage = fileStorage;
     }
 
+    // Thực hiện quét nội dung (ảnh + văn bản 2 tầng) và áp dụng quyết định kiểm duyệt tương ứng
     public async Task<ContentScanResult> ScanAndModerateAsync(ContentScanRequest request, CancellationToken ct = default)
     {
-        // Check image filename or URL for sensitive keywords
+        // Kiểm tra tên tệp hoặc URL ảnh xem có chứa từ khóa nhạy cảm không
         if (!string.IsNullOrWhiteSpace(request.ImageUrl))
         {
             var fileNameCheck = FastHeuristicScanner.ScanFileName(request.ImageUrl);
@@ -60,7 +63,7 @@ public sealed class ContentModerationService : IContentModerationService
             }
         }
 
-        // Deep inspect image stream for NSFW / Skin tone (>= 70% auto-reject, 25-70% quarantine)
+        // Quét sâu luồng ảnh từ bộ lưu trữ để phát hiện NSFW / màu da (>= 60% tự từ chối, 12%-60% tạm giữ)
         string? targetImageKey = null;
         if (!string.IsNullOrWhiteSpace(request.ImageUrl))
         {
@@ -126,10 +129,10 @@ public sealed class ContentModerationService : IContentModerationService
             }
         }
 
-        // 1. Stage 1: Fast Heuristic Server-side Scan (< 10ms)
+        // 1. Tầng 1: Quét heuristic nhanh phía server (< 10ms)
         var fastResult = FastHeuristicScanner.ScanText(request.Title, request.Content);
 
-        // If Fast Scan is completely clean, let it publish immediately
+        // Nếu quét nhanh hoàn toàn sạch thì cho phép xuất bản ngay
         if (!fastResult.IsFlagged)
         {
             return new ContentScanResult(
@@ -143,7 +146,7 @@ public sealed class ContentModerationService : IContentModerationService
             );
         }
 
-        // If Fast Scan detected severe violation (18+, severe profanity, illegal), enforce AUTO_REJECT immediately!
+        // Nếu phát hiện vi phạm nghiêm trọng (18+, thô tục nặng, phi pháp) thì tự động từ chối ngay
         if (fastResult.IsSevere)
         {
             _logger.LogWarning("Fast scan detected SEVERE violation '{Pattern}' in '{Title}'. Immediate AUTO_REJECT applied.",
@@ -166,7 +169,7 @@ public sealed class ContentModerationService : IContentModerationService
         _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling DeepSeek AI for deep analysis...",
             request.Title, fastResult.MatchedPattern);
 
-        // 2. Stage 2: DeepSeek AI Moderation Scan (~400-800ms)
+        // 2. Tầng 2: Gọi DeepSeek AI phân tích ngữ cảnh chuyên sâu (~400-800ms)
         var aiResult = await _deepSeekService.AnalyzeContentAsync(
             request.Title,
             request.Content,
@@ -177,7 +180,7 @@ public sealed class ContentModerationService : IContentModerationService
         var finalAction = aiResult.Action;
         var reason = !string.IsNullOrWhiteSpace(aiResult.ReasonVi) ? aiResult.ReasonVi : fastResult.Reason;
 
-        // Strict enforcement: if AI indicates severe violation or toxic/sexual/harassment/violence, AUTO_REJECT!
+        // Áp dụng ngưỡng chặt: nếu AI xác nhận vi phạm nặng hoặc thuộc nhóm độc hại/18+/quấy rối/bạo lực thì tự động từ chối
         if (aiResult.IsViolation && (aiResult.Severity == "SEVERE" || aiResult.Categories.Any(c => c is "toxic" or "sexual" or "harassment" or "violence") || aiResult.Confidence >= 0.5))
         {
             finalSeverity = "SEVERE";
@@ -199,12 +202,13 @@ public sealed class ContentModerationService : IContentModerationService
             FastScanMatch: fastResult.MatchedPattern
         );
 
-        // 3. Persist Moderation Record and enforce Quarantine / Review
+        // 3. Lưu hồ sơ kiểm duyệt vào database và áp dụng trạng thái tạm giữ / phê duyệt
         await EnforceModerationDecisionAsync(request, scanResult, ct);
 
         return scanResult;
     }
 
+    // Ghi nhận kết quả kiểm duyệt, cập nhật trạng thái nội dung, xóa ảnh vi phạm và gửi thông báo cho tác giả
     private async Task EnforceModerationDecisionAsync(ContentScanRequest req, ContentScanResult result, CancellationToken ct)
     {
         var record = await _db.ContentModerations
@@ -236,9 +240,9 @@ public sealed class ContentModerationService : IContentModerationService
             record.Status = "REJECTED_QUARANTINED";
             record.RejectCount = Math.Max(record.RejectCount, 1);
             record.QuarantinedAt = NowUnspecified;
-            record.CanAppealUntil = NowUnspecified.AddDays(3); // 3-day quarantine window
+            record.CanAppealUntil = NowUnspecified.AddDays(3); // Cửa sổ tạm giữ 3 ngày để tác giả gửi kháng cáo
 
-            // Auto-purge any violating images from Cloudflare R2 storage immediately!
+            // Xóa ngay toàn bộ hình ảnh vi phạm khỏi bộ lưu trữ Cloudflare R2
             if (_fileStorage != null)
             {
                 if (!string.IsNullOrWhiteSpace(req.ImageUrl))
@@ -257,10 +261,10 @@ public sealed class ContentModerationService : IContentModerationService
                 }
             }
 
-            // Update content status to prevent public display
+            // Chuyển trạng thái nội dung sang REJECTED để ẩn khỏi hiển thị công khai
             await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
 
-            // Send notification ONLY to author (Operators will only receive alert when author submits an appeal)
+            // Chỉ gửi thông báo cho tác giả (BQT chỉ nhận cảnh báo khi tác giả gửi đơn kháng cáo)
             await _notifier.SendNotificationAsync(
                 recipientUserId: req.AuthorUserId,
                 type: "CONTENT_REJECTED",
@@ -277,10 +281,10 @@ public sealed class ContentModerationService : IContentModerationService
             record.QuarantinedAt = NowUnspecified;
             record.CanAppealUntil = NowUnspecified.AddDays(3);
 
-            // Update content status in DB to REJECTED so it is completely hidden from the entire website
+            // Đặt trạng thái trong DB thành REJECTED để nội dung nghi vấn không hiển thị công khai
             await UpdateContentStatusAsync(req.TargetType, req.TargetId, "REJECTED", ct);
 
-            // Send notification to author with 3-day appeal instruction
+            // Gửi thông báo cho tác giả kèm hướng dẫn kháng cáo trong vòng 3 ngày
             await _notifier.SendNotificationAsync(
                 recipientUserId: req.AuthorUserId,
                 type: "CONTENT_REJECTED",
@@ -300,6 +304,7 @@ public sealed class ContentModerationService : IContentModerationService
         await _db.SaveChangesAsync(ct);
     }
 
+    // Xử lý yêu cầu kháng cáo của tác giả cho nội dung bị tạm giữ (tối đa 3 lần bị từ chối và trong hạn 3 ngày)
     public async Task<bool> SubmitAppealAsync(long userId, SubmitAppealRequest request, CancellationToken ct = default)
     {
         var record = await _db.ContentModerations
@@ -328,7 +333,7 @@ public sealed class ContentModerationService : IContentModerationService
 
         await _db.SaveChangesAsync(ct);
 
-        // Notify user that appeal has been submitted
+        // Gửi thông báo xác nhận đã tiếp nhận kháng cáo cho tác giả
         await _notifier.SendNotificationAsync(
             recipientUserId: userId,
             type: "APPEAL_SUBMITTED",
@@ -339,7 +344,7 @@ public sealed class ContentModerationService : IContentModerationService
             targetId: record.TargetId,
             ct: ct);
 
-        // Notify Operators / Moderators about new appeal to review at https://ops.fhub.com.vn/moderation
+        // Gửi cảnh báo tới Ban quản trị/Moderator để xem xét kháng cáo trên cổng vận hành
         await NotifyOperatorsAsync(
             type: "MODERATION_APPEAL",
             title: "Yêu cầu kháng cáo bài viết mới từ người dùng",
@@ -352,6 +357,7 @@ public sealed class ContentModerationService : IContentModerationService
         return true;
     }
 
+    // Lấy danh sách các nội dung đang bị tạm giữ hoặc chờ xét duyệt của một người dùng
     public async Task<List<QuarantinedItemDto>> GetUserQuarantinedItemsAsync(long userId, CancellationToken ct = default)
     {
         var items = await _db.ContentModerations
@@ -389,6 +395,7 @@ public sealed class ContentModerationService : IContentModerationService
         }).ToList();
     }
 
+    // Lấy danh sách hàng đợi kiểm duyệt hoặc lịch sử đã xử lý cho Ban quản trị theo bộ lọc trạng thái
     public async Task<List<ModerationQueueItemDto>> GetModerationQueueAsync(string? statusFilter = null, CancellationToken ct = default)
     {
         var query = _db.ContentModerations.AsNoTracking().AsQueryable();
@@ -396,22 +403,22 @@ public sealed class ContentModerationService : IContentModerationService
         if (string.Equals(statusFilter, "PROCESSED", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(statusFilter, "HISTORY", StringComparison.OrdinalIgnoreCase))
         {
-            // History tab: All items reviewed by staff or with final terminal status
+            // Tab lịch sử: tất cả các mục đã được nhân sự duyệt hoặc đã ở trạng thái cuối
             query = query.Where(m => m.ReviewedAt != null || m.Status == "APPROVED" || m.Status == "DELETED_PERMANENT");
         }
         else if (string.Equals(statusFilter, "PENDING_REVIEW", StringComparison.OrdinalIgnoreCase))
         {
-            // AI suspicious queue: Pending review and not yet reviewed
+            // Hàng đợi AI gắn cờ nghi vấn chưa qua kiểm duyệt thủ công
             query = query.Where(m => m.Status == "PENDING_REVIEW" && m.ReviewedAt == null);
         }
         else if (string.Equals(statusFilter, "APPEAL_PENDING", StringComparison.OrdinalIgnoreCase))
         {
-            // Pending appeal review by operator
+            // Hàng đợi kháng cáo đang chờ BQT xử lý
             query = query.Where(m => m.Status == "APPEAL_PENDING" && m.ReviewedAt == null);
         }
         else if (string.Equals(statusFilter, "REJECTED_QUARANTINED", StringComparison.OrdinalIgnoreCase))
         {
-            // Initial auto-rejected items currently in 3-day quarantine waiting for appeal (not yet reviewed by operator)
+            // Các mục bị tự động từ chối đang trong thời gian tạm giữ 3 ngày chờ kháng cáo
             query = query.Where(m => m.Status == "REJECTED_QUARANTINED" && m.ReviewedAt == null);
         }
         else if (!string.IsNullOrWhiteSpace(statusFilter) && !string.Equals(statusFilter, "ALL", StringComparison.OrdinalIgnoreCase))
@@ -420,7 +427,7 @@ public sealed class ContentModerationService : IContentModerationService
         }
         else
         {
-            // Default active queue: Only items waiting for operator action (user appealed or AI flagged)
+            // Hàng đợi mặc định: chỉ hiển thị các mục chưa xử lý đang chờ BQT xem xét
             query = query.Where(m => m.ReviewedAt == null &&
                                      (m.Status == "PENDING_REVIEW" || m.Status == "APPEAL_PENDING" || m.Status == "REJECTED_QUARANTINED"));
         }
@@ -454,6 +461,7 @@ public sealed class ContentModerationService : IContentModerationService
         )).ToList();
     }
 
+    // Áp dụng quyết định APPROVE (khôi phục) hoặc REJECT (từ chối/xóa vĩnh viễn ở lần thứ 3) của người kiểm duyệt
     public async Task<bool> ProcessOperatorDecisionAsync(long staffId, OperatorDecisionRequest request, CancellationToken ct = default)
     {
         var record = await _db.ContentModerations
@@ -475,7 +483,7 @@ public sealed class ContentModerationService : IContentModerationService
             record.Status = "APPROVED";
             await UpdateContentStatusAsync(record.TargetType, record.TargetId, "PUBLISHED", ct);
 
-            // Notify user of approval
+            // Thông báo cho tác giả rằng kháng cáo đã được chấp thuận
             await _notifier.SendNotificationAsync(
                 recipientUserId: record.AuthorUserId,
                 type: "APPEAL_APPROVED",
@@ -495,7 +503,7 @@ public sealed class ContentModerationService : IContentModerationService
                 record.Status = "DELETED_PERMANENT";
                 await SoftDeleteContentAsync(record.TargetType, record.TargetId, ct);
 
-                // Auto-purge all associated media from R2 on 3rd permanent rejection
+                // Xóa toàn bộ tệp phương tiện liên quan trên R2 khi bị từ chối vĩnh viễn ở lần thứ 3
                 if (_fileStorage != null)
                 {
                     var markdownKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(record.TargetContentExcerpt ?? "");
@@ -505,7 +513,7 @@ public sealed class ContentModerationService : IContentModerationService
                     }
                 }
 
-                // Notify user of 3rd rejection and permanent deletion
+                // Thông báo cho tác giả về việc bài viết bị xóa vĩnh viễn sau 3 lần từ chối
                 await _notifier.SendNotificationAsync(
                     recipientUserId: record.AuthorUserId,
                     type: "CONTENT_DELETED_PERMANENT",
@@ -518,12 +526,12 @@ public sealed class ContentModerationService : IContentModerationService
             else
             {
                 record.Status = "REJECTED_QUARANTINED";
-                record.CanAppealUntil = NowUnspecified.AddDays(3); // Reset 3 days for next appeal round
+                record.CanAppealUntil = NowUnspecified.AddDays(3); // Gia hạn thêm 3 ngày cho lượt kháng cáo tiếp theo
 
-                // CRUCIAL: Set target content status in database to REJECTED so it never leaks onto public feed
+                // Đảm bảo trạng thái nội dung trong DB vẫn là REJECTED để không bị lộ ra nguồn cấp công khai
                 await UpdateContentStatusAsync(record.TargetType, record.TargetId, "REJECTED", ct);
 
-                // Notify user of rejection with remaining attempts
+                // Thông báo cho tác giả biết kháng cáo bị từ chối kèm số lượt đã dùng
                 await _notifier.SendNotificationAsync(
                     recipientUserId: record.AuthorUserId,
                     type: "APPEAL_REJECTED",
@@ -540,6 +548,7 @@ public sealed class ContentModerationService : IContentModerationService
         return true;
     }
 
+    // Dọn dẹp các nội dung tạm giữ đã quá hạn kháng cáo 3 ngày và chuyển sang trạng thái xóa vĩnh viễn
     public async Task<int> PurgeExpiredQuarantinedItemsAsync(CancellationToken ct = default)
     {
         var now = NowUnspecified;
@@ -562,6 +571,7 @@ public sealed class ContentModerationService : IContentModerationService
         return expiredItems.Count;
     }
 
+    // Đồng bộ trạng thái bài viết hoặc câu hỏi trong database theo kết quả kiểm duyệt
     private async Task UpdateContentStatusAsync(string targetType, long targetId, string status, CancellationToken ct)
     {
         if (targetType == "ARTICLE")
@@ -590,9 +600,10 @@ public sealed class ContentModerationService : IContentModerationService
         }
     }
 
+    // Gửi thông báo sự kiện kiểm duyệt chỉ tới các tài khoản quản trị/kiểm duyệt viên
     private async Task NotifyOperatorsAsync(string type, string title, string message, string actionUrl, string targetType, long targetId, CancellationToken ct)
     {
-        // Operator notifications must only go to administrative/moderator accounts, NEVER regular student accounts!
+        // Thông báo vận hành chỉ gửi cho tài khoản quản trị viên/moderator, tuyệt đối không gửi cho sinh viên thường
         long[] operatorUserIds = [1];
         foreach (var opId in operatorUserIds)
         {
@@ -612,6 +623,7 @@ public sealed class ContentModerationService : IContentModerationService
         }
     }
 
+    // Đánh dấu xóa mềm bài viết hoặc câu hỏi trong database khi bị xóa vĩnh viễn khỏi kiểm duyệt
     private async Task SoftDeleteContentAsync(string targetType, long targetId, CancellationToken ct)
     {
         var now = NowUnspecified;

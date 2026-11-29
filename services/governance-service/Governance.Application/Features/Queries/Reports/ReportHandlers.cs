@@ -7,6 +7,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.Reports;
 
+// Handler xử lý các truy vấn lấy chi tiết và danh sách phân trang báo cáo nội dung.
 public sealed class ReportHandlers(IContentReportRepository repository) :
     IRequestHandler<GetReportQuery, ContentReportDetailDto>,
     IRequestHandler<GetReportsQuery, PagedResult<ContentReportDto>>

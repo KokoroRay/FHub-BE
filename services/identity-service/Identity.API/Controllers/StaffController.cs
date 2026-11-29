@@ -15,13 +15,11 @@ using Identity.Application.Features.Queries.Staff.GetStaffList;
 
 namespace Identity.API.Controllers;
 
-/// <summary>
-/// Admin Staff Account Management Controller (Identity Service).
-/// Manages operation personnel accounts: School Representatives, Community Moderators, and Administrators.
-/// </summary>
+// Controller quản lý tài khoản nhân sự vận hành (SchoolRepresentative, CommunityModerator, Admin)
 [ApiController]
 [Route("api/staff")]
 [Route("api/identity/staff")]
+// Chỉ Admin mới có quyền truy cập các endpoint quản lý tài khoản nhân sự
 [Authorize(Roles = "Admin")]
 [Produces("application/json")]
 public class StaffController : ControllerBase
@@ -35,9 +33,7 @@ public class StaffController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// 1. View Staff List with pagination, search, and filtering by role, campus, and account status.
-    /// </summary>
+    // Lấy danh sách nhân sự có phân trang, tìm kiếm và lọc theo vai trò, cơ sở, trạng thái
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<StaffSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -57,9 +53,7 @@ public class StaffController : ControllerBase
         return Ok(ApiResponse<PagedResult<StaffSummaryDto>>.Ok(result, $"Retrieved {result.Items.Count} staff member(s)."));
     }
 
-    /// <summary>
-    /// 2. View Staff Detail by ID (includes role, department, campus, security metadata, and status history).
-    /// </summary>
+    // Xem chi tiết tài khoản nhân sự theo ID (kèm vai trò, phòng ban, thông tin bảo mật và lịch sử trạng thái)
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<StaffDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -74,9 +68,7 @@ public class StaffController : ControllerBase
         return Ok(ApiResponse<StaffDetailDto>.Ok(result, $"Retrieved staff member {id}."));
     }
 
-    /// <summary>
-    /// 3. Create a new Staff account (SchoolRepresentative, CommunityModerator, Admin, Staff).
-    /// </summary>
+    // Tạo mới tài khoản nhân sự (SchoolRepresentative, CommunityModerator, Admin, Staff)
     [HttpPost]
     [ProducesResponseType(typeof(ApiResponse<StaffResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -104,9 +96,7 @@ public class StaffController : ControllerBase
         return CreatedAtAction(nameof(GetStaffById), new { id = result.StaffId }, ApiResponse<StaffResultDto>.Created(result, "Staff account created successfully."));
     }
 
-    /// <summary>
-    /// 4. Update Staff profile information (FullName, Department, Campus, Role).
-    /// </summary>
+    // Cập nhật thông tin hồ sơ nhân sự (họ tên, phòng ban, cơ sở, vai trò)
     [HttpPut("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<StaffDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -134,10 +124,7 @@ public class StaffController : ControllerBase
         return Ok(ApiResponse<StaffDetailDto>.Ok(result, $"Staff account {id} updated successfully."));
     }
 
-    /// <summary>
-    /// 5. Update Staff account status (ACTIVE, SUSPENDED, LOCKED).
-    /// Revokes all active sessions when suspending or locking.
-    /// </summary>
+    // Cập nhật trạng thái tài khoản nhân sự (ACTIVE, SUSPENDED, LOCKED) và thu hồi các phiên đang hoạt động khi khóa/tạm ngưng
     [HttpPatch("{id:long}/status")]
     [ProducesResponseType(typeof(ApiResponse<StaffDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -163,9 +150,7 @@ public class StaffController : ControllerBase
         return Ok(ApiResponse<StaffDetailDto>.Ok(result, $"Staff account status updated to {result.AccountStatus}."));
     }
 
-    /// <summary>
-    /// 6. Soft Delete a Staff account (sets AccountStatus = DELETED, increments TokenVersion, revokes active sessions).
-    /// </summary>
+    // Xóa mềm tài khoản nhân sự (chuyển trạng thái DELETED, tăng TokenVersion và thu hồi toàn bộ phiên)
     [HttpDelete("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
@@ -190,6 +175,7 @@ public class StaffController : ControllerBase
         return Ok(result);
     }
 
+    // Lấy ID của Admin đang thực hiện thao tác từ claim "sub" trong JWT
     private long? GetCurrentAdminId()
     {
         var subClaim = User.FindFirst("sub")?.Value 

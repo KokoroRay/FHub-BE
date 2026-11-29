@@ -7,6 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.AssignUserRole;
 
+// Handler xử lý gán vai trò cho người dùng và trả về danh sách vai trò trực tiếp/hiệu lực mới.
 public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleCommand, UserRolesResultDto>
 {
     private readonly IUserRepository _userRepository;
@@ -18,6 +19,7 @@ public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleComman
 
     public async Task<UserRolesResultDto> Handle(AssignUserRoleCommand request, CancellationToken cancellationToken)
     {
+        // Kiểm tra UserId và chuẩn hóa mã vai trò hợp lệ
         if (request.TargetUserId <= 0)
         {
             throw new IdentityValidationException(nameof(request.TargetUserId), "Target user ID must be greater than 0.");
@@ -30,15 +32,18 @@ public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleComman
                 $"Role '{request.RoleCode}' is invalid. Allowed roles: {string.Join(", ", RoleConstants.All)}");
         }
 
+        // Tìm tài khoản mục tiêu
         var user = await _userRepository.GetByIdAsync(request.TargetUserId, cancellationToken);
         if (user == null)
         {
             throw new NotFoundException(nameof(User), request.TargetUserId);
         }
 
+        // Gán vai trò mới và lưu vào DB
         await _userRepository.AssignRoleAsync(user.UserId, normalizedRole, cancellationToken);
         await _userRepository.SaveChangesAsync(cancellationToken);
 
+        // Lấy lại danh sách vai trò trực tiếp và suy diễn vai trò hiệu lực
         var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
         var effectiveRoles = RoleConstants.ResolveEffectiveRoles(directRoles).ToList();
 

@@ -4,20 +4,9 @@ using Microsoft.Extensions.Logging;
 using Profile.Domain.Exceptions;
 using System.Text.Json;
 
-// ╔══════════════════════════════════════════════════════════════════════════════╗
-// ║  PROFILE SERVICE — EXCEPTION HANDLING MIDDLEWARE                            ║
-// ║  Tầng: API Layer (Middleware Pipeline)                                      ║
-// ║  Mục đích: Bắt toàn bộ các exception ném ra trong quá trình xử lý request.  ║
-// ║            Đảm bảo rằng thay vì bị sập server (500) hoặc trả về HTML lỗi,   ║
-// ║            API luôn trả về JSON lỗi chuẩn mực (ProblemDetails RFC 7807)     ║
-// ║            giúp Frontend dễ dàng parse và hiển thị.                         ║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
 namespace Profile.API.Middlewares;
 
-/// <summary>
-/// Global exception handler: bắt tất cả exception từ Domain/Application
-/// và trả về JSON chuẩn RFC 7807 (Problem Details).
-/// </summary>
+// Middleware xử lý ngoại lệ toàn cục, chuyển đổi exception từ Domain/Application thành JSON chuẩn RFC 7807 (ProblemDetails)
 public sealed class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
@@ -29,6 +18,7 @@ public sealed class ExceptionHandlingMiddleware
         _logger = logger;
     }
 
+    // Bắt và phân loại các ngoại lệ phát sinh trong pipeline để trả về mã HTTP tương ứng
     public async Task InvokeAsync(HttpContext context)
     {
         try
@@ -57,12 +47,14 @@ public sealed class ExceptionHandlingMiddleware
         }
         catch (Exception ex)
         {
+            // Ghi log lỗi chưa xử lý và trả về thông báo chung (500) để tránh lộ chi tiết nội bộ
             _logger.LogError(ex, "Unhandled exception at {Path}", context.Request.Path);
             await WriteProblemAsync(context, StatusCodes.Status500InternalServerError,
                 "Internal Server Error", "An unexpected error occurred. Please try again later.");
         }
     }
 
+    // Ghi response lỗi dạng ProblemDetails (application/problem+json) theo mã HTTP
     private static async Task WriteProblemAsync(HttpContext context, int statusCode, string title, string detail)
     {
         context.Response.StatusCode = statusCode;
@@ -81,6 +73,7 @@ public sealed class ExceptionHandlingMiddleware
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
     }
 
+    // Ghi response lỗi validation (400 Bad Request) kèm danh sách lỗi chi tiết theo từng trường
     private static async Task WriteValidationProblemAsync(HttpContext context, ProfileValidationException ex)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -100,6 +93,7 @@ public sealed class ExceptionHandlingMiddleware
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
     }
 
+    // Ánh xạ HTTP status code sang URI chuẩn RFC 7231 tương ứng
     private static string GetProblemType(int statusCode) => statusCode switch
     {
         400 => "https://tools.ietf.org/html/rfc7231#section-6.5.1",

@@ -10,12 +10,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+// badgeService triển khai các nghiệp vụ quản lý, đánh giá và trao Badge
 type badgeService struct {
 	badgeRepo     ports.IBadgeRepository
 	userBadgeRepo ports.IUserBadgeRepository
 	accountRepo   ports.IEngagementAccountRepository
 }
 
+// NewBadgeService khởi tạo badgeService với các repository cần thiết
 func NewBadgeService(
 	badgeRepo ports.IBadgeRepository,
 	userBadgeRepo ports.IUserBadgeRepository,
@@ -28,6 +30,7 @@ func NewBadgeService(
 	}
 }
 
+// getOrCreateAccount lấy tài khoản tương tác theo userId hoặc tự động tạo mới nếu chưa tồn tại
 func (s *badgeService) getOrCreateAccount(ctx context.Context, userId int64) (*domain.EngagementAccount, error) {
 	account, err := s.accountRepo.GetByUserId(ctx, userId)
 	if err != nil {
@@ -48,6 +51,7 @@ func (s *badgeService) getOrCreateAccount(ctx context.Context, userId int64) (*d
 	return account, nil
 }
 
+// EvaluateAndAward đánh giá toàn bộ Badge đang hoạt động và tự động trao các Badge người dùng đủ điều kiện
 func (s *badgeService) EvaluateAndAward(ctx context.Context, userId int64) (*domain.BadgeEvaluationResult, error) {
 	if userId <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -61,13 +65,13 @@ func (s *badgeService) EvaluateAndAward(ctx context.Context, userId int64) (*dom
 		return nil, domain.ErrAccountDeactivated
 	}
 
-	// 1. Fetch all active badges
+	// 1. Lấy danh sách tất cả Badge đang hoạt động
 	activeBadges, err := s.badgeRepo.ListActive(ctx)
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
 
-	// 2. Fetch already awarded active badges for user
+	// 2. Lấy danh sách Badge người dùng đã sở hữu để tránh trao trùng
 	userBadges, err := s.userBadgeRepo.ListActiveByAccountId(ctx, account.EngagementAccountId)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -80,10 +84,10 @@ func (s *badgeService) EvaluateAndAward(ctx context.Context, userId int64) (*dom
 
 	var newlyAwarded []domain.UserBadgeResponse
 
-	// 3. Evaluate criteria for unearned badges
+	// 3. Duyệt từng Badge chưa sở hữu và kiểm tra điều kiện đạt chuẩn
 	for _, badge := range activeBadges {
 		if ownedBadgeIds[badge.BadgeId] {
-			continue // Already owned
+			continue // Đã sở hữu
 		}
 
 		isEligible := false
@@ -96,16 +100,17 @@ func (s *badgeService) EvaluateAndAward(ctx context.Context, userId int64) (*dom
 				reason = fmt.Sprintf("Reached Karma threshold of %d points (current: %d)", badge.CriteriaValue, account.ReputationScore)
 			}
 		case "MANUAL_AWARD":
-			// Manual badges can only be awarded directly by administrator
+			// Badge trao thủ công chỉ do quản trị viên cấp trực tiếp
 			isEligible = false
 		default:
-			// For generic point criteria
+			// Tiêu chí điểm tổng quát
 			if account.ReputationScore >= badge.CriteriaValue && badge.CriteriaValue > 0 {
 				isEligible = true
 				reason = fmt.Sprintf("Achieved criteria requirement for %s", badge.BadgeName)
 			}
 		}
 
+		// Ghi nhận trao Badge nếu đạt điều kiện
 		if isEligible {
 			now := time.Now().UTC()
 			ub := &domain.UserBadge{
@@ -140,6 +145,7 @@ func (s *badgeService) EvaluateAndAward(ctx context.Context, userId int64) (*dom
 	}, nil
 }
 
+// AwardManual trao một Badge thủ công cho người dùng theo yêu cầu quản trị viên
 func (s *badgeService) AwardManual(ctx context.Context, adminId int64, req domain.AwardBadgeRequest) (*domain.UserBadgeResponse, error) {
 	if req.UserId <= 0 || strings.TrimSpace(req.BadgeCode) == "" {
 		return nil, domain.ErrInvalidInput
@@ -164,7 +170,7 @@ func (s *badgeService) AwardManual(ctx context.Context, adminId int64, req domai
 		return nil, domain.ErrBadgeInactive
 	}
 
-	// Check if already active
+	// Kiểm tra người dùng đã sở hữu Badge này hay chưa
 	existing, err := s.userBadgeRepo.GetByAccountAndBadge(ctx, account.EngagementAccountId, badge.BadgeId)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -203,6 +209,7 @@ func (s *badgeService) AwardManual(ctx context.Context, adminId int64, req domai
 	}, nil
 }
 
+// RevokeBadge thu hồi một Badge đã trao cho người dùng
 func (s *badgeService) RevokeBadge(ctx context.Context, adminId int64, req domain.RevokeBadgeRequest) error {
 	if req.UserBadgeId <= 0 {
 		return domain.ErrInvalidInput
@@ -220,6 +227,7 @@ func (s *badgeService) RevokeBadge(ctx context.Context, adminId int64, req domai
 	return s.userBadgeRepo.Revoke(ctx, req.UserBadgeId, now)
 }
 
+// GetUserBadges lấy danh sách các Badge đang hiệu lực của người dùng
 func (s *badgeService) GetUserBadges(ctx context.Context, userId int64) ([]domain.UserBadgeResponse, error) {
 	if userId <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -269,6 +277,7 @@ func (s *badgeService) GetUserBadges(ctx context.Context, userId int64) ([]domai
 	return res, nil
 }
 
+// CreateBadge tạo mới một định nghĩa Badge sau khi kiểm tra trùng mã
 func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRequest) (*domain.BadgeResponse, error) {
 	if strings.TrimSpace(req.BadgeCode) == "" || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -322,6 +331,7 @@ func (s *badgeService) CreateBadge(ctx context.Context, req domain.CreateBadgeRe
 	}, nil
 }
 
+// UpdateBadge cập nhật thông tin định nghĩa của một Badge hiện có
 func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domain.UpdateBadgeRequest) (*domain.BadgeResponse, error) {
 	if badgeId <= 0 || strings.TrimSpace(req.BadgeName) == "" || strings.TrimSpace(req.CriteriaType) == "" || req.CriteriaValue <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -368,6 +378,7 @@ func (s *badgeService) UpdateBadge(ctx context.Context, badgeId int64, req domai
 	}, nil
 }
 
+// DeleteBadge xóa một định nghĩa Badge nếu chưa từng được trao cho người dùng nào
 func (s *badgeService) DeleteBadge(ctx context.Context, badgeId int64) error {
 	if badgeId <= 0 {
 		return domain.ErrInvalidInput
@@ -381,7 +392,7 @@ func (s *badgeService) DeleteBadge(ctx context.Context, badgeId int64) error {
 		return domain.ErrBadgeNotFound
 	}
 
-	// Referential integrity guard: ensure badge hasn't been awarded to users
+	// Bảo vệ toàn vẹn tham chiếu: không cho phép xóa Badge đã từng được trao
 	count, err := s.userBadgeRepo.CountByBadgeId(ctx, badgeId)
 	if err != nil {
 		return domain.ErrInternal
@@ -393,6 +404,7 @@ func (s *badgeService) DeleteBadge(ctx context.Context, badgeId int64) error {
 	return s.badgeRepo.Delete(ctx, badgeId)
 }
 
+// GetBadgeById lấy thông tin chi tiết một Badge theo ID
 func (s *badgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain.BadgeResponse, error) {
 	if badgeId <= 0 {
 		return nil, domain.ErrInvalidInput
@@ -422,8 +434,9 @@ func (s *badgeService) GetBadgeById(ctx context.Context, badgeId int64) (*domain
 	}, nil
 }
 
+// ListBadges lấy danh sách định nghĩa Badge có lọc, phân trang và sắp xếp
 func (s *badgeService) ListBadges(ctx context.Context, params domain.BadgeListParams) (*domain.PagedBadgesResult, error) {
-	// Normalize pagination defaults
+	// Chuẩn hóa giá trị phân trang mặc định
 	if params.Page < 1 {
 		params.Page = 1
 	}

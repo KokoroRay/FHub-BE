@@ -7,6 +7,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.ProcessLogoutSession;
 
+// Lệnh đăng xuất một phiên cụ thể hoặc đăng xuất khỏi toàn bộ thiết bị.
 public sealed record ProcessLogoutSessionCommand(
     long CurrentUserId,
     IEnumerable<string> CurrentUserRoles,
@@ -15,6 +16,7 @@ public sealed record ProcessLogoutSessionCommand(
     bool LogoutAllDevices = false
 ) : IRequest<ApiResponse>;
 
+// Handler thu hồi phiên đăng nhập đơn lẻ hoặc thu hồi toàn bộ phiên và tăng TokenVersion.
 public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<ProcessLogoutSessionCommand, ApiResponse>
 {
     private readonly IUserSessionRepository _sessionRepository;
@@ -36,6 +38,7 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
 
     public async Task<ApiResponse> Handle(ProcessLogoutSessionCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Xác định tài khoản hiện tại thuộc bảng Staff hay User
         var staff = _staffRepository != null
             ? await _staffRepository.GetByIdAsync(request.CurrentUserId, cancellationToken)
             : null;
@@ -51,6 +54,7 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
 
         var isStaff = staff != null;
 
+        // Bước 2: Nếu chọn đăng xuất tất cả thiết bị, thu hồi toàn bộ phiên và tăng TokenVersion để vô hiệu hóa JWT cũ
         if (request.LogoutAllDevices)
         {
             if (isStaff)
@@ -81,7 +85,7 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
             return ApiResponse.Ok("Successfully logged out of all devices and active sessions.");
         }
 
-        // Single session logout
+        // Bước 3: Đăng xuất một phiên đơn lẻ theo SessionId hoặc RefreshToken
         AccountSession? session = null;
 
         if (request.SessionId.HasValue && request.SessionId.Value > 0)
@@ -99,6 +103,7 @@ public sealed class ProcessLogoutSessionCommandHandler : IRequestHandler<Process
             return ApiResponse.Ok("Session has already ended or does not exist.");
         }
 
+        // Bước 4: Kiểm tra quyền sở hữu phiên (chính chủ hoặc Admin) rồi thu hồi phiên
         var isAdmin = request.CurrentUserRoles.Any(r => r.Equals(RoleConstants.Admin, StringComparison.OrdinalIgnoreCase));
         var ownsSession = isStaff
             ? session.StaffId == staff!.StaffId

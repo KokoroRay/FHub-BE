@@ -15,29 +15,35 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Content.API.Controllers;
 
+// Controller quản lý tải lên, truy xuất và xóa tệp phương tiện (ảnh, tài liệu) trên hệ thống lưu trữ
 [ApiController]
 [Route("api/content/media")]
 public sealed class MediaController(IFileStorageService storageService) : ControllerBase
 {
+    // Danh sách phần mở rộng tệp hình ảnh được phép tải lên
     private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"
     };
 
+    // Danh sách phần mở rộng tài liệu được phép tải lên
     private static readonly HashSet<string> AllowedDocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".rar", ".7z", ".txt"
     };
 
+    // Lấy UserId bắt buộc từ claim "sub" của JWT Token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new StudyMaterialException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    // Lấy UserId tùy chọn nếu người dùng có đăng nhập
     private long? OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : null;
 
+    // Tải tệp phương tiện lên bộ lưu trữ sau khi kiểm tra định dạng, chữ ký byte và nội dung nhạy cảm
     [HttpPost("upload")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập khi tải tệp lên
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(52_428_800)] // 50MB max
+    [RequestSizeLimit(52_428_800)] // Giới hạn dung lượng request tối đa 50MB
     public async Task<IActionResult> Upload(
         IFormFile? file,
         [FromForm] string? resourceType = "media",
@@ -52,7 +58,7 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         var ext = Path.GetExtension(file.FileName);
         var type = resourceType?.ToLowerInvariant() ?? "media";
 
-        // 1. Check file name for 18+ sensitive terms
+        // 1. Kiểm tra tên tệp nhằm chặn sớm các từ khóa nhạy cảm 18+
         var (isFlaggedName, nameReason) = FastHeuristicScanner.ScanFileName(file.FileName);
         if (isFlaggedName)
         {
@@ -63,7 +69,7 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
                 Code: "CONTENT_VIOLATION_SEVERE"));
         }
 
-        // Security check: If uploading avatars or question/answer images, enforce image extension
+        // Kiểm tra bảo mật phần mở rộng: bắt buộc định dạng ảnh đối với avatar, câu hỏi, câu trả lời hoặc bài viết
         var isImageUpload = type is "avatars" or "avatar" or "questions" or "question" or "answers" or "answer" or "articles" or "article" || AllowedImageExtensions.Contains(ext);
         if (isImageUpload)
         {
@@ -73,7 +79,7 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
                     $"Invalid image format '{ext}'. Allowed image extensions are: {string.Join(", ", AllowedImageExtensions)}");
             }
 
-            if (file.Length > 10_485_760) // 10 MB for images
+            if (file.Length > 10_485_760) // Giới hạn tối đa 10 MB đối với tệp hình ảnh
             {
                 throw new StudyMaterialException("FILE_TOO_LARGE", "Image size must not exceed 10 MB.");
             }
@@ -93,7 +99,7 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         await sourceStream.CopyToAsync(memoryStream, ct);
         var fileBytes = memoryStream.ToArray();
 
-        // 2. Validate image signature & magic bytes
+        // 2. Xác thực chữ ký nhị phân (magic bytes) để đảm bảo tệp ảnh hợp lệ
         if (isImageUpload)
         {
             var (isValidBytes, byteError) = FastHeuristicScanner.ValidateImageBytes(fileBytes, file.FileName);
@@ -102,10 +108,10 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
                 return BadRequest(new ApiResponse<object>(false, byteError ?? "Tệp hình ảnh không hợp lệ.", null, Code: "INVALID_IMAGE"));
             }
 
-            // 3. Scan Image NSFW / Skin-tone heuristic
+            // 3. Quét heuristic tỷ lệ màu da để phát hiện ảnh NSFW / nhạy cảm
             memoryStream.Position = 0;
             var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
-            // Hard reject when skinRatio >= 60% (severe 18+ / extreme nudity)
+            // Từ chối ngay khi tỷ lệ vùng da >= 60% (mức vi phạm 18+ nghiêm trọng)
             if (isNsfw && skinRatio >= 0.60)
             {
                 return BadRequest(new ApiResponse<object>(
@@ -128,8 +134,9 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         return Ok(new ApiResponse<StorageUploadResult>(true, "File uploaded successfully.", result));
     }
 
+    // Truy xuất và trả về luồng tệp theo storageKey
     [HttpGet("{*storageKey}")]
-    [AllowAnonymous]
+    [AllowAnonymous] // Cho phép truy cập công khai tệp phương tiện theo khóa lưu trữ
     public async Task<IActionResult> Get(string storageKey, CancellationToken ct)
     {
         var cleanKey = storageKey?.Trim().TrimStart('/');
@@ -151,10 +158,12 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         return File(stream, contentType, fileName);
     }
 
+    // DTO nhận thông tin khóa lưu trữ hoặc URL cần xóa
     public sealed record DeleteMediaRequest(string? StorageKey = null, string? MediaUrl = null);
 
+    // Xóa tệp phương tiện khỏi hệ thống lưu trữ theo storageKey hoặc mediaUrl
     [HttpDelete]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập khi xóa tệp
     public async Task<IActionResult> DeleteMedia(
         [FromQuery] string? storageKey = null,
         [FromQuery] string? mediaUrl = null,

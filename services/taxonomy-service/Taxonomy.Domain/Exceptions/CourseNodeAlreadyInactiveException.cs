@@ -1,9 +1,6 @@
 namespace Taxonomy.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when attempting to deactivate a CourseNode that is already inactive.
-/// Maps to HTTP 409 Conflict.
-/// </summary>
+// Ngoại lệ phát sinh khi cố gắng vô hiệu hóa một môn học đã ở trạng thái ngừng hoạt động (HTTP 409 Conflict)
 public sealed class CourseNodeAlreadyInactiveException : ConflictException
 {
     public long CourseNodeId { get; }

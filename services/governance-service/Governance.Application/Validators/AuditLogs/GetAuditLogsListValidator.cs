@@ -3,6 +3,7 @@ using Governance.Application.Features.Queries.AuditLogs;
 
 namespace Governance.Application.Validators.AuditLogs;
 
+// Validator kiểm tra tham số phân trang và khoảng thời gian khi truy vấn danh sách nhật ký kiểm toán.
 public sealed class GetAuditLogsListValidator : AbstractValidator<GetAuditLogsListQuery>
 {
     public GetAuditLogsListValidator()

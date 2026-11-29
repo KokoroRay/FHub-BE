@@ -1,5 +1,6 @@
 namespace Taxonomy.Domain.Entities;
 
+// Thực thể đại diện cho một cơ sở đào tạo (Campus)
 public class Campus
 {
     public long CampusId { get; set; }
@@ -14,5 +15,6 @@ public class Campus
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    // Danh sách liên kết giữa cơ sở đào tạo và các ngành học được giảng dạy
     public virtual ICollection<CampusMajor> CampusMajors { get; set; } = new List<CampusMajor>();
 }

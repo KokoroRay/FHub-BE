@@ -15,16 +15,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Governance.Infrastructure.Persistence.Repositories;
 
+// Repository EF Core quản lý báo cáo vi phạm nội dung và gửi lệnh kiểm duyệt sang Content Service
 public sealed class ContentReportRepository(GovernanceDbContext db) : IContentReportRepository
 {
+    // Tìm báo cáo vi phạm theo ID ở chế độ chỉ đọc (AsNoTracking)
     public Task<ContentReport?> FindAsync(long id, CancellationToken ct = default)
         => db.ContentReports.AsNoTracking().FirstOrDefaultAsync(x => x.ContentReportId == id, ct);
 
+    // Lấy báo cáo vi phạm kèm danh sách biện pháp xử lý để cập nhật trạng thái
     public Task<ContentReport?> GetByIdAsync(long id, CancellationToken ct = default)
         => db.ContentReports
             .Include(x => x.GovernanceActions)
             .FirstOrDefaultAsync(x => x.ContentReportId == id, ct);
 
+    // Lấy chi tiết báo cáo vi phạm kèm bản xem trước nội dung bị báo cáo và lịch sử hành động
     public async Task<ContentReportDetailDto?> GetDetailByIdAsync(long id, CancellationToken ct = default)
     {
         var report = await db.ContentReports
@@ -33,6 +37,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
 
         if (report is null) return null;
 
+        // Truy vấn lịch sử các biện pháp kiểm duyệt gắn với báo cáo này
         var actions = await db.GovernanceActions
             .AsNoTracking()
             .Where(a => a.ContentReportId == id)
@@ -48,6 +53,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
             ))
             .ToListAsync(ct);
 
+        // Lấy thông tin xem trước của nội dung bị báo cáo từ các bảng projection
         var preview = await FetchReportedContentPreviewAsync(report.TargetType, report.TargetId, ct);
 
         return new ContentReportDetailDto(
@@ -68,6 +74,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
         );
     }
 
+    // Lấy danh sách báo cáo vi phạm có phân trang và lọc theo trạng thái, loại nội dung, mã lý do
     public async Task<PagedResult<ContentReportDto>> ListAsync(GetReportsQuery query, CancellationToken ct = default)
     {
         var q = db.ContentReports.AsNoTracking();
@@ -116,6 +123,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
         return PagedResult<ContentReportDto>.Create(items, total, page, size);
     }
 
+    // Gửi lệnh kiểm duyệt nội dung (ẩn/hiện/khóa/mở khóa) qua hàng đợi outbox trong cùng transaction với quyết định báo cáo
     public async Task<bool> ApplyContentModerationActionAsync(string targetType, long targetId, string actionType, CancellationToken ct = default)
     {
         var target = targetType.Trim().ToUpperInvariant();
@@ -125,27 +133,31 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
         if (action is "LOCK_DISCUSSION" or "UNLOCK_DISCUSSION" && target is not ("QUESTION" or "DISCUSSION")) return false;
         await using var transaction = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(ct) : null;
-        // The tracked report decision and outgoing command must commit together.
+        // Lưu thay đổi báo cáo và đưa lệnh kiểm duyệt vào outbox trong cùng một transaction
         await db.SaveChangesAsync(ct);
         await db.EnqueueCommand("content.moderation.requested", targetId.ToString(), new { targetType = target, targetId, action }, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return true; // accepted; Content consumes and performs the write with its own DB login
+        return true; // Đã ghi nhận lệnh; Content Service sẽ tiêu thụ sự kiện và tự cập nhật dữ liệu của mình
     }
 
+    // Thêm mới báo cáo vi phạm vào ChangeTracker
     public async Task AddAsync(ContentReport report, CancellationToken ct = default)
     {
         await db.ContentReports.AddAsync(report, ct);
     }
 
+    // Đánh dấu cập nhật báo cáo vi phạm
     public Task UpdateAsync(ContentReport report, CancellationToken ct = default)
     {
         db.ContentReports.Update(report);
         return Task.CompletedTask;
     }
 
+    // Lưu các thay đổi xuống cơ sở dữ liệu
     public Task SaveChangesAsync(CancellationToken ct = default)
         => db.SaveChangesAsync(ct);
 
+    // Truy vấn trực tiếp các bảng projection (Read_Content_*) để lấy bản xem trước của nội dung bị báo cáo
     private async Task<ReportedContentPreviewDto?> FetchReportedContentPreviewAsync(
         string targetType,
         long targetId,
@@ -162,6 +174,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
             var norm = targetType.Trim().ToUpperInvariant();
             string sql;
 
+            // Chọn truy vấn SQL tương ứng với loại nội dung (Question, Article, Answer, Comment, Workflow)
             if (norm is "QUESTION" or "DISCUSSION")
             {
                 sql = @"
@@ -227,7 +240,7 @@ public sealed class ContentReportRepository(GovernanceDbContext db) : IContentRe
         }
         catch
         {
-            // Graceful fallback if database connection or schema is not available
+            // Bỏ qua lỗi và trả về null nếu bảng projection hoặc kết nối chưa sẵn sàng
         }
 
         return null;

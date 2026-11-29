@@ -27,6 +27,7 @@ func NewNotificationHandler(svc ports.INotificationService) *NotificationHandler
 // Helper – trích xuất UserID từ JWT Bearer token hoặc header X-User-Id
 // ─────────────────────────────────────────────────────────────────────────────
 
+// extractUserID trích xuất và kiểm tra tính hợp lệ của UserID từ HTTP request.
 func extractUserID(r *http.Request) (int64, bool) {
 	userId, err := auth.ExtractUserIdFromRequest(r)
 	if err != nil || userId <= 0 {
@@ -66,6 +67,7 @@ func mapServiceError(w http.ResponseWriter, err error) {
 // Query params: is_read (bool), type (string), page (int), page_size (int)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ListNotifications trả về danh sách thông báo phân trang kèm bộ lọc cho người dùng hiện tại.
 func (h *NotificationHandler) ListNotifications(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -124,6 +126,7 @@ func (h *NotificationHandler) ListNotifications(w http.ResponseWriter, r *http.R
 // PATCH /api/communication/notifications/{id}/read
 // ─────────────────────────────────────────────────────────────────────────────
 
+// MarkOneAsRead đánh dấu một thông báo là đã đọc và đồng bộ sự kiện tới các thiết bị khác của người dùng.
 func (h *NotificationHandler) MarkOneAsRead(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -143,7 +146,7 @@ func (h *NotificationHandler) MarkOneAsRead(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Broadcast read event to user's other devices/tabs
+	// Đồng bộ sự kiện đã đọc tới các tab/thiết bị khác của người dùng qua WebSocket
 	hub := ws.GetGlobalHub()
 	evt := ws.NewEvent("NOTIFICATION_READ", map[string]interface{}{
 		"notificationId": notificationID,
@@ -157,6 +160,7 @@ func (h *NotificationHandler) MarkOneAsRead(w http.ResponseWriter, r *http.Reque
 // PATCH /api/communication/notifications/read-all
 // ─────────────────────────────────────────────────────────────────────────────
 
+// MarkAllAsRead đánh dấu tất cả thông báo chưa đọc của người dùng là đã đọc và đồng bộ qua WebSocket.
 func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -170,7 +174,7 @@ func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Broadcast all-read event to user's other devices/tabs
+	// Đồng bộ sự kiện đã đọc tất cả tới các tab/thiết bị khác của người dùng qua WebSocket
 	hub := ws.GetGlobalHub()
 	evt := ws.NewEvent("NOTIFICATION_ALL_READ", map[string]interface{}{
 		"updatedCount": updated,
@@ -187,6 +191,7 @@ func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Reque
 // DELETE /api/communication/notifications/{id}
 // ─────────────────────────────────────────────────────────────────────────────
 
+// DeleteNotification xóa một thông báo không bắt buộc và đồng bộ sự kiện xóa qua WebSocket.
 func (h *NotificationHandler) DeleteNotification(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -206,7 +211,7 @@ func (h *NotificationHandler) DeleteNotification(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Broadcast delete event to user's devices
+	// Đồng bộ sự kiện xóa thông báo tới các thiết bị khác của người dùng qua WebSocket
 	hub := ws.GetGlobalHub()
 	evt := ws.NewEvent("NOTIFICATION_DELETED", map[string]interface{}{
 		"notificationId": notificationID,
@@ -220,6 +225,7 @@ func (h *NotificationHandler) DeleteNotification(w http.ResponseWriter, r *http.
 // POST /api/communication/notifications
 // ─────────────────────────────────────────────────────────────────────────────
 
+// CreateNotification tạo mới một thông báo theo payload JSON gửi lên.
 func (h *NotificationHandler) CreateNotification(w http.ResponseWriter, r *http.Request) {
 	var req ports.CreateNotificationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// ReputationTransaction biểu diễn lịch sử một giao dịch cộng/trừ điểm uy tín (Karma)
 type ReputationTransaction struct {
 	ReputationTransactionId int64              `json:"reputation_transaction_id" gorm:"primaryKey;autoIncrement;column:ReputationTransactionId"`
 	VoteId                  *int64             `json:"vote_id,omitempty" gorm:"column:VoteId"`

@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể một mục nội dung nằm trong Series kèm vị trí sắp xếp (Position)
 public class SeriesItem
 {
     public long SeriesItemId { get; set; }

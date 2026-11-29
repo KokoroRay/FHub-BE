@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Notification đại diện cho một thông báo gửi đến tài khoản người nhận
 type Notification struct {
 	NotificationId         int64                 `json:"notification_id" gorm:"primaryKey;autoIncrement;column:NotificationId"`
 	NotificationCampaignId *int64                `json:"notification_campaign_id,omitempty" gorm:"column:NotificationCampaignId"`

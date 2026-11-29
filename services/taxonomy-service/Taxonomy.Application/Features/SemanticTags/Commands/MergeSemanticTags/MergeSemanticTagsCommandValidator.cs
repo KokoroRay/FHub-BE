@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.SemanticTags.Commands.MergeSemanticTags;
 
+// Validator kiểm tra dữ liệu đầu vào cho MergeSemanticTagsCommand
 public class MergeSemanticTagsCommandValidator : AbstractValidator<MergeSemanticTagsCommand>
 {
     public MergeSemanticTagsCommandValidator()

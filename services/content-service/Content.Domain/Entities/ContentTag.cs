@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể liên kết đa hình giữa các loại nội dung (tài liệu, đánh giá, bài viết, quy trình, câu hỏi) và thẻ ngữ nghĩa
 public class ContentTag
 {
     public long ContentTagId { get; set; }

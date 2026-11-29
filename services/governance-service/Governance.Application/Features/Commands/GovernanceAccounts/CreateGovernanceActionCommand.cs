@@ -7,11 +7,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.GovernanceAccounts;
 
-/// <summary>
-/// Command: Apply a governance action (SUSPEND, MUTE, WARN) against a governance account.
-/// - SUSPEND also sets IsActive = false on the target account.
-/// - All actions are persisted to GovernanceActions for full audit trail.
-/// </summary>
+// Lệnh áp dụng hành động quản trị (SUSPEND, MUTE, WARN) lên tài khoản và lưu vết vào GovernanceActions.
 public sealed record CreateGovernanceActionCommand(
     long TargetAccountId,
     long PerformedByAccountId,
@@ -19,6 +15,7 @@ public sealed record CreateGovernanceActionCommand(
     string Reason,
     DateTime? ExpiresAt) : IRequest<GovernanceActionDto>;
 
+// Handler xử lý lệnh áp dụng chế tài/hành động quản trị lên tài khoản mục tiêu.
 public sealed class CreateGovernanceActionHandler
     : IRequestHandler<CreateGovernanceActionCommand, GovernanceActionDto>
 {
@@ -43,20 +40,22 @@ public sealed class CreateGovernanceActionHandler
         CreateGovernanceActionCommand request,
         CancellationToken cancellationToken)
     {
+        // Bước 1: Kiểm tra loại hành động quản trị hợp lệ
         if (!AllowedActionTypes.Contains(request.ActionType))
             throw new ArgumentException($"ActionType '{request.ActionType}' is not supported. Allowed: SUSPEND, MUTE, WARN.");
 
+        // Bước 2: Tải tài khoản mục tiêu và tài khoản người thực hiện
         var target = await _accountRepository.GetByIdAsync(request.TargetAccountId, cancellationToken)
             ?? throw new GovernanceAccountNotFoundException(request.TargetAccountId);
 
         var performer = await _accountRepository.GetByIdAsync(request.PerformedByAccountId, cancellationToken)
             ?? throw new GovernanceAccountNotFoundException(request.PerformedByAccountId);
 
-        // Self-action guard — admin cannot suspend themselves
+        // Chặn quản trị viên tự áp dụng hành động quản trị lên chính mình
         if (target.GovernanceAccountId == performer.GovernanceAccountId)
             throw new ConflictException("An admin cannot apply a governance action against their own account.");
 
-        // If SUSPEND, deactivate the account
+        // Bước 3: Nếu là SUSPEND thì vô hiệu hóa tài khoản mục tiêu
         if (request.ActionType.Equals("SUSPEND", StringComparison.OrdinalIgnoreCase))
         {
             if (!target.IsActive)
@@ -66,6 +65,7 @@ public sealed class CreateGovernanceActionHandler
             target.UpdatedAt = DateTime.UtcNow;
         }
 
+        // Bước 4: Tạo bản ghi hành động quản trị và lưu thay đổi vào CSDL
         var action = new GovernanceAction
         {
             PerformedByAccountId = request.PerformedByAccountId,

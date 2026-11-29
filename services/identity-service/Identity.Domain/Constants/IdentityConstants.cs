@@ -1,5 +1,6 @@
 namespace Identity.Domain.Constants;
 
+// Các hằng số trạng thái tài khoản và quy tắc chuyển đổi trạng thái hợp lệ
 public static class AccountStatusConstants
 {
     public const string Pending = "PENDING";
@@ -11,21 +12,23 @@ public static class AccountStatusConstants
     public static readonly IReadOnlyList<string> All =
         new[] { Pending, Active, Suspended, Locked, Deleted };
 
-    /// <summary>Returns true if transition from <paramref name="current"/> to <paramref name="next"/> is allowed for an Admin.</summary>
+    // Kiểm tra xem Admin có được phép chuyển trạng thái từ current sang next hay không
     public static bool IsValidTransition(string current, string next)
     {
-        // Cannot transition from Deleted to any other status except Deleted itself (idempotent guard handled at handler level)
+        // Không cho phép chuyển từ DELETED sang trạng thái khác (trường hợp trùng DELETED được xử lý idempotent ở handler)
         if (current.Equals(Deleted, StringComparison.OrdinalIgnoreCase)) return false;
         return All.Any(s => s.Equals(next, StringComparison.OrdinalIgnoreCase));
     }
 }
 
+// Các hằng số trạng thái xác minh tài khoản
 public static class VerificationStatusConstants
 {
     public const string Unverified = "UNVERIFIED";
     public const string Verified = "VERIFIED";
 }
 
+// Các hằng số nguồn phát sinh thay đổi trạng thái tài khoản
 public static class ChangeSourceConstants
 {
     public const string AdminAction = "ADMIN_ACTION";
@@ -34,6 +37,7 @@ public static class ChangeSourceConstants
     public const string GovernanceAction = "GOVERNANCE_ACTION";
 }
 
+// Các hằng số vai trò hệ thống, chuẩn hóa tên vai trò và logic kế thừa quyền
 public static class RoleConstants
 {
     public const string Admin = "Admin";
@@ -54,12 +58,14 @@ public static class RoleConstants
         SchoolRepresentative, CommunityModerator, Admin, Staff
     };
 
+    // Kiểm tra vai trò có thuộc nhóm nhân sự vận hành hay không
     public static bool IsStaffRole(string? role)
     {
         var normalized = NormalizeRole(role);
         return normalized != null && StaffRoles.Contains(normalized, StringComparer.OrdinalIgnoreCase);
     }
 
+    // Chuẩn hóa bí danh vai trò (ví dụ moderator -> CommunityModerator, schoolrep -> SchoolRepresentative)
     public static string? NormalizeRole(string? role)
     {
         if (string.IsNullOrWhiteSpace(role)) return null;
@@ -69,12 +75,7 @@ public static class RoleConstants
         return All.FirstOrDefault(r => r.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Implements role inheritance:
-    /// - Admin is standalone.
-    /// - Alumni, SchoolRepresentative, and CommunityModerator all inherit from Student.
-    /// - Student has base student privileges.
-    /// </summary>
+    // Suy diễn danh sách vai trò hiệu lực theo quy tắc kế thừa (Alumni, SchoolRepresentative, CommunityModerator kế thừa quyền Student)
     public static HashSet<string> ResolveEffectiveRoles(IEnumerable<string>? directRoles)
     {
         var effective = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -85,7 +86,7 @@ public static class RoleConstants
             if (string.IsNullOrWhiteSpace(role)) continue;
             effective.Add(role);
 
-            // Inherit from Student
+            // Tự động bổ sung quyền Student cho các vai trò kế thừa từ Student
             if (role.Equals(Alumni, StringComparison.OrdinalIgnoreCase) ||
                 role.Equals(SchoolRepresentative, StringComparison.OrdinalIgnoreCase) ||
                 role.Equals(CommunityModerator, StringComparison.OrdinalIgnoreCase))
@@ -97,12 +98,14 @@ public static class RoleConstants
     }
 }
 
+// Các loại token xác thực ngắn hạn (2FA challenge, đặt lại mật khẩu)
 public static class AuthTokenTypes
 {
     public const string TwoFactorChallenge = "TWO_FACTOR_CHALLENGE";
     public const string PasswordReset = "PASSWORD_RESET";
 }
 
+// Các phương thức đăng nhập được ghi nhận trong lịch sử đăng nhập
 public static class LoginMethods
 {
     public const string LegacyEmail = "LEGACY_EMAIL";
@@ -110,12 +113,14 @@ public static class LoginMethods
     public const string TwoFactor = "TWO_FACTOR";
 }
 
+// Các phương thức xác thực 2 yếu tố (2FA) được hỗ trợ
 public static class TwoFactorMethods
 {
     public const string Totp = "TOTP";
     public const string EmailOtp = "EMAIL_OTP";
 }
 
+// Các lý do thu hồi phiên đăng nhập (session)
 public static class RevokeReasons
 {
     public const string UserLogout = "USER_LOGOUT";

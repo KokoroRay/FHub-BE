@@ -3,6 +3,7 @@ using Governance.Application.Features.Queries.GovernanceAccounts;
 
 namespace Governance.Application.Validators.GovernanceAccounts;
 
+// Validator kiểm tra tham số phân trang và bộ lọc vai trò khi lấy danh sách tài khoản quản trị.
 public sealed class GetGovernanceAccountsListValidator : AbstractValidator<GetGovernanceAccountsListQuery>
 {
     private static readonly string[] ValidRoles = ["USER", "MODERATOR", "ADMIN", "SUPER_ADMIN"];

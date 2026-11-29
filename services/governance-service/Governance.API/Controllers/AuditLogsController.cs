@@ -9,14 +9,12 @@ using Governance.Application.Features.Queries.AuditLogs;
 
 namespace Governance.API.Controllers;
 
-/// <summary>
-/// Endpoints for System Log Management / Audit Logs.
-/// All operations require the Admin role.
-/// </summary>
+// Controller quản lý nhật ký hệ thống (Audit Logs)
 [ApiController]
 [Route("api/audit-logs")]
 [Route("api/admin/audit-logs")]
 [Route("api/system-logs")]
+// Chỉ cho phép Admin truy cập toàn bộ endpoint nhật ký kiểm toán
 [Authorize(Roles = "Admin")]
 public sealed class AuditLogsController : ControllerBase
 {
@@ -29,10 +27,7 @@ public sealed class AuditLogsController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// View Audit Logs List: Returns a paginated list of audit logs.
-    /// Supports multi-field filtering by ActionType, EntityType, ActorAccountId, date range, and keyword search.
-    /// </summary>
+    // Lấy danh sách nhật ký kiểm toán có phân trang và lọc đa điều kiện (loại hành động, thực thể, người thực hiện, thời gian, từ khóa)
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<AuditLogDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -57,9 +52,7 @@ public sealed class AuditLogsController : ControllerBase
             $"Retrieved {result.TotalCount} audit log(s)."));
     }
 
-    /// <summary>
-    /// View Audit Log Detail: Returns full details of a single audit log by its ID.
-    /// </summary>
+    // Xem chi tiết một bản ghi nhật ký kiểm toán theo ID
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<AuditLogDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -74,9 +67,7 @@ public sealed class AuditLogsController : ControllerBase
         return Ok(ApiResponse<AuditLogDetailDto>.Ok(result, "Audit log retrieved successfully."));
     }
 
-    /// <summary>
-    /// Export System Logs: Exports audit logs to a downloadable CSV or JSON file based on filter criteria.
-    /// </summary>
+    // Xuất nhật ký hệ thống ra file CSV hoặc JSON theo bộ lọc để tải xuống
     [HttpGet("export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]

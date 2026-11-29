@@ -7,10 +7,7 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.Commands.Courses;
 
-/// <summary>
-/// Command: Admin tạo môn học mới.
-/// Yêu cầu mã môn học tuân thủ regex: 3 chữ cái + 3 số + có thể thêm 1 chữ cái cuối (Ví dụ: SSL101c).
-/// </summary>
+// Command tạo mới môn học (mã môn gồm 3 chữ cái, 3 số và tùy chọn 1 chữ cái cuối, vd: SSL101c)
 public record CreateCourseCommand(
     string CourseCode,
     string CourseName,
@@ -19,6 +16,7 @@ public record CreateCourseCommand(
     long? AdminStaffId
 ) : IRequest<CourseDto>;
 
+// Handler xử lý tạo mới môn học
 public sealed class CreateCourseCommandHandler : IRequestHandler<CreateCourseCommand, CourseDto>
 {
     private readonly ICourseNodeRepository _repository;

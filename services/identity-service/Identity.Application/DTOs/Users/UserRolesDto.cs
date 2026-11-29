@@ -1,8 +1,6 @@
 namespace Identity.Application.DTOs.Users;
 
-/// <summary>
-/// Result DTO containing the user's direct and effective (inherited) roles.
-/// </summary>
+// DTO trả về danh sách vai trò gán trực tiếp và vai trò hiệu lực (kế thừa) của người dùng.
 public class UserRolesResultDto
 {
     public long UserId { get; set; }
@@ -12,23 +10,17 @@ public class UserRolesResultDto
     public List<string> EffectiveRoles { get; set; } = new();
 }
 
-/// <summary>
-/// Request payload for assigning a role to a user.
-/// </summary>
+// Payload yêu cầu gán vai trò cho người dùng.
 public record AssignUserRoleRequest(
     string RoleCode
 );
 
-/// <summary>
-/// Request payload for revoking a role from a user.
-/// </summary>
+// Payload yêu cầu thu hồi vai trò của người dùng.
 public record RevokeUserRoleRequest(
     string RoleCode
 );
 
-/// <summary>
-/// Request payload for creating a new user by Admin.
-/// </summary>
+// Payload yêu cầu tạo mới tài khoản người dùng bởi Admin.
 public record CreateUserRequest(
     string Email,
     string? FullName = null,
@@ -40,9 +32,7 @@ public record CreateUserRequest(
     string? Password = null
 );
 
-/// <summary>
-/// Result DTO returned after creating a new user.
-/// </summary>
+// DTO kết quả trả về sau khi tạo mới người dùng.
 public class CreateUserResultDto
 {
     public long UserId { get; set; }
@@ -53,9 +43,7 @@ public class CreateUserResultDto
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>
-/// Summary DTO for listing users with enriched role and profile details.
-/// </summary>
+// DTO tóm tắt thông tin người dùng kèm vai trò và hồ sơ cho danh sách quản trị.
 public class UserSummaryDto
 {
     public long UserId { get; set; }
@@ -75,9 +63,7 @@ public class UserSummaryDto
     public DateTime? LastLoginAt { get; set; }
 }
 
-/// <summary>
-/// One entry in the account status change history — for Admin detail view.
-/// </summary>
+// Một bản ghi lịch sử thay đổi trạng thái tài khoản cho màn hình chi tiết Admin.
 public class AccountStatusHistoryDto
 {
     public long StatusHistoryId { get; set; }
@@ -88,10 +74,7 @@ public class AccountStatusHistoryDto
     public DateTime ChangedAt { get; set; }
 }
 
-/// <summary>
-/// Rich user detail DTO for Admin view — includes security metadata and status history.
-/// Inherits all fields from UserSummaryDto.
-/// </summary>
+// DTO chi tiết người dùng cho màn hình Admin, kế thừa UserSummaryDto và bổ sung thông tin bảo mật, lịch sử trạng thái.
 public class UserDetailDto : UserSummaryDto
 {
     public DateTime? EmailVerifiedAt { get; set; }
@@ -105,24 +88,18 @@ public class UserDetailDto : UserSummaryDto
     public DateTime? DeletedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
-    /// <summary>Status change history, newest first.</summary>
+    // Lịch sử thay đổi trạng thái, sắp xếp mới nhất trước.
     public List<AccountStatusHistoryDto> StatusHistory { get; set; } = new();
 }
 
-/// <summary>
-/// Admin request to update a user's account status (PATCH /api/users/{id}/status).
-/// </summary>
-/// <param name="NewStatus">Target status: ACTIVE | SUSPENDED | LOCKED | PENDING | DELETED.</param>
-/// <param name="Reason">Mandatory business reason for the change (min 5 chars).</param>
+// Yêu cầu của Admin để cập nhật trạng thái tài khoản người dùng (PATCH /api/users/{id}/status).
+// NewStatus: ACTIVE | SUSPENDED | LOCKED | PENDING | DELETED; Reason tối thiểu 5 ký tự.
 public record UpdateAccountStatusRequest(
     string NewStatus,
     string Reason
 );
 
-/// <summary>
-/// Admin request to soft-delete a user account (DELETE /api/users/{id}).
-/// </summary>
-/// <param name="Reason">Mandatory business reason for deletion.</param>
+// Yêu cầu của Admin để xóa mềm tài khoản người dùng (DELETE /api/users/{id}) kèm lý do bắt buộc.
 public record DeleteUserAccountRequest(
     string Reason
 );

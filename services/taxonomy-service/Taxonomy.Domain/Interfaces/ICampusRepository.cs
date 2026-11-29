@@ -2,6 +2,7 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Domain.Interfaces;
 
+// Giao diện kho lưu trữ quản lý truy xuất và cập nhật thực thể Campus
 public interface ICampusRepository
 {
     Task<Campus?> GetByIdAsync(long id, CancellationToken cancellationToken = default);

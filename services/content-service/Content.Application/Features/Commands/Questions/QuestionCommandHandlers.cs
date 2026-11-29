@@ -7,6 +7,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Questions;
 
+// Xử lý các lệnh tạo, cập nhật và xóa mềm câu hỏi (bao gồm kiểm duyệt AI, đồng bộ thẻ và dọn ảnh Markdown).
 public sealed class QuestionCommandHandlers(
     IQuestionRepository repository,
     TimeProvider clock,
@@ -18,11 +19,13 @@ public sealed class QuestionCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Tạo câu hỏi mới, gắn thẻ và chạy kiểm duyệt AI trước khi mở công khai (OPEN).
     public async Task<QuestionDetailDto> Handle(CreateQuestionCommand request, CancellationToken ct)
     {
         var trimmedTitle = request.Request.Title.Trim();
         var trimmedBody = request.Request.Body.Trim();
 
+        // Lưu câu hỏi ở trạng thái chờ duyệt ban đầu cùng danh sách thẻ ngữ nghĩa
         var question = new Question
         {
             AuthorUserId = request.UserId,
@@ -42,6 +45,7 @@ public sealed class QuestionCommandHandlers(
         repository.AddQuestion(question);
         await repository.SaveQuestionAsync(question, ct);
 
+        // Quét kiểm duyệt tự động (kèm ảnh đầu tiên trong Markdown nếu có)
         if (moderationService != null)
         {
             string? firstImageUrl = null;
@@ -60,6 +64,7 @@ public sealed class QuestionCommandHandlers(
                 ImageUrl: firstImageUrl
             ), ct);
 
+            // Xử lý kết quả kiểm duyệt: từ chối & xóa ảnh nếu vi phạm nặng, chờ duyệt hoặc mở công khai
             if (scan.Action == "AUTO_REJECT")
             {
                 question.Status = "REJECTED";
@@ -100,8 +105,10 @@ public sealed class QuestionCommandHandlers(
         return MapDetail(question, request.UserId, isPrivileged: false);
     }
 
+    // Cập nhật câu hỏi hiện có, đồng bộ thẻ và dọn các ảnh Markdown đã bị gỡ bỏ.
     public async Task<QuestionDetailDto> Handle(UpdateQuestionCommand request, CancellationToken ct)
     {
+        // Tìm câu hỏi và kiểm tra quyền sở hữu cũng như trạng thái chưa bị đóng
         var question = await repository.FindQuestionAsync(request.QuestionId, ct);
         if (question is null || question.DeletedAt.HasValue)
         {
@@ -118,6 +125,7 @@ public sealed class QuestionCommandHandlers(
             throw new QuestionException("INVALID_STATE", "Closed questions cannot be modified.");
         }
 
+        // Áp dụng các trường thay đổi và đồng bộ thẻ ngữ nghĩa
         if (!string.IsNullOrWhiteSpace(request.Request.Title))
         {
             question.Title = request.Request.Title.Trim();
@@ -147,6 +155,7 @@ public sealed class QuestionCommandHandlers(
         question.UpdatedAt = Now;
         await repository.SaveQuestionAsync(question, ct);
 
+        // Dọn các ảnh cũ trong Markdown không còn xuất hiện sau khi cập nhật
         if (fileStorage != null && oldBody != question.Body)
         {
             var oldKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(oldBody);
@@ -160,6 +169,7 @@ public sealed class QuestionCommandHandlers(
         return MapDetail(question, request.UserId, request.IsPrivileged);
     }
 
+    // Xóa mềm câu hỏi và dọn toàn bộ ảnh nhúng trong nội dung Markdown.
     public async Task Handle(DeleteQuestionCommand request, CancellationToken ct)
     {
         var question = await repository.FindQuestionAsync(request.QuestionId, ct);
@@ -188,6 +198,7 @@ public sealed class QuestionCommandHandlers(
         }
     }
 
+    // Đồng bộ danh sách thẻ ngữ nghĩa gắn với câu hỏi.
     private void ApplyTags(Question question, long[]? tagIds, long userId)
     {
         var ids = tagIds ?? [];

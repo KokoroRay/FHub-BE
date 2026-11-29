@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Governance.Application.DTOs.SupportTickets;
 
+// DTO tóm tắt thông tin phiếu hỗ trợ dùng cho danh sách.
 public class SupportTicketDto
 {
     public long SupportTicketId { get; set; }

@@ -8,6 +8,7 @@ import (
 	"github.com/fhub/communication-service/internal/core/ports"
 )
 
+// DeliveryHandler xử lý các HTTP request liên quan đến tiến trình phân phối thông báo.
 type DeliveryHandler struct {
 	service ports.IDeliveryService
 }

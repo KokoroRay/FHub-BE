@@ -2,6 +2,7 @@ using System;
 
 namespace Identity.Domain.Entities;
 
+// Entity quản lý phiên đăng nhập gắn với refresh token đã băm và thiết bị tương ứng
 public class AccountSession
 {
     public long SessionId { get; set; }
@@ -21,8 +22,10 @@ public class AccountSession
     public virtual Staff? Staff { get; set; }
     public virtual AccountDevice? Device { get; set; }
 
+    // Kiểm tra phiên đăng nhập còn hiệu lực (chưa bị thu hồi và chưa hết hạn)
     public bool IsActive() => RevokedAt == null && RefreshTokenExpiresAt > DateTime.UtcNow;
 
+    // Thu hồi phiên đăng nhập kèm lý do
     public void Revoke(string reason)
     {
         RevokedAt = DateTime.UtcNow;

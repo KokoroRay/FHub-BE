@@ -3,6 +3,7 @@ using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra tham số phân trang và UserId cho truy vấn lấy phiên đăng nhập và thiết bị.
 public sealed class GetActiveSessionsAndDevicesValidator : AbstractValidator<GetActiveSessionsAndDevicesQuery>
 {
     public GetActiveSessionsAndDevicesValidator()

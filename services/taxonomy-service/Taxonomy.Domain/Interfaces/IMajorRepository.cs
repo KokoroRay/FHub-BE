@@ -2,9 +2,7 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Domain.Interfaces;
 
-/// <summary>
-/// Domain repository interface for managing <see cref="Major"/> persistence.
-/// </summary>
+// Giao diện kho lưu trữ quản lý truy xuất, cập nhật ngành học (Major) và khung chương trình liên quan
 public interface IMajorRepository
 {
     Task<Major?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
@@ -24,9 +22,7 @@ public interface IMajorRepository
     void Delete(Major major);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Adds or links a course node to a major's curriculum under a given semester.
-    /// </summary>
+    // Thêm hoặc gắn môn học vào một học kỳ cụ thể trong khung chương trình của ngành
     Task AddCourseToCurriculumAsync(
         long majorId,
         short semesterNumber,
@@ -37,9 +33,7 @@ public interface IMajorRepository
         bool isMandatory,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Removes a course node from a major's curriculum in a given semester.
-    /// </summary>
+    // Gỡ môn học khỏi một học kỳ trong khung chương trình của ngành
     Task<bool> RemoveCourseFromCurriculumAsync(
         long majorId,
         short semesterNumber,

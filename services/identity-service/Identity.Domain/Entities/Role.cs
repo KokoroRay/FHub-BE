@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Identity.Domain.Entities;
 
+// Entity định nghĩa vai trò phân quyền trong hệ thống (Admin, Student, Alumni, Staff, ...)
 public class Role
 {
     public long RoleId { get; set; }

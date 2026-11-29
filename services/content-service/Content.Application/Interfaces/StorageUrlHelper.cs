@@ -4,8 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace Content.Application.Interfaces;
 
+// Lớp tiện ích trích xuất khóa lưu trữ (storage key) từ URL media hoặc nội dung Markdown.
 public static class StorageUrlHelper
 {
+    // Chuẩn hóa và tách storage key từ URL hoặc key thô; trả về null nếu chứa đường dẫn không an toàn.
     public static string? ExtractStorageKey(string? urlOrKey)
     {
         if (string.IsNullOrWhiteSpace(urlOrKey)) return null;
@@ -24,11 +26,13 @@ public static class StorageUrlHelper
             clean = clean[mediaPrefix.Length..];
         }
 
+        // Chặn đường dẫn leo thang thư mục (path traversal)
         if (clean.Contains("..")) return null;
 
         return string.IsNullOrWhiteSpace(clean) ? null : clean;
     }
 
+    // Trích xuất danh sách duy nhất các storage key từ các thẻ ảnh Markdown ![alt](url).
     public static List<string> ExtractStorageKeysFromMarkdown(string? markdown)
     {
         var keys = new List<string>();

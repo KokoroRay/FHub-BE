@@ -1,8 +1,6 @@
 namespace Taxonomy.Application.DTOs.Majors;
 
-/// <summary>
-/// Data Transfer Object representing a Major.
-/// </summary>
+// DTO biểu diễn thông tin cơ bản của một ngành học (Major)
 public class MajorDto
 {
     public long MajorId { get; set; }

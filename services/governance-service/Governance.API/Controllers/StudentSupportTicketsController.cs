@@ -13,12 +13,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Governance.API.Controllers;
 
-/// <summary>
-/// Support Ticket Management API for Student role.
-/// Base route: /api/student/support-tickets
-/// </summary>
+// Controller quản lý phiếu hỗ trợ (Support Ticket) dành cho sinh viên
 [ApiController]
 [Route("api/student/support-tickets")]
+// Yêu cầu người dùng đã đăng nhập
 [Authorize]
 [Produces("application/json")]
 public sealed class StudentSupportTicketsController : ControllerBase
@@ -32,9 +30,7 @@ public sealed class StudentSupportTicketsController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// Student creates a new support ticket.
-    /// </summary>
+    // Sinh viên tạo mới một phiếu hỗ trợ
     [HttpPost]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -66,9 +62,7 @@ public sealed class StudentSupportTicketsController : ControllerBase
             ApiResponse<SupportTicketDto>.Created(result, "Support ticket created successfully."));
     }
 
-    /// <summary>
-    /// Student views list of their own support tickets with pagination and filtering.
-    /// </summary>
+    // Sinh viên xem danh sách phiếu hỗ trợ của chính mình có phân trang và lọc
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SupportTicketDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -103,9 +97,7 @@ public sealed class StudentSupportTicketsController : ControllerBase
         return Ok(ApiResponse<PagedResult<SupportTicketDto>>.Ok(result, $"Retrieved {result.TotalCount} support ticket(s)."));
     }
 
-    /// <summary>
-    /// Student views detailed information and conversation thread of their own support ticket.
-    /// </summary>
+    // Sinh viên xem chi tiết và lịch sử trao đổi của phiếu hỗ trợ do mình tạo
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -131,9 +123,7 @@ public sealed class StudentSupportTicketsController : ControllerBase
         return Ok(ApiResponse<SupportTicketDetailDto>.Ok(result));
     }
 
-    /// <summary>
-    /// Student replies to their own active support ticket.
-    /// </summary>
+    // Sinh viên gửi phản hồi vào phiếu hỗ trợ đang mở của mình
     [HttpPost("{id:long}/replies")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketMessageDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -166,9 +156,7 @@ public sealed class StudentSupportTicketsController : ControllerBase
             ApiResponse<SupportTicketMessageDto>.Created(result, "Reply added successfully."));
     }
 
-    /// <summary>
-    /// Student updates status of their own support ticket (e.g. close ticket or reopen within 7 days).
-    /// </summary>
+    // Sinh viên cập nhật trạng thái phiếu hỗ trợ của mình (ví dụ: đóng hoặc mở lại trong vòng 7 ngày)
     [HttpPatch("{id:long}/status")]
     [ProducesResponseType(typeof(ApiResponse<SupportTicketDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
@@ -197,6 +185,7 @@ public sealed class StudentSupportTicketsController : ControllerBase
         return Ok(ApiResponse<SupportTicketDto>.Ok(result, "Support ticket status updated successfully."));
     }
 
+    // Lấy UserId của sinh viên từ claim JWT hoặc header X-Student-User-Id
     private bool TryGetStudentUserId(out long userId)
     {
         userId = 0;

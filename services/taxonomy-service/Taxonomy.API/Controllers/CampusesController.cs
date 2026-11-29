@@ -10,6 +10,7 @@ using Taxonomy.Application.Features.Campuses.Queries.GetCampusList;
 
 namespace Taxonomy.API.Controllers;
 
+// Controller quản lý danh mục cơ sở đào tạo (Campus)
 [ApiController]
 [Route("api/campuses")]
 public class CampusesController : ControllerBase
@@ -21,11 +22,9 @@ public class CampusesController : ControllerBase
         _mediator = mediator;
     }
 
-    /// <summary>
-    /// Create a new Campus (Admin only)
-    /// </summary>
+    // Tạo mới một cơ sở đào tạo
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền tạo cơ sở đào tạo
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -35,11 +34,9 @@ public class CampusesController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.CampusId }, result);
     }
 
-    /// <summary>
-    /// Update an existing Campus (Admin only)
-    /// </summary>
+    // Cập nhật thông tin cơ sở đào tạo theo Id
     [HttpPut("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền cập nhật cơ sở đào tạo
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -55,11 +52,9 @@ public class CampusesController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>
-    /// Delete a Campus by Id (Admin only)
-    /// </summary>
+    // Xóa cơ sở đào tạo theo Id
     [HttpDelete("{id:long}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền xóa cơ sở đào tạo
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
@@ -68,11 +63,9 @@ public class CampusesController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>
-    /// View Campus detail by Id (Accessible by Community Moderator and Admin)
-    /// </summary>
+    // Xem chi tiết cơ sở đào tạo theo Id
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -84,11 +77,9 @@ public class CampusesController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>
-    /// View Campus list with pagination and optional search filter (Accessible by Community Moderator and Admin)
-    /// </summary>
+    // Lấy danh sách cơ sở đào tạo có phân trang và lọc tìm kiếm
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
     [ProducesResponseType(typeof(PagedResult<CampusDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

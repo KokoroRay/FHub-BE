@@ -3,13 +3,13 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Application.Features.Majors;
 
-/// <summary>
-/// Domain helper to build comprehensive MajorDetailDto with 9-semester CurriculumRoadmap.
-/// </summary>
+// Helper xây dựng MajorDetailDto đầy đủ kèm lộ trình đào tạo 9 học kỳ và môn tiên quyết
 public static class MajorCurriculumRoadmapBuilder
 {
+    // Tổng hợp thông tin cơ sở, khung chương trình và lộ trình 9 học kỳ của một ngành học
     public static MajorDetailDto BuildDetailDto(Major major)
     {
+        // Ánh xạ danh sách cơ sở đào tạo đang liên kết với ngành
         var campusSummaries = major.CampusMajors?
             .Where(cm => cm.Campus != null)
             .Select(cm => new MajorCampusSummaryDto
@@ -22,6 +22,7 @@ public static class MajorCurriculumRoadmapBuilder
             })
             .ToList() ?? new List<MajorCampusSummaryDto>();
 
+        // Ánh xạ danh sách khung chương trình thuộc ngành
         var curriculumSummaries = major.Curricula?
             .Select(c => new MajorCurriculumSummaryDto
             {
@@ -32,7 +33,7 @@ public static class MajorCurriculumRoadmapBuilder
             })
             .ToList() ?? new List<MajorCurriculumSummaryDto>();
 
-        // Metadata defaults based on Major code
+        // Thiết lập metadata mặc định (tên tiếng Việt, khoa, trưởng bộ môn, tổng tín chỉ) theo mã ngành
         var code = major.MajorCode.ToUpperInvariant();
         var (vnName, dept, head, credits) = code switch
         {
@@ -44,14 +45,14 @@ public static class MajorCurriculumRoadmapBuilder
             _ => (major.MajorName, "Khoa Công nghệ thông tin", "Ban Chủ nhiệm Bộ môn", 144)
         };
 
-        // Gather all curriculum courses linked to any curriculum under this major
+        // Gom toàn bộ môn học từ các khung chương trình của ngành
         var dbCourses = major.Curricula?
             .SelectMany(c => c.CurriculumCourses ?? Enumerable.Empty<CurriculumCourse>())
             .ToList() ?? new List<CurriculumCourse>();
 
         var roadmap = new List<CurriculumRoadmapSemesterDto>();
 
-        // Build all 9 Semesters (1 to 9)
+        // Xây dựng đủ 9 học kỳ (từ học kỳ 1 đến học kỳ 9)
         for (int sem = 1; sem <= 9; sem++)
         {
             var semName = sem switch
@@ -82,7 +83,7 @@ public static class MajorCurriculumRoadmapBuilder
                 })
                 .ToList();
 
-            // Fallback seed courses for SE if DB has no courses attached yet
+            // Dùng danh sách môn mẫu mặc định cho ngành SE nếu DB chưa gắn môn học nào
             if (semCourses.Count == 0 && dbCourses.Count == 0 && code == "SE")
             {
                 semCourses = GetDefaultSeCoursesForSemester(sem);
@@ -121,6 +122,7 @@ public static class MajorCurriculumRoadmapBuilder
         };
     }
 
+    // Trích xuất danh sách mã môn tiên quyết từ đoạn "Prereq: ..." trong mô tả môn học
     private static List<string> ExtractPrerequisites(string? description)
     {
         if (string.IsNullOrWhiteSpace(description)) return new List<string>();
@@ -137,6 +139,7 @@ public static class MajorCurriculumRoadmapBuilder
             .ToList();
     }
 
+    // Trả về danh sách môn học mẫu mặc định theo từng học kỳ cho ngành Kỹ thuật phần mềm (SE)
     private static List<CurriculumRoadmapCourseDto> GetDefaultSeCoursesForSemester(int semester) => semester switch
     {
         1 => new List<CurriculumRoadmapCourseDto>

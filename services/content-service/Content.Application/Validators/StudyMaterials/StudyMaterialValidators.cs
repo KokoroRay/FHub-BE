@@ -5,6 +5,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.StudyMaterials;
 
+// Bộ kiểm tra hợp lệ cho payload tải lên tài liệu học tập dạng tệp.
 public sealed class UploadMaterialFileRequestValidator : AbstractValidator<UploadMaterialFileRequest>
 {
     public UploadMaterialFileRequestValidator()
@@ -60,6 +61,7 @@ public sealed class UploadMaterialFileRequestValidator : AbstractValidator<Uploa
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tải lên một tệp tài liệu học tập.
 public sealed class UploadStudyMaterialFileCommandValidator : AbstractValidator<UploadStudyMaterialFileCommand>
 {
     public UploadStudyMaterialFileCommandValidator()
@@ -87,6 +89,7 @@ public sealed class UploadStudyMaterialFileCommandValidator : AbstractValidator<
     }
 }
 
+// Bộ kiểm tra hợp lệ cho từng tệp tin trong danh sách tải lên nhiều tệp.
 public sealed class UploadMaterialFileItemValidator : AbstractValidator<UploadMaterialFileItem>
 {
     public UploadMaterialFileItemValidator()
@@ -107,6 +110,7 @@ public sealed class UploadMaterialFileItemValidator : AbstractValidator<UploadMa
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tải lên nhiều tệp tài liệu học tập.
 public sealed class UploadStudyMaterialFilesCommandValidator : AbstractValidator<UploadStudyMaterialFilesCommand>
 {
     public UploadStudyMaterialFilesCommandValidator()
@@ -131,6 +135,7 @@ public sealed class UploadStudyMaterialFilesCommandValidator : AbstractValidator
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload thêm tài liệu học tập dạng liên kết ngoài.
 public sealed class AddMaterialLinkRequestValidator : AbstractValidator<AddMaterialLinkRequest>
 {
     public AddMaterialLinkRequestValidator()
@@ -195,6 +200,7 @@ public sealed class AddMaterialLinkRequestValidator : AbstractValidator<AddMater
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh thêm tài liệu học tập dạng liên kết ngoài.
 public sealed class AddStudyMaterialLinkCommandValidator : AbstractValidator<AddStudyMaterialLinkCommand>
 {
     public AddStudyMaterialLinkCommandValidator()
@@ -208,6 +214,7 @@ public sealed class AddStudyMaterialLinkCommandValidator : AbstractValidator<Add
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload cập nhật siêu dữ liệu tài liệu học tập.
 public sealed class UpdateMaterialMetadataRequestValidator : AbstractValidator<UpdateMaterialMetadataRequest>
 {
     public UpdateMaterialMetadataRequestValidator()
@@ -274,6 +281,7 @@ public sealed class UpdateMaterialMetadataRequestValidator : AbstractValidator<U
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật siêu dữ liệu tài liệu học tập.
 public sealed class UpdateStudyMaterialMetadataCommandValidator : AbstractValidator<UpdateStudyMaterialMetadataCommand>
 {
     public UpdateStudyMaterialMetadataCommandValidator()
@@ -290,6 +298,7 @@ public sealed class UpdateStudyMaterialMetadataCommandValidator : AbstractValida
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm tài liệu học tập.
 public sealed class DeleteStudyMaterialCommandValidator : AbstractValidator<DeleteStudyMaterialCommand>
 {
     public DeleteStudyMaterialCommandValidator()
@@ -302,6 +311,7 @@ public sealed class DeleteStudyMaterialCommandValidator : AbstractValidator<Dele
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách tài liệu học tập.
 public sealed class GetStudyMaterialsListQueryValidator : AbstractValidator<GetStudyMaterialsListQuery>
 {
     private static readonly HashSet<string> AllowedSortFields = new(StringComparer.OrdinalIgnoreCase)
@@ -359,6 +369,7 @@ public sealed class GetStudyMaterialsListQueryValidator : AbstractValidator<GetS
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết tài liệu học tập.
 public sealed class GetStudyMaterialDetailQueryValidator : AbstractValidator<GetStudyMaterialDetailQuery>
 {
     public GetStudyMaterialDetailQueryValidator()
@@ -371,6 +382,7 @@ public sealed class GetStudyMaterialDetailQueryValidator : AbstractValidator<Get
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn tải xuống tệp tài liệu học tập.
 public sealed class DownloadStudyMaterialQueryValidator : AbstractValidator<DownloadStudyMaterialQuery>
 {
     public DownloadStudyMaterialQueryValidator()

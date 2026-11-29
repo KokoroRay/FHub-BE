@@ -4,6 +4,7 @@ using Governance.Domain.Constants;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra trạng thái hợp lệ khi sinh viên tự đóng hoặc mở lại phiếu hỗ trợ.
 public class UpdateOwnSupportTicketStatusCommandValidator : AbstractValidator<UpdateOwnSupportTicketStatusCommand>
 {
     public UpdateOwnSupportTicketStatusCommandValidator()

@@ -12,17 +12,19 @@ import (
 	"github.com/fhub/interaction-service/pkg/auth"
 )
 
+// BookmarkHandler xử lý các HTTP request quản lý bookmark và cung cấp các hàm tiện ích HTTP chung
 type BookmarkHandler struct {
 	bookmarkService ports.IBookmarkService
 }
 
+// NewBookmarkHandler khởi tạo BookmarkHandler
 func NewBookmarkHandler(s ports.IBookmarkService) *BookmarkHandler {
 	return &BookmarkHandler{
 		bookmarkService: s,
 	}
 }
 
-// extractUserId extracts the authenticated student ID from JWT Bearer token or internal X-User-Id header
+// extractUserId trích xuất ID người dùng đã xác thực từ JWT Bearer token hoặc header X-User-Id nội bộ
 func extractUserId(r *http.Request) (int64, error) {
 	userId, err := auth.ExtractUserIdFromRequest(r)
 	if err != nil {
@@ -31,6 +33,7 @@ func extractUserId(r *http.Request) (int64, error) {
 	return userId, nil
 }
 
+// extractUserRole trích xuất vai trò người dùng từ header HTTP
 func extractUserRole(r *http.Request) string {
 	if role := r.Header.Get("X-User-Role"); role != "" {
 		return strings.TrimSpace(role)
@@ -41,18 +44,21 @@ func extractUserRole(r *http.Request) string {
 	return ""
 }
 
+// respondWithError ghi phản hồi lỗi chuẩn dạng JSON với mã trạng thái HTTP tương ứng
 func respondWithError(w http.ResponseWriter, code int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
+// respondWithJSON ghi phản hồi dữ liệu dạng JSON với mã trạng thái HTTP tương ứng
 func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(payload)
 }
 
+// handleDomainError ánh xạ các lỗi nghiệp vụ chung sang mã trạng thái HTTP phù hợp
 func handleDomainError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
@@ -70,7 +76,7 @@ func handleDomainError(w http.ResponseWriter, err error) {
 	}
 }
 
-// AddBookmark handles POST /api/bookmarks
+// AddBookmark xử lý POST /api/bookmarks để thêm bookmark mới
 func (h *BookmarkHandler) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
@@ -98,7 +104,7 @@ func (h *BookmarkHandler) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusCreated, resp)
 }
 
-// RemoveBookmark handles DELETE /api/bookmarks/{id}
+// RemoveBookmark xử lý DELETE /api/bookmarks/{id} để xóa mềm bookmark
 func (h *BookmarkHandler) RemoveBookmark(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
@@ -129,7 +135,7 @@ func (h *BookmarkHandler) RemoveBookmark(w http.ResponseWriter, r *http.Request)
 	respondWithJSON(w, http.StatusOK, map[string]string{"message": "Bookmark removed successfully"})
 }
 
-// ViewOrFilterBookmarks handles GET /api/bookmarks and GET /api/bookmarks/filter?type=...
+// ViewOrFilterBookmarks xử lý GET /api/bookmarks và GET /api/bookmarks/filter?type=...
 func (h *BookmarkHandler) ViewOrFilterBookmarks(w http.ResponseWriter, r *http.Request) {
 	userId, err := extractUserId(r)
 	if err != nil {
@@ -138,7 +144,7 @@ func (h *BookmarkHandler) ViewOrFilterBookmarks(w http.ResponseWriter, r *http.R
 	}
 
 	targetType := r.URL.Query().Get("type")
-	// If route is /filter or query param "type" is provided, treat as filter request
+	// Nếu đường dẫn chứa /filter hoặc có query param "type" thì thực hiện lọc theo loại
 	if strings.Contains(r.URL.Path, "/filter") || targetType != "" {
 		if strings.TrimSpace(targetType) == "" {
 			respondWithError(w, http.StatusBadRequest, "Missing 'type' query parameter")
@@ -154,7 +160,7 @@ func (h *BookmarkHandler) ViewOrFilterBookmarks(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Default view list: /api/bookmarks
+	// Mặc định trả về toàn bộ danh sách bookmark của người dùng
 	resp, err := h.bookmarkService.ViewBookmarksList(r.Context(), userId)
 	if err != nil {
 		handleDomainError(w, err)

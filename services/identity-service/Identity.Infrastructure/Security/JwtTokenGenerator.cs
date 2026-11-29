@@ -9,6 +9,7 @@ using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ sinh JWT Access Token (ký HMAC-SHA256), sinh Refresh Token ngẫu nhiên và băm SHA-256 token
 public sealed class JwtTokenGenerator : IJwtTokenGenerator
 {
     private readonly string _key;
@@ -16,8 +17,10 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
     private readonly string? _audience;
     private readonly int _expireMinutes;
 
+    // Thời hạn sống của Access Token tính bằng giây
     public int AccessTokenExpirationSeconds => _expireMinutes * 60;
 
+    // Đọc khóa bí mật, Issuer, Audience và thời hạn JWT từ biến môi trường hoặc cấu hình appsettings
     public JwtTokenGenerator(IConfiguration configuration)
     {
         var jwtSection = configuration.GetSection("Jwt");
@@ -32,6 +35,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         _expireMinutes = int.TryParse(expireStr, out var mins) && mins > 0 ? mins : 60;
     }
 
+    // Sinh JWT Access Token cho tài khoản người dùng (User) kèm các claim sub, email, sid, token_version và role
     public string GenerateAccessToken(User user, IEnumerable<string> effectiveRoles, long sessionId)
     {
         var claims = new List<Claim>
@@ -77,6 +81,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         return handler.WriteToken(token);
     }
 
+    // Sinh JWT Access Token cho tài khoản nhân sự vận hành (Staff) kèm cờ is_staff=true và staff_id
     public string GenerateAccessTokenForStaff(Staff staff, IEnumerable<string> effectiveRoles, long sessionId)
     {
         var claims = new List<Claim>
@@ -124,6 +129,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         return handler.WriteToken(token);
     }
 
+    // Sinh cặp Refresh Token ngẫu nhiên 64 byte dạng Base64Url và mã băm SHA-256 để lưu xuống DB
     public (string Token, string TokenHash) GenerateRefreshToken()
     {
         var bytes = RandomNumberGenerator.GetBytes(64);
@@ -132,6 +138,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         return (token, hash);
     }
 
+    // Băm token bằng thuật toán SHA-256 trả về chuỗi hex chữ thường
     public string HashToken(string token)
     {
         var bytes = Encoding.UTF8.GetBytes(token);

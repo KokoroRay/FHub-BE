@@ -3,6 +3,7 @@ using Identity.Application.Features.Commands.ResetPassword;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra email, mã đặt lại và độ mạnh mật khẩu mới cho lệnh đặt lại mật khẩu.
 public sealed class ResetPasswordValidator : AbstractValidator<ResetPasswordCommand>
 {
     public ResetPasswordValidator()

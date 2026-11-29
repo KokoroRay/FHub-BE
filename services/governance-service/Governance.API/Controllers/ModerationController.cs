@@ -13,12 +13,10 @@ using Governance.Domain.Exceptions;
 
 namespace Governance.API.Controllers;
 
-/// <summary>
-/// Community Content Moderation endpoints.
-/// Accessible by both Admin and Community Moderator.
-/// </summary>
+// Controller kiểm duyệt nội dung cộng đồng (khóa/mở khóa, ẩn/hiện, ghim/bỏ ghim, cảnh cáo người dùng)
 [ApiController]
 [Route("api/governance/moderation")]
+// Chỉ cho phép Admin và Community Moderator truy cập các thao tác kiểm duyệt
 [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
 [Produces("application/json")]
 public sealed class ModerationController : ControllerBase
@@ -30,12 +28,11 @@ public sealed class ModerationController : ControllerBase
         _mediator = mediator;
     }
 
+    // Lấy StaffId từ claim "sub" của JWT token, bắt buộc phải hợp lệ
     private long StaffId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new GovernanceException("UNAUTHORIZED: A valid subject claim is required.");
 
-    /// <summary>
-    /// 1. Lock a discussion (question comments).
-    /// </summary>
+    // Khóa thảo luận (chặn thêm bình luận mới vào câu hỏi)
     [HttpPut("discussions/{discussionId:long}/lock")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> LockDiscussion(
@@ -48,9 +45,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 2. Unlock a discussion (question comments).
-    /// </summary>
+    // Mở khóa thảo luận để cho phép bình luận trở lại
     [HttpPut("discussions/{discussionId:long}/unlock")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UnlockDiscussion(
@@ -63,9 +58,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 3. Hide content (QUESTION, ARTICLE, ANSWER, COMMENT).
-    /// </summary>
+    // Ẩn nội dung vi phạm (QUESTION, ARTICLE, ANSWER, COMMENT)
     [HttpPut("content/{targetType}/{targetId:long}/hide")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> HideContent(
@@ -79,9 +72,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 4. Unhide content.
-    /// </summary>
+    // Khôi phục hiển thị nội dung đã bị ẩn
     [HttpPut("content/{targetType}/{targetId:long}/unhide")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UnhideContent(
@@ -95,12 +86,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 5. Pin discussion/content to course node.
-    /// Supports:
-    ///   PUT api/governance/moderation/discussions/{discussionId}/pin
-    ///   PUT api/governance/moderation/nodes/{nodeId}/pin/{discussionId}
-    /// </summary>
+    // Ghim thảo luận hoặc nội dung lên đầu nút khóa học (course node)
     [HttpPut("discussions/{discussionId:long}/pin")]
     [HttpPut("nodes/{nodeId:long}/pin/{discussionId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
@@ -115,12 +101,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 6. Unpin discussion/content from course node.
-    /// Supports:
-    ///   PUT api/governance/moderation/discussions/{discussionId}/unpin
-    ///   PUT api/governance/moderation/nodes/{nodeId}/unpin/{discussionId}
-    /// </summary>
+    // Bỏ ghim thảo luận hoặc nội dung khỏi nút khóa học
     [HttpPut("discussions/{discussionId:long}/unpin")]
     [HttpPut("nodes/{nodeId:long}/unpin/{discussionId:long}")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
@@ -135,12 +116,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 7. Issue formal warning to user.
-    /// Supports:
-    ///   POST api/governance/moderation/users/{userId}/warn
-    ///   POST api/governance/moderation/warn-user
-    /// </summary>
+    // Gửi cảnh cáo chính thức tới người dùng vi phạm
     [HttpPost("warn-user")]
     [HttpPost("users/{userId:long}/warn")]
     [ProducesResponseType(typeof(ApiResponse<ModerationActionResponseDto>), StatusCodes.Status200OK)]
@@ -156,9 +132,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<ModerationActionResponseDto>.Ok(result, result.Message));
     }
 
-    /// <summary>
-    /// 8. View community content list (moderation queue / filtered by status or course node).
-    /// </summary>
+    // Lấy danh sách nội dung cộng đồng trong hàng đợi kiểm duyệt (hỗ trợ lọc theo loại, trạng thái, khóa học, từ khóa)
     [HttpGet("content")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CommunityContentItemDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetContentList(
@@ -175,9 +149,7 @@ public sealed class ModerationController : ControllerBase
         return Ok(ApiResponse<PagedResult<CommunityContentItemDto>>.Ok(result, $"Retrieved {result.TotalCount} community content items."));
     }
 
-    /// <summary>
-    /// 9. View community content detail with reports and moderation history.
-    /// </summary>
+    // Xem chi tiết nội dung cộng đồng kèm danh sách báo cáo vi phạm và lịch sử kiểm duyệt
     [HttpGet("content/{targetType}/{targetId:long}")]
     [ProducesResponseType(typeof(ApiResponse<CommunityContentDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetContentDetail(

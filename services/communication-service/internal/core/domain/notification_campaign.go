@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// NotificationCampaign đại diện cho chiến dịch gửi thông báo hàng loạt theo đối tượng và kênh phân phối
 type NotificationCampaign struct {
 	NotificationCampaignId int64                 `json:"notification_campaign_id" gorm:"primaryKey;autoIncrement;column:NotificationCampaignId"`
 	CreatedByAccountId     int64                 `json:"created_by_account_id" gorm:"not null;column:CreatedByAccountId"`

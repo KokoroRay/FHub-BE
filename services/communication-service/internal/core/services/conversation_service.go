@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// conversationService triển khai nghiệp vụ quản lý cuộc hội thoại trực tiếp.
 type conversationService struct {
 	convRepo  ports.IConversationRepository
 	blockRepo ports.IBlockRepository
@@ -211,6 +212,7 @@ func (s *conversationService) GetConversationDetail(
 
 	return s.buildConversationDetail(ctx, conv, userAcc.CommunicationAccountId)
 }
+// DeleteConversation ẩn hoặc rời khỏi một cuộc trò chuyện đối với tài khoản hiện tại.
 func (s *conversationService) DeleteConversation(ctx context.Context, userID int64, conversationId int64) error {
 	acc, err := s.blockRepo.GetOrCreateAccountByUserID(ctx, userID)
 	if err != nil {
@@ -219,6 +221,7 @@ func (s *conversationService) DeleteConversation(ctx context.Context, userID int
 	return s.convRepo.DeleteConversationForAccount(ctx, conversationId, acc.CommunicationAccountId)
 }
 
+// ClearAllConversations ẩn hoặc xóa toàn bộ danh sách hội thoại đối với tài khoản hiện tại.
 func (s *conversationService) ClearAllConversations(ctx context.Context, userID int64) error {
 	acc, err := s.blockRepo.GetOrCreateAccountByUserID(ctx, userID)
 	if err != nil {

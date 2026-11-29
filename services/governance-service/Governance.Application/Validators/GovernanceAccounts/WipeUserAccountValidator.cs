@@ -3,6 +3,7 @@ using Governance.Application.Features.Commands.GovernanceAccounts;
 
 namespace Governance.Application.Validators.GovernanceAccounts;
 
+// Validator kiểm tra dữ liệu bắt buộc khi thực hiện xóa dữ liệu/vô hiệu hóa vĩnh viễn tài khoản.
 public sealed class WipeUserAccountValidator : AbstractValidator<WipeUserAccountCommand>
 {
     public WipeUserAccountValidator()

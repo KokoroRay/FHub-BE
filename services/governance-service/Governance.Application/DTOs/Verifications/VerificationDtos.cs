@@ -1,20 +1,16 @@
 namespace Governance.Application.DTOs.Verifications;
 
-/// <summary>
-/// Request body for Admin to process (approve or reject) a manual verification request.
-/// </summary>
+// Dữ liệu yêu cầu quản trị viên duyệt hoặc từ chối yêu cầu xác minh thủ công.
 public sealed class ProcessVerificationRequest
 {
-    /// <summary>New status: APPROVED | REJECTED</summary>
+    // Trạng thái mới: APPROVED | REJECTED
     public string Status { get; init; } = string.Empty;
 
-    /// <summary>Admin's review note (reason for approval or rejection).</summary>
+    // Ghi chú xét duyệt của quản trị viên (lý do chấp thuận hoặc từ chối)
     public string? ReviewNote { get; init; }
 }
 
-/// <summary>
-/// DTO returned after processing a verification request.
-/// </summary>
+// DTO trả về sau khi xử lý yêu cầu xác minh thủ công.
 public sealed class ManualVerificationRequestDto
 {
     public long ManualVerificationRequestId { get; init; }

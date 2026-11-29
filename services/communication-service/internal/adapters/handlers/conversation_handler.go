@@ -20,6 +20,7 @@ func NewConversationHandler(svc ports.IConversationService) *ConversationHandler
 	return &ConversationHandler{service: svc}
 }
 
+// mapConversationError chuyển đổi lỗi nghiệp vụ cuộc hội thoại thành mã trạng thái HTTP tương ứng.
 func mapConversationError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, services.ErrCannotMessageSelf):
@@ -46,6 +47,7 @@ func mapConversationError(w http.ResponseWriter, err error) {
 // Body: { "target_account_id"?: int, "target_user_id"?: int }
 // ─────────────────────────────────────────────────────────────────────────────
 
+// CreateConversation tạo hoặc lấy lại cuộc trò chuyện trực tiếp 1-1 với tài khoản mục tiêu.
 func (h *ConversationHandler) CreateConversation(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -79,6 +81,7 @@ func (h *ConversationHandler) CreateConversation(w http.ResponseWriter, r *http.
 // Query params: page (int), page_size (int)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ListConversations trả về danh sách phân trang các cuộc trò chuyện của người dùng hiện tại.
 func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -121,6 +124,7 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 // GET /api/communication/conversations/{id}
 // ─────────────────────────────────────────────────────────────────────────────
 
+// GetConversationDetail trả về thông tin chi tiết một cuộc trò chuyện cùng danh sách thành viên.
 func (h *ConversationHandler) GetConversationDetail(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -143,6 +147,7 @@ func (h *ConversationHandler) GetConversationDetail(w http.ResponseWriter, r *ht
 
 	writeJSON(w, http.StatusOK, detail)
 }
+// DeleteConversation ẩn một cuộc trò chuyện khỏi danh sách của người dùng hiện tại.
 func (h *ConversationHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {
@@ -168,6 +173,7 @@ func (h *ConversationHandler) DeleteConversation(w http.ResponseWriter, r *http.
 	})
 }
 
+// ClearAllConversations ẩn toàn bộ danh sách cuộc trò chuyện của người dùng hiện tại.
 func (h *ConversationHandler) ClearAllConversations(w http.ResponseWriter, r *http.Request) {
 	userID, ok := extractUserID(r)
 	if !ok {

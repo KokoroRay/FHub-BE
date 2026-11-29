@@ -4,20 +4,13 @@ using System.Text.RegularExpressions;
 
 namespace Taxonomy.Application.Common;
 
-/// <summary>
-/// Helper to normalize semantic tag names into URL-friendly, unique slug identifiers.
-/// Examples:
-/// "C#" -> "c-sharp"
-/// "C++" -> "c-plus-plus"
-/// "Microservices Architecture" -> "microservices-architecture"
-/// ".NET Core" -> "dot-net-core"
-/// "Cấu trúc dữ liệu" -> "cau-truc-du-lieu"
-/// </summary>
+// Helper chuẩn hóa tên semantic tag thành slug thân thiện URL và duy nhất (vd: "C#" -> "c-sharp", "Cấu trúc dữ liệu" -> "cau-truc-du-lieu")
 public static class TagNormalizationHelper
 {
     private static readonly Regex MultipleHyphensRegex = new(@"[-]+", RegexOptions.Compiled);
     private static readonly Regex InvalidCharsRegex = new(@"[^a-z0-9\-]", RegexOptions.Compiled);
 
+    // Chuẩn hóa chuỗi tên tag thô sang dạng slug chữ thường nối bằng dấu gạch ngang
     public static string Normalize(string rawTagName)
     {
         if (string.IsNullOrWhiteSpace(rawTagName))
@@ -25,33 +18,34 @@ public static class TagNormalizationHelper
 
         var text = rawTagName.Trim();
 
-        // 1. Specific popular programming language / framework aliases
+        // 1. Thay thế bí danh các ngôn ngữ lập trình / framework phổ biến
         text = text.Replace("C#", "c-sharp", StringComparison.OrdinalIgnoreCase);
         text = text.Replace("C++", "c-plus-plus", StringComparison.OrdinalIgnoreCase);
         text = text.Replace("F#", "f-sharp", StringComparison.OrdinalIgnoreCase);
         text = text.Replace(".NET", "dot-net", StringComparison.OrdinalIgnoreCase);
 
-        // 2. Remove Vietnamese and Unicode diacritics
+        // 2. Loại bỏ dấu tiếng Việt và dấu Unicode
         text = RemoveDiacritics(text);
 
-        // 3. Lowercase
+        // 3. Chuyển toàn bộ sang chữ thường
         text = text.ToLowerInvariant();
 
-        // 4. Replace whitespace, underscores, dots, slashes with hyphens
+        // 4. Thay khoảng trắng, dấu gạch dưới, dấu chấm, dấu gạch chéo bằng dấu gạch ngang
         text = Regex.Replace(text, @"[\s_./\\]+", "-");
 
-        // 5. Remove any character that is not alphanumeric or hyphen
+        // 5. Loại bỏ mọi ký tự không phải chữ cái, chữ số hoặc dấu gạch ngang
         text = InvalidCharsRegex.Replace(text, string.Empty);
 
-        // 6. Collapse multiple consecutive hyphens into a single hyphen
+        // 6. Gộp nhiều dấu gạch ngang liên tiếp thành một dấu duy nhất
         text = MultipleHyphensRegex.Replace(text, "-");
 
-        // 7. Trim leading and trailing hyphens
+        // 7. Cắt bỏ dấu gạch ngang thừa ở đầu và cuối chuỗi
         text = text.Trim('-');
 
         return text;
     }
 
+    // Loại bỏ dấu tiếng Việt và các ký tự dấu kết hợp trong chuỗi Unicode
     private static string RemoveDiacritics(string text)
     {
         var normalizedString = text.Normalize(NormalizationForm.FormD);
@@ -62,7 +56,7 @@ public static class TagNormalizationHelper
             var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
             if (unicodeCategory != UnicodeCategory.NonSpacingMark)
             {
-                // Special handling for Vietnamese 'đ' / 'Đ'
+                // Xử lý riêng chữ 'đ' / 'Đ' trong tiếng Việt
                 if (c == 'đ' || c == 'Đ')
                 {
                     stringBuilder.Append('d');

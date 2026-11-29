@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Majors.Commands.CreateMajor;
 
+// Validator kiểm tra dữ liệu đầu vào cho CreateMajorCommand
 public class CreateMajorCommandValidator : AbstractValidator<CreateMajorCommand>
 {
     public CreateMajorCommandValidator()

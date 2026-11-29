@@ -8,6 +8,7 @@ using Governance.Application.DTOs.SupportTickets;
 
 namespace Governance.Application.Features.Commands.SupportTickets;
 
+// Lệnh nhân sự quản trị gửi phản hồi hoặc ghi chú nội bộ vào phiếu hỗ trợ.
 public class AddSupportTicketReplyCommand : IRequest<SupportTicketMessageDto>
 {
     public long SupportTicketId { get; set; }
@@ -17,6 +18,7 @@ public class AddSupportTicketReplyCommand : IRequest<SupportTicketMessageDto>
     public bool IsInternalNote { get; set; }
 }
 
+// Handler xử lý thêm tin nhắn phản hồi của nhân sự, tự động chuyển trạng thái và gán người xử lý nếu chưa có.
 public class AddSupportTicketReplyCommandHandler : IRequestHandler<AddSupportTicketReplyCommand, SupportTicketMessageDto>
 {
     private readonly ISupportTicketRepository _supportTicketRepository;
@@ -30,6 +32,7 @@ public class AddSupportTicketReplyCommandHandler : IRequestHandler<AddSupportTic
 
     public async Task<SupportTicketMessageDto> Handle(AddSupportTicketReplyCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Tải phiếu hỗ trợ và kiểm tra trạng thái chưa bị đóng
         var ticket = await _supportTicketRepository.GetByIdAsync(request.SupportTicketId, cancellationToken);
         if (ticket == null)
         {
@@ -41,6 +44,7 @@ public class AddSupportTicketReplyCommandHandler : IRequestHandler<AddSupportTic
             throw new Governance.Domain.Exceptions.ConflictException($"Cannot reply to support ticket '{request.SupportTicketId}' because it is already CLOSED.");
         }
 
+        // Bước 2: Chống gửi trùng nội dung trong vòng 1 phút
         var isDuplicate = await _supportTicketRepository.HasDuplicateRecentReplyAsync(
             request.SupportTicketId,
             request.SenderAccountId,
@@ -53,6 +57,7 @@ public class AddSupportTicketReplyCommandHandler : IRequestHandler<AddSupportTic
             throw new Governance.Domain.Exceptions.ConflictException("A duplicate reply with identical content was recently submitted. Please wait before submitting again.");
         }
 
+        // Bước 3: Lưu tin nhắn phản hồi của nhân sự và cập nhật trạng thái/người phụ trách phiếu
         var message = new SupportTicketMessage
         {
             SupportTicketId = request.SupportTicketId,

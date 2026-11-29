@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể bình luận gắn với quy trình, bài viết, câu hỏi hoặc câu trả lời (hỗ trợ trả lời lồng nhau)
 public class Comment
 {
     public long CommentId { get; set; }

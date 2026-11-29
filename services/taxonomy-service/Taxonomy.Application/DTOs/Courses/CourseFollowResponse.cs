@@ -1,8 +1,6 @@
 namespace Taxonomy.Application.DTOs.Courses;
 
-/// <summary>
-/// Response DTO for Course Follow / Unfollow actions (UC18.3 / WBS 16.6).
-/// </summary>
+// DTO phản hồi kết quả thao tác theo dõi hoặc bỏ theo dõi môn học (UC18.3 / WBS 16.6)
 public sealed class CourseFollowResponse
 {
     public long CourseId { get; init; }

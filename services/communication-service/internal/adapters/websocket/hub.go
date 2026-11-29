@@ -146,7 +146,7 @@ func (h *Hub) BroadcastToUser(userID int64, event Event) {
 		select {
 		case client.Send <- data:
 		default:
-			// client send buffer full
+			// Bỏ qua nếu bộ đệm gửi của client đã đầy
 		}
 	}
 }

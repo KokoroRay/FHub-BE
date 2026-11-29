@@ -5,9 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Governance.Infrastructure.Persistence.Repositories;
 
-/// <summary>
-/// EF Core implementation of IVerificationRequestRepository.
-/// </summary>
+// Repository EF Core quản lý các yêu cầu xác minh tài khoản thủ công (ManualVerificationRequest)
 public sealed class VerificationRequestRepository : IVerificationRequestRepository
 {
     private readonly GovernanceDbContext _context;
@@ -17,10 +15,12 @@ public sealed class VerificationRequestRepository : IVerificationRequestReposito
         _context = context;
     }
 
+    // Lấy yêu cầu xác minh theo ID
     public async Task<ManualVerificationRequest?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
         => await _context.ManualVerificationRequests
             .FirstOrDefaultAsync(r => r.ManualVerificationRequestId == id, cancellationToken);
 
+    // Tìm yêu cầu xác minh đang chờ duyệt (PENDING) của một người dùng
     public async Task<ManualVerificationRequest?> GetPendingByAccountIdAsync(
         long requesterAccountId,
         CancellationToken cancellationToken = default)
@@ -29,6 +29,7 @@ public sealed class VerificationRequestRepository : IVerificationRequestReposito
                 r.RequesterUserId == requesterAccountId
                 && r.Status == "PENDING", cancellationToken);
 
+    // Lấy yêu cầu xác minh mới nhất của một người dùng
     public async Task<ManualVerificationRequest?> GetLatestByUserIdAsync(
         long userId,
         CancellationToken cancellationToken = default)
@@ -36,6 +37,7 @@ public sealed class VerificationRequestRepository : IVerificationRequestReposito
             .OrderByDescending(r => r.SubmittedAt)
             .FirstOrDefaultAsync(r => r.RequesterUserId == userId, cancellationToken);
 
+    // Lấy danh sách yêu cầu xác minh có lọc theo trạng thái và phân trang
     public async Task<IReadOnlyList<ManualVerificationRequest>> GetListAsync(
         string? status,
         int pageNumber = 1,
@@ -55,9 +57,11 @@ public sealed class VerificationRequestRepository : IVerificationRequestReposito
             .ToListAsync(cancellationToken);
     }
 
+    // Thêm mới yêu cầu xác minh
     public async Task AddAsync(ManualVerificationRequest request, CancellationToken cancellationToken = default)
         => await _context.ManualVerificationRequests.AddAsync(request, cancellationToken);
 
+    // Lưu các thay đổi xuống cơ sở dữ liệu
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => await _context.SaveChangesAsync(cancellationToken);
 }

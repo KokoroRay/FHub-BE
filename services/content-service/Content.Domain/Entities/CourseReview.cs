@@ -1,11 +1,13 @@
 namespace Content.Domain.Entities;
 
+// Thực thể bài đánh giá môn học của sinh viên kèm điểm tổng quan, độ khó, khối lượng bài tập và mẹo học
 public class CourseReview
 {
     public long CourseReviewId { get; set; }
     public long AuthorUserId { get; set; }
     public long CourseId { get; set; }
 
+    // Thuộc tính bí danh tương thích ngược cho CourseId (không ánh xạ cột trong database)
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public long CourseNodeId
     {

@@ -3,6 +3,7 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Infrastructure.Persistence.Context;
 
+// DbContext quản lý toàn bộ bảng dữ liệu của dịch vụ Taxonomy (kế thừa IntegrationDbContext hỗ trợ Outbox/Inbox)
 public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
 {
     public TaxonomyDbContext(DbContextOptions<TaxonomyDbContext> options) : base(options, "Taxonomy")
@@ -20,16 +21,18 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
     public DbSet<CourseTag> CourseTags => Set<CourseTag>();
     public DbSet<CourseFollower> CourseFollowers => Set<CourseFollower>();
 
-    // Backward compatibility aliases
+    // Bí danh DbSet giữ tương thích ngược với tên gọi cũ CourseNode
     public DbSet<Course> CourseNodes => Courses;
     public DbSet<CourseTag> CourseNodeTags => CourseTags;
     public DbSet<CourseFollower> CourseNodeFollowers => CourseFollowers;
 
+    // Cấu hình schema, bảng, khóa chính, chỉ mục duy nhất và khóa ngoại cho các thực thể
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("Taxonomy");
 
+        // Cấu hình bảng Campuses (cơ sở đào tạo)
         modelBuilder.Entity<Campus>(entity =>
         {
             entity.ToTable("Campuses");
@@ -48,6 +51,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
 
+        // Cấu hình bảng Majors (ngành đào tạo)
         modelBuilder.Entity<Major>(entity =>
         {
             entity.ToTable("Majors");
@@ -66,6 +70,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
             entity.Ignore(e => e.Curricula);
         });
 
+        // Cấu hình bảng nối CampusMajors (quan hệ Cơ sở - Ngành học)
         modelBuilder.Entity<CampusMajor>(entity =>
         {
             entity.ToTable("CampusMajors");
@@ -87,6 +92,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_campusmajors_majors");
         });
 
+        // Cấu hình bảng Specializations (chuyên ngành trực thuộc Major)
         modelBuilder.Entity<Specialization>(entity =>
         {
             entity.ToTable("Specializations");
@@ -108,6 +114,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_specializations_majors");
         });
 
+        // Cấu hình bảng Curricula (khung chương trình đào tạo thuộc Specialization)
         modelBuilder.Entity<Curriculum>(entity =>
         {
             entity.ToTable("Curricula");
@@ -132,6 +139,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_curricula_specializations");
         });
 
+        // Cấu hình bảng Course (môn học)
         modelBuilder.Entity<Course>(entity =>
         {
             entity.ToTable("Course");
@@ -153,6 +161,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
             entity.Ignore(e => e.CourseNodeFollowers);
         });
 
+        // Cấu hình bảng CurriculumCourses (ánh xạ môn học vào học kỳ của khung chương trình)
         modelBuilder.Entity<CurriculumCourse>(entity =>
         {
             entity.ToTable("CurriculumCourses");
@@ -181,6 +190,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_curriculumcourses_course");
         });
 
+        // Cấu hình bảng SemanticTags (thẻ ngữ nghĩa)
         modelBuilder.Entity<SemanticTag>(entity =>
         {
             entity.ToTable("SemanticTags");
@@ -198,6 +208,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
             entity.Ignore(e => e.CourseNodeTags);
         });
 
+        // Cấu hình bảng CourseTags (liên kết môn học - thẻ ngữ nghĩa)
         modelBuilder.Entity<CourseTag>(entity =>
         {
             entity.ToTable("CourseTags");
@@ -225,6 +236,7 @@ public class TaxonomyDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_coursetags_semantictags");
         });
 
+        // Cấu hình bảng CourseFollowers (người dùng theo dõi môn học)
         modelBuilder.Entity<CourseFollower>(entity =>
         {
             entity.ToTable("CourseFollowers");

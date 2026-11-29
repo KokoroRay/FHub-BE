@@ -6,6 +6,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Questions;
 
+// Xử lý các lệnh tạo, cập nhật và xóa mềm bình luận cho câu hỏi hoặc câu trả lời.
 public sealed class CommentCommandHandlers(
     IQuestionRepository repository,
     TimeProvider clock) :
@@ -15,11 +16,13 @@ public sealed class CommentCommandHandlers(
 {
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Tạo bình luận mới cho câu hỏi hoặc câu trả lời (hỗ trợ trả lời bình luận cha).
     public async Task<CommentDto> Handle(CreateCommentCommand request, CancellationToken ct)
     {
         long? questionId = request.QuestionId;
         long? answerId = request.AnswerId;
 
+        // Xác thực mục tiêu bình luận (câu trả lời hoặc câu hỏi) tồn tại và chưa khóa thảo luận
         if (answerId.HasValue)
         {
             var answer = await repository.FindAnswerAsync(answerId.Value, ct);
@@ -53,6 +56,7 @@ public sealed class CommentCommandHandlers(
             throw new QuestionException("BAD_REQUEST", "Either QuestionId or AnswerId must be specified.");
         }
 
+        // Kiểm tra bình luận cha nếu đây là phản hồi (reply)
         if (request.Request.ParentCommentId.HasValue)
         {
             var parent = await repository.FindCommentAsync(request.Request.ParentCommentId.Value, ct);
@@ -62,6 +66,7 @@ public sealed class CommentCommandHandlers(
             }
         }
 
+        // Khởi tạo và lưu bình luận mới
         var comment = new Comment
         {
             QuestionId = questionId,
@@ -81,6 +86,7 @@ public sealed class CommentCommandHandlers(
         return MapComment(comment, request.UserId, isPrivileged: false);
     }
 
+    // Cập nhật nội dung bình luận (chỉ tác giả hoặc nhân viên có quyền).
     public async Task<CommentDto> Handle(UpdateCommentCommand request, CancellationToken ct)
     {
         var comment = await repository.FindCommentAsync(request.CommentId, ct);
@@ -111,6 +117,7 @@ public sealed class CommentCommandHandlers(
         return MapComment(comment, request.UserId, request.IsPrivileged);
     }
 
+    // Xóa mềm bình luận (chỉ tác giả hoặc nhân viên có quyền).
     public async Task Handle(DeleteCommentCommand request, CancellationToken ct)
     {
         var comment = await repository.FindCommentAsync(request.CommentId, ct);

@@ -10,6 +10,7 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.Reports;
 
+// Lệnh tạo mới báo cáo nội dung vi phạm từ người dùng.
 public sealed record CreateContentReportCommand(
     long ReporterUserId,
     string TargetType,
@@ -19,6 +20,7 @@ public sealed record CreateContentReportCommand(
     string? EvidenceUrl = null
 ) : IRequest<ContentReportDto>;
 
+// Handler kiểm tra hợp lệ dữ liệu báo cáo và lưu bản ghi ContentReport ở trạng thái PENDING.
 public sealed class CreateContentReportCommandHandler(
     IContentReportRepository reportRepository) : IRequestHandler<CreateContentReportCommand, ContentReportDto>
 {
@@ -29,6 +31,7 @@ public sealed class CreateContentReportCommandHandler(
 
     public async Task<ContentReportDto> Handle(CreateContentReportCommand request, CancellationToken ct)
     {
+        // Bước 1: Kiểm tra hợp lệ loại đối tượng, mã đối tượng, mã lý do và mô tả
         var errors = new Dictionary<string, string[]>();
 
         var targetType = request.TargetType?.Trim().ToUpperInvariant() ?? string.Empty;
@@ -58,6 +61,7 @@ public sealed class CreateContentReportCommandHandler(
             throw new GovernanceValidationException(errors);
         }
 
+        // Bước 2: Khởi tạo bản ghi báo cáo với trạng thái PENDING và lưu xuống CSDL
         var report = new ContentReport
         {
             ReporterUserId = request.ReporterUserId,

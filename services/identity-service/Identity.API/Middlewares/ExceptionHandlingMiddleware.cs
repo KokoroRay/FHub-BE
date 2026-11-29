@@ -4,6 +4,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.API.Middlewares;
 
+// Middleware bắt ngoại lệ toàn cục và chuẩn hóa phản hồi lỗi JSON trả về cho client
 public sealed class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
@@ -20,6 +21,7 @@ public sealed class ExceptionHandlingMiddleware
         _logger = logger;
     }
 
+    // Bọc pipeline xử lý request để bắt mọi ngoại lệ chưa được xử lý
     public async Task Invoke(HttpContext context)
     {
         try
@@ -32,6 +34,7 @@ public sealed class ExceptionHandlingMiddleware
         }
     }
 
+    // Ánh xạ từng loại domain/system exception sang HTTP status code và payload JSON tương ứng
     private Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
@@ -41,6 +44,7 @@ public sealed class ExceptionHandlingMiddleware
 
         switch (exception)
         {
+            // Lỗi kiểm tra dữ liệu đầu vào (400 Bad Request)
             case IdentityValidationException valEx:
                 statusCode = (int)HttpStatusCode.BadRequest;
                 response = new
@@ -54,6 +58,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Validation failure: {Message}", exception.Message);
                 break;
 
+            // Lỗi không tìm thấy tài nguyên (404 Not Found)
             case NotFoundException notFoundEx:
                 statusCode = (int)HttpStatusCode.NotFound;
                 response = new
@@ -67,6 +72,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Resource not found: {Message}", exception.Message);
                 break;
 
+            // Lỗi xung đột dữ liệu, ví dụ trùng email hoặc tài nguyên đã tồn tại (409 Conflict)
             case ConflictException conflictEx:
                 statusCode = (int)HttpStatusCode.Conflict;
                 response = new
@@ -80,6 +86,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Resource conflict: {Message}", exception.Message);
                 break;
 
+            // Lỗi chưa xác thực hoặc thông tin đăng nhập không hợp lệ (401 Unauthorized)
             case UnauthorizedException unauthEx:
                 statusCode = (int)HttpStatusCode.Unauthorized;
                 response = new
@@ -93,6 +100,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Unauthorized access: {Message}", exception.Message);
                 break;
 
+            // Lỗi tài khoản bị khóa tạm thời, trả kèm thời điểm mở khóa (403 Forbidden)
             case AccountLockedException lockedEx:
                 statusCode = (int)HttpStatusCode.Forbidden;
                 response = new
@@ -107,6 +115,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Account locked: {Message}", exception.Message);
                 break;
 
+            // Lỗi không đủ quyền truy cập tài nguyên (403 Forbidden)
             case ForbiddenException forbiddenEx:
                 statusCode = (int)HttpStatusCode.Forbidden;
                 response = new
@@ -120,6 +129,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Forbidden access: {Message}", exception.Message);
                 break;
 
+            // Lỗi tham số truyền vào không hợp lệ (400 Bad Request)
             case ArgumentException argEx:
                 statusCode = (int)HttpStatusCode.BadRequest;
                 response = new
@@ -133,6 +143,7 @@ public sealed class ExceptionHandlingMiddleware
                 _logger.LogWarning(exception, "Bad argument: {Message}", exception.Message);
                 break;
 
+            // Các lỗi không lường trước còn lại (500 Internal Server Error)
             default:
                 statusCode = (int)HttpStatusCode.InternalServerError;
                 response = new

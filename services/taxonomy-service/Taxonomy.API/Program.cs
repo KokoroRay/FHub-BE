@@ -8,14 +8,15 @@ using Taxonomy.Application;
 using Taxonomy.Infrastructure;
 using Taxonomy.Infrastructure.Persistence.Context;
 
-// Load local .env file if present
+// Nạp biến môi trường từ tệp .env cục bộ nếu tồn tại
 EnvLoader.Load();
 
+// Bật chế độ tương thích timestamp cũ cho Npgsql (PostgreSQL)
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Controllers, OpenAPI, HealthChecks & CORS ────────────────────────────────
+// Đăng ký Controllers, OpenAPI, HealthChecks và chính sách CORS
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
@@ -37,7 +38,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// ── Authentication (JWT Bearer) ──────────────────────────────────────────────
+// Cấu hình xác thực JWT Bearer (khóa bí mật, Issuer, Audience và ánh xạ claim)
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
     ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
@@ -47,6 +48,7 @@ var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Giữ nguyên tên claim gốc trong JWT thay vì ánh xạ sang chuẩn ClaimTypes của .NET
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -65,16 +67,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-// ── Clean Architecture Layers ────────────────────────────────────────────────
+// Đăng ký các tầng Clean Architecture (Application và Infrastructure)
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 var app = builder.Build();
 
-// Global Exception Handler
+// Middleware xử lý ngoại lệ tập trung trên toàn ứng dụng
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// Auto-create database tables on startup
+// Tự động chạy migration hoặc khởi tạo bảng cơ sở dữ liệu khi khởi động dịch vụ
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -100,16 +102,19 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Khai báo các endpoint kiểm tra sức khỏe dịch vụ (Health Checks)
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/api/health/taxonomy");
 app.MapHealthChecks("/api/taxonomy/health");
 
+// Chỉ bật OpenAPI và chuyển hướng HTTPS trong môi trường Development
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseHttpsRedirection();
 }
 
+// Thiết lập pipeline HTTP: CORS -> Xác thực -> Phân quyền -> Ánh xạ Controller
 app.UseCors("FHubCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
@@ -117,5 +122,5 @@ app.MapControllers();
 
 app.Run();
 
-// Make Program class accessible for WebApplicationFactory in integration tests
+// Khai báo partial class Program để WebApplicationFactory có thể truy cập trong integration test
 public partial class Program { }

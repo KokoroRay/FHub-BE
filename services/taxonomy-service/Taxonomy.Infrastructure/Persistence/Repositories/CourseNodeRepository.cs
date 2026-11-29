@@ -6,10 +6,7 @@ using Taxonomy.Infrastructure.Persistence.Context;
 
 namespace Taxonomy.Infrastructure.Persistence.Repositories;
 
-/// <summary>
-/// EF Core implementation of <see cref="ICourseNodeRepository"/>.
-/// All queries are tracked by default; use AsNoTracking for read-only paths where specified.
-/// </summary>
+// Triển khai EF Core cho ICourseNodeRepository quản lý truy vấn môn học, phân cấp khung chương trình và lượt theo dõi
 public sealed class CourseNodeRepository : ICourseNodeRepository
 {
     private readonly TaxonomyDbContext _context;
@@ -21,7 +18,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         _logger = logger;
     }
 
-    /// <inheritdoc/>
+    // Lấy thông tin môn học theo Id (có tracking để phục vụ cập nhật)
     public async Task<CourseNode?> GetByIdAsync(
         long courseNodeId,
         CancellationToken cancellationToken = default)
@@ -30,7 +27,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
             .FirstOrDefaultAsync(cn => cn.CourseId == courseNodeId, cancellationToken);
     }
 
-    /// <inheritdoc/>
+    // Lấy chi tiết môn học kèm toàn bộ thẻ ngữ nghĩa, cây khung chương trình -> chuyên ngành -> ngành và người theo dõi
     public async Task<CourseNode?> GetByIdWithDetailsAsync(
         long courseNodeId,
         CancellationToken cancellationToken = default)
@@ -47,17 +44,16 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
             .FirstOrDefaultAsync(cn => cn.CourseId == courseNodeId, cancellationToken);
     }
 
-    /// <inheritdoc/>
+    // Kiểm tra mã môn học đã tồn tại chưa (mã đã được chuẩn hóa chữ in hoa ở tầng handler)
     public async Task<bool> ExistsByCourseCodeAsync(
         string courseCode,
         CancellationToken cancellationToken = default)
     {
-        // Normalised to UPPER in the handler; DB column is case-sensitive with quoted identifiers
         return await _context.Courses
             .AnyAsync(cn => cn.CourseCode == courseCode, cancellationToken);
     }
 
-    /// <inheritdoc/>
+    // Lấy danh sách môn học có phân trang, lọc trạng thái và tìm kiếm theo mã/tên (dùng ILike cho PostgreSQL)
     public async Task<(IReadOnlyList<CourseNode> Items, int TotalCount)> GetPagedAsync(
         string? searchTerm,
         bool? isActive,
@@ -67,11 +63,11 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
     {
         var query = _context.Courses.AsNoTracking().AsQueryable();
 
-        // Filter by active status
+        // Lọc theo trạng thái hoạt động
         if (isActive.HasValue)
             query = query.Where(cn => cn.IsActive == isActive.Value);
 
-        // Full-text-style search on code and name (case-insensitive via EF.Functions.ILike for Postgres)
+        // Tìm kiếm không phân biệt hoa thường theo mã môn hoặc tên môn
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var pattern = $"%{searchTerm}%";
@@ -91,7 +87,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         return (items.AsReadOnly(), totalCount);
     }
 
-    /// <inheritdoc/>
+    // Truy vấn danh sách môn học theo bộ lọc phân cấp (Campus -> Major -> Semester -> Tag) kèm số lượt theo dõi và trạng thái theo dõi của người dùng
     public async Task<(IReadOnlyList<CourseNode> Items, int TotalCount, Dictionary<long, int> FollowersCounts, HashSet<long> FollowedCourseIds)> GetPagedWithFiltersAsync(
         string? searchTerm,
         long? campusId,
@@ -120,14 +116,14 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
                 EF.Functions.ILike(cn.CourseName, pattern));
         }
 
-        // 3. Lọc theo Campus
+        // 3. Lọc theo cơ sở đào tạo (duyệt qua Curriculum -> Specialization -> Major -> CampusMajors)
         if (campusId.HasValue && campusId.Value > 0)
         {
             query = query.Where(cn => cn.CurriculumCourses.Any(cc =>
                 cc.Curriculum.Specialization.Major.CampusMajors.Any(cm => cm.CampusId == campusId.Value && cm.IsActive)));
         }
 
-        // 4. Lọc theo Major
+        // 4. Lọc theo ngành đào tạo (Major)
         if (majorId.HasValue && majorId.Value > 0)
         {
             query = query.Where(cn => cn.CurriculumCourses.Any(cc =>
@@ -141,13 +137,13 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
                 cc.SemesterNumber == semesterNumber.Value));
         }
 
-        // 6. Lọc theo SemanticTag ID
+        // 6. Lọc theo Id thẻ ngữ nghĩa
         if (tagId.HasValue && tagId.Value > 0)
         {
             query = query.Where(cn => cn.CourseTags.Any(ct => ct.SemanticTagId == tagId.Value));
         }
 
-        // 7. Lọc theo SemanticTag Tên
+        // 7. Lọc theo tên thẻ ngữ nghĩa
         if (!string.IsNullOrWhiteSpace(tagName))
         {
             var tagPattern = $"%{tagName.Trim()}%";
@@ -158,6 +154,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
 
         var totalCount = await query.CountAsync(cancellationToken);
 
+        // Nạp trang hiện tại kèm danh sách thẻ ngữ nghĩa của từng môn học
         var items = await query
             .Include(cn => cn.CourseTags)
                 .ThenInclude(ct => ct.SemanticTag)
@@ -170,6 +167,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         var followersCounts = new Dictionary<long, int>();
         var followedCourseIds = new HashSet<long>();
 
+        // Truy vấn gộp số lượng người đang theo dõi và tập môn học người dùng hiện tại đã theo dõi
         if (courseIds.Count > 0)
         {
             followersCounts = await _context.CourseFollowers
@@ -191,7 +189,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         return (items.AsReadOnly(), totalCount, followersCounts, followedCourseIds);
     }
 
-    /// <inheritdoc/>
+    // Thêm mới môn học vào DbContext
     public async Task<CourseNode> AddAsync(
         CourseNode courseNode,
         CancellationToken cancellationToken = default)
@@ -200,7 +198,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         return entry.Entity;
     }
 
-    /// <inheritdoc/>
+    // Đánh dấu cập nhật thông tin môn học
     public Task UpdateAsync(
         CourseNode courseNode,
         CancellationToken cancellationToken = default)
@@ -209,7 +207,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc/>
+    // Tìm bản ghi theo dõi giữa một người dùng và một môn học
     public async Task<CourseFollower?> GetFollowerAsync(
         long courseId,
         long userId,
@@ -219,7 +217,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
             .FirstOrDefaultAsync(cf => cf.CourseId == courseId && cf.UserId == userId, cancellationToken);
     }
 
-    /// <inheritdoc/>
+    // Thêm mới bản ghi người dùng theo dõi môn học
     public async Task AddFollowerAsync(
         CourseFollower follower,
         CancellationToken cancellationToken = default)
@@ -227,7 +225,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
         await _context.CourseFollowers.AddAsync(follower, cancellationToken);
     }
 
-    /// <inheritdoc/>
+    // Đếm tổng số người dùng hiện đang theo dõi môn học (chưa hủy theo dõi)
     public async Task<int> GetFollowersCountAsync(
         long courseId,
         CancellationToken cancellationToken = default)
@@ -236,7 +234,7 @@ public sealed class CourseNodeRepository : ICourseNodeRepository
             .CountAsync(cf => cf.CourseId == courseId && cf.UnfollowedAt == null, cancellationToken);
     }
 
-    /// <inheritdoc/>
+    // Lưu mọi thay đổi xuống cơ sở dữ liệu
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return await _context.SaveChangesAsync(cancellationToken);

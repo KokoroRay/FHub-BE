@@ -7,7 +7,7 @@ import (
 	"github.com/fhub/interaction-service/internal/core/domain"
 )
 
-// IBookmarkRepository defines database operations for Bookmarks
+// IBookmarkRepository định nghĩa các thao tác cơ sở dữ liệu cho Bookmarks
 type IBookmarkRepository interface {
 	Create(ctx context.Context, bookmark *domain.Bookmark) error
 	Delete(ctx context.Context, bookmarkId int64, accountId int64) error
@@ -19,26 +19,26 @@ type IBookmarkRepository interface {
 	Restore(ctx context.Context, bookmarkId int64, note *string) (*domain.Bookmark, error)
 }
 
-// IVoteRepository defines database operations for Votes
+// IVoteRepository định nghĩa các thao tác cơ sở dữ liệu cho Votes
 type IVoteRepository interface {
 	GetVotesByAccountId(ctx context.Context, accountId int64) ([]domain.Vote, error)
-	// GetByAccountAndTarget finds an existing vote (active or revoked) for the account+target pair.
+	// GetByAccountAndTarget tìm bản ghi vote hiện có (đang hoạt động hoặc đã hủy) theo tài khoản và đối tượng
 	GetByAccountAndTarget(ctx context.Context, accountId int64, targetId int64) (*domain.Vote, error)
-	// Create inserts a new Vote row.
+	// Create thêm mới một bản ghi Vote
 	Create(ctx context.Context, vote *domain.Vote) error
-	// UpdateVote persists mutations on an existing Vote (VoteValue, UpdatedAt, RevokedAt).
+	// UpdateVote cập nhật thay đổi của Vote (VoteValue, UpdatedAt, RevokedAt)
 	UpdateVote(ctx context.Context, vote *domain.Vote) error
-	// CountByTargetAndValue counts active (non-revoked) votes with a given value for a target.
+	// CountByTargetAndValue đếm số vote đang hoạt động theo giá trị cho một đối tượng
 	CountByTargetAndValue(ctx context.Context, targetId int64, voteValue int16) (int64, error)
 }
 
-// IEngagementTargetRepository defines database operations for Engagement Targets
+// IEngagementTargetRepository định nghĩa các thao tác cơ sở dữ liệu cho EngagementTarget
 type IEngagementTargetRepository interface {
 	GetByExternalIdAndType(ctx context.Context, externalTargetId int64, targetType string) (*domain.EngagementTarget, error)
 	Create(ctx context.Context, target *domain.EngagementTarget) error
 }
 
-// IEngagementAccountRepository defines database operations for Engagement Accounts
+// IEngagementAccountRepository định nghĩa các thao tác cơ sở dữ liệu cho EngagementAccount
 type IEngagementAccountRepository interface {
 	GetByUserId(ctx context.Context, userId int64) (*domain.EngagementAccount, error)
 	GetById(ctx context.Context, accountId int64) (*domain.EngagementAccount, error)
@@ -47,7 +47,7 @@ type IEngagementAccountRepository interface {
 	UpdateScore(ctx context.Context, accountId int64, delta int) (*domain.EngagementAccount, error)
 }
 
-// IReputationRuleRepository defines database operations for Reputation Rules (UC29.1, UC29.2)
+// IReputationRuleRepository định nghĩa các thao tác cơ sở dữ liệu cho ReputationRule
 type IReputationRuleRepository interface {
 	GetById(ctx context.Context, id int64) (*domain.ReputationRule, error)
 	GetByCode(ctx context.Context, code string) (*domain.ReputationRule, error)
@@ -57,7 +57,7 @@ type IReputationRuleRepository interface {
 	Update(ctx context.Context, rule *domain.ReputationRule) error
 }
 
-// IReputationTransactionRepository defines database operations for Reputation Transactions
+// IReputationTransactionRepository định nghĩa các thao tác cơ sở dữ liệu cho ReputationTransaction
 type IReputationTransactionRepository interface {
 	Create(ctx context.Context, tx *domain.ReputationTransaction) error
 	GetTodayPointsByRule(ctx context.Context, accountId int64, ruleId int64, startOfDay time.Time) (int, error)
@@ -66,7 +66,7 @@ type IReputationTransactionRepository interface {
 	ListByAccountId(ctx context.Context, accountId int64, limit int, offset int) ([]domain.ReputationTransaction, int64, error)
 }
 
-// IBadgeRepository defines database operations for Badges
+// IBadgeRepository định nghĩa các thao tác cơ sở dữ liệu cho Badge
 type IBadgeRepository interface {
 	GetById(ctx context.Context, badgeId int64) (*domain.Badge, error)
 	GetByCode(ctx context.Context, badgeCode string) (*domain.Badge, error)
@@ -77,7 +77,7 @@ type IBadgeRepository interface {
 	Delete(ctx context.Context, badgeId int64) error
 }
 
-// IUserBadgeRepository defines database operations for User Badges
+// IUserBadgeRepository định nghĩa các thao tác cơ sở dữ liệu cho UserBadge
 type IUserBadgeRepository interface {
 	Create(ctx context.Context, userBadge *domain.UserBadge) error
 	GetById(ctx context.Context, userBadgeId int64) (*domain.UserBadge, error)
@@ -87,7 +87,7 @@ type IUserBadgeRepository interface {
 	CountByBadgeId(ctx context.Context, badgeId int64) (int64, error)
 }
 
-// IFollowRepository defines database operations for Follows
+// IFollowRepository định nghĩa các thao tác cơ sở dữ liệu cho Follow
 type IFollowRepository interface {
 	Follow(ctx context.Context, accountId int64, targetId int64) error
 	Unfollow(ctx context.Context, accountId int64, targetId int64) error

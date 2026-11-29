@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ lưu trữ và xác thực mã OTP đăng ký tạm thời trong bộ nhớ (ConcurrentDictionary)
 public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
 {
     private readonly ConcurrentDictionary<string, RegistrationOtpEntry> _store = new(StringComparer.OrdinalIgnoreCase);
@@ -16,6 +17,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
         _logger = logger;
     }
 
+    // Lưu mã OTP đăng ký cho email kèm thời hạn hết hiệu lực (mặc định 10 phút)
     public void StoreOtp(string email, string plainOtp, string otpHash, TimeSpan? expiry = null)
     {
         var normalizedEmail = email.Trim().ToUpperInvariant();
@@ -34,6 +36,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
         _logger.LogInformation("[RegistrationOtp] Stored registration OTP for email: {Email}, expires at {ExpiresAt}", normalizedEmail, expiresAt);
     }
 
+    // Kiểm tra mã OTP (hạn dùng, tối đa 5 lần sai) và xóa ngay sau khi xác thực thành công
     public bool ValidateAndConsumeOtp(string email, string otpCode)
     {
         if (string.IsNullOrWhiteSpace(otpCode)) return false;
@@ -45,6 +48,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
             return false;
         }
 
+        // Hủy mã nếu đã quá thời hạn
         if (DateTime.UtcNow > entry.ExpiresAt)
         {
             _store.TryRemove(normalizedEmail, out _);
@@ -52,6 +56,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
             return false;
         }
 
+        // Hủy mã nếu vượt quá 5 lần nhập sai liên tiếp
         if (entry.FailedAttempts >= 5)
         {
             _store.TryRemove(normalizedEmail, out _);
@@ -59,6 +64,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
             return false;
         }
 
+        // Đối chiếu mã OTP người dùng nhập với mã gốc hoặc mã băm SHA-256
         var incomingHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(otpCode.Trim()))).ToLowerInvariant();
         var isValid = string.Equals(entry.PlainOtp, otpCode.Trim(), StringComparison.Ordinal)
             || string.Equals(entry.OtpHash, incomingHash, StringComparison.OrdinalIgnoreCase);
@@ -75,6 +81,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
         return false;
     }
 
+    // Kiểm tra email hiện có mã OTP đăng ký còn hiệu lực hay không
     public bool HasActiveOtp(string email)
     {
         var normalizedEmail = email.Trim().ToUpperInvariant();
@@ -89,6 +96,7 @@ public sealed class InMemoryRegistrationOtpService : IRegistrationOtpService
         return false;
     }
 
+    // Bản ghi nội bộ lưu trạng thái mã OTP và số lần nhập sai của một email
     private sealed class RegistrationOtpEntry
     {
         public string Email { get; init; } = string.Empty;

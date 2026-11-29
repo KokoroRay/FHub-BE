@@ -2,24 +2,19 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Application.Interfaces;
 
-/// <summary>
-/// Repository contract for CourseNode aggregate.
-/// Implementations live in the Infrastructure layer.
-/// </summary>
+// Hợp đồng repository cho aggregate CourseNode (được triển khai ở tầng Infrastructure)
 public interface ICourseNodeRepository
 {
-    /// <summary>Retrieves a single CourseNode by its primary key, or null if not found.</summary>
+    // Lấy một môn học theo khóa chính, trả về null nếu không tồn tại
     Task<CourseNode?> GetByIdAsync(long courseNodeId, CancellationToken cancellationToken = default);
 
-    /// <summary>Retrieves a single CourseNode including related navigation properties.</summary>
+    // Lấy một môn học kèm các navigation property liên quan
     Task<CourseNode?> GetByIdWithDetailsAsync(long courseNodeId, CancellationToken cancellationToken = default);
 
-    /// <summary>Returns true when a CourseNode with the given CourseCode exists.</summary>
+    // Kiểm tra xem mã môn học (CourseCode) đã tồn tại hay chưa
     Task<bool> ExistsByCourseCodeAsync(string courseCode, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Returns a page of CourseNodes matching the given filters.
-    /// </summary>
+    // Lấy danh sách môn học phân trang theo từ khóa tìm kiếm và trạng thái hoạt động
     Task<(IReadOnlyList<CourseNode> Items, int TotalCount)> GetPagedAsync(
         string? searchTerm,
         bool? isActive,
@@ -27,9 +22,7 @@ public interface ICourseNodeRepository
         int pageSize,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Returns a page of CourseNodes with rich student filters, tag includes, followers counts, and follow status.
-    /// </summary>
+    // Lấy danh sách môn học phân trang kèm bộ lọc nâng cao, tag, số người theo dõi và trạng thái theo dõi của người dùng
     Task<(IReadOnlyList<CourseNode> Items, int TotalCount, Dictionary<long, int> FollowersCounts, HashSet<long> FollowedCourseIds)> GetPagedWithFiltersAsync(
         string? searchTerm,
         long? campusId,
@@ -43,21 +36,21 @@ public interface ICourseNodeRepository
         int pageSize,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Persists a new CourseNode and returns the saved entity.</summary>
+    // Thêm mới môn học và trả về entity đã lưu
     Task<CourseNode> AddAsync(CourseNode courseNode, CancellationToken cancellationToken = default);
 
-    /// <summary>Persists changes to an existing CourseNode.</summary>
+    // Cập nhật thông tin môn học hiện có
     Task UpdateAsync(CourseNode courseNode, CancellationToken cancellationToken = default);
 
-    /// <summary>Retrieves a CourseFollower record for a given course and user, or null if never followed.</summary>
+    // Lấy bản ghi theo dõi môn học theo cặp môn học - người dùng, trả về null nếu chưa từng theo dõi
     Task<CourseFollower?> GetFollowerAsync(long courseId, long userId, CancellationToken cancellationToken = default);
 
-    /// <summary>Persists a new CourseFollower record.</summary>
+    // Thêm mới bản ghi theo dõi môn học
     Task AddFollowerAsync(CourseFollower follower, CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the count of active followers for a given course.</summary>
+    // Đếm số lượng người dùng đang theo dõi môn học
     Task<int> GetFollowersCountAsync(long courseId, CancellationToken cancellationToken = default);
 
-    /// <summary>Saves all pending changes to the database.</summary>
+    // Lưu toàn bộ thay đổi đang chờ xuống cơ sở dữ liệu
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

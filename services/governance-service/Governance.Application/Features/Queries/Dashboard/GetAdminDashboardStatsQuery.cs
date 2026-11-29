@@ -4,13 +4,12 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.Dashboard;
 
-/// <summary>
-/// Query to retrieve executive dashboard KPIs and aggregated metrics for Admin overview.
-/// </summary>
+// Truy vấn tổng hợp chỉ số KPI và thống kê cho bảng điều khiển quản trị.
 public sealed record GetAdminDashboardStatsQuery(
     string? Timeframe = "Today"
 ) : IRequest<AdminDashboardStatsDto>;
 
+// Handler tổng hợp số liệu tài khoản, hàng đợi phiếu hỗ trợ và nhật ký kiểm toán gần đây cho dashboard.
 public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdminDashboardStatsQuery, AdminDashboardStatsDto>
 {
     private readonly IGovernanceAccountRepository _accountRepository;
@@ -29,11 +28,11 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
 
     public async Task<AdminDashboardStatsDto> Handle(GetAdminDashboardStatsQuery request, CancellationToken cancellationToken)
     {
-        // 1. Query accounts count
+        // Bước 1: Đếm tổng số tài khoản quản trị
         var accountsResult = await _accountRepository.GetPagedAsync(null, null, 1, 1, cancellationToken);
         var totalUsers = accountsResult.TotalCount;
 
-        // 2. Query support tickets
+        // Bước 2: Thống kê phiếu hỗ trợ theo trạng thái, mức ưu tiên và lấy 5 phiếu gần nhất
         var ticketsResult = await _ticketRepository.GetPagedAsync(null, null, null, null, null, 1, 5, cancellationToken);
         var totalTickets = ticketsResult.TotalCount;
 
@@ -66,7 +65,7 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
             }
         }
 
-        // 3. Query audit logs
+        // Bước 3: Lấy 5 bản ghi nhật ký kiểm toán gần nhất
         var auditFilter = new AuditLogFilterParameters(PageNumber: 1, PageSize: 5);
         var auditResult = await _auditLogRepository.GetPagedAsync(auditFilter, cancellationToken);
 
@@ -86,6 +85,7 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
             }
         }
 
+        // Bước 4: Tạo danh sách công việc đang chờ xử lý và lắp ráp DTO kết quả
         var pendingTasks = new List<PendingTaskItemDto>();
         if (openCount > 0)
         {
@@ -101,7 +101,7 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
                 SupportTickets = totalTickets,
                 TicketsQueueNote = $"{openCount} in queue",
                 UrgentTicketsCount = urgentCount,
-                CourseNodes = 0, // owned by taxonomy-service; aggregated client-side until a read-model exists
+                CourseNodes = 0, // Thuộc taxonomy-service; tạm tổng hợp phía client đến khi có read-model
                 ActiveCampuses = 0,
                 SystemAlerts = 0
             },
@@ -124,13 +124,14 @@ public sealed class GetAdminDashboardStatsQueryHandler : IRequestHandler<GetAdmi
             },
             AcademicOverview = new AcademicOverviewDto(),
             RecentAuditLogs = recentAuditLogDtos,
-            // Real health/SLA comes from the monitoring pipeline, never fabricated here.
+            // Trạng thái sức khỏe/SLA thực lấy từ hệ thống giám sát, không giả lập ở đây
             SystemStatus = new SystemStatusDto(),
             CampusDistribution = new List<CampusDistributionDto>(),
             PendingTasks = pendingTasks
         };
     }
 
+    // Định dạng khoảng thời gian đã trôi qua dạng ngắn gọn (phút/giờ/ngày trước).
     private static string FormatTimeAgo(DateTime dt)
     {
         var span = DateTime.UtcNow - dt;

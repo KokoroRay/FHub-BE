@@ -4,6 +4,7 @@ using Content.Domain.Entities;
 
 namespace Content.Application.Interfaces;
 
+// Giao diện kho lưu trữ cho tài liệu học tập (StudyMaterial).
 public interface IStudyMaterialRepository
 {
     void Add(StudyMaterial material);

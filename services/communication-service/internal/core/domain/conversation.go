@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Conversation đại diện cho một cuộc hội thoại (trực tiếp hoặc nhóm) trong hệ thống
 type Conversation struct {
 	ConversationId     int64                 `json:"conversation_id" gorm:"primaryKey;autoIncrement;column:ConversationId"`
 	CreatedByAccountId int64                 `json:"created_by_account_id" gorm:"not null;column:CreatedByAccountId"`

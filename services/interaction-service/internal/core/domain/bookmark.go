@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// Bookmark biểu diễn bản ghi lưu trữ nội dung của người dùng
 type Bookmark struct {
 	BookmarkId          int64              `json:"bookmark_id" gorm:"primaryKey;autoIncrement;column:BookmarkId"`
 	EngagementTargetId  int64              `json:"engagement_target_id" gorm:"not null;uniqueIndex:uq_bookmarks_engagementaccountid_engagementtargetid,priority:2;column:EngagementTargetId"`

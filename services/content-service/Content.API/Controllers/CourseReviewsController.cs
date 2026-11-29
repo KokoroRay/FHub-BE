@@ -10,19 +10,24 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Content.API.Controllers;
 
+// Controller quản lý đánh giá môn học (Course Review)
 [ApiController]
 [Route("api/content/course-reviews")]
 public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
 {
+    // Lấy UserId bắt buộc từ claim "sub" của JWT Token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new CourseReviewException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    // Lấy UserId tùy chọn cho các endpoint công khai
     private long? OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : null;
 
+    // Kiểm tra người dùng có quyền quản trị (Admin hoặc CommunityModerator) không
     private bool IsPrivileged => User.IsInRole("Admin") || User.IsInRole("CommunityModerator");
 
+    // Tạo bài đánh giá môn học mới
     [HttpPost]
-    [Authorize(Roles = "Student,Alumni,SchoolRepresentative,CommunityModerator,Admin")]
+    [Authorize(Roles = "Student,Alumni,SchoolRepresentative,CommunityModerator,Admin")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tạo đánh giá
     public async Task<IActionResult> Create([FromBody] CreateCourseReviewRequest request, CancellationToken ct)
     {
         var command = new CreateCourseReviewCommand(UserId, request);
@@ -30,8 +35,9 @@ public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = result.CourseReviewId }, OkData(result));
     }
 
+    // Lấy danh sách đánh giá môn học có lọc theo môn học, học kỳ, điểm đánh giá, tag và tìm kiếm
     [HttpGet]
-    [AllowAnonymous]
+    [AllowAnonymous] // Cho phép xem công khai danh sách đánh giá môn học
     public async Task<IActionResult> List(
         [FromQuery] long? courseId = null,
         [FromQuery] string? semesterCode = null,
@@ -64,16 +70,18 @@ public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
         return Ok(OkData(page));
     }
 
+    // Xem chi tiết một đánh giá môn học theo ID
     [HttpGet("{id:long}")]
-    [AllowAnonymous]
+    [AllowAnonymous] // Cho phép xem công khai chi tiết đánh giá
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetCourseReviewDetailQuery(OptionalUserId, id, IsPrivileged), ct);
         return Ok(OkData(result));
     }
 
+    // Cập nhật đánh giá môn học (chỉ tác giả hoặc quản trị viên)
     [HttpPut("{id:long}")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập
     public async Task<IActionResult> Update(long id, [FromBody] UpdateCourseReviewRequest request, CancellationToken ct)
     {
         var command = new UpdateCourseReviewCommand(UserId, id, request, IsPrivileged);
@@ -81,13 +89,15 @@ public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
         return Ok(OkData(result));
     }
 
+    // Xóa mềm đánh giá môn học (chỉ tác giả hoặc quản trị viên)
     [HttpDelete("{id:long}")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập
     public async Task<IActionResult> Delete(long id, CancellationToken ct)
     {
         await mediator.Send(new DeleteCourseReviewCommand(UserId, id, IsPrivileged), ct);
         return Ok(new ApiResponse<object>(true, "Course review deleted successfully.", null));
     }
 
+    // Đóng gói dữ liệu trả về theo định dạng ApiResponse thành công
     private static ApiResponse<T> OkData<T>(T data) => new(true, "Request completed successfully.", data);
 }

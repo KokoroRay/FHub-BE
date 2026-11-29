@@ -5,6 +5,7 @@ using Governance.Application.Features.Commands.SupportTickets;
 
 namespace Governance.Application.Validators.SupportTickets;
 
+// Validator kiểm tra trạng thái và người phụ trách khi nhân sự cập nhật trạng thái phiếu hỗ trợ.
 public class UpdateSupportTicketStatusCommandValidator : AbstractValidator<UpdateSupportTicketStatusCommand>
 {
     private static readonly string[] ValidStatuses = { "OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED", "ON_HOLD", "WAITING" };

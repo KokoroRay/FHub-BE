@@ -10,10 +10,13 @@ using Identity.Infrastructure.Security;
 
 namespace Identity.Infrastructure;
 
+// Lớp mở rộng đăng ký các dịch vụ tầng Infrastructure vào DI container
 public static class DependencyInjection
 {
+    // Đăng ký DbContext PostgreSQL, các Repository, dịch vụ bảo mật và Integration Events
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
+        // Lấy chuỗi kết nối từ cấu hình, nếu không có thì ghép từ các biến môi trường DB_* / POSTGRES_*
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -25,11 +28,12 @@ public static class DependencyInjection
             connectionString = $"Host={host};Port={port};Database={db};Username={user};Password={pass};SearchPath=Identity";
         }
 
+        // Cấu hình IdentityDbContext dùng PostgreSQL với bảng lịch sử migration riêng trong schema Identity
         services.AddDbContext<IdentityDbContext>(options =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
                 npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "Identity")));
 
-        // Repositories
+        // Đăng ký các Repository truy xuất dữ liệu
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<IUserSessionRepository, UserSessionRepository>();
@@ -38,7 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();
         services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
 
-        // Security & External Services
+        // Đăng ký các dịch vụ bảo mật, xác thực và gửi email
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<ITwoFactorService, TotpTwoFactorService>();
@@ -47,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<IdentityDataSeeder>();
 
+        // Đăng ký Outbox/Inbox Integration Events để đồng bộ dữ liệu với profile-service
         services.AddIntegrationEvents<IdentityDbContext, Identity.Infrastructure.Messaging.IntegrationEventHandler>(configuration, "identity-service", "Identity", "profile-service");
         return services;
     }

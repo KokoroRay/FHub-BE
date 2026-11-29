@@ -4,35 +4,30 @@ using Content.Domain.Entities;
 
 namespace Content.Application.Interfaces;
 
-/// <summary>
-/// Repository contract for Series aggregate operations.
-/// </summary>
+// Giao diện kho lưu trữ cho chuỗi bài viết (Series) và các mục nội dung bên trong.
 public interface ISeriesRepository
 {
-    // ── Read ──────────────────────────────────────────────────────────────────
-
-    /// <summary>Finds a non-deleted series by ID, including its items.</summary>
+    // Đọc dữ liệu
+    // Tìm chuỗi bài viết chưa bị xóa mềm theo ID (kèm danh sách các mục).
     Task<Series?> FindAsync(long seriesId, CancellationToken ct);
 
-    // ── Write ─────────────────────────────────────────────────────────────────
-
-    /// <summary>Stages a new series for insertion.</summary>
+    // Ghi dữ liệu
+    // Đưa chuỗi bài viết mới vào trạng thái chờ lưu.
     void Add(Series series);
 
-    /// <summary>Persists all pending changes on the series (metadata + items) atomically.</summary>
+    // Lưu toàn bộ thay đổi của chuỗi bài viết (siêu dữ liệu và các mục) một cách nguyên tử.
     Task SaveAsync(Series series, CancellationToken ct);
 
-    /// <summary>Adds a single item and persists immediately.</summary>
+    // Thêm một mục nội dung vào chuỗi bài viết và lưu ngay.
     Task AddItemAsync(SeriesItem item, CancellationToken ct);
 
-    /// <summary>Removes a single item by ID and persists immediately.</summary>
+    // Xóa một mục nội dung theo ID và lưu ngay.
     Task RemoveItemAsync(long seriesItemId, CancellationToken ct);
 
-    /// <summary>Replaces positions for all supplied items atomically.</summary>
+    // Cập nhật lại thứ tự vị trí cho toàn bộ các mục trong chuỗi bài viết.
     Task ReorderItemsAsync(long seriesId, IReadOnlyList<(long SeriesItemId, int NewPosition)> positions, CancellationToken ct);
 
-    // ── List ──────────────────────────────────────────────────────────────────
-
-    /// <summary>Returns a paginated list of series with optional filters.</summary>
+    // Danh sách
+    // Lấy danh sách chuỗi bài viết có phân trang và bộ lọc.
     Task<SeriesPage> ListAsync(GetSeriesListQuery request, CancellationToken ct);
 }

@@ -4,6 +4,7 @@ using Identity.Application.Features.Commands.RegisterUser;
 
 namespace Identity.Application.Validators;
 
+// Validator kiểm tra thông tin đăng ký tài khoản (email FPT/K19+, mật khẩu, họ tên).
 public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUserCommand>
 {
     public RegisterUserValidator()
@@ -24,6 +25,7 @@ public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUs
             .MaximumLength(150).WithMessage("Full name must not exceed 150 characters.");
     }
 
+    // Kiểm tra email có thuộc hệ thống FPT (@fpt.edu.vn, @fe.edu.vn hoặc Gmail sinh viên K19+).
     public static (bool IsValid, string? ErrorMessage) ValidateFptEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
@@ -33,15 +35,15 @@ public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUs
 
         var trimmed = email.Trim();
 
-        // 1. Edu email: @fpt.edu.vn or @fe.edu.vn (K18 trở về trước hoặc Cán bộ/Giảng viên/Alumni)
+        // 1. Email trường: @fpt.edu.vn hoặc @fe.edu.vn (K18 trở về trước hoặc Cán bộ/Giảng viên/Alumni)
         if (trimmed.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase) ||
             trimmed.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase))
         {
             return (true, null);
         }
 
-        // 2. K19+ Gmail format: [Name].[Campus][Major][Cohort>=19][4digits]@gmail.com
-        // Campus letters: C (Can Tho), H (Ha Noi), S (HCM), D (Da Nang), Q (Quy Nhon)
+        // 2. Định dạng Gmail K19+: [Tên].[CơSở][Ngành][Khóa>=19][4ChữSố]@gmail.com
+        // Mã cơ sở: C (Cần Thơ), H (Hà Nội), S (TP.HCM), D (Đà Nẵng), Q (Quy Nhơn)
         var match = K19EmailRegex().Match(trimmed);
         if (match.Success)
         {
@@ -64,6 +66,7 @@ public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUs
         return (false, "Email không thuộc hệ thống FPT. Vui lòng dùng email @fpt.edu.vn (K18 trở về trước) hoặc mẫu [Ten][HoLot].[MSSV]@gmail.com (K19 trở đi).");
     }
 
+    // Trả về true nếu email hợp lệ theo quy định FPT.
     public static bool IsValidFptEmail(string? email) => ValidateFptEmail(email).IsValid;
 
     [GeneratedRegex(@"^([A-Za-z0-9_-]+)\.([CHSDQchsdq])([A-Za-z])(\d{2})(\d{4})@gmail\.com$", RegexOptions.IgnoreCase)]

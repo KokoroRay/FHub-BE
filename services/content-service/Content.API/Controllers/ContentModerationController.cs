@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Content.API.Controllers;
 
+// Controller xử lý kiểm duyệt nội dung tự động, hàng đợi duyệt bài và kháng cáo tạm giữ
 [ApiController]
 [Route("api/content/moderation")]
 public sealed class ContentModerationController : ControllerBase
@@ -24,17 +25,20 @@ public sealed class ContentModerationController : ControllerBase
         _moderationService = moderationService;
     }
 
+    // Lấy UserId từ claim "sub" của JWT Token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new ArticleException("UNAUTHORIZED", "A valid user token is required.");
 
+    // Lấy StaffId của người kiểm duyệt (ưu tiên claim "staff_id", fallback sang "sub")
     private long StaffId =>
         (long.TryParse(User.FindFirstValue("staff_id"), out var sid) && sid > 0) ? sid :
         (long.TryParse(User.FindFirstValue("sub"), out var uid) && uid > 0) ? uid :
         throw new ArticleException("UNAUTHORIZED", "A valid operator token is required.");
 
+    // Kiểm tra người gọi có quyền vận hành kiểm duyệt (Admin, Moderator, Staff hoặc email nội bộ @fhub.com.vn)
     private bool IsAuthorizedOperator()
     {
-        // 1. Role-based check
+        // 1. Kiểm tra theo Role chuẩn của ASP.NET Core
         if (User.IsInRole("Admin") ||
             User.IsInRole("CommunityModerator") ||
             User.IsInRole("Moderator") ||
@@ -44,7 +48,7 @@ public sealed class ContentModerationController : ControllerBase
             return true;
         }
 
-        // 2. Raw JWT role claims
+        // 2. Kiểm tra trực tiếp các claim role thô trong JWT
         var roles = User.FindAll("role")
             .Concat(User.FindAll(ClaimTypes.Role))
             .Select(c => c.Value)
@@ -59,7 +63,7 @@ public sealed class ContentModerationController : ControllerBase
             return true;
         }
 
-        // 3. Staff markers & claims
+        // 3. Kiểm tra các claim đánh dấu tài khoản nhân sự (staff)
         if (User.HasClaim(c => c.Type == "is_staff" && c.Value == "true") ||
             User.HasClaim(c => c.Type == "staff_code") ||
             User.HasClaim(c => c.Type == "staff_id"))
@@ -67,7 +71,7 @@ public sealed class ContentModerationController : ControllerBase
             return true;
         }
 
-        // 4. Admin email domain / root admin check
+        // 4. Kiểm tra theo tên miền email quản trị nội bộ
         var email = User.FindFirstValue("email") ?? User.FindFirstValue(ClaimTypes.Email);
         if (!string.IsNullOrWhiteSpace(email) && (email.EndsWith("@fhub.com.vn", StringComparison.OrdinalIgnoreCase) || email.Equals("admin@fhub.com.vn", StringComparison.OrdinalIgnoreCase)))
         {
@@ -77,11 +81,9 @@ public sealed class ContentModerationController : ControllerBase
         return false;
     }
 
-    /// <summary>
-    /// Fast 2-stage scan for any text or post content.
-    /// </summary>
+    // Quét nhanh 2 tầng (heuristic + AI) cho văn bản hoặc nội dung bài đăng
     [HttpPost("scan")]
-    [Authorize]
+    [Authorize] // Yêu cầu người dùng đã đăng nhập
     [ProducesResponseType(typeof(ApiResponse<ContentScanResult>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ScanContent([FromBody] ContentScanRequest request, CancellationToken ct)
     {
@@ -90,11 +92,9 @@ public sealed class ContentModerationController : ControllerBase
         return Ok(new ApiResponse<ContentScanResult>(true, "Scan completed successfully.", result));
     }
 
-    /// <summary>
-    /// User submits an appeal for their quarantined post within the 3-day window.
-    /// </summary>
+    // Người dùng gửi yêu cầu kháng cáo cho bài đăng bị tạm giữ trong thời hạn 3 ngày
     [HttpPost("appeal")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     public async Task<IActionResult> SubmitAppeal([FromBody] SubmitAppealRequest request, CancellationToken ct)
     {
@@ -107,11 +107,9 @@ public sealed class ContentModerationController : ControllerBase
         return Ok(new ApiResponse<bool>(true, "Yêu cầu kháng cáo của bạn đã được gửi tới Ban quản trị.", result));
     }
 
-    /// <summary>
-    /// User views their own quarantined / pending review content items.
-    /// </summary>
+    // Người dùng xem danh sách các nội dung của chính mình đang bị tạm giữ hoặc chờ duyệt
     [HttpGet("my-quarantine")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyQuarantinedItems(CancellationToken ct)
     {
@@ -119,11 +117,9 @@ public sealed class ContentModerationController : ControllerBase
         return Ok(new ApiResponse<object>(true, $"Tìm thấy {items.Count} nội dung trong danh sách tạm giữ.", items));
     }
 
-    /// <summary>
-    /// Operator (Admin / Moderator / Staff) views moderation & appeal review queue.
-    /// </summary>
+    // Ban quản trị (Admin/Moderator/Staff) xem hàng đợi kiểm duyệt và khiếu nại
     [HttpGet("queue")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập và kiểm tra quyền vận hành bên trong action
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetModerationQueue([FromQuery] string? status = null, CancellationToken ct = default)
     {
@@ -136,11 +132,9 @@ public sealed class ContentModerationController : ControllerBase
         return Ok(new ApiResponse<object>(true, $"Lấy thành công {items.Count} mục cần kiểm duyệt.", items));
     }
 
-    /// <summary>
-    /// Operator decides to APPROVE or REJECT a pending / appealed item.
-    /// </summary>
+    // Ban quản trị đưa ra quyết định APPROVE (khôi phục) hoặc REJECT (từ chối) cho nội dung đang chờ duyệt
     [HttpPost("decision")]
-    [Authorize]
+    [Authorize] // Yêu cầu đăng nhập và kiểm tra quyền vận hành bên trong action
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessOperatorDecision([FromBody] OperatorDecisionRequest request, CancellationToken ct)
     {

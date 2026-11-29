@@ -6,8 +6,10 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Queries.Staff.GetStaffById;
 
+// Truy vấn thông tin chi tiết của một nhân sự theo StaffId.
 public record GetStaffByIdQuery(long StaffId) : IRequest<StaffDetailDto>;
 
+// Handler lấy chi tiết tài khoản nhân sự cho màn hình quản trị.
 public class GetStaffByIdQueryHandler : IRequestHandler<GetStaffByIdQuery, StaffDetailDto>
 {
     private readonly IStaffRepository _staffRepository;

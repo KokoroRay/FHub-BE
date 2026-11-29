@@ -8,6 +8,7 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Commands.Staff.UpdateStaff;
 
+// Lệnh cập nhật thông tin hồ sơ và vai trò của tài khoản nhân sự.
 public record UpdateStaffCommand(
     long StaffId,
     string? FullName = null,
@@ -17,6 +18,7 @@ public record UpdateStaffCommand(
     long? AdminActorId = null
 ) : IRequest<StaffDetailDto>;
 
+// Handler xử lý cập nhật vai trò và thông tin nhân sự, chặn hạ quyền Admin cuối cùng.
 public class UpdateStaffCommandHandler : IRequestHandler<UpdateStaffCommand, StaffDetailDto>
 {
     private readonly IStaffRepository _staffRepository;
@@ -45,7 +47,7 @@ public class UpdateStaffCommandHandler : IRequestHandler<UpdateStaffCommand, Sta
             throw new ConflictException($"Staff account '{request.StaffId}' has been deleted and cannot be modified.");
         }
 
-        // ── 1. Role Change & Last Admin Guard ───────────────────────────────
+        // Bước 1: Kiểm tra thay đổi vai trò và chặn hạ quyền Admin đang hoạt động cuối cùng
         if (!string.IsNullOrWhiteSpace(request.Role))
         {
             var roleCode = RoleConstants.NormalizeRole(request.Role);
@@ -59,7 +61,7 @@ public class UpdateStaffCommandHandler : IRequestHandler<UpdateStaffCommand, Sta
             var currentRoleCode = staff.Role?.RoleCode ?? await _staffRepository.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken);
             if (!string.Equals(currentRoleCode, roleCode, StringComparison.OrdinalIgnoreCase))
             {
-                // Guard: If demoting from Admin, ensure at least one other active Admin remains
+                // Nếu đang hạ quyền từ Admin sang vai trò khác, đảm bảo vẫn còn ít nhất một Admin khác
                 if (string.Equals(currentRoleCode, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
                 {
                     var activeAdmins = await _staffRepository.CountActiveAdminsAsync(cancellationToken);
@@ -82,7 +84,7 @@ public class UpdateStaffCommandHandler : IRequestHandler<UpdateStaffCommand, Sta
             }
         }
 
-        // ── 2. Update Timestamp and Persist ────────────────────────────────
+        // Bước 2: Cập nhật thời điểm sửa đổi, lưu DB và trả về chi tiết nhân sự mới nhất
         staff.UpdatedAt = DateTime.UtcNow;
 
         await _staffRepository.SaveChangesAsync(cancellationToken);

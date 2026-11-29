@@ -5,16 +5,13 @@ using MediatR;
 
 namespace Governance.Application.Features.Commands.GovernanceAccounts;
 
-/// <summary>
-/// Command: Permanently deactivate a governance account and record a WIPE_DATA governance action.
-/// This is a soft-wipe: the GovernanceAccount.IsActive is set to false and an audit entry is written.
-/// Actual cross-service data erasure is the responsibility of downstream services (event-driven).
-/// </summary>
+// Lệnh vô hiệu hóa vĩnh viễn tài khoản (xóa mềm) và ghi nhận hành động WIPE_DATA để kiểm toán.
 public sealed record WipeUserAccountCommand(
     long TargetAccountId,
     long PerformedByAccountId,
     string Reason) : IRequest;
 
+// Handler xử lý lệnh xóa dữ liệu/vô hiệu hóa vĩnh viễn tài khoản người dùng.
 public sealed class WipeUserAccountHandler : IRequestHandler<WipeUserAccountCommand>
 {
     private readonly IGovernanceAccountRepository _accountRepository;
@@ -30,20 +27,22 @@ public sealed class WipeUserAccountHandler : IRequestHandler<WipeUserAccountComm
 
     public async Task Handle(WipeUserAccountCommand request, CancellationToken cancellationToken)
     {
+        // Bước 1: Kiểm tra tồn tại tài khoản mục tiêu và người thực hiện
         var target = await _accountRepository.GetByIdAsync(request.TargetAccountId, cancellationToken)
             ?? throw new GovernanceAccountNotFoundException(request.TargetAccountId);
 
         var performer = await _accountRepository.GetByIdAsync(request.PerformedByAccountId, cancellationToken)
             ?? throw new GovernanceAccountNotFoundException(request.PerformedByAccountId);
 
-        // Self-wipe guard
+        // Chặn quản trị viên tự xóa tài khoản của chính mình
         if (target.GovernanceAccountId == performer.GovernanceAccountId)
             throw new ConflictException("An admin cannot wipe their own account.");
 
-        // Soft-deactivate
+        // Bước 2: Vô hiệu hóa mềm tài khoản mục tiêu
         target.IsActive = false;
         target.UpdatedAt = DateTime.UtcNow;
 
+        // Bước 3: Ghi nhận hành động WIPE_DATA và lưu thay đổi
         var action = new GovernanceAction
         {
             PerformedByAccountId = request.PerformedByAccountId,

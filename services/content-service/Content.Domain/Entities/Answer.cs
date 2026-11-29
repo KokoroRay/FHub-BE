@@ -1,5 +1,6 @@
 namespace Content.Domain.Entities;
 
+// Thực thể lưu trữ câu trả lời cho một câu hỏi trong hệ thống Q&A
 public class Answer
 {
     public long AnswerId { get; set; }

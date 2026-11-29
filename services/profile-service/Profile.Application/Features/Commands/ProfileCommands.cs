@@ -7,15 +7,7 @@ using Profile.Domain.Exceptions;
 
 namespace Profile.Application.Features.Commands;
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 1. Update Personal Information (Bio, Links, DisplayName, AvatarUrl)
-// PUT /api/profiles/me/personal-info
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>
-/// Cập nhật thông tin cá nhân: tên hiển thị, bio, avatar và danh sách liên kết mạng xã hội.
-/// Links sẽ được đồng bộ hoàn toàn (upsert + xóa các link không còn trong list mới).
-/// </summary>
+// Command cập nhật thông tin cá nhân (tên hiển thị, bio, avatar và đồng bộ danh sách liên kết)
 public sealed record UpdatePersonalInfoCommand(
     long UserId,
     string? DisplayName,
@@ -24,8 +16,10 @@ public sealed record UpdatePersonalInfoCommand(
     List<LinkRequest> Links
 ) : IRequest<UserProfileDto>;
 
+// Dữ liệu một liên kết mạng xã hội gửi kèm trong UpdatePersonalInfoCommand
 public sealed record LinkRequest(string PlatformName, string Url, int DisplayOrder);
 
+// Handler xử lý cập nhật thông tin cá nhân và thay thế toàn bộ danh sách ProfileLinks
 public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalInfoCommand, UserProfileDto>
 {
     private readonly IUserProfileRepository _profileRepo;
@@ -42,12 +36,13 @@ public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalIn
         _mapper = mapper;
     }
 
+    // Tìm hồ sơ, cập nhật thông tin cơ bản, đồng bộ lại danh sách link và trả về DTO đầy đủ
     public async Task<UserProfileDto> Handle(UpdatePersonalInfoCommand request, CancellationToken cancellationToken)
     {
         var profile = await _profileRepo.GetByUserIdAsync(request.UserId, cancellationToken)
             ?? throw new ProfileNotFoundException("UserProfile", request.UserId);
 
-        // Cập nhật thông tin cơ bản
+        // Cập nhật thông tin cơ bản (đồng bộ cả FullName khi có DisplayName hợp lệ)
         var resolvedName = !string.IsNullOrWhiteSpace(request.DisplayName) ? request.DisplayName.Trim() : null;
         if (!string.IsNullOrWhiteSpace(resolvedName))
         {
@@ -62,11 +57,12 @@ public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalIn
         profile.AvatarUrl = request.AvatarUrl;
         profile.UpdatedAt = DateTime.UtcNow;
 
-        // Đồng bộ ProfileLinks: xóa cũ, thêm mới
+        // Đồng bộ ProfileLinks: xóa toàn bộ link cũ và lưu trước để tránh xung đột unique key
         var existingLinks = await _linkRepo.GetByProfileIdAsync(profile.ProfileId, cancellationToken);
         _linkRepo.RemoveRange(existingLinks);
         await _profileRepo.SaveChangesAsync(cancellationToken);
 
+        // Thêm lại danh sách liên kết mới theo thứ tự hiển thị
         foreach (var (i, link) in request.Links.Select((l, i) => (i, l)))
         {
             await _linkRepo.AddAsync(new ProfileLink
@@ -82,7 +78,7 @@ public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalIn
 
         await _profileRepo.SaveChangesAsync(cancellationToken);
 
-        // Reload đầy đủ để trả DTO
+        // Tải lại hồ sơ kèm các collection liên quan để ánh xạ sang DTO
         var updated = await _profileRepo.GetByProfileIdWithDetailsAsync(profile.ProfileId, cancellationToken)
             ?? throw new ProfileNotFoundException("UserProfile", profile.ProfileId);
 
@@ -90,12 +86,7 @@ public sealed class UpdatePersonalInfoHandler : IRequestHandler<UpdatePersonalIn
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 2. Update Academic Information (Campus, Major, Semester, Graduation Year)
-// PUT /api/profiles/me/academic-info
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>Cập nhật thông tin học thuật: campus, ngành học, chuyên ngành, học kỳ hiện tại, năm tốt nghiệp.</summary>
+// Command cập nhật thông tin học thuật (cơ sở, ngành học, chuyên ngành, học kỳ, năm tốt nghiệp)
 public sealed record UpdateAcademicInfoCommand(
     long UserId,
     long? CampusId,
@@ -105,6 +96,7 @@ public sealed record UpdateAcademicInfoCommand(
     short? GraduationYear
 ) : IRequest<UserProfileDto>;
 
+// Handler xử lý cập nhật thông tin học thuật của người dùng
 public sealed class UpdateAcademicInfoHandler : IRequestHandler<UpdateAcademicInfoCommand, UserProfileDto>
 {
     private readonly IUserProfileRepository _profileRepo;
@@ -116,6 +108,7 @@ public sealed class UpdateAcademicInfoHandler : IRequestHandler<UpdateAcademicIn
         _mapper = mapper;
     }
 
+    // Tải hồ sơ chi tiết, gán các trường học thuật mới và lưu xuống cơ sở dữ liệu
     public async Task<UserProfileDto> Handle(UpdateAcademicInfoCommand request, CancellationToken cancellationToken)
     {
         var profile = await _profileRepo.GetByProfileIdWithDetailsAsync(
@@ -136,20 +129,13 @@ public sealed class UpdateAcademicInfoHandler : IRequestHandler<UpdateAcademicIn
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 3. Update Feed Tuning Preferences
-// PUT /api/profiles/me/feed-preferences
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>
-/// Lưu cấu hình cá nhân hóa feed dưới dạng JSON tự do.
-/// Frontend gửi JSON tùy ý (ví dụ: weights cho các loại nội dung).
-/// </summary>
+// Command cập nhật cấu hình cá nhân hóa feed dưới dạng chuỗi JSON
 public sealed record UpdateFeedPreferencesCommand(
     long UserId,
     string FeedPreferenceJson
 ) : IRequest<UserProfileDto>;
 
+// Handler xử lý lưu cấu hình thuật toán feed cho người dùng
 public sealed class UpdateFeedPreferencesHandler : IRequestHandler<UpdateFeedPreferencesCommand, UserProfileDto>
 {
     private readonly IUserProfileRepository _profileRepo;
@@ -161,6 +147,7 @@ public sealed class UpdateFeedPreferencesHandler : IRequestHandler<UpdateFeedPre
         _mapper = mapper;
     }
 
+    // Tìm hồ sơ, cập nhật FeedPreferenceJson và trả về hồ sơ sau khi lưu
     public async Task<UserProfileDto> Handle(UpdateFeedPreferencesCommand request, CancellationToken cancellationToken)
     {
         var profile = await _profileRepo.GetByProfileIdWithDetailsAsync(
@@ -177,17 +164,7 @@ public sealed class UpdateFeedPreferencesHandler : IRequestHandler<UpdateFeedPre
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 4. Update Search Engine & Privacy Settings
-// PUT /api/profiles/me/privacy-settings
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>
-/// Cập nhật cài đặt quyền riêng tư:
-/// - ProfileVisibility: PUBLIC / CONNECTIONS_ONLY / PRIVATE
-/// - AllowSearchEngineIndexing: cho phép công cụ tìm kiếm đánh chỉ mục hồ sơ
-/// - ShowVoteHistory / ShowContributionHistory: hiển thị lịch sử hoạt động
-/// </summary>
+// Command cập nhật cài đặt quyền riêng tư (chế độ hiển thị, lập chỉ mục tìm kiếm, hiển thị lịch sử)
 public sealed record UpdatePrivacySettingsCommand(
     long UserId,
     string ProfileVisibility,
@@ -196,11 +173,13 @@ public sealed record UpdatePrivacySettingsCommand(
     bool ShowContributionHistory
 ) : IRequest<UserProfileDto>;
 
+// Handler xử lý cập nhật cài đặt quyền riêng tư của hồ sơ
 public sealed class UpdatePrivacySettingsHandler : IRequestHandler<UpdatePrivacySettingsCommand, UserProfileDto>
 {
     private readonly IUserProfileRepository _profileRepo;
     private readonly IMapper _mapper;
 
+    // Danh sách các giá trị ProfileVisibility hợp lệ
     private static readonly HashSet<string> _allowedVisibilities =
         new(StringComparer.OrdinalIgnoreCase) { "PUBLIC", "CONNECTIONS_ONLY", "PRIVATE" };
 
@@ -210,6 +189,7 @@ public sealed class UpdatePrivacySettingsHandler : IRequestHandler<UpdatePrivacy
         _mapper = mapper;
     }
 
+    // Kiểm tra giá trị hiển thị hợp lệ, chuẩn hóa chữ hoa và cập nhật cài đặt quyền riêng tư
     public async Task<UserProfileDto> Handle(UpdatePrivacySettingsCommand request, CancellationToken cancellationToken)
     {
         if (!_allowedVisibilities.Contains(request.ProfileVisibility))
@@ -234,18 +214,10 @@ public sealed class UpdatePrivacySettingsHandler : IRequestHandler<UpdatePrivacy
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 5a. Add Muted Tag
-// POST /api/profiles/me/muted-tags
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>
-/// Thêm một SemanticTag vào danh sách bị chặn (Muted).
-/// Người dùng sẽ không thấy nội dung có tag này trên feed.
-/// Trả về 409 nếu tag đã bị muted trước đó.
-/// </summary>
+// Command thêm một SemanticTag vào danh sách bị chặn trên feed (trả về 409 nếu đã tồn tại)
 public sealed record AddMutedTagCommand(long UserId, long SemanticTagId) : IRequest<MutedTagDto>;
 
+// Handler xử lý thêm tag bị chặn cho người dùng
 public sealed class AddMutedTagHandler : IRequestHandler<AddMutedTagCommand, MutedTagDto>
 {
     private readonly IUserProfileRepository _profileRepo;
@@ -262,12 +234,13 @@ public sealed class AddMutedTagHandler : IRequestHandler<AddMutedTagCommand, Mut
         _mapper = mapper;
     }
 
+    // Kiểm tra hồ sơ tồn tại, chống trùng lặp tag và lưu bản ghi MutedTag mới
     public async Task<MutedTagDto> Handle(AddMutedTagCommand request, CancellationToken cancellationToken)
     {
         var profile = await _profileRepo.GetByUserIdAsync(request.UserId, cancellationToken)
             ?? throw new ProfileNotFoundException("UserProfile", request.UserId);
 
-        // Kiểm tra trùng lặp
+        // Kiểm tra tag đã bị chặn trước đó hay chưa
         var existing = await _mutedTagRepo.GetAsync(profile.ProfileId, request.SemanticTagId, cancellationToken);
         if (existing is not null)
             throw new ProfileConflictException(
@@ -287,14 +260,10 @@ public sealed class AddMutedTagHandler : IRequestHandler<AddMutedTagCommand, Mut
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 5b. Remove Muted Tag
-// DELETE /api/profiles/me/muted-tags/{semanticTagId}
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>Gỡ bỏ một SemanticTag ra khỏi danh sách bị chặn.</summary>
+// Command gỡ bỏ một SemanticTag khỏi danh sách bị chặn
 public sealed record RemoveMutedTagCommand(long UserId, long SemanticTagId) : IRequest;
 
+// Handler xử lý xóa tag bị chặn của người dùng
 public sealed class RemoveMutedTagHandler : IRequestHandler<RemoveMutedTagCommand>
 {
     private readonly IUserProfileRepository _profileRepo;
@@ -306,6 +275,7 @@ public sealed class RemoveMutedTagHandler : IRequestHandler<RemoveMutedTagComman
         _mutedTagRepo = mutedTagRepo;
     }
 
+    // Tìm bản ghi MutedTag theo hồ sơ và SemanticTagId rồi xóa khỏi DB
     public async Task Handle(RemoveMutedTagCommand request, CancellationToken cancellationToken)
     {
         var profile = await _profileRepo.GetByUserIdAsync(request.UserId, cancellationToken)
@@ -319,21 +289,13 @@ public sealed class RemoveMutedTagHandler : IRequestHandler<RemoveMutedTagComman
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// 6. Export Personal Data (Takeout)
-// POST /api/profiles/me/data-export
-// ══════════════════════════════════════════════════════════════════════════════
-
-/// <summary>
-/// Khởi tạo yêu cầu xuất dữ liệu cá nhân (GDPR Takeout).
-/// Trạng thái ban đầu là PENDING. Job xử lý nền sẽ tạo file và cập nhật URL.
-/// Trả về 409 nếu đang có yêu cầu PENDING chưa xử lý xong.
-/// </summary>
+// Command khởi tạo yêu cầu xuất dữ liệu cá nhân (GDPR Takeout, trạng thái ban đầu PENDING)
 public sealed record CreateDataExportRequestCommand(
     long UserId,
     string ExportFormat
 ) : IRequest<DataExportRequestDto>;
 
+// Handler xử lý tạo yêu cầu xuất dữ liệu cá nhân (chặn trùng lặp khi đang có yêu cầu PENDING)
 public sealed class CreateDataExportRequestHandler : IRequestHandler<CreateDataExportRequestCommand, DataExportRequestDto>
 {
     private readonly IUserProfileRepository _profileRepo;
@@ -350,12 +312,13 @@ public sealed class CreateDataExportRequestHandler : IRequestHandler<CreateDataE
         _mapper = mapper;
     }
 
+    // Kiểm tra yêu cầu PENDING hiện tại, tạo yêu cầu xuất dữ liệu mới có hạn 7 ngày và lưu DB
     public async Task<DataExportRequestDto> Handle(CreateDataExportRequestCommand request, CancellationToken cancellationToken)
     {
         var profile = await _profileRepo.GetByUserIdAsync(request.UserId, cancellationToken)
             ?? throw new ProfileNotFoundException("UserProfile", request.UserId);
 
-        // Chỉ cho phép 1 yêu cầu PENDING tại một thời điểm
+        // Chỉ cho phép 1 yêu cầu PENDING tại một thời điểm để tránh spam
         var pending = await _exportRepo.GetPendingByProfileIdAsync(profile.ProfileId, cancellationToken);
         if (pending is not null)
             throw new ProfileConflictException(

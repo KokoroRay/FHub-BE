@@ -1,5 +1,6 @@
 namespace Taxonomy.Domain.Entities;
 
+// Thực thể đại diện cho một chuyên ngành đào tạo (Specialization) trực thuộc một ngành học (Major)
 public class Specialization
 {
     public long SpecializationId { get; set; }

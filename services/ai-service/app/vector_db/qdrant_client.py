@@ -7,16 +7,19 @@ from app.core.config import settings
 
 logger = logging.getLogger("ai_service.qdrant")
 
+# Namespace UUID cố định của FHub để sinh point ID tất định (deterministic)
 NAMESPACE_FHUB = uuid.UUID("a7e8b8c2-3e4b-4b19-94b2-c0e668a9b740")
 
 
+# Sinh UUIDv5 tất định từ loại thực thể và ID để tránh trùng lặp ID giữa các bảng
 def generate_point_id(entity_type: str, entity_id: Any) -> str:
-    """Generate a deterministic UUIDv5 for any entity type and ID to prevent cross-entity ID collisions."""
     unique_key = f"{str(entity_type).upper()}:{str(entity_id)}"
     return str(uuid.uuid5(NAMESPACE_FHUB, unique_key))
 
 
+# Dịch vụ quản lý kết nối, lập chỉ mục và tìm kiếm Vector trên Qdrant
 class QdrantService:
+    # Khởi tạo QdrantClient từ thông số URL, API Key và timeout trong cấu hình
     def __init__(self):
         self.client = QdrantClient(
             url=settings.QDRANT_URL,
@@ -25,13 +28,15 @@ class QdrantService:
         )
         self.collection_name = settings.QDRANT_COLLECTION
 
+    # Đảm bảo collection tồn tại; nếu chưa có thì tạo mới kèm cấu hình Vector và Payload index
     def ensure_collection(self):
-        """Verify collection exists; if not, create it with vector params and payload indexes."""
         try:
+            # Bước 1: Lấy danh sách các collection hiện có trên Qdrant
             collections_res = self.client.get_collections()
             existing_names = [col.name for col in collections_res.collections]
             if self.collection_name not in existing_names:
                 logger.info("Collection '%s' does not exist. Creating...", self.collection_name)
+                # Bước 2: Tạo collection với độ đo Cosine và ngưỡng lập chỉ mục HNSW
                 self.client.create_collection(
                     collection_name=self.collection_name,
                     vectors_config=models.VectorParams(
@@ -44,7 +49,7 @@ class QdrantService:
                 )
                 logger.info("Collection '%s' created.", self.collection_name)
 
-                # Create payload indexes for high-speed filtering
+                # Bước 3: Tạo Payload index cho các trường lọc phổ biến để tăng tốc truy vấn
                 index_fields = [
                     ("entity_type", models.PayloadSchemaType.KEYWORD),
                     ("entity_id", models.PayloadSchemaType.INTEGER),
@@ -71,6 +76,7 @@ class QdrantService:
             logger.error("Error during Qdrant collection check: %s", e)
             raise
 
+    # Thêm mới hoặc cập nhật (upsert) một điểm Vector đơn lẻ kèm Payload chuẩn hóa
     def upsert_entity(
         self,
         entity_type: str,
@@ -78,7 +84,6 @@ class QdrantService:
         vector: List[float],
         payload: Dict[str, Any],
     ):
-        """Insert or update a single vector point."""
         point_id = generate_point_id(entity_type, entity_id)
         point = models.PointStruct(
             id=point_id,
@@ -89,14 +94,15 @@ class QdrantService:
                 "entity_id": int(entity_id),
             },
         )
+        # Ghi bất đồng bộ (wait=False) để tối ưu thông lượng đồng bộ dữ liệu
         self.client.upsert(
             collection_name=self.collection_name,
             points=[point],
             wait=False,
         )
 
+    # Thêm mới hoặc cập nhật (upsert) hàng loạt điểm Vector vào Qdrant
     def upsert_batch(self, points: List[models.PointStruct], wait: bool = False):
-        """Insert or update a batch of points."""
         if not points:
             return
         self.client.upsert(
@@ -105,8 +111,8 @@ class QdrantService:
             wait=wait,
         )
 
+    # Xóa một thực thể khỏi Qdrant theo loại thực thể và ID
     def delete_entity(self, entity_type: str, entity_id: Any):
-        """Delete an entity by its type and ID."""
         point_id = generate_point_id(entity_type, entity_id)
         self.client.delete(
             collection_name=self.collection_name,
@@ -114,6 +120,7 @@ class QdrantService:
             wait=False,
         )
 
+    # Tìm kiếm ngữ nghĩa theo Vector truy vấn kết hợp bộ lọc Payload và ngưỡng điểm Cosine
     def search(
         self,
         query_vector: List[float],
@@ -125,7 +132,7 @@ class QdrantService:
         limit: int = 10,
         score_threshold: float = 0.25,
     ) -> List[Dict[str, Any]]:
-        """Perform semantic search with filtering."""
+        # Bước 1: Xây dựng danh sách điều kiện lọc bắt buộc (must) trên Payload
         must_conditions = []
 
         if entity_types:
@@ -171,7 +178,7 @@ class QdrantService:
 
         query_filter = models.Filter(must=must_conditions) if must_conditions else None
 
-        # Supports qdrant-client >= 1.10+ query_points and fallback to search
+        # Bước 2: Gọi API query_points (qdrant-client >= 1.10) hoặc fallback sang search ở bản cũ
         if hasattr(self.client, "query_points"):
             response = self.client.query_points(
                 collection_name=self.collection_name,
@@ -192,6 +199,7 @@ class QdrantService:
                 with_payload=True,
             )
 
+        # Bước 3: Trích xuất Payload, làm tròn điểm tương đồng (score) và gắn point_id
         output = []
         for res in search_results:
             item = dict(res.payload or {})
@@ -201,9 +209,11 @@ class QdrantService:
         return output
 
 
+# Biến singleton lưu giữ instance QdrantService dùng chung
 _qdrant_instance = None
 
 
+# Lấy singleton QdrantService để tái sử dụng kết nối Qdrant
 def get_qdrant_service() -> QdrantService:
     global _qdrant_instance
     if _qdrant_instance is None:

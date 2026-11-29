@@ -1,8 +1,6 @@
 namespace Governance.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when a requested resource is not found. Maps to HTTP 404.
-/// </summary>
+// Ngoại lệ khi không tìm thấy tài nguyên được yêu cầu (ánh xạ sang HTTP 404)
 public class NotFoundException : GovernanceException
 {
     public NotFoundException(string name, object key)

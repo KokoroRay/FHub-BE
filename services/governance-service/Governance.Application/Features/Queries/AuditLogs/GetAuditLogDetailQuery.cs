@@ -6,11 +6,10 @@ using MediatR;
 
 namespace Governance.Application.Features.Queries.AuditLogs;
 
-/// <summary>
-/// Query: Retrieve comprehensive details of a single audit log by its ID.
-/// </summary>
+// Truy vấn lấy chi tiết một bản ghi nhật ký kiểm toán theo ID.
 public sealed record GetAuditLogDetailQuery(long Id) : IRequest<AuditLogDetailDto>;
 
+// Handler lấy chi tiết nhật ký kiểm toán kèm thông tin người thực hiện.
 public sealed class GetAuditLogDetailHandler
     : IRequestHandler<GetAuditLogDetailQuery, AuditLogDetailDto>
 {

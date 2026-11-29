@@ -2,6 +2,7 @@ package domain
 
 import "time"
 
+// ConversationParticipant lưu thông tin thành viên tham gia một cuộc hội thoại và trạng thái đọc/tắt tiếng
 type ConversationParticipant struct {
 	ConversationParticipantId int64                 `json:"conversation_participant_id" gorm:"primaryKey;autoIncrement;column:ConversationParticipantId"`
 	CommunicationAccountId    int64                 `json:"communication_account_id" gorm:"not null;uniqueIndex:uq_convoparticipants_conversationid_commaccountid,priority:2;column:CommunicationAccountId"`

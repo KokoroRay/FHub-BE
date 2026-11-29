@@ -2,9 +2,7 @@ using Taxonomy.Domain.Entities;
 
 namespace Taxonomy.Domain.Interfaces;
 
-/// <summary>
-/// Domain repository interface for managing <see cref="Specialization"/> persistence.
-/// </summary>
+// Giao diện kho lưu trữ quản lý truy xuất và cập nhật chuyên ngành đào tạo (Specialization)
 public interface ISpecializationRepository
 {
     Task<Specialization?> GetByIdAsync(long id, CancellationToken cancellationToken = default);

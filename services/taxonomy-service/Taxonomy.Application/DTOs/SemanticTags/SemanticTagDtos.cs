@@ -1,5 +1,6 @@
 namespace Taxonomy.Application.DTOs.SemanticTags;
 
+// DTO tóm tắt thông tin semantic tag dùng trong danh sách
 public sealed class SemanticTagDto
 {
     public long SemanticTagId { get; init; }
@@ -14,6 +15,7 @@ public sealed class SemanticTagDto
     public DateTime UpdatedAt { get; init; }
 }
 
+// DTO chi tiết semantic tag kèm thống kê số lần sử dụng trên môn học và nội dung
 public sealed class SemanticTagDetailDto
 {
     public long SemanticTagId { get; init; }
@@ -30,6 +32,7 @@ public sealed class SemanticTagDetailDto
     public DateTime UpdatedAt { get; init; }
 }
 
+// Payload yêu cầu tạo mới semantic tag
 public sealed class CreateSemanticTagRequest
 {
     public string TagName { get; init; } = string.Empty;
@@ -38,6 +41,7 @@ public sealed class CreateSemanticTagRequest
     public string? Status { get; init; }
 }
 
+// Payload yêu cầu cập nhật thông tin semantic tag
 public sealed class UpdateSemanticTagRequest
 {
     public string TagName { get; init; } = string.Empty;
@@ -45,12 +49,14 @@ public sealed class UpdateSemanticTagRequest
     public string? Status { get; init; }
 }
 
+// Payload yêu cầu gộp nhiều semantic tag nguồn vào một tag đích
 public sealed class MergeSemanticTagsRequest
 {
     public long DestinationTagId { get; init; }
     public List<long> SourceTagIds { get; init; } = new();
 }
 
+// DTO kết quả sau khi gộp semantic tag, kèm số bản ghi bị ảnh hưởng
 public sealed class MergeSemanticTagsResultDto
 {
     public bool CrossServiceSyncPending { get; init; } = true;

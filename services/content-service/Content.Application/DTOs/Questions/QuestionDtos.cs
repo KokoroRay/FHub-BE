@@ -1,5 +1,6 @@
 namespace Content.Application.DTOs.Questions;
 
+// Thông tin tóm tắt của câu hỏi trong danh sách.
 public sealed record QuestionListItemDto(
     long QuestionId,
     long? AuthorUserId,
@@ -21,6 +22,7 @@ public sealed record QuestionListItemDto(
     DateTime UpdatedAt,
     long[] SemanticTagIds);
 
+// Thông tin chi tiết đầy đủ của câu hỏi (kèm câu trả lời hay nhất nếu có).
 public sealed record QuestionDetailDto(
     long QuestionId,
     long? AuthorUserId,
@@ -43,6 +45,7 @@ public sealed record QuestionDetailDto(
     long[] SemanticTagIds,
     AnswerDto? BestAnswer = null);
 
+// Payload tạo câu hỏi mới.
 public sealed record CreateQuestionRequest(
     string Title,
     string Body,
@@ -50,6 +53,7 @@ public sealed record CreateQuestionRequest(
     bool IsAnonymous = false,
     long[]? SemanticTagIds = null);
 
+// Payload cập nhật câu hỏi hiện có.
 public sealed record UpdateQuestionRequest(
     string? Title = null,
     string? Body = null,
@@ -57,12 +61,14 @@ public sealed record UpdateQuestionRequest(
     bool? IsAnonymous = null,
     long[]? SemanticTagIds = null);
 
+// Kết quả phân trang danh sách câu hỏi.
 public sealed record QuestionPage(
     IReadOnlyList<QuestionListItemDto> Items,
     int TotalCount,
     int PageNumber,
     int PageSize);
 
+// Thông tin chi tiết của một câu trả lời kèm danh sách bình luận.
 public sealed record AnswerDto(
     long AnswerId,
     long QuestionId,
@@ -80,14 +86,17 @@ public sealed record AnswerDto(
     int CommentsCount,
     IReadOnlyList<CommentDto>? Comments = null);
 
+// Payload tạo câu trả lời mới cho câu hỏi.
 public sealed record CreateAnswerRequest(
     string Body,
     bool IsAnonymous = false);
 
+// Payload cập nhật câu trả lời hiện có.
 public sealed record UpdateAnswerRequest(
     string Body,
     bool? IsAnonymous = null);
 
+// Thông tin chi tiết của một bình luận và các phản hồi con.
 public sealed record CommentDto(
     long CommentId,
     long? QuestionId,
@@ -102,11 +111,13 @@ public sealed record CommentDto(
     DateTime UpdatedAt,
     IReadOnlyList<CommentDto>? Replies = null);
 
+// Payload tạo bình luận mới (hỗ trợ trả lời bình luận cha).
 public sealed record CreateCommentRequest(
     string Body,
     bool IsAnonymous = false,
     long? ParentCommentId = null);
 
+// Payload cập nhật nội dung bình luận hiện có.
 public sealed record UpdateCommentRequest(
     string Body,
     bool? IsAnonymous = null);

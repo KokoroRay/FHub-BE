@@ -4,24 +4,28 @@ using Identity.Application.Interfaces;
 
 namespace Identity.Infrastructure.Security;
 
+// Dịch vụ xác thực 2 yếu tố (TOTP theo chuẩn RFC 6238, Email OTP 6 chữ số và challenge token)
 public sealed class TotpTwoFactorService : ITwoFactorService
 {
     private const int TimeStepSeconds = 30;
     private const int Digits = 6;
     private static readonly char[] Base32Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".ToCharArray();
 
+    // Sinh khóa bí mật ngẫu nhiên 20 byte mã hóa Base32 cho ứng dụng Authenticator
     public string GenerateSecret()
     {
         var bytes = RandomNumberGenerator.GetBytes(20);
         return ToBase32String(bytes);
     }
 
+    // Sinh mã OTP ngẫu nhiên gồm 6 chữ số (100000 - 999999)
     public string GenerateEmailOtp()
     {
         var value = RandomNumberGenerator.GetInt32(100000, 1000000);
         return value.ToString("D6");
     }
 
+    // Sinh cặp mã OTP đặt lại mật khẩu dạng gốc và mã băm SHA-256
     public (string PlainOtp, string OtpHash) GeneratePasswordResetOtp()
     {
         var otp = GenerateEmailOtp();
@@ -29,6 +33,7 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         return (otp, hash);
     }
 
+    // Sinh cặp challenge token ngẫu nhiên 48 byte (Base64Url) và mã băm SHA-256 cho bước xác thực 2FA
     public (string PlainToken, string TokenHash) GenerateChallengeToken()
     {
         var bytes = RandomNumberGenerator.GetBytes(48);
@@ -37,6 +42,7 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         return (plain, hash);
     }
 
+    // Kiểm tra mã TOTP 6 chữ số với độ lệch thời gian cho phép ±1 bước (30 giây)
     public bool ValidateTotpCode(string secret, string code)
     {
         if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(code))
@@ -53,13 +59,13 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         }
         catch
         {
-            // If secret is not Base32, treat as UTF8 bytes
+            // Nếu khóa không đúng định dạng Base32 thì chuyển trực tiếp sang mảng byte UTF-8
             key = Encoding.UTF8.GetBytes(secret);
         }
 
         var currentStep = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / TimeStepSeconds;
 
-        // Check current step, -1 step, and +1 step for 30-second clock skew tolerance
+        // Kiểm tra khung thời gian hiện tại, trước 1 bước và sau 1 bước để bù sai lệch đồng hồ 30 giây
         for (var step = currentStep - 1; step <= currentStep + 1; step++)
         {
             var expectedCode = ComputeTotpCode(key, step);
@@ -74,6 +80,7 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         return false;
     }
 
+    // Tính mã TOTP theo chuẩn HMAC-SHA1 và dynamic truncation (RFC 4226 / RFC 6238)
     private static string ComputeTotpCode(byte[] key, long step)
     {
         var stepBytes = BitConverter.GetBytes(step);
@@ -96,6 +103,7 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         return otp.ToString(new string('0', Digits));
     }
 
+    // Mã hóa mảng byte sang chuỗi Base32 (RFC 4648, không padding)
     private static string ToBase32String(byte[] data)
     {
         var result = new StringBuilder((data.Length * 8 + 4) / 5);
@@ -121,6 +129,7 @@ public sealed class TotpTwoFactorService : ITwoFactorService
         return result.ToString();
     }
 
+    // Giải mã chuỗi Base32 sang mảng byte gốc
     private static byte[] FromBase32String(string base32)
     {
         var clean = base32.Trim().ToUpperInvariant().Replace("=", "");

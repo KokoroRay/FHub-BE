@@ -5,6 +5,7 @@ using FluentValidation;
 
 namespace Content.Application.Validators.Questions;
 
+// Quy tắc kiểm tra văn bản chống chèn mã kịch bản cho câu hỏi, câu trả lời và bình luận.
 public static class QuestionTextRules
 {
     public static bool NotContainScript(string? text)
@@ -15,6 +16,7 @@ public static class QuestionTextRules
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload tạo câu hỏi.
 public sealed class CreateQuestionRequestValidator : AbstractValidator<CreateQuestionRequest>
 {
     public CreateQuestionRequestValidator()
@@ -47,6 +49,7 @@ public sealed class CreateQuestionRequestValidator : AbstractValidator<CreateQue
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo câu hỏi.
 public sealed class CreateQuestionCommandValidator : AbstractValidator<CreateQuestionCommand>
 {
     public CreateQuestionCommandValidator()
@@ -60,6 +63,7 @@ public sealed class CreateQuestionCommandValidator : AbstractValidator<CreateQue
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload cập nhật câu hỏi.
 public sealed class UpdateQuestionRequestValidator : AbstractValidator<UpdateQuestionRequest>
 {
     public UpdateQuestionRequestValidator()
@@ -96,6 +100,7 @@ public sealed class UpdateQuestionRequestValidator : AbstractValidator<UpdateQue
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật câu hỏi.
 public sealed class UpdateQuestionCommandValidator : AbstractValidator<UpdateQuestionCommand>
 {
     public UpdateQuestionCommandValidator()
@@ -112,6 +117,7 @@ public sealed class UpdateQuestionCommandValidator : AbstractValidator<UpdateQue
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm câu hỏi.
 public sealed class DeleteQuestionCommandValidator : AbstractValidator<DeleteQuestionCommand>
 {
     public DeleteQuestionCommandValidator()
@@ -124,6 +130,7 @@ public sealed class DeleteQuestionCommandValidator : AbstractValidator<DeleteQue
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn danh sách câu hỏi.
 public sealed class GetQuestionsListQueryValidator : AbstractValidator<GetQuestionsListQuery>
 {
     private static readonly HashSet<string> AllowedSort = new(StringComparer.OrdinalIgnoreCase)
@@ -167,6 +174,7 @@ public sealed class GetQuestionsListQueryValidator : AbstractValidator<GetQuesti
     }
 }
 
+// Bộ kiểm tra hợp lệ cho truy vấn chi tiết câu hỏi.
 public sealed class GetQuestionDetailQueryValidator : AbstractValidator<GetQuestionDetailQuery>
 {
     public GetQuestionDetailQueryValidator()
@@ -176,6 +184,7 @@ public sealed class GetQuestionDetailQueryValidator : AbstractValidator<GetQuest
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload tạo câu trả lời.
 public sealed class CreateAnswerRequestValidator : AbstractValidator<CreateAnswerRequest>
 {
     public CreateAnswerRequestValidator()
@@ -188,6 +197,7 @@ public sealed class CreateAnswerRequestValidator : AbstractValidator<CreateAnswe
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo câu trả lời.
 public sealed class CreateAnswerCommandValidator : AbstractValidator<CreateAnswerCommand>
 {
     public CreateAnswerCommandValidator()
@@ -204,6 +214,7 @@ public sealed class CreateAnswerCommandValidator : AbstractValidator<CreateAnswe
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload cập nhật câu trả lời.
 public sealed class UpdateAnswerRequestValidator : AbstractValidator<UpdateAnswerRequest>
 {
     public UpdateAnswerRequestValidator()
@@ -216,6 +227,7 @@ public sealed class UpdateAnswerRequestValidator : AbstractValidator<UpdateAnswe
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật câu trả lời.
 public sealed class UpdateAnswerCommandValidator : AbstractValidator<UpdateAnswerCommand>
 {
     public UpdateAnswerCommandValidator()
@@ -235,6 +247,7 @@ public sealed class UpdateAnswerCommandValidator : AbstractValidator<UpdateAnswe
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm câu trả lời.
 public sealed class DeleteAnswerCommandValidator : AbstractValidator<DeleteAnswerCommand>
 {
     public DeleteAnswerCommandValidator()
@@ -250,6 +263,7 @@ public sealed class DeleteAnswerCommandValidator : AbstractValidator<DeleteAnswe
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh đánh dấu câu trả lời hay nhất.
 public sealed class MarkBestAnswerCommandValidator : AbstractValidator<MarkBestAnswerCommand>
 {
     public MarkBestAnswerCommandValidator()
@@ -265,6 +279,7 @@ public sealed class MarkBestAnswerCommandValidator : AbstractValidator<MarkBestA
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh gỡ đánh dấu câu trả lời hay nhất.
 public sealed class UnmarkBestAnswerCommandValidator : AbstractValidator<UnmarkBestAnswerCommand>
 {
     public UnmarkBestAnswerCommandValidator()
@@ -277,6 +292,7 @@ public sealed class UnmarkBestAnswerCommandValidator : AbstractValidator<UnmarkB
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload tạo bình luận.
 public sealed class CreateCommentRequestValidator : AbstractValidator<CreateCommentRequest>
 {
     public CreateCommentRequestValidator()
@@ -294,6 +310,7 @@ public sealed class CreateCommentRequestValidator : AbstractValidator<CreateComm
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh tạo bình luận.
 public sealed class CreateCommentCommandValidator : AbstractValidator<CreateCommentCommand>
 {
     public CreateCommentCommandValidator()
@@ -311,6 +328,7 @@ public sealed class CreateCommentCommandValidator : AbstractValidator<CreateComm
     }
 }
 
+// Bộ kiểm tra hợp lệ cho payload cập nhật bình luận.
 public sealed class UpdateCommentRequestValidator : AbstractValidator<UpdateCommentRequest>
 {
     public UpdateCommentRequestValidator()
@@ -322,6 +340,7 @@ public sealed class UpdateCommentRequestValidator : AbstractValidator<UpdateComm
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh cập nhật bình luận.
 public sealed class UpdateCommentCommandValidator : AbstractValidator<UpdateCommentCommand>
 {
     public UpdateCommentCommandValidator()
@@ -338,6 +357,7 @@ public sealed class UpdateCommentCommandValidator : AbstractValidator<UpdateComm
     }
 }
 
+// Bộ kiểm tra hợp lệ cho lệnh xóa mềm bình luận.
 public sealed class DeleteCommentCommandValidator : AbstractValidator<DeleteCommentCommand>
 {
     public DeleteCommentCommandValidator()

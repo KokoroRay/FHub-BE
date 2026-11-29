@@ -6,8 +6,10 @@ using Profile.Application.Mappings;
 
 namespace Profile.Application;
 
+// Lớp mở rộng đăng ký các dịch vụ của tầng Application vào DI container
 public static class DependencyInjection
 {
+    // Đăng ký AutoMapper, MediatR, FluentValidation và ValidationBehavior pipeline
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
         // AutoMapper — đăng ký tất cả profiles trong assembly này

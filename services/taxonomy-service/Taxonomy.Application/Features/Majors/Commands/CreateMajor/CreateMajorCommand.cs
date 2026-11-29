@@ -3,9 +3,7 @@ using Taxonomy.Application.DTOs.Majors;
 
 namespace Taxonomy.Application.Features.Majors.Commands.CreateMajor;
 
-/// <summary>
-/// Command to create a new Major taxonomy entity.
-/// </summary>
+// Command tạo mới ngành học (Major)
 public record CreateMajorCommand(
     string MajorCode,
     string MajorName,

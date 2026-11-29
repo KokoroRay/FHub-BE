@@ -1,10 +1,6 @@
 namespace Governance.Application.DTOs.Dashboard;
 
-/// <summary>
-/// Aggregated Dashboard Data Transfer Object for Admin executive monitoring.
-/// Powers the entire AdminDashboardPage (/), matching all KPI cards, activity charts,
-/// ticket queues, audit ledger, and platform overview.
-/// </summary>
+// DTO tổng hợp số liệu bảng điều khiển quản trị (KPI, hoạt động người dùng, hàng đợi phiếu hỗ trợ, nhật ký và trạng thái hệ thống).
 public sealed class AdminDashboardStatsDto
 {
     public DashboardTopStatsDto TopStats { get; set; } = new();
@@ -17,6 +13,7 @@ public sealed class AdminDashboardStatsDto
     public List<PendingTaskItemDto> PendingTasks { get; set; } = new();
 }
 
+// DTO các chỉ số KPI tổng quan phía trên bảng điều khiển.
 public sealed class DashboardTopStatsDto
 {
     public int TotalUsers { get; set; } = 0;
@@ -29,6 +26,7 @@ public sealed class DashboardTopStatsDto
     public int SystemAlerts { get; set; } = 0;
 }
 
+// DTO thống kê hoạt động người dùng trên bảng điều khiển.
 public sealed class DashboardUserActivityDto
 {
     public int ActiveUsers { get; set; } = 0;
@@ -39,6 +37,7 @@ public sealed class DashboardUserActivityDto
     public string Timeframe { get; set; } = "Today";
 }
 
+// DTO tổng hợp hàng đợi phiếu hỗ trợ theo từng trạng thái.
 public sealed class DashboardTicketsQueueDto
 {
     public int OpenCount { get; set; } = 0;
@@ -48,6 +47,7 @@ public sealed class DashboardTicketsQueueDto
     public List<DashboardRecentTicketDto> RecentTickets { get; set; } = new();
 }
 
+// DTO tóm tắt một phiếu hỗ trợ gần đây hiển thị trên bảng điều khiển.
 public sealed class DashboardRecentTicketDto
 {
     public long TicketId { get; set; }
@@ -57,6 +57,7 @@ public sealed class DashboardRecentTicketDto
     public string TimeAgo { get; set; } = string.Empty;
 }
 
+// DTO thống kê tổng quan dữ liệu học thuật (cơ sở, chuyên ngành, môn học, tài liệu, thảo luận).
 public sealed class AcademicOverviewDto
 {
     public int CampusesCount { get; set; } = 0;
@@ -67,6 +68,7 @@ public sealed class AcademicOverviewDto
     public int WorkflowsCount { get; set; } = 0;
 }
 
+// DTO rút gọn một bản ghi nhật ký kiểm toán gần đây trên bảng điều khiển.
 public sealed class DashboardAuditLogDto
 {
     public long AuditLogId { get; set; }
@@ -76,6 +78,7 @@ public sealed class DashboardAuditLogDto
     public string Target { get; set; } = string.Empty;
 }
 
+// DTO tình trạng vận hành hệ thống (CSDL, API, tìm kiếm, CDN).
 public sealed class SystemStatusDto
 {
     public string DatabaseUptime { get; set; } = "—";
@@ -85,6 +88,7 @@ public sealed class SystemStatusDto
     public bool IsHealthy { get; set; } = false;
 }
 
+// DTO phân bố số lượng sinh viên theo từng cơ sở.
 public sealed class CampusDistributionDto
 {
     public string CampusCode { get; set; } = string.Empty;
@@ -93,6 +97,7 @@ public sealed class CampusDistributionDto
     public int Percentage { get; set; }
 }
 
+// DTO mục công việc đang chờ xử lý trên bảng điều khiển quản trị.
 public sealed class PendingTaskItemDto
 {
     public string Title { get; set; } = string.Empty;

@@ -6,8 +6,10 @@ using Identity.Domain.Exceptions;
 
 namespace Identity.Application.Features.Queries.GetUserById;
 
+// Truy vấn thông tin chi tiết của một người dùng theo UserId.
 public record GetUserByIdQuery(long UserId) : IRequest<UserDetailDto>;
 
+// Handler lấy chi tiết tài khoản người dùng cho màn hình quản trị.
 public class GetUserByIdQueryHandler : IRequestHandler<GetUserByIdQuery, UserDetailDto>
 {
     private readonly IUserRepository _userRepository;

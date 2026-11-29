@@ -7,9 +7,7 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.Commands.Courses;
 
-/// <summary>
-/// Command: Admin cập nhật môn học.
-/// </summary>
+// Command cập nhật thông tin môn học
 public record UpdateCourseCommand(
     long CourseId,
     string CourseCode,
@@ -20,6 +18,7 @@ public record UpdateCourseCommand(
     long? AdminStaffId
 ) : IRequest<CourseDto>;
 
+// Handler xử lý cập nhật thông tin môn học
 public sealed class UpdateCourseCommandHandler : IRequestHandler<UpdateCourseCommand, CourseDto>
 {
     private readonly ICourseNodeRepository _repository;
