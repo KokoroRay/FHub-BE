@@ -40,19 +40,26 @@ public sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
     }
 
-    // Lấy danh sách vai trò của người dùng (ưu tiên vai trò Staff nếu cùng email, sau đó suy luận Alumni/Student)
+    // Lấy danh sách vai trò của người dùng (ưu tiên vai trò Staff nếu cùng email, đồng thời suy luận Alumni/Student từ DB & khóa học)
     public async Task<List<string>> GetRolesByUserIdAsync(long userId, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
         if (user != null)
         {
+            user.DetermineAlumniStatus();
+
             var staffRole = await _context.Staff
                 .Where(s => s.NormalizedEmail == user.NormalizedEmail && s.DeletedAt == null)
                 .Join(_context.Roles.Where(r => r.IsActive), s => s.RoleId, r => r.RoleId, (s, r) => r.RoleCode)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (!string.IsNullOrEmpty(staffRole))
+            {
+                if (user.IsAlumni() && !string.Equals(staffRole, Identity.Domain.Constants.RoleConstants.Alumni, StringComparison.OrdinalIgnoreCase))
+                    return new List<string> { staffRole, Identity.Domain.Constants.RoleConstants.Alumni };
+
                 return new List<string> { staffRole };
+            }
 
             if (user.IsAlumni())
                 return new List<string> { Identity.Domain.Constants.RoleConstants.Alumni, Identity.Domain.Constants.RoleConstants.Student };
@@ -67,15 +74,32 @@ public sealed class UserRepository : IUserRepository
         await _context.Users.AddAsync(user, cancellationToken);
     }
 
-    // Gán vai trò vận hành cho người dùng bằng cách cập nhật hoặc tạo bản ghi tương ứng trong bảng Staff
+    // Gán vai trò cho người dùng: Alumni/Student lưu qua AcademicStatus trên bảng Users; vai trò vận hành lưu trên bảng Staff
     public async Task AssignRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
-        if (roleCode is RoleConstants.Student or RoleConstants.Alumni) return;
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == roleCode, cancellationToken);
-        if (role == null) return;
-
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
         if (user == null) return;
+
+        if (string.Equals(roleCode, RoleConstants.Alumni, StringComparison.OrdinalIgnoreCase))
+        {
+            user.AcademicStatus = "ALUMNI";
+            user.UserType = "ALUMNI";
+            user.VerificationStatus = "VERIFIED";
+            user.VerifiedAt ??= DateTime.UtcNow;
+            user.UpdatedAt = DateTime.UtcNow;
+            return;
+        }
+
+        if (string.Equals(roleCode, RoleConstants.Student, StringComparison.OrdinalIgnoreCase))
+        {
+            user.AcademicStatus = "STUDYING";
+            user.UserType = "STUDENT";
+            user.UpdatedAt = DateTime.UtcNow;
+            return;
+        }
+
+        var role = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == roleCode, cancellationToken);
+        if (role == null) return;
 
         var staff = await _context.Staff.FirstOrDefaultAsync(s => s.NormalizedEmail == user.NormalizedEmail, cancellationToken);
         if (staff != null)
@@ -101,11 +125,19 @@ public sealed class UserRepository : IUserRepository
         }
     }
 
-    // Thu hồi vai trò nhân sự của người dùng (hạ về vai trò Student hoặc đánh dấu xóa mềm bản ghi Staff)
+    // Thu hồi vai trò của người dùng (Alumni -> đặt lại STUDYING; vai trò nhân sự -> hạ về Student hoặc xóa mềm Staff)
     public async Task RevokeRoleAsync(long userId, string roleCode, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
         if (user == null) return;
+
+        if (string.Equals(roleCode, RoleConstants.Alumni, StringComparison.OrdinalIgnoreCase))
+        {
+            user.AcademicStatus = "STUDYING";
+            user.UserType = "STUDENT";
+            user.UpdatedAt = DateTime.UtcNow;
+            return;
+        }
 
         var staff = await _context.Staff.FirstOrDefaultAsync(s => s.NormalizedEmail == user.NormalizedEmail, cancellationToken);
         if (staff != null)

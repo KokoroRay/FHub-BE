@@ -72,12 +72,22 @@ public class User
     // Kiểm tra tài khoản đang hoạt động và chưa bị xóa mềm
     public bool IsActive() => AccountStatus == Constants.AccountStatusConstants.Active && DeletedAt == null;
 
-    // Kiểm tra người dùng có được phân loại là cựu sinh viên (ALUMNI) hay không
-    public bool IsAlumni() => string.Equals(UserType, "ALUMNI", StringComparison.OrdinalIgnoreCase);
+    // Kiểm tra người dùng có được phân loại là cựu sinh viên (ALUMNI) hay không (ưu tiên cột AcademicStatus đã lưu DB)
+    public bool IsAlumni() =>
+        string.Equals(UserType, "ALUMNI", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(AcademicStatus, "ALUMNI", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(AcademicStatus, "GRADUATED", StringComparison.OrdinalIgnoreCase);
 
-    // Suy luận trạng thái cựu sinh viên (ALUMNI) dựa trên khóa học trích xuất từ mã sinh viên hoặc tiền tố email FPT
+    // Suy luận trạng thái cựu sinh viên (ALUMNI) dựa trên AcademicStatus đã duyệt hoặc khóa học trích xuất từ mã sinh viên/email FPT
     public void DetermineAlumniStatus(int graduatedCohortThreshold = 15)
     {
+        if (string.Equals(AcademicStatus, "ALUMNI", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(AcademicStatus, "GRADUATED", StringComparison.OrdinalIgnoreCase))
+        {
+            UserType = "ALUMNI";
+            return;
+        }
+
         var code = StudentCode;
         if (string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(Email))
         {
