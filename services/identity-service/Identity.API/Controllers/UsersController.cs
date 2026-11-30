@@ -92,10 +92,10 @@ public class UsersController : ControllerBase
         return CreatedAtAction(nameof(GetRoles), new { id = result.UserId }, ApiResponse<CreateUserResultDto>.Created(result, "User created successfully."));
     }
 
-    // Gán thêm vai trò cho người dùng (ví dụ nâng cấp lên CommunityModerator hoặc Admin)
+    // Gán thêm vai trò cho người dùng (Admin được gán mọi vai trò; Moderator chỉ được cấp vai trò Alumni khi duyệt KYC)
     [HttpPost("{id:long}/roles")]
     [HttpPost("{id:long}/roles/assign")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -106,6 +106,12 @@ public class UsersController : ControllerBase
         [FromBody] AssignUserRoleRequest request,
         CancellationToken cancellationToken)
     {
+        if (!User.IsInRole("Admin")
+            && !string.Equals(request.RoleCode?.Trim(), "Alumni", StringComparison.OrdinalIgnoreCase))
+        {
+            return Forbid();
+        }
+
         var command = new AssignUserRoleCommand(id, request.RoleCode);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully assigned to user {id}."));
