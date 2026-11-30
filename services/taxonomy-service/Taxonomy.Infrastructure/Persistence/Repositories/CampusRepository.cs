@@ -76,6 +76,13 @@ public class CampusRepository : ICampusRepository
                            (!excludeId.HasValue || c.CampusId != excludeId.Value), cancellationToken);
     }
 
+    // Kiểm tra cơ sở đào tạo còn liên kết với ngành học nào không (chặn xóa)
+    public async Task<bool> HasLinkedAssociationsAsync(long campusId, CancellationToken cancellationToken = default)
+    {
+        return await _context.CampusMajors
+            .AnyAsync(cm => cm.CampusId == campusId, cancellationToken);
+    }
+
     // Thêm mới thực thể Campus vào DbContext
     public async Task AddAsync(Campus campus, CancellationToken cancellationToken = default)
     {

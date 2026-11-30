@@ -53,13 +53,29 @@ public sealed class ManualVerificationsController : ControllerBase
     }
 
     // Lấy yêu cầu xác minh gần nhất hoặc đang chờ duyệt của một người dùng theo userId
+    // Cho phép chính chủ (Student/Alumni) tự xem trạng thái hồ sơ của mình, hoặc Admin/Moderator xem của bất kỳ ai
     [HttpGet("user/{userId:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
+    [Authorize]
     [ProducesResponseType(typeof(ApiResponse<ManualVerificationRequestDto?>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetByUserId(
         long userId,
         CancellationToken cancellationToken = default)
     {
+        var isPrivileged = User.IsInRole("Admin")
+            || User.IsInRole("CommunityModerator")
+            || User.IsInRole("Moderator")
+            || User.IsInRole("Community Moderator");
+
+        if (!isPrivileged)
+        {
+            var subClaim = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!long.TryParse(subClaim, out var callerUserId) || callerUserId != userId)
+            {
+                return Forbid();
+            }
+        }
+
         var request = await _requestRepository.GetLatestByUserIdAsync(userId, cancellationToken)
             ?? await _requestRepository.GetPendingByAccountIdAsync(userId, cancellationToken);
         var dto = request != null ? _mapper.Map<ManualVerificationRequestDto>(request) : null;

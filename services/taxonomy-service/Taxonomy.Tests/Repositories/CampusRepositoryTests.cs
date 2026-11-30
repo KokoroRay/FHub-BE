@@ -114,4 +114,20 @@ public class CampusRepositoryTests : IDisposable
         var deleted = await _repository.GetByIdAsync(30);
         deleted.Should().BeNull();
     }
+
+    [Fact]
+    public async Task HasLinkedAssociationsAsync_ShouldReturnTrueWhenCampusMajorExists()
+    {
+        var campus1 = new Campus { CampusId = 40, CampusCode = "C40", CampusName = "Campus 40", City = "City", IsActive = true };
+        var campus2 = new Campus { CampusId = 41, CampusCode = "C41", CampusName = "Campus 41", City = "City", IsActive = true };
+        var major = new Major { MajorId = 50, MajorCode = "SE", MajorName = "Software Engineering", IsActive = true };
+
+        _context.Campuses.AddRange(campus1, campus2);
+        _context.Majors.Add(major);
+        _context.CampusMajors.Add(new CampusMajor { CampusMajorId = 1, CampusId = 40, MajorId = 50, IsActive = true });
+        await _context.SaveChangesAsync();
+
+        (await _repository.HasLinkedAssociationsAsync(40)).Should().BeTrue();
+        (await _repository.HasLinkedAssociationsAsync(41)).Should().BeFalse();
+    }
 }
