@@ -57,6 +57,7 @@ public class CampusesController : ControllerBase
     [Authorize(Roles = "Admin")] // Chỉ Admin mới có quyền xóa cơ sở đào tạo
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
     {
         await _mediator.Send(new DeleteCampusCommand(id), cancellationToken);

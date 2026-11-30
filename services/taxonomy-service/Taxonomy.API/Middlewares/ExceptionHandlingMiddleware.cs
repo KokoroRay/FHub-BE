@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using System.Net;
 using System.Text.Json;
 using Taxonomy.Domain.Exceptions;
@@ -83,6 +85,20 @@ public sealed class ExceptionHandlingMiddleware
                     detail = conflictEx.Message
                 };
                 _logger.LogWarning(exception, "Resource conflict: {Message}", exception.Message);
+                break;
+
+            // Vi phạm ràng buộc khóa ngoại ở DB (ví dụ xóa bản ghi còn dữ liệu phụ thuộc) -> 409 Conflict
+            case DbUpdateException dbEx when dbEx.InnerException is PostgresException pgEx &&
+                                             pgEx.SqlState == PostgresErrorCodes.ForeignKeyViolation:
+                statusCode = (int)HttpStatusCode.Conflict;
+                response = new
+                {
+                    type = "Conflict",
+                    title = "Resource Conflict",
+                    status = statusCode,
+                    detail = "Cannot perform this operation because the record is referenced by dependent data."
+                };
+                _logger.LogWarning(dbEx, "Foreign key constraint violation: {ConstraintName}", pgEx.ConstraintName);
                 break;
 
             // Lỗi không xác định -> 500 Internal Server Error (không lộ thông tin nội bộ)

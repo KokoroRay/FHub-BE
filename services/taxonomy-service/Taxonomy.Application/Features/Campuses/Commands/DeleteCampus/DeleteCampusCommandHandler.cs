@@ -24,6 +24,15 @@ public class DeleteCampusCommandHandler : IRequestHandler<DeleteCampusCommand, b
             throw new NotFoundException(nameof(Campus), request.CampusId);
         }
 
+        // Chặn xóa nếu cơ sở đang có liên kết với ngành học
+        var hasAssociations = await _campusRepository.HasLinkedAssociationsAsync(request.CampusId, cancellationToken);
+        if (hasAssociations)
+        {
+            throw new ConflictException(
+                $"Cannot delete Campus '{campus.CampusCode}' because it is linked to existing major records. " +
+                "Please remove associated records first, or deactivate the campus instead.");
+        }
+
         // Xóa cơ sở và lưu thay đổi
         _campusRepository.Delete(campus);
         await _campusRepository.SaveChangesAsync(cancellationToken);

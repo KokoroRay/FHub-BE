@@ -77,15 +77,23 @@ public sealed class ManualVerificationBoundaryTests
         requests.Setup(x => x.GetListAsync("PENDING", 1, 50, It.IsAny<CancellationToken>())).ReturnsAsync(new[] { request });
         requests.Setup(x => x.GetByIdAsync(9, It.IsAny<CancellationToken>())).ReturnsAsync(request);
         requests.Setup(x => x.GetPendingByAccountIdAsync(10, It.IsAny<CancellationToken>())).ReturnsAsync(request);
-        var controller = Controller();
-        Assert.IsType<OkObjectResult>(await controller.GetList("PENDING"));
-        Assert.IsType<OkObjectResult>(await controller.GetById(9));
-        Assert.IsType<NotFoundObjectResult>(await controller.GetById(999));
-        var byUser = Assert.IsType<OkObjectResult>(await controller.GetByUserId(10));
+
+        // Student self-access allowed for own userId, forbidden for another userId
+        var studentController = Controller("10");
+        var byUser = Assert.IsType<OkObjectResult>(await studentController.GetByUserId(10));
         Assert.Equal(9, Assert.IsType<ApiResponse<ManualVerificationRequestDto>>(byUser.Value).Data!.ManualVerificationRequestId);
+        Assert.IsType<ForbidResult>(await studentController.GetByUserId(999));
+
+        // Admin/Moderator can read any userId
+        var adminController = Controller("1");
+        adminController.ControllerContext.HttpContext.User = new ClaimsPrincipal(
+            new ClaimsIdentity(new[] { new Claim("sub", "1"), new Claim(ClaimTypes.Role, "Admin") }, "test"));
+        Assert.IsType<OkObjectResult>(await adminController.GetList("PENDING"));
+        Assert.IsType<OkObjectResult>(await adminController.GetById(9));
+        Assert.IsType<NotFoundObjectResult>(await adminController.GetById(999));
         requests.Setup(x => x.GetLatestByUserIdAsync(10, It.IsAny<CancellationToken>())).ReturnsAsync(request);
-        Assert.IsType<OkObjectResult>(await controller.GetByUserId(10));
-        var missing = Assert.IsType<OkObjectResult>(await controller.GetByUserId(999));
+        Assert.IsType<OkObjectResult>(await adminController.GetByUserId(10));
+        var missing = Assert.IsType<OkObjectResult>(await adminController.GetByUserId(999));
         Assert.Null(Assert.IsType<ApiResponse<ManualVerificationRequestDto>>(missing.Value).Data);
     }
 }
