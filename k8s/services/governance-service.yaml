@@ -44,7 +44,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_HOST
+                  key: DB_GOVERNANCE_HOST
             - name: DB_PORT
               value: "5432"
             - name: POSTGRES_DB

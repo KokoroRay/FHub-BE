@@ -107,10 +107,17 @@ jobs:
           DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_TOKEN }}
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
-          DB_HIGH_THROUGHPUT_HOST: ${{ secrets.DB_HIGH_THROUGHPUT_HOST }}
+          DB_IDENTITY_HOST: ${{ secrets.DB_IDENTITY_HOST || secrets.DB_HIGH_THROUGHPUT_HOST }}
+          DB_PROFILE_HOST: ${{ secrets.DB_PROFILE_HOST || secrets.DB_HIGH_THROUGHPUT_HOST }}
+          DB_TAXONOMY_HOST: ${{ secrets.DB_TAXONOMY_HOST || secrets.DB_IAM_MASTER_HOST }}
+          DB_CONTENT_HOST: ${{ secrets.DB_CONTENT_HOST || secrets.DB_IAM_MASTER_HOST }}
+          DB_GOVERNANCE_HOST: ${{ secrets.DB_GOVERNANCE_HOST || secrets.DB_HIGH_THROUGHPUT_HOST }}
+          DB_INTERACTION_HOST: ${{ secrets.DB_INTERACTION_HOST || secrets.DB_IAM_MASTER_HOST }}
+          DB_COMMUNICATION_HOST: ${{ secrets.DB_COMMUNICATION_HOST || secrets.DB_IAM_MASTER_HOST }}
+          DB_HIGH_THROUGHPUT_HOST: ${{ secrets.DB_IDENTITY_HOST || secrets.DB_HIGH_THROUGHPUT_HOST }}
           DB_HIGH_THROUGHPUT_USER: ${{ secrets.DB_HIGH_THROUGHPUT_USER || 'postgres' }}
           DB_HIGH_THROUGHPUT_PASSWORD: ${{ secrets.DB_HIGH_THROUGHPUT_PASSWORD }}
-          DB_IAM_MASTER_HOST: ${{ secrets.DB_IAM_MASTER_HOST }}
+          DB_IAM_MASTER_HOST: ${{ secrets.DB_CONTENT_HOST || secrets.DB_IAM_MASTER_HOST }}
           DB_IAM_MASTER_USER: ${{ secrets.DB_IAM_MASTER_USER || 'postgres' }}
           DB_IAM_MASTER_PASSWORD: ${{ secrets.DB_IAM_MASTER_PASSWORD }}
           REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
