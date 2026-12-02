@@ -53,12 +53,12 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_HOST
+                  key: DB_INTERACTION_HOST
             - name: DB_PORT
               valueFrom:
                 configMapKeyRef:
                   name: fhub-common-config
-                  key: DB_IAM_MASTER_PORT
+                  key: DB_PORT
             - name: DB_USER
               valueFrom:
                 secretKeyRef:
