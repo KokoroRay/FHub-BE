@@ -13,6 +13,14 @@ using Taxonomy.Application.Features.SemanticTags.Queries.GetSemanticTags;
 
 namespace Taxonomy.API.Controllers;
 
+/*
+ * LUỒNG DỮ LIỆU SEMANTIC TAGS CONTROLLER (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận HTTP request từ Client/Ingress (`/api/semantic-tags`, `/api/taxonomy/semantic-tags`) sau khi qua Middleware/Auth.
+ * 2. Bind tham số query/body (tạo, sửa, xóa, gộp `MergeSemanticTagsCommand`, ...) -> gửi qua `_mediator.Send(...)`.
+ * 3. Tầng Application Handler kiểm tra hợp lệ và gọi `ISemanticTagRepository` (`SemanticTagRepository.cs`) thao tác với PostgreSQL (schema `"Taxonomy"`).
+ * 4. Nhận kết quả `ApiResponse<T>` từ Handler và trả HTTP response về lại Client.
+ */
+
 // Controller quản lý danh mục thẻ ngữ nghĩa (Semantic Tags)
 [ApiController]
 [Route("api/semantic-tags")]

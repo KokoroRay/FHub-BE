@@ -6,6 +6,13 @@ using Taxonomy.Infrastructure.Persistence.Context;
 
 namespace Taxonomy.Infrastructure.Persistence.Repositories;
 
+/*
+ * LUỒNG DỮ LIỆU COURSE NODE REPOSITORY (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận yêu cầu truy vấn/lưu trữ từ các Command/Query Handler của `Courses` (`FollowCourseCommand`, `GetCoursesQuery`, ...).
+ * 2. Thao tác trực tiếp với `TaxonomyDbContext` (PostgreSQL schema `"Taxonomy"`): bảng `Course`, `SemanticTags`, `Curricula`, `CourseFollowers`.
+ * 3. Trả entity `CourseNode` / `CourseFollower` / danh sách phân trang ngược về tầng Application Handler.
+ */
+
 // Triển khai EF Core cho ICourseNodeRepository quản lý truy vấn môn học, phân cấp khung chương trình và lượt theo dõi
 public sealed class CourseNodeRepository : ICourseNodeRepository
 {

@@ -10,6 +10,14 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Content.API.Controllers;
 
+/*
+ * LUỒNG DỮ LIỆU COURSE REVIEWS CONTROLLER (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận HTTP request từ Client/Ingress (`/api/content/course-reviews...`) sau khi qua Exception/CORS/JWT Auth middleware.
+ * 2. Trích xuất `UserId` (từ claim `sub`), `IsPrivileged` và bind query/body (`CreateCourseReviewRequest`, `UpdateCourseReviewRequest`, ...).
+ * 3. Đóng gói thành MediatR Command (`CourseReviewCommands.cs`) hoặc Query (`CourseReviewQueries.cs`) rồi gửi qua `mediator.Send(...)`.
+ * 4. Nhận DTO/Page từ Handler -> bọc trong `ApiResponse<T>` và trả HTTP status (`201`/`200`) về lại Client.
+ */
+
 // Controller quản lý đánh giá môn học (Course Review)
 [ApiController]
 [Route("api/content/course-reviews")]

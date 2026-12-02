@@ -6,6 +6,12 @@ using MediatR;
 
 namespace Content.Application.Features.Queries.CourseReviews;
 
+/*
+ * LUỒNG DỮ LIỆU COURSE REVIEW QUERY HANDLERS (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận Query (`GetCourseReviewsListQuery` / `GetCourseReviewDetailQuery`) từ `CourseReviewsController`.
+ * 2. Kiểm tra điều kiện (vd: xem `mine=true` bắt buộc đăng nhập) -> gọi `ICourseReviewRepository` (`CourseReviewRepository.cs`) đọc từ PostgreSQL.
+ * 3. Map sang `CourseReviewPage` / `CourseReviewDto` (ẩn `AuthorUserId` nếu `IsAnonymous` và người xem không phải tác giả/admin) rồi trả về Controller.
+ */
 public sealed class CourseReviewQueryHandlers(
     ICourseReviewRepository repository) :
     IRequestHandler<GetCourseReviewsListQuery, CourseReviewPage>,

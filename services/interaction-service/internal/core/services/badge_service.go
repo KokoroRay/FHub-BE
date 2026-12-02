@@ -10,6 +10,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+/*
+LUỒNG DỮ LIỆU BADGE SERVICE (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận yêu cầu từ `BadgeHandler` hoặc từ `reputationService` (khi điểm Karma thay đổi).
+2. Gọi `badgeRepo` (`IBadgeRepository`), `userBadgeRepo` (`IUserBadgeRepository`) và `accountRepo` thao tác với PostgreSQL (schema `"Interaction"`).
+3. Kiểm tra điều kiện trùng mã, trạng thái active, hay huy hiệu đã trao (tránh xóa rule đang dùng) -> trao hoặc thu hồi Badge.
+4. Trả danh sách/chi tiết Badge hoặc sentinel error (`errors.go`) ngược về `BadgeHandler`.
+*/
+
 // badgeService triển khai các nghiệp vụ quản lý, đánh giá và trao Badge
 type badgeService struct {
 	badgeRepo     ports.IBadgeRepository

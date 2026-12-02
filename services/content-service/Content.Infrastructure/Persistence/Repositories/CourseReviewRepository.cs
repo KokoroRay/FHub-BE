@@ -7,6 +7,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Content.Infrastructure.Persistence.Repositories;
 
+/*
+ * LUỒNG DỮ LIỆU COURSE REVIEW REPOSITORY (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận yêu cầu truy vấn/lưu trữ từ `CourseReviewCommandHandlers` và `CourseReviewQueryHandlers`.
+ * 2. Thao tác trực tiếp với `ContentDbContext.CourseReviews` (PostgreSQL schema `"Content"`), lọc `DeletedAt == null` và join `ContentTags`.
+ * 3. Trả kết quả entity / `CourseReviewPage` / boolean kiểm tra trùng lặp ngược về tầng Application Handler.
+ */
 public sealed class CourseReviewRepository(ContentDbContext db) : ICourseReviewRepository
 {
     public Task<CourseReview?> FindAsync(long id, CancellationToken ct) => db.CourseReviews

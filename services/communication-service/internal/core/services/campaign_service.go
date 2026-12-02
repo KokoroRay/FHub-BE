@@ -13,6 +13,14 @@ import (
 	"gorm.io/gorm"
 )
 
+/*
+LUỒNG DỮ LIỆU CAMPAIGN SERVICE - OFFICIAL BROADCAST (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận yêu cầu từ `CampaignHandler` kèm `actorID`, `actorType` ("staff" hoặc "user") và `campusID`.
+2. Kiểm tra quyền: Staff được tạo/sửa/xóa bản tin; Student chỉ được xem danh sách & chi tiết các bản tin `PUBLISHED` phù hợp đối tượng/campus (BR-39).
+3. Gọi `ICampaignRepository` (`campaign_repository.go`) để truy vấn/lưu `NotificationCampaign` trong PostgreSQL (schema `"Communication"`).
+4. Tổng hợp kết quả (kèm thông báo/trạng thái) và trả ngược về `CampaignHandler`.
+*/
+
 // ─── Sentinel Errors ──────────────────────────────────────────────────────────
 
 var (

@@ -6,6 +6,14 @@ using Taxonomy.Domain.Exceptions;
 
 namespace Taxonomy.Application.Features.Commands.Courses;
 
+/*
+ * LUỒNG DỮ LIỆU FOLLOW COURSE COMMAND (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận `FollowCourseCommand(CourseId, UserId)` từ `CoursesController`.
+ * 2. Validate ID hợp lệ -> gọi `ICourseNodeRepository` (`CourseNodeRepository.cs`) kiểm tra môn học tồn tại & `IsActive`.
+ * 3. Kiểm tra bản ghi `CourseFollower`: chưa có thì tạo mới, đã unfollow thì tái kích hoạt (`UnfollowedAt = null`), đang follow thì giữ nguyên (idempotent).
+ * 4. Lưu xuống PostgreSQL qua `SaveChangesAsync` và trả `CourseFollowResponse` ngược về `CoursesController`.
+ */
+
 // Command sinh viên theo dõi môn học (idempotent, tự tái kích hoạt nếu trước đó đã hủy theo dõi - UC18.3 / WBS 16.6)
 public record FollowCourseCommand(
     long CourseId,

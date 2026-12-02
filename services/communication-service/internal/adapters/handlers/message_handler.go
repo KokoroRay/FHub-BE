@@ -12,6 +12,15 @@ import (
 	"github.com/fhub/communication-service/internal/core/services"
 )
 
+/*
+LUỒNG DỮ LIỆU MESSAGE HANDLER (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận HTTP request từ Client/Ingress (`/api/communication/conversations/{id}/messages...`), trích xuất `userID` từ JWT/header `X-User-Id`.
+2. Validate `conversationId` và JSON payload (`body` hoặc `attachment_url`).
+3. Chuyển xuống `ports.IMessageService` (`message_service.go`) để kiểm tra quyền thành viên, chặn 2 chiều và lưu DB.
+4. Nếu gửi/xóa thành công: đẩy sự kiện realtime (`CHAT_MESSAGE_RECEIVED` / `CHAT_MESSAGE_DELETED`) qua `ws.GetGlobalHub()` tới các kết nối WebSocket.
+5. Trả JSON response (`201`/`200` hoặc lỗi qua `mapMessageError`) về lại Client.
+*/
+
 // MessageHandler xử lý các HTTP requests liên quan đến Tin nhắn trong cuộc trò chuyện.
 type MessageHandler struct {
 	service ports.IMessageService

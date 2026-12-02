@@ -9,6 +9,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+/*
+LUỒNG DỮ LIỆU REPUTATION SERVICE (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận yêu cầu từ `ReputationHandler` (hoặc từ Kafka consumer khi có sự kiện tương tác).
+2. Gọi `ruleRepo` (`IReputationRuleRepository`), `accountRepo` (`IEngagementAccountRepository`) và `txRepo` (`IReputationTransactionRepository`) đọc/ghi PostgreSQL (schema `"Interaction"`).
+3. Nếu thay đổi điểm Karma: kích hoạt `badgeService.EvaluateBadges(...)` để xét trao huy hiệu và đẩy sự kiện qua `eventBus` (Kafka).
+4. Trả kết quả/giao dịch hoặc sentinel error (`errors.go`) ngược về `ReputationHandler`.
+*/
+
 // reputationService triển khai các nghiệp vụ tính điểm Karma, lịch sử giao dịch và quản lý quy tắc uy tín
 type reputationService struct {
 	ruleRepo     ports.IReputationRuleRepository

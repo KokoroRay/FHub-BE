@@ -7,6 +7,14 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.CourseReviews;
 
+/*
+ * LUỒNG DỮ LIỆU COURSE REVIEW COMMAND HANDLERS (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận Command (`Create/Update/DeleteCourseReviewCommand`) từ `CourseReviewsController` (sau khi qua FluentValidation).
+ * 2. Kiểm tra rule nghiệp vụ (không trùng đánh giá cùng môn + học kỳ, kiểm tra quyền sở hữu/privileged khi sửa/xóa).
+ * 3. Gọi `ICourseReviewRepository` (`CourseReviewRepository.cs`) để ghi/cập nhật/xóa mềm entity `CourseReview` vào PostgreSQL.
+ * 4. Map entity sang `CourseReviewDto` và trả ngược về `CourseReviewsController`.
+ */
+
 // Xử lý các lệnh tạo, cập nhật và xóa mềm đánh giá môn học.
 public sealed class CourseReviewCommandHandlers(
     ICourseReviewRepository repository,

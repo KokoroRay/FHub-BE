@@ -8,6 +8,16 @@ import (
 	"github.com/fhub/communication-service/pkg/logger"
 )
 
+/*
+LUỒNG DỮ LIỆU WEBSOCKET HUB (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận đăng ký/hủy kết nối `Client` qua channel `register` / `unregister` và quản lý map `userClients[UserID]` (1 user nhiều tab/thiết bị).
+2. Nhận event từ:
+   - `MessageHandler` (`BroadcastAll` khi có `CHAT_MESSAGE_RECEIVED` / `CHAT_MESSAGE_DELETED`).
+   - `Client.readPump` (`BroadcastToUser` khi có `CHAT_TYPING` gửi riêng tới `RecipientID`).
+   - Internal HTTP API (`BroadcastInternalEvent` từ các microservice khác).
+3. Đẩy byte JSON vào channel `client.Send` để `writePump` gửi xuống từng Client đang online.
+*/
+
 // Hub duy trì tập hợp các kết nối WebSocket đang hoạt động và điều phối
 // việc gửi thông điệp tới cá nhân, role, hoặc toàn hệ thống.
 type Hub struct {

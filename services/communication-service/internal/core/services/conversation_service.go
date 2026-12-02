@@ -11,6 +11,14 @@ import (
 	"gorm.io/gorm"
 )
 
+/*
+LUỒNG DỮ LIỆU CONVERSATION SERVICE (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận `userID` và request đã validate từ `ConversationHandler`.
+2. Gọi `blockRepo` (`IBlockRepository`) để resolve `CommunicationAccount` của người tạo & đối phương và kiểm tra trạng thái chặn 2 chiều.
+3. Gọi `convRepo` (`IConversationRepository`) để đọc/tạo cuộc trò chuyện & danh sách thành viên trong PostgreSQL (schema `"Communication"`).
+4. Tổng hợp thành `ConversationDetailResult` và trả ngược về `ConversationHandler`.
+*/
+
 // conversationService triển khai nghiệp vụ quản lý cuộc hội thoại trực tiếp.
 type conversationService struct {
 	convRepo  ports.IConversationRepository

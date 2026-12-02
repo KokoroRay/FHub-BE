@@ -10,6 +10,14 @@ import (
 	"github.com/fhub/communication-service/internal/core/services"
 )
 
+/*
+LUỒNG DỮ LIỆU CONVERSATION HANDLER (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận HTTP request từ Client/Ingress (`/api/communication/conversations...`), trích xuất `userID` từ JWT/header `X-User-Id`.
+2. Parse & kiểm tra tham số (path/query/JSON body).
+3. Chuyển tiếp xuống tầng Service (`ports.IConversationService` -> `conversation_service.go`) để xử lý nghiệp vụ & truy vấn DB.
+4. Nhận kết quả (hoặc map lỗi qua `mapConversationError`) và trả JSON response về lại Client.
+*/
+
 // ConversationHandler xử lý các HTTP requests liên quan đến Cuộc trò chuyện (Conversation).
 type ConversationHandler struct {
 	service ports.IConversationService

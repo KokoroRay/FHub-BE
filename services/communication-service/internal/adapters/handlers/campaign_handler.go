@@ -12,6 +12,14 @@ import (
 	"github.com/fhub/communication-service/pkg/auth"
 )
 
+/*
+LUỒNG DỮ LIỆU CAMPAIGN HANDLER - OFFICIAL BROADCAST (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận HTTP request từ Client/Ingress (`/api/communication/broadcasts...` hoặc `/api/communication/student/broadcasts...`).
+2. Trích xuất `actorID` (`extractActorID`), `actorType` ("staff" | "user" qua `extractActorType`), và `campusID` (`extractCampusID`).
+3. Chuyển tiếp xuống `ports.ICampaignService` (`campaign_service.go`) để kiểm tra phân quyền & xử lý nghiệp vụ.
+4. Nhận kết quả (hoặc map lỗi qua `mapCampaignError`) và trả JSON response về lại Client.
+*/
+
 // CampaignHandler xử lý các HTTP request liên quan đến Official Broadcast
 // dành cho cả School Representative và Student.
 type CampaignHandler struct {

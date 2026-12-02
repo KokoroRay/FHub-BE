@@ -9,6 +9,14 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Governance.API.Controllers;
 
+/*
+ * LUỒNG DỮ LIỆU REPORTS CONTROLLER - CONTENT REPORT (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận HTTP request từ Client/Ingress (`/api/governance/reports`) sau khi qua Exception/Auth middleware (`[Authorize]`).
+ * 2. Lấy `UserId` từ JWT claim `sub`, đóng gói `CreateContentReportCommand` (hoặc Query danh sách/chi tiết) gửi qua `mediator.Send(...)`.
+ * 3. Handler kiểm tra hợp lệ & chống spam báo cáo -> gọi Repository lưu `ContentReport` vào PostgreSQL (schema `"Governance"`).
+ * 4. Trả `ApiResponse<T>` (kèm kết quả tạo report hoặc danh sách hàng đợi kiểm duyệt) về lại Client.
+ */
+
 // Controller quản lý báo cáo vi phạm nội dung từ người dùng và hàng đợi xử lý của kiểm duyệt viên
 [ApiController]
 [Route("api/governance/reports")]

@@ -9,6 +9,14 @@ using Taxonomy.Application.Features.Queries.Courses;
 
 namespace Taxonomy.API.Controllers;
 
+/*
+ * LUỒNG DỮ LIỆU COURSES CONTROLLER (TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Nhận HTTP request từ Client/Ingress (`/api/courses`, `/api/course-nodes`, `/api/taxonomy/courses`) sau khi qua Middleware/Auth.
+ * 2. Trích xuất `UserId` từ JWT (tùy chọn với GET công khai, bắt buộc với Follow/Unfollow) và bind tham số query/route.
+ * 3. Đóng gói thành MediatR Query/Command (vd: `FollowCourseCommand`, `UnfollowCourseCommand`, `GetCoursesQuery`) rồi gửi qua `_mediator.Send(...)`.
+ * 4. Nhận `ApiResponse<T>` / `PagedResult<CourseDto>` từ Handler và trả HTTP response về lại Client.
+ */
+
 // Controller quản lý danh mục môn học (Course Nodes) và tính năng theo dõi môn học
 [ApiController]
 [Route("api/courses")]

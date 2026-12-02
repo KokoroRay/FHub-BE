@@ -11,6 +11,13 @@ import (
 	"gorm.io/gorm"
 )
 
+/*
+LUỒNG DỮ LIỆU CAMPAIGN REPOSITORY (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận yêu cầu truy vấn/lưu trữ từ `campaignService` (`campaign_service.go`).
+2. Thao tác trực tiếp với PostgreSQL (schema `"Communication"`) qua GORM trên bảng `NotificationCampaigns` & `CommunicationAccounts`.
+3. Trả entity `NotificationCampaign` / danh sách phân trang / `CommunicationAccount` ngược về `campaignService`.
+*/
+
 // campaignRepository triển khai thao tác cơ sở dữ liệu cho chiến dịch thông báo qua GORM.
 type campaignRepository struct {
 	db *gorm.DB

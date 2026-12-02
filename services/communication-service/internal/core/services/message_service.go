@@ -12,6 +12,15 @@ import (
 	"gorm.io/gorm"
 )
 
+/*
+LUỒNG DỮ LIỆU MESSAGE SERVICE (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận `userID`, `conversationId`, request từ `MessageHandler`.
+2. Lấy tài khoản gửi qua `blockRepo`, kiểm tra quyền thành viên (`IsParticipant` - BR-35) và trạng thái cuộc trò chuyện qua `convRepo`.
+3. Với chat `DIRECT`, kiểm tra chặn 2 chiều (`IsBlockedBidirectional` - BR-36) và quyền nhận DM (`AllowDirectMessages`) của đối phương.
+4. Gọi `msgRepo` (`IMessageRepository`) để lưu/cập nhật tin nhắn vào PostgreSQL (schema `"Communication"`).
+5. Trả `*domain.Message` (hoặc sentinel error trong `direct_message_errors.go`) ngược về `MessageHandler`.
+*/
+
 // messageService triển khai nghiệp vụ gửi, xem lịch sử và thu hồi tin nhắn.
 type messageService struct {
 	msgRepo   ports.IMessageRepository

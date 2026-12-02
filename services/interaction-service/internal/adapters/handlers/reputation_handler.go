@@ -10,6 +10,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+/*
+LUỒNG DỮ LIỆU REPUTATION HANDLER (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận HTTP request từ Client/Ingress (`/api/reputation...`, `/api/admin/reputation/rules...`, `/api/interactions/rules...`).
+2. Parse tham số query/path/JSON body và kiểm tra quyền/UserID từ context/header.
+3. Chuyển tiếp xuống `ports.IReputationService` (`reputation_service.go`) để xử lý quy tắc Karma & giao dịch điểm.
+4. Nhận kết quả (hoặc map lỗi qua `handleReputationDomainError`) và trả JSON response về lại Client.
+*/
+
 // ReputationHandler xử lý các HTTP request liên quan đến điểm Karma và quy tắc tính điểm uy tín
 type ReputationHandler struct {
 	reputationService ports.IReputationService

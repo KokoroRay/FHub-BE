@@ -10,6 +10,14 @@ import (
 	"github.com/fhub/interaction-service/internal/core/ports"
 )
 
+/*
+LUỒNG DỮ LIỆU BADGE HANDLER (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận HTTP request từ Client/Ingress (`/api/badges...`, `/api/admin/badges...`, `/api/interactions/me/badges...`).
+2. Trích xuất `userID` / `badgeID` từ URL path hoặc JWT/header và decode JSON payload.
+3. Chuyển tiếp xuống `ports.IBadgeService` (`badge_service.go`) để quản lý rule huy hiệu hoặc đánh giá/trao huy hiệu.
+4. Nhận kết quả (hoặc lỗi từ `domain/errors.go`) và trả JSON response về lại Client.
+*/
+
 // BadgeHandler xử lý các HTTP request liên quan đến quản lý và trao Badge
 type BadgeHandler struct {
 	badgeService ports.IBadgeService

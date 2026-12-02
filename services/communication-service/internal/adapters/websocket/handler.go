@@ -21,6 +21,15 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
+/*
+LUỒNG DỮ LIỆU WEBSOCKET HANDLER (TỪ TRÊN XUỐNG DƯỚI):
+1. Nhận request nâng cấp WebSocket tại `/api/communication/ws` từ Client -> xác thực JWT qua `auth.ExtractClaimsFromRequest`.
+2. Tạo `Client` mới gắn `UserID`, `Role` và đăng ký vào `Hub` (`client.Hub.register <- client`), gửi ngay `SYSTEM_CONNECTED`.
+3. Khởi chạy 2 goroutine song song:
+   - `readPump()` (`client.go`): nhận frame từ Client (vd: `CHAT_TYPING`) -> chuyển tiếp qua `Hub.BroadcastToUser(...)` tới người nhận.
+   - `writePump()` (`client.go`): lắng nghe channel `client.Send` từ `Hub` -> đẩy event xuống kết nối WebSocket của Client.
+*/
+
 // Handler quản lý endpoint WebSocket và API sự kiện nội bộ.
 type Handler struct {
 	hub *Hub
