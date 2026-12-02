@@ -26,14 +26,13 @@ public sealed class ProfilesController : ControllerBase
     }
 
     [HttpGet("{userId:long}")]
-    [AllowAnonymous] // Cho phép xem hồ sơ công khai không cần đăng nhập (nếu đã đăng nhập sẽ truyền thêm requesterId để kiểm tra quyền xem hồ sơ PRIVATE)
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    // Lấy thông tin hồ sơ công khai của một người dùng theo userId
+    // Lấy thông tin hồ sơ của một người dùng theo userId (yêu cầu đã đăng nhập)
     public async Task<IActionResult> GetPublicProfile(long userId, CancellationToken cancellationToken)
     {
-        var requesterId = User.Identity?.IsAuthenticated == true ? (long?)GetUserId() : null;
+        var requesterId = GetUserId();
         var query = new Profile.Application.Features.Queries.GetPublicProfileQuery(userId, requesterId);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);

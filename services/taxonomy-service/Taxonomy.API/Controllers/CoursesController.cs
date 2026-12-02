@@ -26,7 +26,6 @@ public class CoursesController : ControllerBase
 
     // Lấy danh sách môn học có phân trang, tìm kiếm và bộ lọc theo cơ sở, ngành, học kỳ, thẻ; trả kèm trạng thái theo dõi nếu đã đăng nhập
     [HttpGet]
-    [AllowAnonymous] // Cho phép tra cứu công khai danh sách môn học
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CourseDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<CourseDto>>>> GetCourses(
         [FromQuery] string? search,
@@ -62,7 +61,6 @@ public class CoursesController : ControllerBase
 
     // Xem chi tiết một môn học kèm thẻ, chương trình đào tạo liên kết, số người theo dõi và trạng thái theo dõi
     [HttpGet("{id:long}")]
-    [AllowAnonymous] // Cho phép xem công khai chi tiết môn học
     [ProducesResponseType(typeof(ApiResponse<CourseDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<CourseDetailDto>>> GetCourseById(
@@ -75,8 +73,9 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<CourseDetailDto>.Ok(result, $"Lấy thông tin môn học {id} thành công."));
     }
 
-    // Sinh viên theo dõi một không gian môn học (yêu cầu userId hợp lệ)
+    // Sinh viên theo dõi một không gian môn học (yêu cầu đăng nhập)
     [HttpPost("{id:long}/follow")]
+    [Authorize]
     [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -95,9 +94,10 @@ public class CoursesController : ControllerBase
         return Ok(ApiResponse<CourseFollowResponse>.Ok(result, result.Message));
     }
 
-    // Sinh viên hủy theo dõi một không gian môn học (yêu cầu userId hợp lệ)
+    // Sinh viên hủy theo dõi một không gian môn học (yêu cầu đăng nhập)
     [HttpDelete("{id:long}/follow")]
     [HttpPost("{id:long}/unfollow")]
+    [Authorize]
     [ProducesResponseType(typeof(ApiResponse<CourseFollowResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -190,7 +190,7 @@ public class CoursesController : ControllerBase
         return Ok(result);
     }
 
-    // Trích xuất Id người dùng hiện tại từ JWT claims hoặc header X-User-Id (trả null nếu ẩn danh)
+    // Trích xuất Id người dùng hiện tại từ JWT claims (trả null nếu không có claim hợp lệ)
     private long? GetCurrentUserId()
     {
         var claimVal = User.FindFirst("sub")?.Value 
@@ -201,12 +201,6 @@ public class CoursesController : ControllerBase
         if (long.TryParse(claimVal, out var parsedId))
         {
             return parsedId;
-        }
-
-        if (Request.Headers.TryGetValue("X-User-Id", out var headerVal) &&
-            long.TryParse(headerVal.FirstOrDefault(), out var headerUserId))
-        {
-            return headerUserId;
         }
 
         return null;

@@ -67,14 +67,28 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
-            // Kiểm tra claim "sub" phải là ID số nguyên dương hợp lệ sau khi xác thực token
-            OnTokenValidated = ctx =>
+            // Kiểm tra claim "sub" và trạng thái phiên đăng nhập (sid) nếu có trong token
+            OnTokenValidated = async ctx =>
             {
                 if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
                 {
                     ctx.Fail("Invalid subject claim in token.");
+                    return;
                 }
-                return Task.CompletedTask;
+
+                var sidClaim = ctx.Principal?.FindFirst("sid")?.Value;
+                if (long.TryParse(sidClaim, out var sessionId) && sessionId > 0)
+                {
+                    var sessionRepo = ctx.HttpContext.RequestServices.GetService<Identity.Application.Interfaces.IUserSessionRepository>();
+                    if (sessionRepo != null)
+                    {
+                        var session = await sessionRepo.GetByIdAsync(sessionId, ctx.HttpContext.RequestAborted);
+                        if (session == null || !session.IsActive())
+                        {
+                            ctx.Fail("Session has been revoked or expired.");
+                        }
+                    }
+                }
             }
         };
     });

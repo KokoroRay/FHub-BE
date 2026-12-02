@@ -26,6 +26,8 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new ArticleException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    private bool IsPrivileged => User.IsInRole("Admin") || User.IsInRole("CommunityModerator");
+
     // --- 1. Quản lý quy trình ngành (Industry Workflow) ---
 
     // Tạo mới một quy trình ngành với vai trò cựu sinh viên (Alumni)
@@ -202,7 +204,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var page = await mediator.Send(new GetQuestionAnswersQuery(UserId, questionId, pageNumber, pageSize), ct);
+        var page = await mediator.Send(new GetQuestionAnswersQuery(UserId, questionId, pageNumber, pageSize, IsPrivileged), ct);
         return Ok(OkData(page));
     }
 
@@ -217,7 +219,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
         long answerId,
         CancellationToken ct = default)
     {
-        var result = await mediator.Send(new GetAnswerDetailQuery(UserId, questionId, answerId), ct);
+        var result = await mediator.Send(new GetAnswerDetailQuery(UserId, questionId, answerId, IsPrivileged), ct);
         return Ok(OkData(result));
     }
 
@@ -270,7 +272,7 @@ public sealed class AlumniKnowledgeController(IMediator mediator) : ControllerBa
     [ProducesResponseType(typeof(ApiResponse<QuestionDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQuestionById(long questionId, CancellationToken ct = default)
     {
-        var result = await mediator.Send(new GetQuestionDetailQuery(UserId, questionId), ct);
+        var result = await mediator.Send(new GetQuestionDetailQuery(UserId, questionId, IsPrivileged), ct);
         return Ok(OkData(result));
     }
 

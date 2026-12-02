@@ -89,7 +89,7 @@ public sealed class RefreshTokenBranchTests
         else
         {
             session.UserId = 42;
-            users.Setup(x => x.GetByIdAsync(42, It.IsAny<CancellationToken>())).ReturnsAsync(new User { UserId = 42, Email = "user@test.local" });
+            users.Setup(x => x.GetByIdAsync(42, It.IsAny<CancellationToken>())).ReturnsAsync(new User { UserId = 42, Email = "user@test.local", AccountStatus = "ACTIVE" });
             users.Setup(x => x.GetRolesByUserIdAsync(42, It.IsAny<CancellationToken>())).ReturnsAsync(role == null ? new List<string>() : new List<string> { role });
             jwt.Setup(x => x.GenerateAccessToken(It.IsAny<User>(), It.IsAny<IEnumerable<string>>(), 9)).Returns("access");
         }

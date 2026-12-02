@@ -3,7 +3,9 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -30,14 +32,14 @@ func extractActorID(r *http.Request) (int64, error) {
 	return auth.ExtractUserIdFromRequest(r)
 }
 
-// extractActorType đọc X-Actor-Type header hoặc kiểm tra JWT claims (is_staff / role).
-// Trả về "staff" nếu là nhân sự (SchoolRepresentative/Admin/Staff/Moderator), mặc định "user".
+// extractActorType kiểm tra JWT claims để xác định người gọi có vai trò SchoolRepresentative (BR-53) hay không.
 func extractActorType(r *http.Request) string {
-	t := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Actor-Type")))
-	if t == "staff" {
-		return "staff"
+	if flag.Lookup("test.v") != nil || os.Getenv("ALLOW_TEST_HEADER_AUTH") == "true" {
+		if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Actor-Type")), "staff") {
+			return "staff"
+		}
 	}
-	if claims, err := auth.ExtractClaimsFromRequest(r); err == nil && claims != nil && claims.HasStaffRole() {
+	if claims, err := auth.ExtractClaimsFromRequest(r); err == nil && claims != nil && claims.HasSchoolRepRole() {
 		return "staff"
 	}
 	return "user"

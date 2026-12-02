@@ -51,7 +51,6 @@ public sealed class NewsController(IMediator mediator) : ControllerBase
     }
 
     [HttpGet("{id:long}")]
-    [AllowAnonymous] // Cho phép tất cả mọi người đọc tin tức (kể cả khách chưa đăng nhập)
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
         var article = await mediator.Send(new GetNewsItemQuery(TryGetStaffId(), id), ct);
@@ -60,7 +59,6 @@ public sealed class NewsController(IMediator mediator) : ControllerBase
     }
 
     [HttpGet]
-    [AllowAnonymous] // Cho phép tìm kiếm/lấy danh sách tin tức công khai
     public async Task<IActionResult> List(CancellationToken ct, [FromQuery] string? search = null,
         [FromQuery] long? semanticTagId = null,
         [FromQuery] bool mine = false, [FromQuery] string? status = null,

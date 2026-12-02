@@ -122,8 +122,9 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
 
     # 4. Đồng bộ bảng Course (chỉ lập chỉ mục môn học đang ACTIVE)
     elif table == "Course":
-        status = data.get("Status", "ACTIVE")
-        if status == "ACTIVE":
+        is_active = data.get("IsActive")
+        is_course_active = (is_active is True) if is_active is not None else (data.get("Status") == "ACTIVE")
+        if is_course_active:
             code = data.get("CourseCode", "")
             name = data.get("CourseName", "")
             desc = data.get("Description", "") or ""

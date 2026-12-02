@@ -42,6 +42,19 @@ public class UpdateSupportTicketStatusCommandHandler : IRequestHandler<UpdateSup
             throw new Governance.Domain.Exceptions.ConflictException($"Support ticket '{request.SupportTicketId}' is already in status '{normalizedStatus}'.");
         }
 
+        // BR-83: Không được mở lại ticket quá 7 ngày sau khi đóng hoặc giải quyết (ưu tiên mốc đóng)
+        if ((string.Equals(ticket.Status, "CLOSED", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ticket.Status, "RESOLVED", StringComparison.OrdinalIgnoreCase))
+            && normalizedStatus is "OPEN" or "IN_PROGRESS" or "ON_HOLD" or "WAITING")
+        {
+            var referenceCloseTime = ticket.ClosedAt ?? ticket.ResolvedAt;
+            if (referenceCloseTime.HasValue
+                && (DateTime.UtcNow - referenceCloseTime.Value) > Governance.Domain.Constants.SupportTicketConstants.Limits.ReopenWindow)
+            {
+                throw new Governance.Domain.Exceptions.ConflictException("Support ticket cannot be reopened more than 7 days after it was closed or resolved.");
+            }
+        }
+
         ticket.Status = normalizedStatus;
         ticket.UpdatedAt = DateTime.UtcNow;
 

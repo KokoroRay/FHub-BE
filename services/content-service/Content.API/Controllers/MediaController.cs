@@ -99,7 +99,7 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
         await sourceStream.CopyToAsync(memoryStream, ct);
         var fileBytes = memoryStream.ToArray();
 
-        // 2. Xác thực chữ ký nhị phân (magic bytes) để đảm bảo tệp ảnh hợp lệ
+        // 2. Xác thực chữ ký nhị phân (magic bytes) để đảm bảo tệp hợp lệ
         if (isImageUpload)
         {
             var (isValidBytes, byteError) = FastHeuristicScanner.ValidateImageBytes(fileBytes, file.FileName);
@@ -121,6 +121,10 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
                     Code: "CONTENT_VIOLATION_SEVERE"));
             }
         }
+        else if (!global::Content.Application.Validators.StudyMaterials.StudyMaterialTextRules.ValidateFileMagicBytes(fileBytes, ext))
+        {
+            throw new StudyMaterialException("INVALID_FILE_CONTENT", $"File '{file.FileName}' content does not match its declared extension '{ext}'.");
+        }
 
         memoryStream.Position = 0;
         var result = await storageService.UploadAsync(
@@ -136,7 +140,6 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
 
     // Truy xuất và trả về luồng tệp theo storageKey
     [HttpGet("{*storageKey}")]
-    [AllowAnonymous] // Cho phép truy cập công khai tệp phương tiện theo khóa lưu trữ
     public async Task<IActionResult> Get(string storageKey, CancellationToken ct)
     {
         var cleanKey = storageKey?.Trim().TrimStart('/');

@@ -29,7 +29,6 @@ public class SemanticTagsController : ControllerBase
 
     // Lấy danh sách thẻ ngữ nghĩa có phân trang, tìm kiếm, lọc trạng thái/AI và sắp xếp
     [HttpGet]
-    [AllowAnonymous] // Cho phép tra cứu công khai danh sách thẻ ngữ nghĩa
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SemanticTagDto>>), StatusCodes.Status200OK)]
     public async Task<ActionResult<ApiResponse<PagedResult<SemanticTagDto>>>> GetTags(
         [FromQuery] string? search,
@@ -48,7 +47,6 @@ public class SemanticTagsController : ControllerBase
 
     // Xem chi tiết một thẻ ngữ nghĩa kèm số lượt sử dụng
     [HttpGet("{id:long}")]
-    [AllowAnonymous] // Cho phép xem công khai chi tiết thẻ ngữ nghĩa
     [ProducesResponseType(typeof(ApiResponse<SemanticTagDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]

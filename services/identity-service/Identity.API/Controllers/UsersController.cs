@@ -34,6 +34,7 @@ public class UsersController : ControllerBase
 
     // Lấy danh sách người dùng có phân trang, tìm kiếm và lọc theo vai trò, cơ sở, trạng thái
     [HttpGet]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<UserSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -62,6 +63,13 @@ public class UsersController : ControllerBase
         long id,
         CancellationToken cancellationToken = default)
     {
+        var currentUserId = GetCurrentUserId();
+        var isPrivileged = User.IsInRole("Admin") || User.IsInRole("CommunityModerator") || User.IsInRole("Moderator") || User.IsInRole("Community Moderator");
+        if (!isPrivileged && currentUserId != id)
+        {
+            return Forbid();
+        }
+
         var query = new GetUserByIdQuery(id);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse<UserSummaryDto>.Ok(result, $"Retrieved user {id}."));

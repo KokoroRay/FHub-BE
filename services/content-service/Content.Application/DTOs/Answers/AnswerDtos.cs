@@ -26,7 +26,7 @@ public sealed record CreateQuestionRequest(
 public sealed record AnswerDetailDto(
     long AnswerId,
     long QuestionId,
-    long AuthorUserId,
+    long? AuthorUserId,
     string Body,
     bool IsAnonymous,
     bool IsModeratorVerified,
@@ -46,7 +46,7 @@ public sealed record AnswerPage(
 // Thông tin chi tiết đầy đủ của một câu hỏi.
 public sealed record QuestionDetailDto(
     long QuestionId,
-    long AuthorUserId,
+    long? AuthorUserId,
     long? CourseId,
     long? BestAnswerId,
     string Title,

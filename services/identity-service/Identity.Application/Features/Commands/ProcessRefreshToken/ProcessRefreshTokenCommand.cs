@@ -112,11 +112,11 @@ public sealed class ProcessRefreshTokenCommandHandler
         if (session.UserId.HasValue)
         {
             var user = await _userRepository.GetByIdAsync(session.UserId.Value, cancellationToken);
-            if (user == null || user.DeletedAt != null || user.AccountStatus == AccountStatusConstants.Suspended)
+            if (user == null || user.DeletedAt != null || !string.Equals(user.AccountStatus, AccountStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
             {
                 session.Revoke("Account is not active or has been deleted.");
                 await _sessionRepository.SaveChangesAsync(cancellationToken);
-                throw new UnauthorizedException("User account is suspended or deleted.");
+                throw new UnauthorizedException("User account is not active or has been deleted.");
             }
 
             var directRoles = await _userRepository.GetRolesByUserIdAsync(user.UserId, cancellationToken);
