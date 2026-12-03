@@ -1,7 +1,9 @@
 import asyncio
 import json
 import logging
-from typing import Any, Dict
+import time
+from typing import Any, Dict, List
+import httpx
 from aiokafka import AIOKafkaConsumer
 from app.core.config import settings
 from app.engine.embedder import get_embedder
@@ -13,6 +15,46 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("ai_service.worker")
+
+
+# Client gọi HTTP nội bộ sang ai-nlp-svc (/internal/embed) giúp worker không cần load bản copy model 2.2GB
+class RemoteEmbedderClient:
+    def __init__(self, base_url: str, timeout: float = 30.0, max_retries: int = 3):
+        self.endpoint = f"{base_url.rstrip('/')}/internal/embed"
+        self.timeout = timeout
+        self.max_retries = max_retries
+        self._client = httpx.Client(timeout=timeout)
+
+    def embed_query(self, query: str) -> List[float]:
+        cleaned = (query or "").strip()
+        if not cleaned:
+            return [0.0] * settings.EMBEDDING_DIMENSION
+
+        last_err: Exception | None = None
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                resp = self._client.post(
+                    self.endpoint,
+                    json={"text": cleaned, "mode": "query"},
+                )
+                resp.raise_for_status()
+                return resp.json()["vector"]
+            except Exception as exc:
+                last_err = exc
+                wait_sec = min(2 ** attempt, 10)
+                logger.warning(
+                    "Remote embed call failed (attempt %d/%d): %s. Retrying in %ds...",
+                    attempt,
+                    self.max_retries,
+                    exc,
+                    wait_sec,
+                )
+                time.sleep(wait_sec)
+
+        raise RuntimeError(f"Remote embedding failed after {self.max_retries} retries: {last_err}")
+
+    def close(self) -> None:
+        self._client.close()
 
 
 # Xử lý từng sự kiện CDC từ Kafka để cập nhật hoặc xóa Vector tương ứng trên Qdrant
@@ -187,10 +229,16 @@ async def main():
     logger.info("Connecting to Kafka: %s", settings.KAFKA_BOOTSTRAP_SERVERS)
     logger.info("Subscribing to topics: %s", settings.KAFKA_TOPICS)
 
-    # Bước 1: Chuẩn bị Qdrant collection và nạp Embedder
+    # Bước 1: Chuẩn bị Qdrant collection và nạp Embedder (ưu tiên gọi HTTP nội bộ sang ai-nlp-svc để tiết kiệm ~2.3GB RAM)
     qdrant = get_qdrant_service()
     qdrant.ensure_collection()
-    embedder = get_embedder()
+    remote_embedder: RemoteEmbedderClient | None = None
+    if settings.EMBEDDING_SERVICE_URL.strip():
+        logger.info("Using remote embedding service: %s", settings.EMBEDDING_SERVICE_URL)
+        remote_embedder = RemoteEmbedderClient(settings.EMBEDDING_SERVICE_URL)
+        embedder = remote_embedder
+    else:
+        embedder = get_embedder()
 
     # Bước 2: Khởi tạo AIOKafkaConsumer đăng ký các topic sự kiện
     consumer = AIOKafkaConsumer(
@@ -225,6 +273,8 @@ async def main():
                 logger.error("Error processing Kafka message from %s: %s", msg.topic, e)
     finally:
         await consumer.stop()
+        if remote_embedder is not None:
+            remote_embedder.close()
         logger.info("Kafka consumer stopped.")
 
 

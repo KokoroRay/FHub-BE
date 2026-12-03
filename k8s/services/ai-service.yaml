@@ -172,6 +172,8 @@ spec:
               value: "fhub_knowledge_base"
             - name: EMBEDDING_MODEL_NAME
               value: "intfloat/multilingual-e5-large"
+            - name: EMBEDDING_SERVICE_URL
+              value: "http://ai-nlp-svc:8000"
             - name: KAFKA_BOOTSTRAP_SERVERS
               valueFrom:
                 configMapKeyRef:
@@ -181,8 +183,8 @@ spec:
               value: "fhub-ai-indexing-group"
           resources:
             requests:
-              cpu: 100m
-              memory: 512Mi
+              cpu: 50m
+              memory: 64Mi
             limits:
-              cpu: 1000m
-              memory: 2560Mi
+              cpu: 300m
+              memory: 256Mi

@@ -18,7 +18,9 @@ namespace Content.API.Controllers;
 // Controller quản lý tải lên, truy xuất và xóa tệp phương tiện (ảnh, tài liệu) trên hệ thống lưu trữ
 [ApiController]
 [Route("api/content/media")]
-public sealed class MediaController(IFileStorageService storageService) : ControllerBase
+public sealed class MediaController(
+    IFileStorageService storageService,
+    IImageModerationService? imageModerationService = null) : ControllerBase
 {
     // Danh sách phần mở rộng tệp hình ảnh được phép tải lên
     private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -108,17 +110,31 @@ public sealed class MediaController(IFileStorageService storageService) : Contro
                 return BadRequest(new ApiResponse<object>(false, byteError ?? "Tệp hình ảnh không hợp lệ.", null, Code: "INVALID_IMAGE"));
             }
 
-            // 3. Quét heuristic tỷ lệ màu da để phát hiện ảnh NSFW / nhạy cảm
-            memoryStream.Position = 0;
-            var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
-            // Từ chối ngay khi tỷ lệ vùng da >= 60% (mức vi phạm 18+ nghiêm trọng)
-            if (isNsfw && skinRatio >= 0.60)
+            // 3. Kiểm duyệt hình ảnh bằng AI (OpenAI omni-moderation-latest, fallback heuristic nếu chưa cấu hình key)
+            if (imageModerationService is not null)
             {
-                return BadRequest(new ApiResponse<object>(
-                    false,
-                    nsfwReason ?? "Hình ảnh vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Tệp bị hệ thống từ chối tải lên.",
-                    null,
-                    Code: "CONTENT_VIOLATION_SEVERE"));
+                var modResult = await imageModerationService.ModerateImageAsync(fileBytes, file.ContentType, file.FileName, ct);
+                if (modResult.IsFlagged)
+                {
+                    return BadRequest(new ApiResponse<object>(
+                        false,
+                        modResult.Reason ?? "Hình ảnh vi phạm nghiêm trọng Tiêu chuẩn cộng đồng. Tệp bị hệ thống từ chối tải lên.",
+                        null,
+                        Code: "CONTENT_VIOLATION_SEVERE"));
+                }
+            }
+            else
+            {
+                memoryStream.Position = 0;
+                var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
+                if (isNsfw && skinRatio >= 0.60)
+                {
+                    return BadRequest(new ApiResponse<object>(
+                        false,
+                        nsfwReason ?? "Hình ảnh vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Tệp bị hệ thống từ chối tải lên.",
+                        null,
+                        Code: "CONTENT_VIOLATION_SEVERE"));
+                }
             }
         }
         else if (!global::Content.Application.Validators.StudyMaterials.StudyMaterialTextRules.ValidateFileMagicBytes(fileBytes, ext))
