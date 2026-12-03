@@ -49,7 +49,7 @@ def backfill_questions(qdrant, embedder):
             cur.execute("""
                 SELECT "QuestionId", "Title", "Body", "CourseId", "AuthorUserId", "Status", "CreatedAt"
                 FROM "Content"."Questions"
-                WHERE "DeletedAt" IS NULL
+                WHERE "DeletedAt" IS NULL AND "Status" IN ('OPEN', 'RESOLVED')
             """)
             questions = cur.fetchall()
     finally:
@@ -160,6 +160,7 @@ def backfill_courses(qdrant, embedder):
             cur.execute("""
                 SELECT "CourseId", "CourseCode", "CourseName", "Description", "IsActive"
                 FROM "Taxonomy"."Course"
+                WHERE "IsActive" = true
             """)
             courses = cur.fetchall()
     finally:

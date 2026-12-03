@@ -25,11 +25,16 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         // Áp dụng dữ liệu, làm sạch HTML, đồng bộ thẻ và lưu bài viết ban đầu
         var article = new Article { AuthorUserId = request.UserId, CreatedAt = Now, UpdatedAt = Now };
         Apply(article, request.Article);
+        var requestedPublished = article.Status == "PUBLISHED";
+        if (moderationService != null && requestedPublished)
+        {
+            article.Status = "PENDING_REVIEW";
+        }
         repository.Add(article);
         await repository.SaveAsync(article, ct);
 
         // Chạy kiểm duyệt AI tự động cho bài viết xuất bản công khai
-        if (moderationService != null && article.Status == "PUBLISHED")
+        if (moderationService != null && requestedPublished)
         {
             var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
                 TargetType: "ARTICLE",
@@ -72,6 +77,11 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
             else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
             {
                 article.Status = "PENDING_REVIEW";
+                await repository.SaveAsync(article, ct);
+            }
+            else
+            {
+                article.Status = "PUBLISHED";
                 await repository.SaveAsync(article, ct);
             }
         }

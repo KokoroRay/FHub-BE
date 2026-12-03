@@ -134,7 +134,7 @@ public sealed class CourseReviewRepository(ContentDbContext db) : ICourseReviewR
             .Take(request.PageSize)
             .Select(r => new CourseReviewListItemDto(
                 r.CourseReviewId,
-                (!r.IsAnonymous || (request.CurrentUserId.HasValue && request.CurrentUserId.Value == r.AuthorUserId)) ? r.AuthorUserId : null,
+                (!r.IsAnonymous || request.IsPrivileged || (request.CurrentUserId.HasValue && request.CurrentUserId.Value == r.AuthorUserId)) ? r.AuthorUserId : null,
                 r.CourseId,
                 r.SemesterCode,
                 r.AcademicYear,

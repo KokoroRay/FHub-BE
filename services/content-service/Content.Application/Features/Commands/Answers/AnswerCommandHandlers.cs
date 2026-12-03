@@ -134,6 +134,19 @@ public sealed class AnswerCommandHandlers(
         answer.DeletedAt = Now;
         answer.UpdatedAt = Now;
 
+        var question = await repository.FindQuestionAsync(request.QuestionId, ct);
+        if (question != null && question.BestAnswerId == answer.AnswerId)
+        {
+            question.BestAnswerId = null;
+            if (question.Status == "RESOLVED")
+            {
+                question.Status = "OPEN";
+            }
+            question.ResolvedAt = null;
+            question.UpdatedAt = Now;
+            await repository.SaveQuestionAsync(question, ct);
+        }
+
         await repository.SaveAnswerAsync(answer, ct);
     }
 

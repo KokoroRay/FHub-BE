@@ -61,8 +61,9 @@ public static class DependencyInjection
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 
-        // Pipeline kiểm duyệt nội dung (Quét heuristic nhanh -> DeepSeek AI -> Cách ly & khiếu nại)
+        // Pipeline kiểm duyệt nội dung (Quét heuristic nhanh -> DeepSeek AI & OpenAI omni-moderation-latest -> Cách ly & khiếu nại)
         services.AddHttpClient<Content.Infrastructure.Moderation.IDeepSeekModerationService, Content.Infrastructure.Moderation.DeepSeekModerationService>();
+        services.AddHttpClient<Content.Application.Interfaces.IImageModerationService, Content.Infrastructure.Moderation.OpenAiImageModerationService>();
         services.AddHttpClient<Content.Application.Interfaces.INotificationDispatcher, Content.Infrastructure.Moderation.NotificationDispatcher>();
         services.AddScoped<Content.Application.Interfaces.IContentModerationService, Content.Infrastructure.Moderation.ContentModerationService>();
         services.AddHostedService<Content.Infrastructure.Moderation.QuarantineCleanupWorker>();

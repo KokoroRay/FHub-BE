@@ -1,6 +1,7 @@
 using System.Text;
 using Content.Application.DTOs.Articles;
 using Content.Application.Features.Commands.Articles;
+using Content.Application.Features.Commands.News;
 using Content.Application.Features.Queries.Articles;
 using FluentValidation;
 
@@ -34,6 +35,7 @@ public sealed class CreateArticleValidator : AbstractValidator<CreateArticleComm
         RuleFor(x => x.Article).NotNull().SetValidator(new ArticleRequestValidator());
     }
 }
+
 // Bộ kiểm tra hợp lệ cho lệnh cập nhật bài viết.
 public sealed class UpdateArticleValidator : AbstractValidator<UpdateArticleCommand>
 {
@@ -45,6 +47,7 @@ public sealed class UpdateArticleValidator : AbstractValidator<UpdateArticleComm
         RuleFor(x => x.Article).NotNull().SetValidator(new ArticleRequestValidator());
     }
 }
+
 // Bộ kiểm tra hợp lệ cho lệnh xóa mềm bài viết.
 public sealed class DeleteArticleValidator : AbstractValidator<DeleteArticleCommand>
 {

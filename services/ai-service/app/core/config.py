@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # Cấu hình model Embedding (Multilingual E5 Large tự host - 1024 chiều)
     EMBEDDING_MODEL_NAME: str = "intfloat/multilingual-e5-large"
     EMBEDDING_DIMENSION: int = 1024
+    # Khi thiết lập trên ai-pipeline-worker, gọi HTTP nội bộ sang ai-nlp-svc thay vì load bản copy model thứ 2
+    EMBEDDING_SERVICE_URL: str = ""
 
     # Cấu hình Kafka Event Bus để đồng bộ dữ liệu thời gian thực
     KAFKA_BOOTSTRAP_SERVERS: str = "kafka.backend.svc.cluster.local:9092"

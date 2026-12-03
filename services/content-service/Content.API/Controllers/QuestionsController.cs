@@ -39,7 +39,6 @@ public sealed class QuestionsController(IMediator mediator) : ControllerBase
 
     // Lấy danh sách câu hỏi có phân trang và lọc theo môn học, trạng thái, tag, tìm kiếm
     [HttpGet]
-    [AllowAnonymous] // Cho phép xem công khai danh sách câu hỏi
     public async Task<IActionResult> List(
         [FromQuery] long? courseId = null,
         [FromQuery] string? status = null,
@@ -69,7 +68,6 @@ public sealed class QuestionsController(IMediator mediator) : ControllerBase
 
     // Xem chi tiết một câu hỏi theo ID
     [HttpGet("{id:long}")]
-    [AllowAnonymous] // Cho phép xem công khai chi tiết câu hỏi
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetQuestionDetailQuery(OptionalUserId, id, IsPrivileged), ct);
@@ -109,7 +107,6 @@ public sealed class QuestionsController(IMediator mediator) : ControllerBase
 
     // Lấy danh sách câu trả lời của một câu hỏi
     [HttpGet("{id:long}/answers")]
-    [AllowAnonymous] // Cho phép xem công khai các câu trả lời
     public async Task<IActionResult> ListAnswers(long id, CancellationToken ct)
     {
         var query = new GetAnswersByQuestionQuery(OptionalUserId, id, IsPrivileged);
@@ -172,7 +169,6 @@ public sealed class QuestionsController(IMediator mediator) : ControllerBase
 
     // Lấy danh sách bình luận của một câu hỏi
     [HttpGet("{id:long}/comments")]
-    [AllowAnonymous] // Cho phép xem công khai bình luận câu hỏi
     public async Task<IActionResult> ListComments(long id, CancellationToken ct)
     {
         var query = new GetCommentsByQuestionQuery(OptionalUserId, id, IsPrivileged);

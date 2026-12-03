@@ -118,14 +118,15 @@ public class CoursesControllerTests
     }
 
     [Fact]
-    public async Task GetCourses_WithXUserIdHeaderFallback_ExtractsUserId()
+    public async Task GetCourses_WithXUserIdHeaderFallback_DoesNotExtractUserIdWithoutJwt()
     {
         // Arrange
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
         _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "888";
 
         var pagedResult = PagedResult<CourseDto>.Create(new List<CourseDto>(), 0, 1, 20);
 
-        _mediatorMock.Setup(m => m.Send(It.Is<GetCoursesQuery>(q => q.CurrentUserId == 888), It.IsAny<CancellationToken>()))
+        _mediatorMock.Setup(m => m.Send(It.Is<GetCoursesQuery>(q => q.CurrentUserId == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(pagedResult);
 
         // Act
@@ -143,7 +144,7 @@ public class CoursesControllerTests
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        _mediatorMock.Verify(m => m.Send(It.Is<GetCoursesQuery>(q => q.CurrentUserId == 888), It.IsAny<CancellationToken>()), Times.Once);
+        _mediatorMock.Verify(m => m.Send(It.Is<GetCoursesQuery>(q => q.CurrentUserId == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -195,7 +196,8 @@ public class CoursesControllerTests
     public async Task FollowCourse_AuthenticatedUser_ReturnsOkWithResponse()
     {
         // Arrange
-        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "999";
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(
+            new ClaimsIdentity(new[] { new Claim("sub", "999") }, "TestAuth"));
 
         var followResponse = new CourseFollowResponse
         {
@@ -242,7 +244,8 @@ public class CoursesControllerTests
     public async Task UnfollowCourse_AuthenticatedUser_ReturnsOkWithResponse()
     {
         // Arrange
-        _controller.ControllerContext.HttpContext.Request.Headers["X-User-Id"] = "999";
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(
+            new ClaimsIdentity(new[] { new Claim("sub", "999") }, "TestAuth"));
 
         var followResponse = new CourseFollowResponse
         {

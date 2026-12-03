@@ -8,16 +8,19 @@ public sealed record GetQuestionAnswersQuery(
     long UserId,
     long QuestionId,
     int PageNumber = 1,
-    int PageSize = 20) : IRequest<AnswerPage>;
+    int PageSize = 20,
+    bool IsPrivileged = false) : IRequest<AnswerPage>;
 
 // Truy vấn chi tiết một câu trả lời theo ID.
 public sealed record GetAnswerDetailQuery(
     long UserId,
     long QuestionId,
-    long AnswerId) : IRequest<AnswerDetailDto>;
+    long AnswerId,
+    bool IsPrivileged = false) : IRequest<AnswerDetailDto>;
 
 // Truy vấn chi tiết một câu hỏi theo ID.
 public sealed record GetQuestionDetailQuery(
     long UserId,
-    long QuestionId) : IRequest<QuestionDetailDto>;
+    long QuestionId,
+    bool IsPrivileged = false) : IRequest<QuestionDetailDto>;
 

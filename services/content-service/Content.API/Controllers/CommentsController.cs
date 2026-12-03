@@ -37,7 +37,6 @@ public sealed class CommentsController(IMediator mediator) : ControllerBase
 
     // Lấy danh sách bình luận của một câu trả lời
     [HttpGet("answers/{answerId:long}/comments")]
-    [AllowAnonymous] // Cho phép xem bình luận công khai kể cả khi chưa đăng nhập
     public async Task<IActionResult> ListAnswerComments(long answerId, CancellationToken ct)
     {
         var query = new GetCommentsByAnswerQuery(OptionalUserId, answerId, IsPrivileged);

@@ -34,6 +34,7 @@ public class UsersController : ControllerBase
 
     // Lấy danh sách người dùng có phân trang, tìm kiếm và lọc theo vai trò, cơ sở, trạng thái
     [HttpGet]
+    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<UserSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -52,6 +53,13 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<PagedResult<UserSummaryDto>>.Ok(result, $"Retrieved {result.Items.Count} user(s)."));
     }
 
+    private long? GetCurrentUserId()
+    {
+        var subClaim = User?.FindFirst("sub")?.Value
+            ?? User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return long.TryParse(subClaim, out var parsedId) && parsedId > 0 ? parsedId : null;
+    }
+
     // Xem thông tin chi tiết một người dùng theo ID
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<UserSummaryDto>), StatusCodes.Status200OK)]
@@ -62,6 +70,13 @@ public class UsersController : ControllerBase
         long id,
         CancellationToken cancellationToken = default)
     {
+        var currentUserId = GetCurrentUserId();
+        var isPrivileged = User.IsInRole("Admin") || User.IsInRole("CommunityModerator") || User.IsInRole("Moderator") || User.IsInRole("Community Moderator");
+        if (!isPrivileged && currentUserId != id)
+        {
+            return Forbid();
+        }
+
         var query = new GetUserByIdQuery(id);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse<UserSummaryDto>.Ok(result, $"Retrieved user {id}."));
@@ -112,7 +127,7 @@ public class UsersController : ControllerBase
             return Forbid();
         }
 
-        var command = new AssignUserRoleCommand(id, request.RoleCode);
+        var command = new AssignUserRoleCommand(id, request.RoleCode ?? string.Empty);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully assigned to user {id}."));
     }

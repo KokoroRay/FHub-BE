@@ -37,7 +37,6 @@ public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
 
     // Lấy danh sách đánh giá môn học có lọc theo môn học, học kỳ, điểm đánh giá, tag và tìm kiếm
     [HttpGet]
-    [AllowAnonymous] // Cho phép xem công khai danh sách đánh giá môn học
     public async Task<IActionResult> List(
         [FromQuery] long? courseId = null,
         [FromQuery] string? semesterCode = null,
@@ -64,7 +63,8 @@ public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
             search,
             sortBy,
             pageNumber,
-            pageSize);
+            pageSize,
+            IsPrivileged);
 
         var page = await mediator.Send(query, ct);
         return Ok(OkData(page));
@@ -72,7 +72,6 @@ public sealed class CourseReviewsController(IMediator mediator) : ControllerBase
 
     // Xem chi tiết một đánh giá môn học theo ID
     [HttpGet("{id:long}")]
-    [AllowAnonymous] // Cho phép xem công khai chi tiết đánh giá
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetCourseReviewDetailQuery(OptionalUserId, id, IsPrivileged), ct);
