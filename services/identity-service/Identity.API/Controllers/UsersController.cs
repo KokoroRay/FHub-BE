@@ -53,6 +53,13 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<PagedResult<UserSummaryDto>>.Ok(result, $"Retrieved {result.Items.Count} user(s)."));
     }
 
+    private long? GetCurrentUserId()
+    {
+        var subClaim = User?.FindFirst("sub")?.Value
+            ?? User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return long.TryParse(subClaim, out var parsedId) && parsedId > 0 ? parsedId : null;
+    }
+
     // Xem thông tin chi tiết một người dùng theo ID
     [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<UserSummaryDto>), StatusCodes.Status200OK)]
@@ -120,7 +127,7 @@ public class UsersController : ControllerBase
             return Forbid();
         }
 
-        var command = new AssignUserRoleCommand(id, request.RoleCode);
+        var command = new AssignUserRoleCommand(id, request.RoleCode ?? string.Empty);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully assigned to user {id}."));
     }
