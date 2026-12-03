@@ -83,9 +83,10 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 // InternalBroadcastRequest đại diện cho body khi service khác gọi sang đẩy event
 type InternalBroadcastRequest struct {
 	Type     string      `json:"type"`
-	Scope    string      `json:"scope"`            // USER | ROLE | BROADCAST
+	Scope    string      `json:"scope"`            // USER | ROLE | ROOM | BROADCAST
 	TargetID int64       `json:"targetId,omitempty"` // UserID nếu Scope == "USER"
 	Role     string      `json:"role,omitempty"`     // Role nếu Scope == "ROLE"
+	Room     string      `json:"room,omitempty"`     // Room nếu Scope == "ROOM"
 	Payload  interface{} `json:"payload"`
 }
 
@@ -114,6 +115,10 @@ func (h *Handler) BroadcastInternalEvent(w http.ResponseWriter, r *http.Request)
 		if req.Role != "" {
 			h.hub.BroadcastToRole(req.Role, evt)
 		}
+	case "ROOM":
+		if req.Room != "" {
+			h.hub.BroadcastToRoom(req.Room, evt, 0)
+		}
 	case "BROADCAST":
 		h.hub.BroadcastAll(evt)
 	default:
@@ -140,4 +145,27 @@ func (h *Handler) GetRealtimeStats(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(stats)
+}
+
+// CheckPresence kiểm tra trạng thái online hàng loạt cho danh sách userId
+func (h *Handler) CheckPresence(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		UserIDs []int64 `json:"userIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
+		return
+	}
+
+	onlineMap := h.hub.GetOnlineUserIDs(req.UserIDs)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"onlineMap": onlineMap,
+	})
 }

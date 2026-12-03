@@ -3,6 +3,8 @@ using Content.Application.DTOs.Articles;
 using Content.Application.DTOs.Questions;
 using Content.Application.Features.Commands.Questions;
 using Content.Application.Features.Queries.Questions;
+using Content.Application.Interfaces;
+using Content.Application.Services;
 using Content.Domain.Exceptions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +15,10 @@ namespace Content.API.Controllers;
 // Controller quản lý bình luận cho các câu trả lời trong mục Q&A
 [ApiController]
 [Route("api/content")]
-public sealed class CommentsController(IMediator mediator) : ControllerBase
+public sealed class CommentsController(
+    IMediator mediator,
+    INotificationDispatcher? notificationDispatcher = null,
+    IAnswerRepository? answerRepository = null) : ControllerBase
 {
     // Lấy UserId bắt buộc từ claim "sub" của JWT Token
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
@@ -32,6 +37,27 @@ public sealed class CommentsController(IMediator mediator) : ControllerBase
     {
         var command = new CreateCommentCommand(UserId, null, answerId, request);
         var result = await mediator.Send(command, ct);
+
+        long? questionId = null;
+        if (answerRepository is not null)
+        {
+            var answer = await answerRepository.FindAnswerAsync(answerId, ct);
+            questionId = answer?.QuestionId;
+        }
+
+        var actionUrl = questionId.HasValue ? $"/questions/{questionId.Value}" : $"/answers/{answerId}";
+        await MentionParser.DispatchMentionsAsync(
+            notificationDispatcher, request.Body, UserId, actionUrl, "ANSWER", answerId, ct);
+
+        if (notificationDispatcher is not null && questionId.HasValue)
+        {
+            await notificationDispatcher.BroadcastRoomEventAsync(
+                $"post:QUESTION:{questionId.Value}",
+                "POST_LIVE_UPDATE",
+                new { action = "COMMENT_CREATED", questionId = questionId.Value, answerId, commentId = result.CommentId, authorUserId = UserId },
+                ct);
+        }
+
         return Created($"/api/content/answers/{answerId}/comments/{result.CommentId}", OkData(result));
     }
 
