@@ -40,6 +40,7 @@ func SetupRouter(
 	mux.HandleFunc("GET /api/communication/ws", wsHandler.ServeWS)
 	mux.HandleFunc("POST /api/communication/internal/events", wsHandler.BroadcastInternalEvent)
 	mux.HandleFunc("GET /api/communication/realtime/stats", wsHandler.GetRealtimeStats)
+	mux.HandleFunc("POST /api/communication/presence/check", wsHandler.CheckPresence)
 
 	if campaignHandler != nil {
 		mux.HandleFunc("POST /api/communication/broadcasts", campaignHandler.CreateBroadcast)

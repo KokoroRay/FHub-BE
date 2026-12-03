@@ -20,6 +20,12 @@ type Hub struct {
 	// Ánh xạ Role -> danh sách Client (Admin, Community Moderator, Staff, Student)
 	roleClients map[string]map[*Client]bool
 
+	// Ánh xạ Room (e.g. "post:QUESTION:123") -> danh sách Client đang xem
+	rooms map[string]map[*Client]bool
+
+	// Ánh xạ Client -> các Room đã subscribe để dọn dẹp nhanh khi disconnect
+	clientRooms map[*Client]map[string]bool
+
 	// Inbound channel đăng ký kết nối
 	register chan *Client
 
@@ -51,6 +57,8 @@ func NewHub() *Hub {
 		clients:     make(map[*Client]bool),
 		userClients: make(map[int64]map[*Client]bool),
 		roleClients: make(map[string]map[*Client]bool),
+		rooms:       make(map[string]map[*Client]bool),
+		clientRooms: make(map[*Client]map[string]bool),
 		register:    make(chan *Client),
 		unregister:  make(chan *Client),
 		broadcast:   make(chan []byte, 256),
@@ -62,6 +70,7 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.register:
+			becameOnline := false
 			h.mu.Lock()
 			h.clients[client] = true
 
@@ -69,6 +78,9 @@ func (h *Hub) Run() {
 			if client.UserID > 0 {
 				if h.userClients[client.UserID] == nil {
 					h.userClients[client.UserID] = make(map[*Client]bool)
+				}
+				if len(h.userClients[client.UserID]) == 0 {
+					becameOnline = true
 				}
 				h.userClients[client.UserID][client] = true
 			}
@@ -82,9 +94,17 @@ func (h *Hub) Run() {
 			}
 			h.mu.Unlock()
 
+			if becameOnline {
+				go h.BroadcastToRoom("presence", NewEvent(EventPresenceUpdate, map[string]interface{}{
+					"userId":   client.UserID,
+					"isOnline": true,
+				}), client.UserID)
+			}
+
 			logger.Info(fmt.Sprintf("WebSocket connected: %s | Total active: %d", client.String(), len(h.clients)))
 
 		case client := <-h.unregister:
+			becameOffline := false
 			h.mu.Lock()
 			if _, ok := h.clients[client]; ok {
 				delete(h.clients, client)
@@ -95,6 +115,7 @@ func (h *Hub) Run() {
 					delete(h.userClients[client.UserID], client)
 					if len(h.userClients[client.UserID]) == 0 {
 						delete(h.userClients, client.UserID)
+						becameOffline = true
 					}
 				}
 
@@ -105,9 +126,29 @@ func (h *Hub) Run() {
 						delete(h.roleClients, client.Role)
 					}
 				}
+
+				// Xoá khỏi tất cả các room đã subscribe
+				if joinedRooms, exists := h.clientRooms[client]; exists {
+					for room := range joinedRooms {
+						if h.rooms[room] != nil {
+							delete(h.rooms[room], client)
+							if len(h.rooms[room]) == 0 {
+								delete(h.rooms, room)
+							}
+						}
+					}
+					delete(h.clientRooms, client)
+				}
 				logger.Info(fmt.Sprintf("WebSocket disconnected: %s | Total active: %d", client.String(), len(h.clients)))
 			}
 			h.mu.Unlock()
+
+			if becameOffline {
+				go h.BroadcastToRoom("presence", NewEvent(EventPresenceUpdate, map[string]interface{}{
+					"userId":   client.UserID,
+					"isOnline": false,
+				}), client.UserID)
+			}
 
 		case message := <-h.broadcast:
 			h.mu.RLock()
@@ -202,4 +243,100 @@ func (h *Hub) GetActiveUserCount() int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return len(h.userClients)
+}
+
+// SubscribeRoom đăng ký client vào một room bài viết cụ thể (e.g. "post:QUESTION:123")
+func (h *Hub) SubscribeRoom(client *Client, room string) {
+	if client == nil || room == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.rooms == nil {
+		h.rooms = make(map[string]map[*Client]bool)
+	}
+	if h.clientRooms == nil {
+		h.clientRooms = make(map[*Client]map[string]bool)
+	}
+
+	if h.rooms[room] == nil {
+		h.rooms[room] = make(map[*Client]bool)
+	}
+	h.rooms[room][client] = true
+
+	if h.clientRooms[client] == nil {
+		h.clientRooms[client] = make(map[string]bool)
+	}
+	h.clientRooms[client][room] = true
+}
+
+// UnsubscribeRoom huỷ đăng ký client khỏi một room
+func (h *Hub) UnsubscribeRoom(client *Client, room string) {
+	if client == nil || room == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.rooms[room] != nil {
+		delete(h.rooms[room], client)
+		if len(h.rooms[room]) == 0 {
+			delete(h.rooms, room)
+		}
+	}
+	if h.clientRooms[client] != nil {
+		delete(h.clientRooms[client], room)
+		if len(h.clientRooms[client]) == 0 {
+			delete(h.clientRooms, client)
+		}
+	}
+}
+
+// BroadcastToRoom gửi sự kiện tới tất cả client đang theo dõi room (có thể loại trừ excludeUserID)
+func (h *Hub) BroadcastToRoom(room string, event Event, excludeUserID int64) {
+	if room == "" {
+		return
+	}
+	event.Scope = "ROOM"
+	event.Target = room
+	data, err := json.Marshal(event)
+	if err != nil {
+		logger.Error(fmt.Sprintf("Failed to marshal room event: %v", err))
+		return
+	}
+
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	clients, exists := h.rooms[room]
+	if !exists || len(clients) == 0 {
+		return
+	}
+
+	for client := range clients {
+		if excludeUserID > 0 && client.UserID == excludeUserID {
+			continue
+		}
+		select {
+		case client.Send <- data:
+		default:
+		}
+	}
+}
+
+// GetOnlineUserIDs kiểm tra danh sách userIDs nào đang có kết nối WebSocket hoạt động
+func (h *Hub) GetOnlineUserIDs(userIDs []int64) map[int64]bool {
+	result := make(map[int64]bool, len(userIDs))
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	for _, uid := range userIDs {
+		if uid <= 0 {
+			continue
+		}
+		clients, exists := h.userClients[uid]
+		result[uid] = exists && len(clients) > 0
+	}
+	return result
 }
