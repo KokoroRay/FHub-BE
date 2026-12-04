@@ -29,6 +29,8 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             : (!string.IsNullOrWhiteSpace(jwtSection["Key"])
                 ? jwtSection["Key"]!
                 : throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json."));
+        if (Encoding.UTF8.GetByteCount(_key) < 64)
+            throw new InvalidOperationException("JWT_SECRET_KEY must be at least 64 UTF-8 bytes.");
         _issuer = configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "https://api.fhub.com.vn";
         _audience = configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "https://fhub.com.vn";
         var expireStr = configuration["JWT_EXPIRE_MINUTES"] ?? jwtSection["ExpireMinutes"];

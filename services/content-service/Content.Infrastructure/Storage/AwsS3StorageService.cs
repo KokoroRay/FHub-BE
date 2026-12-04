@@ -1,3 +1,4 @@
+using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -8,53 +9,67 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Storage;
 
-public sealed class CloudflareR2StorageService : IFileStorageService, IDisposable
+// Dịch vụ lưu trữ đối tượng trên AWS S3 (đọc cấu hình AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET_NAME, AWS_REGION)
+public sealed class AwsS3StorageService : IFileStorageService, IDisposable
 {
     private readonly IAmazonS3 _s3Client;
     private readonly string _bucketName;
     private readonly string _publicUrl;
-    private readonly ILogger<CloudflareR2StorageService> _logger;
+    private readonly ILogger<AwsS3StorageService> _logger;
+    private readonly bool _ownsClient;
 
-    public CloudflareR2StorageService(
+    public AwsS3StorageService(
         IConfiguration configuration,
-        ILogger<CloudflareR2StorageService> logger)
+        ILogger<AwsS3StorageService> logger)
     {
         _logger = logger;
 
-        var accountId = configuration["R2_ACCOUNT_ID"]
-            ?? configuration["R2:AccountId"]
-            ?? throw new InvalidOperationException("Configure R2_ACCOUNT_ID or R2:AccountId for Cloudflare R2 storage.");
+        var accessKeyId = configuration["AWS_ACCESS_KEY_ID"]
+            ?? configuration["AWS:AccessKeyId"]
+            ?? throw new InvalidOperationException("Configure AWS_ACCESS_KEY_ID or AWS:AccessKeyId for AWS S3 storage.");
 
-        var accessKeyId = configuration["R2_ACCESS_KEY_ID"]
-            ?? configuration["R2:AccessKeyId"]
-            ?? throw new InvalidOperationException("Configure R2_ACCESS_KEY_ID or R2:AccessKeyId for Cloudflare R2 storage.");
+        var secretAccessKey = configuration["AWS_SECRET_ACCESS_KEY"]
+            ?? configuration["AWS:SecretAccessKey"]
+            ?? throw new InvalidOperationException("Configure AWS_SECRET_ACCESS_KEY or AWS:SecretAccessKey for AWS S3 storage.");
 
-        var secretAccessKey = configuration["R2_SECRET_ACCESS_KEY"]
-            ?? configuration["R2:SecretAccessKey"]
-            ?? throw new InvalidOperationException("Configure R2_SECRET_ACCESS_KEY or R2:SecretAccessKey for Cloudflare R2 storage.");
+        _bucketName = configuration["AWS_S3_BUCKET_NAME"]
+            ?? configuration["AWS:S3:BucketName"]
+            ?? throw new InvalidOperationException("Configure AWS_S3_BUCKET_NAME or AWS:S3:BucketName for AWS S3 storage.");
 
-        _bucketName = configuration["R2_BUCKET_NAME"]
-            ?? configuration["R2:BucketName"]
-            ?? "fhub-storage";
+        var region = configuration["AWS_REGION"]
+            ?? configuration["AWS:Region"]
+            ?? "ap-southeast-1";
 
-        _publicUrl = configuration["R2_PUBLIC_URL"]
-            ?? configuration["R2:PublicUrl"]
-            ?? $"https://{_bucketName}.{accountId}.r2.dev";
+        _publicUrl = configuration["AWS_S3_PUBLIC_URL"]
+            ?? configuration["AWS:S3:PublicUrl"]
+            ?? $"https://{_bucketName}.s3.{region}.amazonaws.com";
 
-        if (string.IsNullOrWhiteSpace(_publicUrl) || _publicUrl.Contains(".r2.cloudflarestorage.com", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(_publicUrl))
         {
             _publicUrl = "/api/content/media";
         }
 
         var s3Config = new AmazonS3Config
         {
-            ServiceURL = $"https://{accountId}.r2.cloudflarestorage.com",
-            AuthenticationRegion = "auto",
-            ForcePathStyle = true
+            RegionEndpoint = RegionEndpoint.GetBySystemName(region)
         };
 
         var credentials = new BasicAWSCredentials(accessKeyId, secretAccessKey);
         _s3Client = new AmazonS3Client(credentials, s3Config);
+        _ownsClient = true;
+    }
+
+    public AwsS3StorageService(
+        IAmazonS3 s3Client,
+        string bucketName,
+        string publicUrl,
+        ILogger<AwsS3StorageService> logger)
+    {
+        _s3Client = s3Client;
+        _bucketName = bucketName;
+        _publicUrl = publicUrl;
+        _logger = logger;
+        _ownsClient = false;
     }
 
     public async Task<(string StorageKey, long FileSizeBytes)> SaveFileAsync(Stream stream, string originalFileName, CancellationToken ct)
@@ -82,12 +97,9 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
                 Key = storageKey.TrimStart('/'),
                 InputStream = stream,
                 ContentType = mime,
-                AutoCloseStream = false,
-                DisablePayloadSigning = true,
-                DisableDefaultChecksumValidation = true
+                AutoCloseStream = false
             };
 
-            // Publicly accessible media assets benefit from long-lived cache headers
             if (resourceType.Contains("avatar", StringComparison.OrdinalIgnoreCase) ||
                 resourceType.Contains("question", StringComparison.OrdinalIgnoreCase) ||
                 resourceType.Contains("answer", StringComparison.OrdinalIgnoreCase) ||
@@ -100,7 +112,7 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
                 putRequest.Headers.CacheControl = "private, no-cache";
             }
 
-            var response = await _s3Client.PutObjectAsync(putRequest, ct);
+            await _s3Client.PutObjectAsync(putRequest, ct);
 
             long fileSizeBytes = 0;
             if (stream.CanSeek)
@@ -111,15 +123,15 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
             var publicUrl = GetPublicUrl(storageKey);
             var cleanFileName = Path.GetFileName(storageKey);
 
-            _logger.LogInformation("Uploaded file successfully to R2 bucket {Bucket}: {Key} ({Size} bytes)",
+            _logger.LogInformation("Uploaded file successfully to AWS S3 bucket {Bucket}: {Key} ({Size} bytes)",
                 _bucketName, storageKey, fileSizeBytes);
 
             return new StorageUploadResult(storageKey, publicUrl, fileSizeBytes, mime, cleanFileName);
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogError(ex, "Failed to upload file to Cloudflare R2 bucket {Bucket}: {Key}", _bucketName, storageKey);
-            throw new StudyMaterialException("STORAGE_ERROR", $"Failed to upload file to Cloudflare R2: {ex.Message}");
+            _logger.LogError(ex, "Failed to upload file to AWS S3 bucket {Bucket}: {Key}", _bucketName, storageKey);
+            throw new StudyMaterialException("STORAGE_ERROR", $"Failed to upload file to AWS S3: {ex.Message}");
         }
     }
 
@@ -143,8 +155,8 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogError(ex, "Failed to read file from Cloudflare R2 bucket {Bucket}: {Key}", _bucketName, cleanKey);
-            throw new StudyMaterialException("STORAGE_ERROR", $"Failed to retrieve file from Cloudflare R2: {ex.Message}");
+            _logger.LogError(ex, "Failed to read file from AWS S3 bucket {Bucket}: {Key}", _bucketName, cleanKey);
+            throw new StudyMaterialException("STORAGE_ERROR", $"Failed to retrieve file from AWS S3: {ex.Message}");
         }
     }
 
@@ -170,7 +182,7 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogWarning(ex, "Error checking existence of {Key} in R2 bucket {Bucket}", cleanKey, _bucketName);
+            _logger.LogWarning(ex, "Error checking existence of {Key} in AWS S3 bucket {Bucket}", cleanKey, _bucketName);
             return false;
         }
     }
@@ -189,12 +201,12 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
             };
 
             await _s3Client.DeleteObjectAsync(deleteRequest, ct);
-            _logger.LogInformation("Deleted file from R2 bucket {Bucket}: {Key}", _bucketName, cleanKey);
+            _logger.LogInformation("Deleted file from AWS S3 bucket {Bucket}: {Key}", _bucketName, cleanKey);
         }
         catch (AmazonS3Exception ex)
         {
-            _logger.LogError(ex, "Failed to delete file from Cloudflare R2 bucket {Bucket}: {Key}", _bucketName, storageKey);
-            throw new StudyMaterialException("STORAGE_ERROR", $"Failed to delete file from Cloudflare R2: {ex.Message}");
+            _logger.LogError(ex, "Failed to delete file from AWS S3 bucket {Bucket}: {Key}", _bucketName, storageKey);
+            throw new StudyMaterialException("STORAGE_ERROR", $"Failed to delete file from AWS S3: {ex.Message}");
         }
     }
 
@@ -207,6 +219,9 @@ public sealed class CloudflareR2StorageService : IFileStorageService, IDisposabl
 
     public void Dispose()
     {
-        _s3Client.Dispose();
+        if (_ownsClient)
+        {
+            _s3Client.Dispose();
+        }
     }
 }

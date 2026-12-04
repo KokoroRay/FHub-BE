@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
 # Khởi tạo ứng dụng FastAPI chính
 app = FastAPI(
     title="FHub AI Semantic Search Service",
-    description="Vector & Semantic Search Engine for FHub Education Network powered by Qdrant & BAAI/bge-m3",
+    description="Vector & Semantic Search Engine for FHub Education Network powered by Qdrant & intfloat/multilingual-e5-large",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -63,6 +63,7 @@ app.add_middleware(
 # Đăng ký các router kiểm tra sức khỏe, tìm kiếm ngữ nghĩa và embedding nội bộ
 app.include_router(health.router)
 app.include_router(search.router)
+app.include_router(search.recommendations_router)
 app.include_router(embed.router)
 
 

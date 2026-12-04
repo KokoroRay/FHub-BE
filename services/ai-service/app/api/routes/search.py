@@ -8,6 +8,7 @@ from app.vector_db.qdrant_client import get_qdrant_service
 # Logger và router cho nhóm API tìm kiếm ngữ nghĩa
 logger = logging.getLogger("ai_service.api.search")
 router = APIRouter(prefix="/api/ai/search", tags=["Semantic Search"])
+recommendations_router = APIRouter(prefix="/api/ai/recommendations", tags=["Personalized Recommendations"])
 
 
 # Schema request cho tìm kiếm ngữ nghĩa tổng hợp trên nhiều loại thực thể
@@ -15,7 +16,7 @@ class GlobalSearchRequest(BaseModel):
     query: str = Field(..., min_length=1, description="Natural language search query")
     entity_types: Optional[List[str]] = Field(
         default=None,
-        description="Filter by types: ['COURSE', 'USER', 'ARTICLE', 'QUESTION', 'STUDY_MATERIAL']"
+        description="Filter by types: ['COURSE', 'USER', 'ARTICLE', 'QUESTION', 'STUDY_MATERIAL', 'WORKFLOW']"
     )
     campus_id: Optional[int] = Field(default=None, description="Optional Campus ID filter")
     major_id: Optional[int] = Field(default=None, description="Optional Major ID filter")
@@ -142,6 +143,80 @@ async def search_courses(request: CourseSearchRequest):
         )
     except Exception as e:
         logger.error("Error in search_courses: %s", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Schema request cho đề xuất nội dung cá nhân hóa (UC20.2 - View Personalized Recommendations)
+class RecommendationRequest(BaseModel):
+    user_id: Optional[int] = Field(default=None, description="Optional authenticated User ID")
+    campus_id: Optional[int] = Field(default=None, description="User Campus ID for Glocal filtering")
+    major_id: Optional[int] = Field(default=None, description="User Major ID")
+    major_name: Optional[str] = Field(default=None, description="Major name for semantic context")
+    course_codes: Optional[List[str]] = Field(default=None, description="Followed or enrolled course codes")
+    interest_keywords: Optional[List[str]] = Field(default=None, description="Academic interest keywords or tags")
+    entity_types: Optional[List[str]] = Field(
+        default=None,
+        description="Content types to recommend: ['ARTICLE', 'QUESTION', 'STUDY_MATERIAL', 'WORKFLOW']"
+    )
+    limit: int = Field(default=10, ge=1, le=50)
+    score_threshold: float = Field(default=0.15, ge=0.0, le=1.0)
+
+
+@recommendations_router.post("", response_model=SearchResponse)
+async def get_personalized_recommendations(request: RecommendationRequest):
+    try:
+        embedder = get_embedder()
+        qdrant = get_qdrant_service()
+
+        context_parts: List[str] = []
+        if request.major_name:
+            context_parts.append(f"Chuyên ngành {request.major_name}")
+        if request.course_codes:
+            context_parts.append("Môn học " + ", ".join(request.course_codes[:10]))
+        if request.interest_keywords:
+            context_parts.append("Chủ đề quan tâm " + ", ".join(request.interest_keywords[:10]))
+
+        semantic_profile = ". ".join(context_parts) if context_parts else "Tài liệu học tập, bài viết kiến thức và hỏi đáp FPT University"
+        query_vector = embedder.embed_query(semantic_profile)
+
+        target_types = request.entity_types or ["ARTICLE", "QUESTION", "STUDY_MATERIAL", "WORKFLOW"]
+        valid_statuses = ["ACTIVE", "PUBLISHED", "OPEN"]
+
+        results = qdrant.search(
+            query_vector=query_vector,
+            entity_types=target_types,
+            campus_id=request.campus_id,
+            major_id=request.major_id,
+            status_filter=valid_statuses,
+            limit=request.limit,
+            score_threshold=request.score_threshold,
+        )
+
+        # Fallback toàn hệ thống nếu bộ lọc campus/major trả về ít kết quả
+        if len(results) < request.limit and (request.campus_id is not None or request.major_id is not None):
+            broad_results = qdrant.search(
+                query_vector=query_vector,
+                entity_types=target_types,
+                status_filter=valid_statuses,
+                limit=request.limit,
+                score_threshold=request.score_threshold,
+            )
+            seen = {(r.get("entity_type"), r.get("entity_id")) for r in results}
+            for item in broad_results:
+                key = (item.get("entity_type"), item.get("entity_id"))
+                if key not in seen:
+                    results.append(item)
+                    seen.add(key)
+                if len(results) >= request.limit:
+                    break
+
+        return SearchResponse(
+            query=semantic_profile,
+            total=len(results),
+            results=results,
+        )
+    except Exception as e:
+        logger.error("Error in get_personalized_recommendations: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
 
 

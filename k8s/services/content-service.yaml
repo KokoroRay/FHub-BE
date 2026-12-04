@@ -66,44 +66,40 @@ spec:
               value: "https://api.fhub.com.vn"
             - name: JWT_AUDIENCE
               value: "https://fhub.com.vn"
-            # DeepSeek Content Moderation AI & OpenAI omni-moderation-latest Image Moderation
-            - name: DEEPSEEK_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DEEPSEEK_API_KEY
+            # OpenAI omni-moderation-latest (Unified Text & Image Moderation)
             - name: OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: OPENAI_API_KEY
                   optional: true
-            # Cloudflare R2 Object Storage
-            - name: R2_ACCOUNT_ID
+            # AWS S3 Object Storage
+            - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: R2_ACCOUNT_ID
-            - name: R2_ACCESS_KEY_ID
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: R2_ACCESS_KEY_ID
-            - name: R2_SECRET_ACCESS_KEY
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: AWS_S3_BUCKET_NAME
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: R2_SECRET_ACCESS_KEY
-            - name: R2_BUCKET_NAME
+                  key: AWS_S3_BUCKET_NAME
+            - name: AWS_REGION
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: R2_BUCKET_NAME
-            - name: R2_PUBLIC_URL
+                  key: AWS_REGION
+            - name: AWS_S3_PUBLIC_URL
               valueFrom:
                 secretKeyRef:
                   name: fhub-backend-secrets
-                  key: R2_PUBLIC_URL
+                  key: AWS_S3_PUBLIC_URL
+                  optional: true
           resources:
             requests:
               cpu: 50m

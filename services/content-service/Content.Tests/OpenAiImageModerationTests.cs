@@ -57,10 +57,10 @@ public sealed class OpenAiImageModerationTests
             .AddInMemoryCollection(new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "test-placeholder-key" })
             .Build();
 
-        var svc = new OpenAiImageModerationService(
+        var svc = new OpenAiModerationService(
             new HttpClient(handler),
             cfg,
-            NullLogger<OpenAiImageModerationService>.Instance);
+            NullLogger<OpenAiModerationService>.Instance);
 
         var pngHeader = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
         var result = await svc.ModerateImageAsync(pngHeader, "image/png", "sample.png");
@@ -86,10 +86,10 @@ public sealed class OpenAiImageModerationTests
             .AddInMemoryCollection(new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "test-placeholder-key" })
             .Build();
 
-        var svc = new OpenAiImageModerationService(
+        var svc = new OpenAiModerationService(
             new HttpClient(handler),
             cfg,
-            NullLogger<OpenAiImageModerationService>.Instance);
+            NullLogger<OpenAiModerationService>.Instance);
 
         var result = await svc.ModerateImageAsync(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }, "image/jpeg", "clean.jpg");
 
@@ -101,10 +101,10 @@ public sealed class OpenAiImageModerationTests
     public async Task ModerateImageAsync_falls_back_to_heuristic_when_api_key_missing()
     {
         var cfg = new ConfigurationBuilder().Build();
-        var svc = new OpenAiImageModerationService(
+        var svc = new OpenAiModerationService(
             new HttpClient(new StubHttpMessageHandler(_ => throw new InvalidOperationException("Should not call HTTP"))),
             cfg,
-            NullLogger<OpenAiImageModerationService>.Instance);
+            NullLogger<OpenAiModerationService>.Instance);
 
         var result = await svc.ModerateImageAsync(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "image/png", "safe.png");
 
@@ -146,5 +146,56 @@ public sealed class OpenAiImageModerationTests
         Assert.False(envelope.Success);
         Assert.Equal("CONTENT_VIOLATION_SEVERE", envelope.Code);
         storage.Verify(s => s.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AnalyzeContentAsync_returns_auto_reject_when_openai_flags_severe_text()
+    {
+        var json = """
+        {
+          "results": [
+            {
+              "flagged": true,
+              "categories": { "harassment": true },
+              "category_scores": { "harassment": 0.91 }
+            }
+          ]
+        }
+        """;
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        });
+        var cfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "test-key" })
+            .Build();
+        var svc = new OpenAiModerationService(new HttpClient(handler), cfg, NullLogger<OpenAiModerationService>.Instance);
+
+        var result = await svc.AnalyzeContentAsync("Title", "Abusive text");
+
+        Assert.True(result.IsViolation);
+        Assert.Equal("SEVERE", result.Severity);
+        Assert.Equal("AUTO_REJECT", result.Action);
+        Assert.Contains("harassment", result.Categories);
+    }
+
+    [Fact]
+    public async Task AnalyzeContentAsync_returns_clean_when_openai_does_not_flag_text()
+    {
+        var json = """{"results":[{"flagged":false,"categories":{"harassment":false},"category_scores":{"harassment":0.02}}]}""";
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        });
+        var cfg = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "test-key" })
+            .Build();
+        var svc = new OpenAiModerationService(new HttpClient(handler), cfg, NullLogger<OpenAiModerationService>.Instance);
+
+        var result = await svc.AnalyzeContentAsync("Algorithms", "QuickSort lecture notes");
+
+        Assert.False(result.IsViolation);
+        Assert.Equal("CLEAN", result.Severity);
+        Assert.Equal("APPROVE", result.Action);
     }
 }

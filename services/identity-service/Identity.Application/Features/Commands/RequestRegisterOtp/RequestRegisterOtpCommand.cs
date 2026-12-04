@@ -60,11 +60,16 @@ public sealed class RequestRegisterOtpCommandHandler : IRequestHandler<RequestRe
         // Gửi email chứa mã OTP đăng ký
         await _emailService.SendRegistrationOtpEmailAsync(request.Email.Trim(), plainOtp, cancellationToken);
 
+        var isDevelopment = string.Equals(
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+            "Development",
+            StringComparison.OrdinalIgnoreCase);
+
         return new RegisterOtpResponseDto
         {
             Email = request.Email.Trim(),
             Message = "Mã xác thực đăng ký đã được gửi đến email của bạn.",
-            DevOtp = plainOtp
+            DevOtp = isDevelopment ? plainOtp : null
         };
     }
 }

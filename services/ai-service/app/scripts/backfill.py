@@ -207,6 +207,51 @@ def backfill_courses(qdrant, embedder):
     logger.info("Courses backfill finished. Total: %d", total_indexed)
 
 
+# Backfill quy trình học tập từ Content.Workflows lên Qdrant
+def backfill_workflows(qdrant, embedder):
+    logger.info("--- Backfilling Workflows from Content.Workflows ---")
+    conn = get_lxc103_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT "WorkflowId", "Title", "Description", "CourseId", "AuthorUserId", "Status", "CreatedAt"
+                FROM "Content"."Workflows"
+                WHERE "DeletedAt" IS NULL AND "Status" = 'PUBLISHED'
+            """)
+            workflows = cur.fetchall()
+    finally:
+        conn.close()
+
+    logger.info("Found %d published workflows.", len(workflows))
+    if not workflows:
+        return
+
+    texts = [f"Quy trình học tập: {w['Title']}\n{(w['Description'] or '')[:1500]}" for w in workflows]
+    vectors = embedder.embed_documents(texts)
+
+    points = []
+    for w, vec in zip(workflows, vectors):
+        wid = w["WorkflowId"]
+        points.append(
+            models.PointStruct(
+                id=generate_point_id("WORKFLOW", wid),
+                vector=vec,
+                payload={
+                    "entity_type": "WORKFLOW",
+                    "entity_id": wid,
+                    "title": w["Title"],
+                    "content_snippet": (w["Description"] or "")[:200],
+                    "course_id": w["CourseId"],
+                    "author_user_id": w["AuthorUserId"],
+                    "status": "PUBLISHED",
+                    "created_at": str(w["CreatedAt"]) if w["CreatedAt"] else None,
+                },
+            )
+        )
+    qdrant.upsert_batch(points)
+    logger.info("Workflows backfill finished. Total: %d", len(points))
+
+
 # Hàm điều phối quá trình backfill toàn bộ dữ liệu ban đầu vào Qdrant
 def run_backfill():
     logger.info("=== Starting Initial Data Backfill to Qdrant ===")
@@ -231,6 +276,12 @@ def run_backfill():
         backfill_courses(qdrant, embedder)
     except Exception as e:
         logger.error("Failed backfilling courses: %s", e)
+
+    # 4. Backfill quy trình học tập (Workflows)
+    try:
+        backfill_workflows(qdrant, embedder)
+    except Exception as e:
+        logger.error("Failed backfilling workflows: %s", e)
 
     logger.info("=== Backfill Complete! ===")
 

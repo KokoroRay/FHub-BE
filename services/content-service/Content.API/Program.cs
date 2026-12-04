@@ -43,14 +43,14 @@ builder.Services.AddCors(options =>
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
-// Đọc và kiểm tra cấu hình xác thực JWT (khóa bí mật tối thiểu 32 byte UTF-8)
+// Đọc và kiểm tra cấu hình xác thực JWT (khóa bí mật tối thiểu 64 byte UTF-8)
 var jwt = builder.Configuration.GetSection("Jwt");
 var key = builder.Configuration["JWT_SECRET_KEY"] ?? jwt["Key"];
 var issuer = builder.Configuration["JWT_ISSUER"] ?? jwt["Issuer"] ?? "https://api.fhub.com.vn";
 var audience = builder.Configuration["JWT_AUDIENCE"] ?? jwt["Audience"] ?? "https://fhub.com.vn";
-if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32
+if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 64
     || string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience))
-    throw new InvalidOperationException("Configure Jwt:Key (at least 32 UTF-8 bytes), Jwt:Issuer and Jwt:Audience.");
+    throw new InvalidOperationException("Configure Jwt:Key (at least 64 UTF-8 bytes), Jwt:Issuer and Jwt:Audience.");
 // Thiết lập xác thực JWT Bearer và kiểm tra claim "sub" hợp lệ sau khi giải mã token
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
