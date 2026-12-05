@@ -47,9 +47,32 @@ public class RequestRegisterOtpCommandHandlerTests
         // Assert
         Assert.NotNull(result);
         Assert.Equal("newstudent@fpt.edu.vn", result.Email);
-        Assert.Equal("123456", result.DevOtp);
+        var isDev = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(isDev ? "123456" : null, result.DevOtp);
         _otpServiceMock.Verify(o => o.StoreOtp("NEWSTUDENT@FPT.EDU.VN", "123456", "hash_123456", It.IsAny<TimeSpan?>()), Times.Once);
         _emailServiceMock.Verify(e => e.SendRegistrationOtpEmailAsync("newstudent@fpt.edu.vn", "123456", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ValidNewEmail_InDevelopment_ReturnsDevOtp()
+    {
+        var previousEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        try
+        {
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
+            var command = new RequestRegisterOtpCommand("devstudent@fpt.edu.vn");
+            _userRepoMock.Setup(r => r.GetByNormalizedEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((User?)null);
+
+            var result = await _handler.Handle(command, CancellationToken.None);
+
+            Assert.NotNull(result);
+            Assert.Equal("123456", result.DevOtp);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousEnv);
+        }
     }
 
     [Fact]

@@ -26,7 +26,13 @@ class RemoteEmbedderClient:
         self._client = httpx.Client(timeout=timeout)
 
     def embed_query(self, query: str) -> List[float]:
-        cleaned = (query or "").strip()
+        return self._embed(query, mode="query")
+
+    def embed_document(self, text: str) -> List[float]:
+        return self._embed(text, mode="document")
+
+    def _embed(self, text: str, mode: str) -> List[float]:
+        cleaned = (text or "").strip()
         if not cleaned:
             return [0.0] * settings.EMBEDDING_DIMENSION
 
@@ -35,7 +41,7 @@ class RemoteEmbedderClient:
             try:
                 resp = self._client.post(
                     self.endpoint,
-                    json={"text": cleaned, "mode": "query"},
+                    json={"text": cleaned, "mode": mode},
                 )
                 resp.raise_for_status()
                 return resp.json()["vector"]
@@ -55,6 +61,14 @@ class RemoteEmbedderClient:
 
     def close(self) -> None:
         self._client.close()
+
+
+def _embed_passage(embedder, text: str) -> List[float]:
+    if hasattr(embedder, "embed_document"):
+        return embedder.embed_document(text)
+    if hasattr(embedder, "embed_documents"):
+        return embedder.embed_documents([text])[0]
+    return embedder.embed_query(text)
 
 
 # Xử lý từng sự kiện CDC từ Kafka để cập nhật hoặc xóa Vector tương ứng trên Qdrant
@@ -77,6 +91,8 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             qdrant.delete_entity("QUESTION", key)
         elif table == "StudyMaterials":
             qdrant.delete_entity("STUDY_MATERIAL", key)
+        elif table == "Workflows":
+            qdrant.delete_entity("WORKFLOW", key)
         elif table == "Course":
             qdrant.delete_entity("COURSE", key)
         elif table == "UserProfiles":
@@ -92,7 +108,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             summary = data.get("Summary", "") or ""
             content = data.get("Content", "") or ""
             text_to_embed = f"Bài viết: {title}\n{summary}\n{content[:1500]}"
-            vector = embedder.embed_query(text_to_embed)
+            vector = _embed_passage(embedder, text_to_embed)
             qdrant.upsert_entity(
                 entity_type="ARTICLE",
                 entity_id=key,
@@ -117,7 +133,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             body = data.get("Body", "") or ""
             course_id = data.get("CourseId")
             text_to_embed = f"Câu hỏi: {title}\n{body[:1500]}"
-            vector = embedder.embed_query(text_to_embed)
+            vector = _embed_passage(embedder, text_to_embed)
             qdrant.upsert_entity(
                 entity_type="QUESTION",
                 entity_id=key,
@@ -144,7 +160,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             course_id = data.get("CourseId")
             mat_type = data.get("MaterialType", "")
             text_to_embed = f"Tài liệu môn học {mat_type}: {title}\n{desc}"
-            vector = embedder.embed_query(text_to_embed)
+            vector = _embed_passage(embedder, text_to_embed)
             qdrant.upsert_entity(
                 entity_type="STUDY_MATERIAL",
                 entity_id=key,
@@ -173,7 +189,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             campus_id = data.get("CampusId")
             major_id = data.get("MajorId")
             text_to_embed = f"Môn học {code} - {name}\nMô tả: {desc}"
-            vector = embedder.embed_query(text_to_embed)
+            vector = _embed_passage(embedder, text_to_embed)
             qdrant.upsert_entity(
                 entity_type="COURSE",
                 entity_id=key,
@@ -202,7 +218,7 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             campus_id = data.get("CampusId")
             major_id = data.get("MajorId")
             text_to_embed = f"Sinh viên: {full_name} ({display_name}). Giới thiệu: {bio}"
-            vector = embedder.embed_query(text_to_embed)
+            vector = _embed_passage(embedder, text_to_embed)
             qdrant.upsert_entity(
                 entity_type="USER",
                 entity_id=key,
@@ -221,6 +237,32 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             logger.info("Indexed User %s: %s", key, full_name)
         else:
             qdrant.delete_entity("USER", key)
+
+    # 6. Đồng bộ bảng Workflows (chỉ lập chỉ mục quy trình đã PUBLISHED)
+    elif table == "Workflows":
+        status = data.get("Status", "DRAFT")
+        if status == "PUBLISHED":
+            title = data.get("Title", "")
+            desc = data.get("Description", "") or ""
+            course_id = data.get("CourseId")
+            text_to_embed = f"Quy trình học tập: {title}\n{desc[:1500]}"
+            vector = _embed_passage(embedder, text_to_embed)
+            qdrant.upsert_entity(
+                entity_type="WORKFLOW",
+                entity_id=key,
+                vector=vector,
+                payload={
+                    "title": title,
+                    "content_snippet": desc[:200],
+                    "course_id": int(course_id) if course_id else None,
+                    "author_user_id": data.get("AuthorUserId"),
+                    "status": "PUBLISHED",
+                    "created_at": data.get("CreatedAt"),
+                },
+            )
+            logger.info("Indexed Workflow %s: %s", key, title[:30])
+        else:
+            qdrant.delete_entity("WORKFLOW", key)
 
 
 # Hàm chính khởi chạy Kafka consumer lắng nghe các topic và đồng bộ vào Qdrant

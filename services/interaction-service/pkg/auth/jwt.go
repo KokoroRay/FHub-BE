@@ -78,6 +78,17 @@ func (c *JWTClaims) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// MinSecretKeyLength là độ dài tối thiểu (64 byte UTF-8) của JWT_SECRET_KEY theo chuẩn bảo mật FHub
+const MinSecretKeyLength = 64
+
+// ValidateSecretKey kiểm tra khóa bí mật JWT đạt tối thiểu 64 byte UTF-8
+func ValidateSecretKey(key string) error {
+	if len([]byte(key)) < MinSecretKeyLength {
+		return errors.New("JWT_SECRET_KEY must be at least 64 UTF-8 bytes")
+	}
+	return nil
+}
+
 // GetSecretKey lấy khóa bí mật JWT từ biến môi trường
 func GetSecretKey() string {
 	key := os.Getenv("JWT_SECRET_KEY")

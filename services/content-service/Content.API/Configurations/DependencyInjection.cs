@@ -47,11 +47,12 @@ public static class DependencyInjection
         services.AddScoped<ICourseReviewRepository, CourseReviewRepository>();
         services.AddScoped<IQuestionRepository, QuestionRepository>();
         services.AddScoped<IAnswerRepository, AnswerRepository>();
-        // Chọn dịch vụ lưu trữ file: ưu tiên Cloudflare R2 nếu có cấu hình, ngược lại dùng ổ đĩa cục bộ
-        var r2AccountId = configuration["R2_ACCOUNT_ID"] ?? configuration["R2:AccountId"];
-        if (!string.IsNullOrWhiteSpace(r2AccountId))
+        // Chọn dịch vụ lưu trữ file: ưu tiên AWS S3 nếu có cấu hình, ngược lại dùng ổ đĩa cục bộ
+        var awsBucketName = configuration["AWS_S3_BUCKET_NAME"] ?? configuration["AWS:S3:BucketName"];
+        var awsAccessKeyId = configuration["AWS_ACCESS_KEY_ID"] ?? configuration["AWS:AccessKeyId"];
+        if (!string.IsNullOrWhiteSpace(awsBucketName) && !string.IsNullOrWhiteSpace(awsAccessKeyId))
         {
-            services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.CloudflareR2StorageService>();
+            services.AddSingleton<IFileStorageService, Content.Infrastructure.Storage.AwsS3StorageService>();
         }
         else
         {
@@ -61,9 +62,9 @@ public static class DependencyInjection
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 
-        // Pipeline kiểm duyệt nội dung (Quét heuristic nhanh -> DeepSeek AI & OpenAI omni-moderation-latest -> Cách ly & khiếu nại)
-        services.AddHttpClient<Content.Infrastructure.Moderation.IDeepSeekModerationService, Content.Infrastructure.Moderation.DeepSeekModerationService>();
-        services.AddHttpClient<Content.Application.Interfaces.IImageModerationService, Content.Infrastructure.Moderation.OpenAiImageModerationService>();
+        // Pipeline kiểm duyệt nội dung (Quét heuristic nhanh -> OpenAI omni-moderation-latest cho văn bản & hình ảnh -> Cách ly & khiếu nại)
+        services.AddHttpClient<Content.Infrastructure.Moderation.ITextModerationService, Content.Infrastructure.Moderation.OpenAiModerationService>();
+        services.AddHttpClient<Content.Application.Interfaces.IImageModerationService, Content.Infrastructure.Moderation.OpenAiModerationService>();
         services.AddHttpClient<Content.Application.Interfaces.INotificationDispatcher, Content.Infrastructure.Moderation.NotificationDispatcher>();
         services.AddScoped<Content.Application.Interfaces.IContentModerationService, Content.Infrastructure.Moderation.ContentModerationService>();
         services.AddHostedService<Content.Infrastructure.Moderation.QuarantineCleanupWorker>();

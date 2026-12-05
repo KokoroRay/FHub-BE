@@ -21,7 +21,7 @@ public sealed class ArticleApiTests
 {
     private sealed class Factory : WebApplicationFactory<Program>
     {
-        public const string Key = "test-only-signing-key-with-at-least-32-bytes";
+        public const string Key = "test-only-signing-key-with-at-least-64-bytes-for-fhub-security-2026";
         public Mock<IArticleRepository> Repository { get; } = new();
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
