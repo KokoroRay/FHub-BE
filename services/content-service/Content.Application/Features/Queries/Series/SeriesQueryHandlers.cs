@@ -38,6 +38,7 @@ public sealed class SeriesQueryHandlers(ISeriesRepository repository) :
             series.CreatedAt,
             series.UpdatedAt,
             series.SeriesItems
+                .Where(i => i.Article?.DeletedAt == null && i.Workflow?.DeletedAt == null && i.Question?.DeletedAt == null)
                 .OrderBy(i => i.Position)
                 .Select(i => new SeriesItemDto(
                     i.SeriesItemId,

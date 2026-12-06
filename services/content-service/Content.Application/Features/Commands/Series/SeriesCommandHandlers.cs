@@ -44,6 +44,7 @@ public sealed class SeriesCommandHandlers(
         s.CreatedAt,
         s.UpdatedAt,
         s.SeriesItems
+            .Where(i => i.Article?.DeletedAt == null && i.Workflow?.DeletedAt == null && i.Question?.DeletedAt == null)
             .OrderBy(i => i.Position)
             .Select(i => new SeriesItemDto(
                 i.SeriesItemId,

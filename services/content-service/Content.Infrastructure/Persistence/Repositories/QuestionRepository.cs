@@ -42,6 +42,14 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (question.DeletedAt != null)
+        {
+            var orphanSeriesItems = await db.SeriesItems
+                .Where(i => i.QuestionId == question.QuestionId)
+                .ToListAsync(ct);
+            if (orphanSeriesItems.Count > 0)
+                db.SeriesItems.RemoveRange(orphanSeriesItems);
+        }
         await db.SaveChangesAsync(ct);
         await db.Entry(question).ReloadAsync(ct);
         await transaction.CommitAsync(ct);

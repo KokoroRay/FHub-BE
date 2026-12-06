@@ -26,6 +26,14 @@ public sealed class ArticleRepository(ContentDbContext db) : IArticleRepository
                     entry.State = EntityState.Deleted;
         }
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (article.DeletedAt != null)
+        {
+            var orphanSeriesItems = await db.SeriesItems
+                .Where(i => i.ArticleId == article.ArticleId)
+                .ToListAsync(ct);
+            if (orphanSeriesItems.Count > 0)
+                db.SeriesItems.RemoveRange(orphanSeriesItems);
+        }
         await db.SaveChangesAsync(ct);
         // Read trigger-maintained UpdatedAt while the write lock is still held.
         await db.Entry(article).ReloadAsync(ct);
