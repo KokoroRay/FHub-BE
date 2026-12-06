@@ -170,6 +170,25 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully revoked from user {id}."));
     }
 
+    // Lấy danh sách vai trò hiển thị công khai (badge Student / Alumni / Moderator / Admin) cho bất kỳ người dùng nào — không lộ PII
+    [HttpGet("{id:long}/public-badge")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<object>>> GetPublicBadge(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetUserRolesQuery(id);
+        var result = await _mediator.Send(query, cancellationToken);
+        var roles = result.EffectiveRoles.Count > 0 ? result.EffectiveRoles : result.DirectRoles;
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            userId = result.UserId,
+            roles,
+        }, $"Retrieved public badge roles for user {id}."));
+    }
+
     // Lấy toàn bộ danh sách vai trò đang có hiệu lực của một người dùng (Admin hoặc Moderator)
     [HttpGet("{id:long}/roles")]
     [ProducesResponseType(typeof(ApiResponse<UserRolesResultDto>), StatusCodes.Status200OK)]
