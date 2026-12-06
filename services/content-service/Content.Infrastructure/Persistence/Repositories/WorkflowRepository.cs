@@ -66,6 +66,15 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
             }
         }
 
+        if (workflow.DeletedAt != null)
+        {
+            var orphanSeriesItems = await db.SeriesItems
+                .Where(i => i.WorkflowId == workflow.WorkflowId)
+                .ToListAsync(ct);
+            if (orphanSeriesItems.Count > 0)
+                db.SeriesItems.RemoveRange(orphanSeriesItems);
+        }
+
         await db.SaveChangesAsync(ct);
         await db.Entry(workflow).ReloadAsync(ct);
 
