@@ -23,11 +23,10 @@ public sealed class CourseReviewRepository(ContentDbContext db) : ICourseReviewR
         long? excludeId,
         CancellationToken ct)
     {
+        // Mỗi người dùng chỉ được đánh giá mỗi môn học tối đa 1 lần (không phân biệt học kỳ)
         var query = db.CourseReviews.AsNoTracking()
             .Where(r => r.AuthorUserId == authorUserId
                      && r.CourseId == courseId
-                     && r.SemesterCode == semesterCode
-                     && r.AcademicYear == academicYear
                      && r.DeletedAt == null);
 
         if (excludeId.HasValue)

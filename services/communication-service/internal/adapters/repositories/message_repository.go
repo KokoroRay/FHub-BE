@@ -44,7 +44,7 @@ func (r *messageRepository) CreateMessage(ctx context.Context, msg *domain.Messa
 	})
 }
 
-// ListMessages lấy danh sách tin nhắn theo thứ tự thời gian tăng dần.
+// ListMessages lấy trang tin nhắn mới nhất (DESC) rồi đảo về thứ tự thời gian tăng dần (cũ -> mới) để hiển thị chat.
 func (r *messageRepository) ListMessages(ctx context.Context, conversationId int64, pageNumber, pageSize int) ([]*domain.Message, int64, error) {
 	if pageNumber < 1 {
 		pageNumber = 1
@@ -65,12 +65,17 @@ func (r *messageRepository) ListMessages(ctx context.Context, conversationId int
 
 	var messages []*domain.Message
 	err := baseQuery.
-		Order("\"SentAt\" ASC").
+		Order("\"SentAt\" DESC, \"MessageId\" DESC").
 		Offset(offset).
 		Limit(pageSize).
 		Find(&messages).Error
 	if err != nil {
 		return nil, 0, err
+	}
+
+	// Đảo ngược slice để trả về theo thứ tự thời gian tăng dần (cũ -> mới)
+	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
+		messages[i], messages[j] = messages[j], messages[i]
 	}
 
 	return messages, total, nil
