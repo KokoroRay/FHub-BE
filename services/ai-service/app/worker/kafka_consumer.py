@@ -96,7 +96,8 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         elif table == "Course":
             qdrant.delete_entity("COURSE", key)
         elif table == "UserProfiles":
-            qdrant.delete_entity("USER", key)
+            user_id = data.get("UserId") or data.get("userId") or key
+            qdrant.delete_entity("USER", user_id)
         logger.info("Deleted entity %s:%s from Qdrant", table, key)
         return
 
@@ -208,8 +209,9 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
         else:
             qdrant.delete_entity("COURSE", key)
 
-    # 5. Đồng bộ bảng UserProfiles (chỉ lập chỉ mục hồ sơ để chế độ PUBLIC)
+    # 5. Đồng bộ bảng UserProfiles (chỉ lập chỉ mục hồ sơ PUBLIC — luôn dùng UserId, KHÔNG dùng ProfileId)
     elif table == "UserProfiles":
+        user_id = data.get("UserId") or data.get("userId") or key
         visibility = data.get("ProfileVisibility", "PUBLIC")
         if visibility == "PUBLIC":
             full_name = data.get("FullName", "")
@@ -221,10 +223,10 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             vector = _embed_passage(embedder, text_to_embed)
             qdrant.upsert_entity(
                 entity_type="USER",
-                entity_id=key,
+                entity_id=user_id,
                 vector=vector,
                 payload={
-                    "title": full_name,
+                    "title": full_name or display_name,
                     "full_name": full_name,
                     "display_name": display_name,
                     "content_snippet": bio[:200],
@@ -234,9 +236,9 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
                     "status": "ACTIVE",
                 },
             )
-            logger.info("Indexed User %s: %s", key, full_name)
+            logger.info("Indexed User %s: %s", user_id, full_name or display_name)
         else:
-            qdrant.delete_entity("USER", key)
+            qdrant.delete_entity("USER", user_id)
 
     # 6. Đồng bộ bảng Workflows (chỉ lập chỉ mục quy trình đã PUBLISHED)
     elif table == "Workflows":
