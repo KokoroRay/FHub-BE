@@ -9,6 +9,15 @@ using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Security;
 
+/*
+ * LUỒNG HOẠT ĐỘNG JWT TOKEN - PHÍA SERVER CẤP PHÁT (`identity-service`, TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Đọc khóa bí mật `JWT_SECRET_KEY`, `Issuer`, `Audience`, `JWT_EXPIRE_MINUTES` (mặc định 60 phút) từ cấu hình.
+ * 2. Khi đăng nhập / refresh thành công:
+ *    - `GenerateAccessToken` (User) / `GenerateAccessTokenForStaff` (Staff) đóng gói claims (`sub`, `email`, `sid`, `token_version`, `role`, `is_staff`, `jti`)
+ *      và ký bằng thuật toán đối xứng **HMAC-SHA256** tạo thành chuỗi JWT trả về cho Client.
+ *    - Đồng thời sinh Refresh Token ngẫu nhiên + băm SHA-256 lưu vào DB (`AuthTokens`) để hỗ trợ cấp lại Access Token khi hết hạn hoặc thu hồi phiên.
+ */
+
 // Dịch vụ sinh JWT Access Token (ký HMAC-SHA256), sinh Refresh Token ngẫu nhiên và băm SHA-256 token
 public sealed class JwtTokenGenerator : IJwtTokenGenerator
 {

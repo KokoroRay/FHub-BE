@@ -44,6 +44,13 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 // Đọc và kiểm tra cấu hình xác thực JWT (khóa bí mật tối thiểu 32 byte UTF-8)
+/*
+ * LUỒNG XÁC THỰC JWT TOKEN - MICROSERVICE .NET (STATELESS, TỪ TRÊN XUỐNG DƯỚI):
+ * 1. Service đọc cùng `JWT_SECRET_KEY`, `JWT_ISSUER`, `JWT_AUDIENCE` với `identity-service` (không cần gọi sang identity-service mỗi request).
+ * 2. `AddJwtBearer` kiểm tra chữ ký HMAC-SHA256, Issuer, Audience, thời hạn `exp` (ClockSkew = 30s), giữ nguyên tên claim (`MapInboundClaims = false`, `sub`, `role`).
+ * 3. `OnTokenValidated` kiểm tra bắt buộc claim `sub` phải là số nguyên dương (> 0), nếu không sẽ reject `401`.
+ * 4. `UseAuthentication()` -> `UseAuthorization()` đối chiếu claim `role` với `[Authorize(Policy/Roles = ...)]` trước khi cho vào Controller.
+ */
 var jwt = builder.Configuration.GetSection("Jwt");
 var key = builder.Configuration["JWT_SECRET_KEY"] ?? jwt["Key"];
 var issuer = builder.Configuration["JWT_ISSUER"] ?? jwt["Issuer"] ?? "https://api.fhub.com.vn";

@@ -21,6 +21,13 @@ var (
 	ErrMissingAuth    = errors.New("missing authorization header or user identity")
 )
 
+/*
+LUỒNG XÁC THỰC JWT TOKEN - MICROSERVICE GO (`interaction-service`, TỪ TRÊN XUỐNG DƯỚI):
+1. Đọc header `Authorization: Bearer <token>` từ HTTP request (sau khi Ingress đã strip các header giả mạo).
+2. Kiểm tra chữ ký HMAC-SHA256 với `JWT_SECRET_KEY` và kiểm tra hạn dùng `exp`.
+3. Giải mã payload vào `JWTClaims` (`sub`, `role`/`roles`, `is_staff`) để các handler (Votes, Bookmarks, Reputation, Badges) xác định đúng người dùng & quyền.
+*/
+
 // JWTClaims chứa thông tin định danh và phân quyền giải mã từ JWT payload
 type JWTClaims struct {
 	Subject string   `json:"sub"`

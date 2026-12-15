@@ -21,6 +21,13 @@ var (
 	ErrMissingAuth  = errors.New("missing authorization header or user identity")
 )
 
+/*
+LUỒNG XÁC THỰC JWT TOKEN - MICROSERVICE GO (`communication-service`, TỪ TRÊN XUỐNG DƯỚI):
+1. Đọc header `Authorization: Bearer <token>` (hoặc query token khi nâng cấp WebSocket `/api/communication/ws`).
+2. Tự xác thực chữ ký HMAC-SHA256 bằng `JWT_SECRET_KEY`, kiểm tra thời hạn `exp` (`ErrTokenExpired` / `ErrInvalidToken`).
+3. Giải mã payload vào `JWTClaims`: trích xuất `sub` (UserId/StaffId), `role`/`roles` (dạng chuỗi hoặc mảng) và `is_staff` để handler phân quyền.
+*/
+
 // JWTClaims chứa thông tin định danh và phân quyền giải mã từ payload của JWT
 type JWTClaims struct {
 	Subject string   `json:"sub"`
