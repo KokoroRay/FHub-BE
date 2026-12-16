@@ -1,4 +1,5 @@
 using Content.Application.DTOs.Articles;
+using Content.Application.DTOs.Moderation;
 using Content.Application.Features.Commands.Articles;
 using Content.Application.Features.Queries.Articles;
 using Content.Application.Interfaces;
@@ -16,7 +17,8 @@ namespace Content.Application.Features.Handlers.Articles;
 public sealed class AlumniArticleHandlers(
     IArticleRepository repository,
     IRichTextSanitizer sanitizer,
-    TimeProvider clock) :
+    TimeProvider clock,
+    IContentModerationService? moderationService = null) :
     IRequestHandler<CreateAlumniArticleCommand, ArticleDto>,
     IRequestHandler<UpdateAlumniArticleCommand, ArticleDto>,
     IRequestHandler<DeleteAlumniArticleCommand>,
@@ -42,6 +44,12 @@ public sealed class AlumniArticleHandlers(
         Apply(article, request.Article);
         repository.Add(article);
         await repository.SaveAsync(article, ct);
+
+        if (moderationService != null && article.Status == "PUBLISHED")
+        {
+            await ModerateAlumniArticleAsync(article, request.UserId, ct);
+        }
+
         return Map(article);
     }
 
@@ -60,7 +68,45 @@ public sealed class AlumniArticleHandlers(
 
         Apply(article, request.Article);
         await repository.SaveAsync(article, ct);
+
+        if (moderationService != null && article.Status == "PUBLISHED")
+        {
+            await ModerateAlumniArticleAsync(article, request.UserId, ct);
+        }
+
         return Map(article);
+    }
+
+    private async Task ModerateAlumniArticleAsync(Article article, long userId, CancellationToken ct)
+    {
+        if (moderationService == null) return;
+
+        var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+            TargetType: "ARTICLE",
+            TargetId: article.ArticleId,
+            AuthorUserId: userId,
+            Title: article.Title,
+            Content: article.Content,
+            ImageUrl: article.CoverImageUrl
+        ), ct);
+
+        if (scan.Action == "AUTO_REJECT")
+        {
+            article.Status = "REJECTED";
+            article.DeletedAt = Now;
+            await repository.SaveAsync(article, ct);
+            throw new ArticleException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng gỡ liên kết hoặc chỉnh sửa lại nội dung.");
+        }
+        else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+        {
+            article.Status = "REJECTED";
+            await repository.SaveAsync(article, ct);
+        }
+        else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
+        {
+            article.Status = "PENDING_REVIEW";
+            await repository.SaveAsync(article, ct);
+        }
     }
 
     public async Task Handle(DeleteAlumniArticleCommand request, CancellationToken ct)

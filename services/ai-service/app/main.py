@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api.routes import health, search, embed
+from app.api.routes import health, search, embed, backlink
 from app.vector_db.qdrant_client import get_qdrant_service
 from app.engine.embedder import get_embedder
+from app.engine.backlink_detector import get_backlink_detector
 
 # Cấu hình logging toàn cục cho AI Service
 logging.basicConfig(
@@ -37,6 +38,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Model warm-up warning (will load on first request): %s", e)
 
+    # Bước 3: Warm up PhoBERT Malicious Backlink Detector
+    try:
+        detector = get_backlink_detector()
+        status = detector.get_status()
+        logger.info("Malicious Backlink Detector status: %s", status)
+    except Exception as e:
+        logger.warning("Backlink detector warm-up warning: %s", e)
+
     # Bàn giao quyền điều khiển cho FastAPI phục vụ request
     yield
 
@@ -65,6 +74,7 @@ app.include_router(health.router)
 app.include_router(search.router)
 app.include_router(search.recommendations_router)
 app.include_router(embed.router)
+app.include_router(backlink.router)
 
 
 # Điểm chạy trực tiếp service bằng Uvicorn

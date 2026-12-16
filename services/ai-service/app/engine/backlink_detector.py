@@ -1,0 +1,634 @@
+import ipaddress
+import logging
+import os
+import re
+import ssl
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
+
+try:
+    import httpx
+except ImportError:
+    httpx = None  # type: ignore
+
+logger = logging.getLogger("ai_service.backlink_detector")
+
+_detector_instance = None
+
+# Mapping from PhoBERT 15-class labels to Vietnamese 4-class labels & moderation metadata
+MALICIOUS_LABELS: Dict[str, Dict[str, str]] = {
+    "gambling": {
+        "label_vi": "Cờ bạc",
+        "category": "GAMBLING_BACKLINK",
+        "severity": "SEVERE",
+        "action": "AUTO_REJECT",
+        "reason_vi": "Liên kết (backlink) dẫn đến trang web cờ bạc, cá cược trực tuyến trái phép.",
+    },
+    "movies": {
+        "label_vi": "Phim lậu",
+        "category": "PIRATED_MOVIE_BACKLINK",
+        "severity": "SEVERE",
+        "action": "AUTO_REJECT",
+        "reason_vi": "Liên kết (backlink) dẫn đến trang web phim lậu hoặc vi phạm bản quyền.",
+    },
+    "ecommerce": {
+        "label_vi": "Bán hàng",
+        "category": "SPAM_ECOMMERCE_BACKLINK",
+        "severity": "SEVERE",
+        "action": "AUTO_REJECT",
+        "reason_vi": "Liên kết (backlink) quảng cáo bán hàng, thương mại điện tử hoặc spam.",
+    },
+}
+
+SAFE_TRUSTED_DOMAINS = {
+    "fhub.com.vn",
+    "ops.fhub.com.vn",
+    "api.fhub.com.vn",
+    "cdn.fhub.com.vn",
+    "github.com",
+    "gitlab.com",
+    "stackoverflow.com",
+    "learn.microsoft.com",
+    "docs.microsoft.com",
+    "developer.mozilla.org",
+    "wikipedia.org",
+    "vi.wikipedia.org",
+    "en.wikipedia.org",
+    "fpt.edu.vn",
+    "coursera.org",
+    "leetcode.com",
+    "kaggle.com",
+    "huggingface.co",
+    "youtube.com",
+    "youtu.be",
+    "google.com",
+    "drive.google.com",
+    "docs.google.com",
+    "fe.edu.vn",
+    "udemy.com",
+    "vnexpress.net",
+    "tuoitre.vn",
+    "thanhnien.vn",
+    "edu.vn",
+    "gov.vn",
+}
+
+# Heuristic URL/text patterns used as fast supplement or fallback when scraping is blocked
+GAMBLING_PATTERNS = re.compile(
+    r"(?i)(nhà[\s_-]*cái|nha[\s_-]*cai|cá[\s_-]*cược|ca[\s_-]*cuoc|cá[\s_-]*độ|ca[\s_-]*do|"
+    r"xóc[\s_-]*đĩa|xoc[\s_-]*dia|tài[\s_-]*xỉu|tai[\s_-]*xiu|nổ[\s_-]*hũ|no[\s_-]*hu|"
+    r"quay[\s_-]*hũ|quay[\s_-]*hu|bắn[\s_-]*cá|ban[\s_-]*ca|đá[\s_-]*gà|da[\s_-]*ga|"
+    r"sổ[\s_-]*xố|so[\s_-]*xo|xổ[\s_-]*số|lô[\s_-]*đề|lo[\s_-]*de|casino|bet88|kubet|fun88|"
+    r"w88|fb88|m88|188bet|vn88|bk8|jun88|hi88|new88|789bet|f8bet|shbet|go88|sunwin|rikvip|b52)"
+)
+MOVIE_PATTERNS = re.compile(
+    r"(?i)(phim[\s_-]*lậu|phim[\s_-]*lau|phim[\s_-]*mới|phim[\s_-]*moi|phimmoi|motphim|motchill|"
+    r"rophim|subnhanh|kkphim|ophim|nguonphim|dongphym|phim1080|xemphim|"
+    r"full[\s_-]*hd[\s_-]*vietsub|thuyết[\s_-]*minh[\s_-]*hd)"
+)
+ECOMMERCE_PATTERNS = re.compile(
+    r"(?i)(mua[\s_-]*bán[\s_-]*giá[\s_-]*rẻ|mua[\s_-]*ban[\s_-]*gia[\s_-]*re|"
+    r"giảm[\s_-]*giá[\s_-]*sốc|giam[\s_-]*gia[\s_-]*soc|"
+    r"cam[\s_-]*kết[\s_-]*chính[\s_-]*hãng|cam[\s_-]*ket[\s_-]*chinh[\s_-]*hang|"
+    r"giao[\s_-]*hàng[\s_-]*toàn[\s_-]*quốc|giao[\s_-]*hang[\s_-]*toan[\s_-]*quoc|"
+    r"thanh[\s_-]*toán[\s_-]*khi[\s_-]*nhận|thanh[\s_-]*toan[\s_-]*khi[\s_-]*nhan|"
+    r"shopee\.vn|lazada\.vn|tiki\.vn|sendo\.vn|chotot\.com|batdongsan\.com\.vn|vatgia\.com)"
+)
+
+URL_EXTRACT_REGEX = re.compile(
+    r"https?://[^\s<>\"'\)\]\}`]+",
+    re.IGNORECASE,
+)
+
+
+def extract_urls_from_text(text: str) -> List[str]:
+    """Extract unique HTTP/HTTPS URLs from Markdown or HTML content."""
+    if not text:
+        return []
+    raw_matches = URL_EXTRACT_REGEX.findall(text)
+    cleaned_urls: List[str] = []
+    seen = set()
+    for raw in raw_matches:
+        url = raw.rstrip(".,;:!?'\")]}>")
+        if url and url not in seen:
+            seen.add(url)
+            cleaned_urls.append(url)
+    return cleaned_urls
+
+
+def is_private_or_local_host(hostname: str) -> bool:
+    """Prevent SSRF by blocking localhost and private IP ranges."""
+    if not hostname:
+        return True
+    lower = hostname.lower()
+    if lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or lower.endswith(".local") or lower.endswith(".internal"):
+        return True
+    try:
+        ip = ipaddress.ip_address(lower)
+        return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+    except ValueError:
+        return False
+
+
+class BacklinkDetector:
+    def __init__(
+        self,
+        model_dir: Optional[str] = None,
+        vncorenlp_jar_path: Optional[str] = None,
+        confidence_threshold: float = 0.55,
+        scrape_timeout: float = 6.0,
+    ):
+        self.confidence_threshold = confidence_threshold
+        self.scrape_timeout = scrape_timeout
+        self.model_dir = self._resolve_model_dir(model_dir)
+        self.vncorenlp_jar_path = self._resolve_vncorenlp_path(vncorenlp_jar_path)
+
+        self._tokenizer = None
+        self._model = None
+        self._device = None
+        self._id2label: Dict[int, str] = {}
+        self._rdrsegmenter = None
+        self._vocab_compounds: set[str] = set()
+        self._model_loaded = False
+        self._load_attempted = False
+        self._load_error: Optional[str] = None
+
+    def _resolve_model_dir(self, configured_dir: Optional[str]) -> Optional[Path]:
+        candidates = []
+        if configured_dir:
+            candidates.append(Path(configured_dir))
+
+        # Relative to ai-service or container /app/models
+        here = Path(__file__).resolve()
+        candidates.extend([
+            here.parents[2] / "models" / "phobert_base_v9",
+            Path("/app/models/phobert_base_v9"),
+        ])
+        for path in candidates:
+            if path.exists() and (path / "config.json").exists():
+                return path
+        return None
+
+    def _resolve_vncorenlp_path(self, configured_jar: Optional[str]) -> Optional[Path]:
+        candidates = []
+        if configured_jar:
+            candidates.append(Path(configured_jar))
+
+        here = Path(__file__).resolve()
+        candidates.extend([
+            here.parents[2] / "models" / "vncorenlp" / "VnCoreNLP-1.2.jar",
+            Path("/app/models/vncorenlp/VnCoreNLP-1.2.jar"),
+        ])
+        for path in candidates:
+            if path.exists():
+                return path
+        return None
+
+    def _load_vocab_compounds(self):
+        """Load compound words (e.g. 'nhà_cái', 'phim_lậu') from PhoBERT vocab.txt for pure-Python word segmentation fallback."""
+        if self._vocab_compounds or not self.model_dir:
+            return
+        vocab_file = self.model_dir / "vocab.txt"
+        if not vocab_file.exists():
+            return
+        try:
+            with open(vocab_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    parts = line.strip().split(" ")
+                    if parts and "_" in parts[0] and not parts[0].endswith("@@"):
+                        self._vocab_compounds.add(parts[0])
+            logger.info("Loaded %d Vietnamese compound words from PhoBERT vocab.txt.", len(self._vocab_compounds))
+        except Exception as e:
+            logger.warning("Could not load vocab compounds: %s", e)
+
+    def _ensure_loaded(self):
+        if self._model_loaded or self._load_attempted:
+            return
+        self._load_attempted = True
+        self._load_vocab_compounds()
+
+        if not self.model_dir:
+            # Support loading directly from Hugging Face Hub repo ID if configured (e.g. "username/phobert-backlink-v9")
+            configured_repo = os.getenv("BACKLINK_MODEL_REPO", "").strip()
+            if not configured_repo:
+                self._load_error = "PhoBERT model directory not found. Mount weights to /app/models/phobert_base_v9 or set BACKLINK_MODEL_DIR / BACKLINK_MODEL_REPO."
+                logger.warning(self._load_error)
+                return
+
+        # Optional VnCoreNLP Java word segmenter
+        if self.vncorenlp_jar_path and self._rdrsegmenter is None:
+            try:
+                from vncorenlp import VnCoreNLP
+                self._rdrsegmenter = VnCoreNLP(
+                    str(self.vncorenlp_jar_path),
+                    annotators="wseg",
+                    max_heap_size="-Xmx500m",
+                )
+                logger.info("Initialized VnCoreNLP word segmenter from %s", self.vncorenlp_jar_path)
+            except Exception as e:
+                logger.info("VnCoreNLP Java segmenter not active (using PhoBERT vocab compound segmenter): %s", e)
+
+        try:
+            import torch
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+            if self.model_dir:
+                logger.info("Loading PhoBERT Malicious Backlink model from local path: %s...", self.model_dir)
+                self._tokenizer = AutoTokenizer.from_pretrained(str(self.model_dir), local_files_only=True)
+                self._model = AutoModelForSequenceClassification.from_pretrained(str(self.model_dir), local_files_only=True)
+            else:
+                configured_repo = os.getenv("BACKLINK_MODEL_REPO", "").strip()
+                logger.info("Loading PhoBERT Malicious Backlink model from Hugging Face Hub: %s...", configured_repo)
+                self._tokenizer = AutoTokenizer.from_pretrained(configured_repo)
+                self._model = AutoModelForSequenceClassification.from_pretrained(configured_repo)
+            self._device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            self._model.to(self._device)
+            self._model.eval()
+
+            raw_id2label = getattr(self._model.config, "id2label", {}) or {}
+            self._id2label = {int(k): str(v) for k, v in raw_id2label.items()}
+            self._model_loaded = True
+            self._load_error = None
+            logger.info(
+                "PhoBERT Malicious Backlink model loaded on %s with %d labels.",
+                self._device,
+                len(self._id2label),
+            )
+        except Exception as e:
+            self._load_error = str(e)
+            logger.warning("PhoBERT model could not be loaded via PyTorch/Transformers (%s). Falling back to heuristic analyzer.", e)
+
+    def segment_vietnamese(self, text: str) -> str:
+        """Word-segment Vietnamese text for PhoBERT using VnCoreNLP or dictionary maximal matching."""
+        cleaned = re.sub(r"\s+", " ", (text or "")).strip()
+        if not cleaned:
+            return ""
+
+        if self._rdrsegmenter is not None:
+            try:
+                sentences = self._rdrsegmenter.tokenize(cleaned)
+                return " ".join(" ".join(words) for words in sentences)
+            except Exception:
+                pass
+
+        if not self._vocab_compounds:
+            self._load_vocab_compounds()
+
+        if not self._vocab_compounds:
+            return cleaned
+
+        tokens = cleaned.split(" ")
+        segmented: List[str] = []
+        i = 0
+        n = len(tokens)
+        while i < n:
+            matched = False
+            for span in (4, 3, 2):
+                if i + span <= n:
+                    candidate = "_".join(tokens[i : i + span])
+                    candidate_lower = candidate.lower()
+                    if candidate in self._vocab_compounds or candidate_lower in self._vocab_compounds:
+                        segmented.append(candidate)
+                        i += span
+                        matched = True
+                        break
+            if not matched:
+                segmented.append(tokens[i])
+                i += 1
+        return " ".join(segmented)
+
+    async def scrape_url_metadata(self, url: str) -> Tuple[str, str, Optional[str]]:
+        """
+        Fetch the target URL and extract <title> and <meta name="description"> / body excerpt.
+        Returns (title, description, error_message).
+        """
+        try:
+            parsed = urlparse(url)
+            if parsed.scheme not in ("http", "https"):
+                return "", "", "Unsupported URL scheme"
+            hostname = parsed.hostname or ""
+            if is_private_or_local_host(hostname):
+                return "", "", "Private or local URL blocked"
+        except Exception as e:
+            return "", "", f"Invalid URL: {e}"
+
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+            ),
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
+        }
+
+        try:
+            if httpx is not None:
+                async with httpx.AsyncClient(
+                    timeout=self.scrape_timeout,
+                    follow_redirects=True,
+                    verify=False,
+                ) as client:
+                    resp = await client.get(url, headers=headers)
+                    content_type = resp.headers.get("content-type", "").lower()
+                    if "text/html" not in content_type and "application/xhtml" not in content_type:
+                        return "", "", None
+
+                    html_text = resp.text[:150_000]
+                    return self._parse_html_metadata(html_text)
+            else:
+                ctx = ssl.create_default_context()
+                ctx.check_hostname = False
+                ctx.verify_mode = ssl.CERT_NONE
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=self.scrape_timeout, context=ctx) as resp:
+                    content_type = (resp.headers.get("Content-Type") or "").lower()
+                    if "text/html" not in content_type and "application/xhtml" not in content_type:
+                        return "", "", None
+                    raw_bytes = resp.read(150_000)
+                    html_text = raw_bytes.decode("utf-8", errors="ignore")
+                    return self._parse_html_metadata(html_text)
+        except Exception as e:
+            return "", "", str(e)
+
+    def _parse_html_metadata(self, html_text: str) -> Tuple[str, str, Optional[str]]:
+        title = ""
+        description = ""
+        try:
+            from bs4 import BeautifulSoup
+
+            soup = BeautifulSoup(html_text, "html.parser")
+            if soup.title and soup.title.string:
+                title = soup.title.string.strip()
+
+            meta_desc = (
+                soup.find("meta", attrs={"name": re.compile(r"^description$", re.I)})
+                or soup.find("meta", attrs={"property": re.compile(r"^og:description$", re.I)})
+                or soup.find("meta", attrs={"name": re.compile(r"^twitter:description$", re.I)})
+            )
+            if meta_desc and meta_desc.get("content"):
+                description = str(meta_desc.get("content")).strip()
+
+            if not title:
+                og_title = soup.find("meta", attrs={"property": re.compile(r"^og:title$", re.I)})
+                if og_title and og_title.get("content"):
+                    title = str(og_title.get("content")).strip()
+
+            if not description:
+                for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
+                    tag.decompose()
+                paragraphs = [p.get_text(" ", strip=True) for p in soup.find_all(["h1", "h2", "p"]) if p.get_text(strip=True)]
+                description = " ".join(paragraphs)[:600].strip()
+        except ImportError:
+            title_match = re.search(r"<title[^>]*>(.*?)</title>", html_text, re.I | re.S)
+            if title_match:
+                title = re.sub(r"\s+", " ", title_match.group(1)).strip()
+            desc_match = re.search(
+                r'<meta[^>]+(?:name|property)=["\'](?:og:)?description["\'][^>]+content=["\']([^"\']+)["\']',
+                html_text,
+                re.I,
+            )
+            if desc_match:
+                description = desc_match.group(1).strip()
+
+        return title[:300], description[:600], None
+
+    def _heuristic_classify(self, url: str, text: str) -> Optional[Tuple[str, float]]:
+        combined = f"{url} {text}".lower()
+        if GAMBLING_PATTERNS.search(combined):
+            return "gambling", 0.92
+        if MOVIE_PATTERNS.search(combined):
+            return "movies", 0.90
+        if ECOMMERCE_PATTERNS.search(combined):
+            return "ecommerce", 0.85
+        return None
+
+    def classify_text(self, text: str, url: str = "") -> Dict[str, Any]:
+        """
+        Run inference using PhoBERT Base v9 (or heuristic fallback if PyTorch is unavailable/text is empty).
+        Returns prediction details aligned with the notebook & PhoBERT 15-class schema.
+        """
+        self._ensure_loaded()
+
+        parsed_domain = ""
+        if url:
+            try:
+                parsed_domain = (urlparse(url).hostname or "").lower().lstrip("www.")
+            except Exception:
+                parsed_domain = ""
+
+        if parsed_domain and any(
+            parsed_domain == td or parsed_domain.endswith("." + td) for td in SAFE_TRUSTED_DOMAINS
+        ):
+            return {
+                "url": url,
+                "domain": parsed_domain,
+                "text": text,
+                "raw_label": "education",
+                "label": "An toàn",
+                "is_malicious": False,
+                "confidence": 0.99,
+                "category": "CLEAN",
+                "severity": "CLEAN",
+                "action": "APPROVE",
+                "reason_vi": None,
+                "model_source": "trusted_domain_whitelist",
+            }
+
+        # Check explicit URL/keyword heuristics first if text is very short or URL is a known gambling/piracy domain
+        heuristic_hit = self._heuristic_classify(url, text)
+
+        raw_label = "education"
+        confidence = 0.0
+        all_scores: Dict[str, float] = {}
+        model_source = "heuristic"
+
+        cleaned_text = (text or "").strip()
+        if self._model_loaded and self._model is not None and self._tokenizer is not None and cleaned_text:
+            try:
+                import torch
+
+                segmented_text = self.segment_vietnamese(cleaned_text)
+                inputs = self._tokenizer(
+                    segmented_text,
+                    padding="max_length",
+                    truncation=True,
+                    max_length=256,
+                    return_tensors="pt",
+                )
+                inputs = {k: v.to(self._device) for k, v in inputs.items()}
+                with torch.no_grad():
+                    logits = self._model(**inputs).logits
+                    probs = torch.nn.functional.softmax(logits, dim=-1)[0]
+                    pred_idx = int(torch.argmax(probs).item())
+                    confidence = float(probs[pred_idx].item())
+                    raw_label = self._id2label.get(pred_idx, str(pred_idx))
+                    all_scores = {
+                        self._id2label.get(i, str(i)): round(float(probs[i].item()), 4)
+                        for i in range(len(probs))
+                    }
+                model_source = "phobert_base_v9"
+            except Exception as e:
+                logger.error("Error during PhoBERT inference: %s", e)
+
+        # If model didn't flag malicious or had low confidence, but explicit URL/keyword heuristic matched
+        if raw_label not in MALICIOUS_LABELS and heuristic_hit is not None:
+            raw_label, confidence = heuristic_hit
+            model_source = f"{model_source}+heuristic"
+        elif not self._model_loaded and heuristic_hit is None:
+            raw_label = "education"
+            confidence = 0.80
+
+        is_malicious = raw_label in MALICIOUS_LABELS and confidence >= self.confidence_threshold
+        if is_malicious:
+            meta = MALICIOUS_LABELS[raw_label]
+            return {
+                "url": url,
+                "domain": parsed_domain,
+                "text": cleaned_text,
+                "raw_label": raw_label,
+                "label": meta["label_vi"],
+                "is_malicious": True,
+                "confidence": round(confidence, 4),
+                "category": meta["category"],
+                "severity": meta["severity"],
+                "action": meta["action"],
+                "reason_vi": meta["reason_vi"],
+                "model_source": model_source,
+                "scores": all_scores or None,
+            }
+
+        return {
+            "url": url,
+            "domain": parsed_domain,
+            "text": cleaned_text,
+            "raw_label": raw_label,
+            "label": "An toàn",
+            "is_malicious": False,
+            "confidence": round(confidence, 4),
+            "category": "CLEAN",
+            "severity": "CLEAN",
+            "action": "APPROVE",
+            "reason_vi": None,
+            "model_source": model_source,
+            "scores": all_scores or None,
+        }
+
+    async def analyze_backlink(
+        self,
+        url: str,
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        anchor_text: Optional[str] = None,
+        fetch_if_missing: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Analyze a single backlink URL. If title/description are not provided and fetch_if_missing=True,
+        scrapes the URL metadata first, then runs PhoBERT classification.
+        """
+        scraped_title = (title or "").strip()
+        scraped_desc = (description or "").strip()
+        scrape_error = None
+
+        if fetch_if_missing and not (scraped_title or scraped_desc) and url:
+            scraped_title, scraped_desc, scrape_error = await self.scrape_url_metadata(url)
+
+        # Combine title + description + anchor_text + url tokens (if scraping yielded nothing)
+        parts = [p for p in (scraped_title, scraped_desc, (anchor_text or "").strip()) if p]
+        if not parts and url:
+            # Fallback to URL slug tokens when target website is unreachable
+            parsed = urlparse(url)
+            url_words = re.sub(r"[^a-zA-Z0-9\u00C0-\u1EF9]+", " ", f"{parsed.hostname or ''} {parsed.path or ''}").strip()
+            parts.append(url_words)
+
+        combined_text = " ".join(parts).strip()
+        result = self.classify_text(text=combined_text, url=url)
+        result["title"] = scraped_title or None
+        result["description"] = scraped_desc or None
+        result["scrape_error"] = scrape_error
+        return result
+
+    async def scan_content_backlinks(
+        self,
+        title: str,
+        content: str,
+        urls: Optional[List[str]] = None,
+        fetch_metadata: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Extract all URLs from article/question content (or use provided URLs),
+        classify each backlink, and return an aggregated moderation verdict.
+        """
+        extracted_urls = list(urls) if urls else extract_urls_from_text(f"{title or ''}\n{content or ''}")
+        # Limit to first 15 distinct URLs per post to ensure fast response time
+        extracted_urls = extracted_urls[:15]
+
+        results: List[Dict[str, Any]] = []
+        malicious_links: List[Dict[str, Any]] = []
+
+        for url in extracted_urls:
+            item = await self.analyze_backlink(
+                url=url,
+                anchor_text=title,
+                fetch_if_missing=fetch_metadata,
+            )
+            results.append(item)
+            if item["is_malicious"]:
+                malicious_links.append(item)
+
+        if malicious_links:
+            top_violation = max(malicious_links, key=lambda x: x["confidence"])
+            unique_labels = list(dict.fromkeys(m["label"] for m in malicious_links))
+            labels_text = ", ".join(unique_labels)
+            categories = list(dict.fromkeys(m["category"] for m in malicious_links))
+            return {
+                "is_violation": True,
+                "severity": "SEVERE",
+                "action": "AUTO_REJECT",
+                "confidence": top_violation["confidence"],
+                "categories": categories,
+                "reason_vi": f"Phát hiện liên kết vi phạm ({labels_text})",
+                "total_links_scanned": len(results),
+                "malicious_count": len(malicious_links),
+                "results": results,
+            }
+
+        return {
+            "is_violation": False,
+            "severity": "CLEAN",
+            "action": "APPROVE",
+            "confidence": 1.0,
+            "categories": [],
+            "reason_vi": None,
+            "total_links_scanned": len(results),
+            "malicious_count": 0,
+            "results": results,
+        }
+
+    def get_status(self) -> Dict[str, Any]:
+        self._ensure_loaded()
+        return {
+            "model_loaded": self._model_loaded,
+            "model_dir": str(self.model_dir) if self.model_dir else None,
+            "vncorenlp_jar": str(self.vncorenlp_jar_path) if self.vncorenlp_jar_path else None,
+            "vncorenlp_active": self._rdrsegmenter is not None,
+            "vocab_compounds_count": len(self._vocab_compounds),
+            "device": str(self._device) if self._device else "cpu",
+            "num_labels": len(self._id2label),
+            "load_error": self._load_error,
+        }
+
+
+def get_backlink_detector() -> BacklinkDetector:
+    global _detector_instance
+    if _detector_instance is None:
+        from app.core.config import settings
+
+        _detector_instance = BacklinkDetector(
+            model_dir=settings.BACKLINK_MODEL_DIR or None,
+            vncorenlp_jar_path=settings.VNCORENLP_JAR_PATH or None,
+            confidence_threshold=settings.BACKLINK_CONFIDENCE_THRESHOLD,
+            scrape_timeout=settings.BACKLINK_SCRAPE_TIMEOUT,
+        )
+    return _detector_instance
