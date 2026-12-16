@@ -88,19 +88,21 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Lưu tin nhắn vào PostgreSQL qua service (kiểm tra thành viên, chặn 2 chiều, AllowDirectMessages)
 	msg, err := h.service.SendMessage(r.Context(), userID, convID, req)
 	if err != nil {
 		mapMessageError(w, err)
 		return
 	}
 
-	// Phát sự kiện tin nhắn mới theo thời gian thực qua WebSocket Hub
+	// Phát sự kiện tin nhắn mới theo thời gian thực qua WebSocket Hub tới các client đang kết nối
 	hub := ws.GetGlobalHub()
 	evt := ws.NewEvent(ws.EventChatMessageReceived, map[string]interface{}{
 		"conversationId": convID,
 		"message":        msg,
 		"senderId":       userID,
 	})
+	// Đẩy JSON event vào channel h.broadcast -> Hub.Run() phân phối tới từng client.Send -> writePump()
 	hub.BroadcastAll(evt)
 
 	writeJSON(w, http.StatusCreated, msg)

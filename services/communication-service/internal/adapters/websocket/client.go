@@ -106,6 +106,7 @@ func (c *Client) writePump() {
 				return
 			}
 
+			// Ghi byte JSON từ channel Send xuống kết nối WebSocket tới trình duyệt
 			w, err := c.Conn.NextWriter(websocket.TextMessage)
 			if err != nil {
 				return

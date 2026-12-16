@@ -162,7 +162,9 @@ func (s *reputationService) ProcessEvent(ctx context.Context, req domain.Process
 		return nil, domain.ErrInternal
 	}
 
-	// 7. Kích hoạt Worker đánh giá Badge bất đồng bộ qua Event Bus (hoặc goroutine dự phòng)
+	// 7. Tương tác với Achievement Badge: sau khi cộng/trừ Karma, kích hoạt kiểm tra trao Badge tự động
+	// - Ưu tiên đẩy sự kiện sang Event Bus (Kafka) nếu có để worker xử lý bất đồng bộ
+	// - Nếu chạy đơn lẻ (eventBus == nil), khởi chạy goroutine nền (timeout 10s) gọi trực tiếp badgeService.EvaluateAndAward
 	if s.eventBus != nil {
 		_ = s.eventBus.PublishBadgeEvaluation(ctx, req.UserId)
 	} else if s.badgeService != nil {

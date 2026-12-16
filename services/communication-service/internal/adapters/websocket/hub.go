@@ -119,6 +119,7 @@ func (h *Hub) Run() {
 			}
 			h.mu.Unlock()
 
+		// Nhận sự kiện broadcast chung (vd: CHAT_MESSAGE_RECEIVED) và đẩy vào channel Send của từng client
 		case message := <-h.broadcast:
 			h.mu.RLock()
 			for client := range h.clients {

@@ -101,6 +101,7 @@ func (s *badgeService) EvaluateAndAward(ctx context.Context, userId int64) (*dom
 		isEligible := false
 		var reason string
 
+		// Đối chiếu điểm Karma hiện tại (vừa được reputationService cập nhật) với điều kiện từng Badge
 		switch strings.ToUpper(badge.CriteriaType) {
 		case "KARMA_THRESHOLD":
 			if account.ReputationScore >= badge.CriteriaValue {
