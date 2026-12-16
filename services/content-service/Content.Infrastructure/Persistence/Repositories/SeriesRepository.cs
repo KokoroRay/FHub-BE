@@ -16,9 +16,21 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
 
     public Task<Series?> FindAsync(long seriesId, CancellationToken ct) =>
         db.Series
-            .Include(s => s.SeriesItems).ThenInclude(i => i.Article)
-            .Include(s => s.SeriesItems).ThenInclude(i => i.Workflow)
-            .Include(s => s.SeriesItems).ThenInclude(i => i.Question)
+            .Include(s => s.SeriesItems.Where(i =>
+                (i.ArticleId != null && i.Article != null && i.Article.DeletedAt == null)
+                || (i.WorkflowId != null && i.Workflow != null && i.Workflow.DeletedAt == null)
+                || (i.QuestionId != null && i.Question != null && i.Question.DeletedAt == null)))
+                .ThenInclude(i => i.Article)
+            .Include(s => s.SeriesItems.Where(i =>
+                (i.ArticleId != null && i.Article != null && i.Article.DeletedAt == null)
+                || (i.WorkflowId != null && i.Workflow != null && i.Workflow.DeletedAt == null)
+                || (i.QuestionId != null && i.Question != null && i.Question.DeletedAt == null)))
+                .ThenInclude(i => i.Workflow)
+            .Include(s => s.SeriesItems.Where(i =>
+                (i.ArticleId != null && i.Article != null && i.Article.DeletedAt == null)
+                || (i.WorkflowId != null && i.Workflow != null && i.Workflow.DeletedAt == null)
+                || (i.QuestionId != null && i.Question != null && i.Question.DeletedAt == null)))
+                .ThenInclude(i => i.Question)
             .SingleOrDefaultAsync(s => s.SeriesId == seriesId && s.DeletedAt == null, ct);
 
     // ─── Add ──────────────────────────────────────────────────────────────────
@@ -142,7 +154,10 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
                 s.PublishedAt,
                 s.CreatedAt,
                 s.UpdatedAt,
-                s.SeriesItems.Count(i => i.SeriesId == s.SeriesId)))
+                s.SeriesItems.Count(i =>
+                    (i.ArticleId != null && i.Article != null && i.Article.DeletedAt == null)
+                    || (i.WorkflowId != null && i.Workflow != null && i.Workflow.DeletedAt == null)
+                    || (i.QuestionId != null && i.Question != null && i.Question.DeletedAt == null))))
             .ToListAsync(ct);
 
         return new SeriesPage(items, total, request.PageNumber, request.PageSize);

@@ -8,6 +8,7 @@ import (
 
 	"github.com/fhub/interaction-service/internal/core/domain"
 	"github.com/fhub/interaction-service/internal/core/ports"
+	"github.com/fhub/interaction-service/pkg/auth"
 )
 
 /*
@@ -216,9 +217,14 @@ func (h *ReputationHandler) GetRuleDetail(w http.ResponseWriter, r *http.Request
 
 // CreateRule xử lý tạo mới quy tắc Karma từ quản trị viên
 func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
-	// Sinh viên chỉ có quyền xem quy tắc tính điểm
-	if role := extractUserRole(r); strings.EqualFold(role, "Student") {
-		respondWithError(w, http.StatusForbidden, "Students have read-only access to reputation rules")
+	// Chỉ người quản trị đủ quyền (Admin/Staff) mới được tạo quy tắc uy tín
+	isAdmin, err := auth.IsAdminOrStaffFromRequest(r)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized: admin authentication required")
+		return
+	}
+	if !isAdmin {
+		respondWithError(w, http.StatusForbidden, "Forbidden: only authorized administrators can manage reputation rules")
 		return
 	}
 
@@ -245,9 +251,14 @@ func (h *ReputationHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRule xử lý cập nhật quy tắc Karma từ quản trị viên
 func (h *ReputationHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
-	// Sinh viên chỉ có quyền xem quy tắc tính điểm
-	if role := extractUserRole(r); strings.EqualFold(role, "Student") {
-		respondWithError(w, http.StatusForbidden, "Students have read-only access to reputation rules")
+	// Chỉ người quản trị đủ quyền (Admin/Staff) mới được cập nhật quy tắc uy tín
+	isAdmin, err := auth.IsAdminOrStaffFromRequest(r)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized: admin authentication required")
+		return
+	}
+	if !isAdmin {
+		respondWithError(w, http.StatusForbidden, "Forbidden: only authorized administrators can manage reputation rules")
 		return
 	}
 

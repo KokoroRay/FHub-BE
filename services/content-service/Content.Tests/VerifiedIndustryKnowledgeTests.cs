@@ -502,7 +502,7 @@ public sealed class VerifiedIndustryKnowledgeTests
 
     private sealed class AlumniApiFactory : WebApplicationFactory<Program>
     {
-        public const string Key = "test-only-signing-key-with-at-least-32-bytes";
+        public const string Key = "test-only-signing-key-with-at-least-64-bytes-for-fhub-security-2026";
         public Mock<IWorkflowRepository> WorkflowRepository { get; } = new();
         public Mock<IArticleRepository> ArticleRepository { get; } = new();
         public Mock<IAnswerRepository> AnswerRepository { get; } = new();

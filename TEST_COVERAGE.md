@@ -7,8 +7,9 @@ Baseline below was collected again at the start of this work, using the same rep
 | Service | Line baseline → final | Branch baseline → final | Final tests |
 | --- | --- | --- | --- |
 | identity | 65.0% → 78.7% | 42.9% → 58.0% | 181 passed |
-| content | 56.5% → 76.8% | 47.3% → 61.3% | 537 passed |
+| content | 56.5% → 77.4% | 47.3% → 61.8% | 558 passed |
 | governance | 58.7% → 81.6% | 33.9% → 59.3% | 394 passed |
+| ai-service (Python 3.12) | 0.0% → 76.0% | N/A (`pytest-cov`) | 15 passed |
 
 All three final runs completed without skipped tests, including PostgreSQL integration cases. There are 190 additional test cases compared with the starting suites. Profile and taxonomy tests were not changed.
 
@@ -20,7 +21,7 @@ Go suites also pass. Their HTML reports now show aggregate **statement** coverag
 - Content: domain and infrastructure error-to-HTTP mapping, safe error responses, cancellation, publishing validators, PostgreSQL repository reads/writes for reviews, questions, answers, comments, workflows, series and study materials. Cases cover literal wildcard search, filters, sorting, pagination, anonymous authors, soft deletion, step/tag replacement, downloads and series item management.
 - Governance: report previews from local read projections, moderation query mapping, missing content, report filtering, audit export filtering, student ticket privacy, duplicate replies, verification submission and controller identity resolution. A regression test exposed duplicate validation errors; each validator now receives its own `ValidationContext`.
 
-Branch coverage still has gaps, especially in shared messaging, external R2/SMTP delivery, cross-service moderation commands and remaining controller/authentication paths. The percentages above retain those gaps. No real email is sent and the Google validation tests do not call Google.
+Branch coverage still has gaps, especially in shared messaging, external AWS S3/SMTP delivery, cross-service moderation commands and remaining controller/authentication paths. The percentages above retain those gaps. No real email is sent and the Google/OpenAI/S3 unit tests use mocked HTTP/SDK clients.
 
 ## Run again
 

@@ -102,11 +102,11 @@ public class ContentModerationTests
             .Options;
 
         using var db = new ContentDbContext(options);
-        var mockDeepSeek = new Mock<IDeepSeekModerationService>();
+        var mockTextMod = new Mock<ITextModerationService>();
         var mockNotifier = new Mock<INotificationDispatcher>();
 
-        mockDeepSeek.Setup(s => s.AnalyzeContentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DeepSeekAiResponse
+        mockTextMod.Setup(s => s.AnalyzeContentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OpenAiTextModerationResponse
             {
                 IsViolation = true,
                 Severity = "SEVERE",
@@ -116,7 +116,7 @@ public class ContentModerationTests
                 Action = "AUTO_REJECT"
             });
 
-        var service = new ContentModerationService(db, mockDeepSeek.Object, mockNotifier.Object, NullLogger<ContentModerationService>.Instance);
+        var service = new ContentModerationService(db, mockTextMod.Object, mockNotifier.Object, NullLogger<ContentModerationService>.Instance);
 
         var article = new Article
         {
@@ -170,9 +170,9 @@ public class ContentModerationTests
             .Options;
 
         using var db = new ContentDbContext(options);
-        var mockDeepSeek = new Mock<IDeepSeekModerationService>();
+        var mockTextMod = new Mock<ITextModerationService>();
         var mockNotifier = new Mock<INotificationDispatcher>();
-        var service = new ContentModerationService(db, mockDeepSeek.Object, mockNotifier.Object, NullLogger<ContentModerationService>.Instance);
+        var service = new ContentModerationService(db, mockTextMod.Object, mockNotifier.Object, NullLogger<ContentModerationService>.Instance);
 
         // Seed 1 active item and 1 reviewed item
         db.ContentModerations.Add(new ContentModeration

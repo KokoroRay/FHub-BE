@@ -1,0 +1,166 @@
+# ==============================================================================
+# FHub PgBouncer Connection Pooling Cluster (Tier 5: Production Persistence)
+# Pools connections from all 7 microservices to the 7 isolated PostgreSQL LXCs.
+# Config & userlist are rendered at pod startup from K8s Secrets (zero secrets in Git).
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgbouncer
+  namespace: backend
+  labels:
+    app: pgbouncer
+    tier: persistence
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pgbouncer
+  template:
+    metadata:
+      labels:
+        app: pgbouncer
+        tier: persistence
+        app.kubernetes.io/part-of: fhub
+    spec:
+      terminationGracePeriodSeconds: 15
+      initContainers:
+        - name: render-pgbouncer-config
+          image: busybox:1.36
+          env:
+            - name: DB_IDENTITY_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_IDENTITY_HOST } }
+            - name: DB_PROFILE_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_PROFILE_HOST } }
+            - name: DB_TAXONOMY_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_TAXONOMY_HOST } }
+            - name: DB_CONTENT_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_CONTENT_HOST } }
+            - name: DB_GOVERNANCE_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_GOVERNANCE_HOST } }
+            - name: DB_INTERACTION_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_INTERACTION_HOST } }
+            - name: DB_COMMUNICATION_HOST
+              valueFrom: { secretKeyRef: { name: fhub-backend-secrets, key: DB_COMMUNICATION_HOST } }
+            - name: U_IDENTITY
+              valueFrom: { secretKeyRef: { name: fhub-identity-db, key: username } }
+            - name: P_IDENTITY
+              valueFrom: { secretKeyRef: { name: fhub-identity-db, key: password } }
+            - name: U_PROFILE
+              valueFrom: { secretKeyRef: { name: fhub-profile-db, key: username } }
+            - name: P_PROFILE
+              valueFrom: { secretKeyRef: { name: fhub-profile-db, key: password } }
+            - name: U_TAXONOMY
+              valueFrom: { secretKeyRef: { name: fhub-taxonomy-db, key: username } }
+            - name: P_TAXONOMY
+              valueFrom: { secretKeyRef: { name: fhub-taxonomy-db, key: password } }
+            - name: U_CONTENT
+              valueFrom: { secretKeyRef: { name: fhub-content-db, key: username } }
+            - name: P_CONTENT
+              valueFrom: { secretKeyRef: { name: fhub-content-db, key: password } }
+            - name: U_GOVERNANCE
+              valueFrom: { secretKeyRef: { name: fhub-governance-db, key: username } }
+            - name: P_GOVERNANCE
+              valueFrom: { secretKeyRef: { name: fhub-governance-db, key: password } }
+            - name: U_INTERACTION
+              valueFrom: { secretKeyRef: { name: fhub-interaction-db, key: username } }
+            - name: P_INTERACTION
+              valueFrom: { secretKeyRef: { name: fhub-interaction-db, key: password } }
+            - name: U_COMMUNICATION
+              valueFrom: { secretKeyRef: { name: fhub-communication-db, key: username } }
+            - name: P_COMMUNICATION
+              valueFrom: { secretKeyRef: { name: fhub-communication-db, key: password } }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              cat > /pgbouncer-config/pgbouncer.ini <<EOF
+              [databases]
+              identity_db      = host=${DB_IDENTITY_HOST} port=5432 dbname=postgres
+              profile_db       = host=${DB_PROFILE_HOST} port=5432 dbname=postgres
+              taxonomy_db      = host=${DB_TAXONOMY_HOST} port=5432 dbname=postgres
+              content_db       = host=${DB_CONTENT_HOST} port=5432 dbname=postgres
+              governance_db    = host=${DB_GOVERNANCE_HOST} port=5432 dbname=postgres
+              interaction_db   = host=${DB_INTERACTION_HOST} port=5432 dbname=postgres
+              communication_db = host=${DB_COMMUNICATION_HOST} port=5432 dbname=postgres
+
+              [pgbouncer]
+              listen_addr = 0.0.0.0
+              listen_port = 6432
+              auth_type = scram-sha-256
+              auth_file = /etc/pgbouncer/userlist.txt
+              pool_mode = transaction
+              max_client_conn = 500
+              default_pool_size = 20
+              min_pool_size = 2
+              reserve_pool_size = 5
+              max_prepared_statements = 100
+              server_idle_timeout = 300
+              ignore_startup_parameters = extra_float_digits,search_path
+              admin_users = ${U_IDENTITY}
+              EOF
+
+              cat > /pgbouncer-config/userlist.txt <<EOF
+              "${U_IDENTITY}" "${P_IDENTITY}"
+              "${U_PROFILE}" "${P_PROFILE}"
+              "${U_TAXONOMY}" "${P_TAXONOMY}"
+              "${U_CONTENT}" "${P_CONTENT}"
+              "${U_GOVERNANCE}" "${P_GOVERNANCE}"
+              "${U_INTERACTION}" "${P_INTERACTION}"
+              "${U_COMMUNICATION}" "${P_COMMUNICATION}"
+              EOF
+              chmod 644 /pgbouncer-config/pgbouncer.ini
+              chmod 644 /pgbouncer-config/userlist.txt
+          volumeMounts:
+            - name: pgbouncer-config
+              mountPath: /pgbouncer-config
+      containers:
+        - name: pgbouncer
+          image: edoburu/pgbouncer:v1.23.1-p0
+          command: ["pgbouncer", "/etc/pgbouncer/pgbouncer.ini"]
+          ports:
+            - containerPort: 6432
+              name: pgbouncer
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            tcpSocket:
+              port: 6432
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 6432
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          volumeMounts:
+            - name: pgbouncer-config
+              mountPath: /etc/pgbouncer
+              readOnly: true
+      volumes:
+        - name: pgbouncer-config
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgbouncer-svc
+  namespace: backend
+  labels:
+    app: pgbouncer
+    app.kubernetes.io/part-of: fhub
+spec:
+  type: ClusterIP
+  selector:
+    app: pgbouncer
+  ports:
+    - port: 6432
+      targetPort: 6432
+      name: pgbouncer

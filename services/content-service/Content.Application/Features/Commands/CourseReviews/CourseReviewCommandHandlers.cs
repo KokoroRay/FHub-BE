@@ -41,7 +41,7 @@ public sealed class CourseReviewCommandHandlers(
 
         if (exists)
         {
-            throw new CourseReviewException("CONFLICT", "You have already submitted an evaluation for this course and semester.");
+            throw new CourseReviewException("CONFLICT", "You have already submitted an evaluation for this course.");
         }
 
         // Khởi tạo thực thể đánh giá, gắn thẻ ngữ nghĩa và lưu vào cơ sở dữ liệu

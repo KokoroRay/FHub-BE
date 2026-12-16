@@ -50,15 +50,9 @@ spec:
                   name: fhub-common-config
                   key: ENV
             - name: DB_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_INTERACTION_HOST
+              value: "pgbouncer-svc"
             - name: DB_PORT
-              valueFrom:
-                configMapKeyRef:
-                  name: fhub-common-config
-                  key: DB_PORT
+              value: "6432"
             - name: DB_USER
               valueFrom:
                 secretKeyRef:
@@ -70,7 +64,7 @@ spec:
                   name: fhub-interaction-db
                   key: password
             - name: DB_NAME
-              value: "postgres"
+              value: "interaction_db"
             - name: DB_SCHEMA
               value: "Interaction"
           resources:

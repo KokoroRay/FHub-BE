@@ -39,16 +39,13 @@ spec:
                 configMapKeyRef:
                   name: fhub-common-config
                   key: ASPNETCORE_ENVIRONMENT
-            # DB vars matching Governance DI fallback (DB_HOST, DB_PORT, POSTGRES_*)
+            # DB vars routed via PgBouncer Connection Pool (pgbouncer-svc:6432 -> governance_db)
             - name: DB_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_GOVERNANCE_HOST
+              value: "pgbouncer-svc"
             - name: DB_PORT
-              value: "5432"
+              value: "6432"
             - name: POSTGRES_DB
-              value: "postgres"
+              value: "governance_db"
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:

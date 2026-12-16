@@ -44,6 +44,8 @@ builder.Services.AddCors(options =>
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
     ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
+if (Encoding.UTF8.GetByteCount(jwtKey) < 64)
+    throw new InvalidOperationException("JWT_SECRET_KEY must be at least 64 UTF-8 bytes.");
 var jwtIssuer = builder.Configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "https://api.fhub.com.vn";
 var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "https://fhub.com.vn";
 
@@ -67,14 +69,28 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
-            // Kiểm tra claim "sub" phải là ID số nguyên dương hợp lệ sau khi xác thực token
-            OnTokenValidated = ctx =>
+            // Kiểm tra claim "sub" và trạng thái phiên đăng nhập (sid) nếu có trong token
+            OnTokenValidated = async ctx =>
             {
                 if (!long.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || id <= 0)
                 {
                     ctx.Fail("Invalid subject claim in token.");
+                    return;
                 }
-                return Task.CompletedTask;
+
+                var sidClaim = ctx.Principal?.FindFirst("sid")?.Value;
+                if (long.TryParse(sidClaim, out var sessionId) && sessionId > 0)
+                {
+                    var sessionRepo = ctx.HttpContext.RequestServices.GetService<Identity.Application.Interfaces.IUserSessionRepository>();
+                    if (sessionRepo != null)
+                    {
+                        var session = await sessionRepo.GetByIdAsync(sessionId, ctx.HttpContext.RequestAborted);
+                        if (session == null || !session.IsActive())
+                        {
+                            ctx.Fail("Session has been revoked or expired.");
+                        }
+                    }
+                }
             }
         };
     });

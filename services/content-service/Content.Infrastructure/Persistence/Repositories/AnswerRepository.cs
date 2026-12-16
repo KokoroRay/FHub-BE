@@ -72,7 +72,7 @@ public sealed class AnswerRepository(ContentDbContext db) : IAnswerRepository
             .Select(a => new AnswerDetailDto(
                 a.AnswerId,
                 a.QuestionId,
-                a.AuthorUserId,
+                (!a.IsAnonymous || request.IsPrivileged || a.AuthorUserId == request.UserId) ? a.AuthorUserId : null,
                 a.Body,
                 a.IsAnonymous,
                 a.IsModeratorVerified,

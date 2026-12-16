@@ -32,6 +32,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly ITwoFactorService _twoFactorService;
+    private readonly IStaffRepository? _staffRepository;
 
     public ProcessLegacyTwoFactorCommandHandler(
         IUserRepository userRepository,
@@ -41,7 +42,8 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
         ILoginAttemptRepository loginAttemptRepository,
         IPasswordHasher passwordHasher,
         IJwtTokenGenerator jwtTokenGenerator,
-        ITwoFactorService twoFactorService)
+        ITwoFactorService twoFactorService,
+        IStaffRepository? staffRepository = null)
     {
         _userRepository = userRepository;
         _sessionRepository = sessionRepository;
@@ -51,6 +53,7 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
         _passwordHasher = passwordHasher;
         _jwtTokenGenerator = jwtTokenGenerator;
         _twoFactorService = twoFactorService;
+        _staffRepository = staffRepository;
     }
 
     public async Task<LoginResponseDto> Handle(ProcessLegacyTwoFactorCommand request, CancellationToken cancellationToken)
@@ -71,6 +74,133 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
             await _tokenRepository.SaveChangesAsync(cancellationToken);
             await RecordAttemptAsync(challengeToken.UserId, "2FA_CHALLENGE", false, "MAX_2FA_ATTEMPTS_EXCEEDED", request, cancellationToken);
             throw new UnauthorizedException("Maximum two-factor verification attempts exceeded. Please log in again.");
+        }
+
+        if (challengeToken.StaffId.HasValue)
+        {
+            if (_staffRepository == null)
+            {
+                throw new InvalidOperationException("Staff repository is not configured for two-factor verification.");
+            }
+
+            var staff = await _staffRepository.GetByIdAsync(challengeToken.StaffId.Value, cancellationToken);
+            if (staff == null || staff.DeletedAt != null || !string.Equals(staff.AccountStatus, AccountStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
+            {
+                challengeToken.Revoke();
+                await _tokenRepository.SaveChangesAsync(cancellationToken);
+                await RecordAttemptAsync(null, "2FA_CHALLENGE", false, "STAFF_INACTIVE_OR_NOT_FOUND", request, cancellationToken, staffId: challengeToken.StaffId);
+                throw new ForbiddenException("Staff account is inactive or not found.");
+            }
+
+            var cleanStaffCode = request.Code.Trim();
+            var staffMethod = string.IsNullOrWhiteSpace(staff.TwoFactorMethod) ? TwoFactorMethods.Totp : staff.TwoFactorMethod;
+            var isValidStaffCode = false;
+
+            if (staffMethod.Equals(TwoFactorMethods.EmailOtp, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.IsNullOrEmpty(staff.TwoFactorSecretEncrypted))
+                {
+                    isValidStaffCode = _passwordHasher.VerifyPassword(cleanStaffCode, staff.TwoFactorSecretEncrypted);
+                }
+            }
+            else if (!string.IsNullOrEmpty(staff.TwoFactorSecretEncrypted))
+            {
+                isValidStaffCode = _twoFactorService.ValidateTotpCode(staff.TwoFactorSecretEncrypted, cleanStaffCode);
+            }
+
+            if (!isValidStaffCode)
+            {
+                challengeToken.AttemptCount++;
+                if (challengeToken.AttemptCount >= 5)
+                {
+                    challengeToken.Revoke();
+                }
+                await _tokenRepository.SaveChangesAsync(cancellationToken);
+                await RecordAttemptAsync(null, staff.Email, false, "INVALID_2FA_CODE", request, cancellationToken, staffId: staff.StaffId);
+
+                var remaining = Math.Max(0, 5 - challengeToken.AttemptCount);
+                throw new UnauthorizedException($"Invalid verification code. {remaining} attempt(s) remaining.");
+            }
+
+            challengeToken.MarkUsed();
+            await _tokenRepository.SaveChangesAsync(cancellationToken);
+
+            var staffFingerprint = !string.IsNullOrWhiteSpace(request.DeviceFingerprint)
+                ? request.DeviceFingerprint.Trim()
+                : "browser-2fa-" + (request.UserAgent?.GetHashCode() ?? 0);
+
+            var staffDevice = await _deviceRepository.GetByStaffAndFingerprintAsync(staff.StaffId, staffFingerprint, cancellationToken);
+            if (staffDevice == null)
+            {
+                staffDevice = new UserDevice
+                {
+                    StaffId = staff.StaffId,
+                    DeviceFingerprint = staffFingerprint,
+                    DeviceName = request.DeviceName ?? "Standard Browser (2FA)",
+                    DeviceType = request.DeviceType ?? "Desktop",
+                    OperatingSystem = request.OperatingSystem,
+                    Browser = request.Browser,
+                    IsTrusted = request.TrustDevice,
+                    FirstSeenAt = DateTime.UtcNow,
+                    LastSeenAt = DateTime.UtcNow
+                };
+                await _deviceRepository.AddAsync(staffDevice, cancellationToken);
+                await _deviceRepository.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                staffDevice.Touch(request.DeviceName, request.DeviceType, request.OperatingSystem, request.Browser);
+                if (request.TrustDevice)
+                {
+                    staffDevice.IsTrusted = true;
+                }
+                await _deviceRepository.SaveChangesAsync(cancellationToken);
+            }
+
+            var (staffRefreshToken, staffRefreshTokenHash) = _jwtTokenGenerator.GenerateRefreshToken();
+            var staffSession = new UserSession
+            {
+                StaffId = staff.StaffId,
+                DeviceId = staffDevice.DeviceId,
+                RefreshTokenHash = staffRefreshTokenHash,
+                RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7),
+                IpAddress = request.IpAddress,
+                UserAgent = request.UserAgent,
+                CreatedAt = DateTime.UtcNow,
+                LastActiveAt = DateTime.UtcNow
+            };
+            await _sessionRepository.AddAsync(staffSession, cancellationToken);
+            await _sessionRepository.SaveChangesAsync(cancellationToken);
+
+            var staffRoleCode = await _staffRepository.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken) ?? RoleConstants.Admin;
+            var staffEffectiveRoles = RoleConstants.ResolveEffectiveRoles(new[] { staffRoleCode }).ToList();
+            var staffAccessToken = _jwtTokenGenerator.GenerateAccessTokenForStaff(staff, staffEffectiveRoles, staffSession.SessionId);
+            staff.LastLoginAt = DateTime.UtcNow;
+
+            await RecordAttemptAsync(null, staff.Email, true, null, request, cancellationToken, staffId: staff.StaffId);
+            await _staffRepository.SaveChangesAsync(cancellationToken);
+
+            return new LoginResponseDto
+            {
+                RequiresTwoFactor = false,
+                AccessToken = staffAccessToken,
+                RefreshToken = staffRefreshToken,
+                ExpiresInSeconds = _jwtTokenGenerator.AccessTokenExpirationSeconds,
+                SessionId = staffSession.SessionId,
+                User = new UserInfoDto
+                {
+                    UserId = staff.StaffId,
+                    Email = staff.Email,
+                    FullName = staff.StaffCode,
+                    Role = staffRoleCode,
+                    Roles = staffEffectiveRoles,
+                    VerificationStatus = staff.VerificationStatus,
+                    AccountStatus = staff.AccountStatus,
+                    IsStaff = true,
+                    EmailVerified = staff.EmailVerifiedAt.HasValue,
+                    CreatedAt = staff.CreatedAt
+                }
+            };
         }
 
         if (!challengeToken.UserId.HasValue)
@@ -214,11 +344,13 @@ public sealed class ProcessLegacyTwoFactorCommandHandler : IRequestHandler<Proce
         bool success,
         string? failureReason,
         ProcessLegacyTwoFactorCommand request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? staffId = null)
     {
         var attempt = new LoginAttempt
         {
             UserId = userId,
+            StaffId = staffId,
             AttemptedIdentifier = identifier,
             LoginMethod = LoginMethods.TwoFactor,
             IpAddress = request.IpAddress,

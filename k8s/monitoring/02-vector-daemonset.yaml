@@ -1,0 +1,149 @@
+# ==============================================================================
+# FHub Cluster Observability: Vector Log & Telemetry Collector DaemonSet
+# Collects Kubernetes pod logs and forwards directly to Grafana Cloud Loki.
+# Credentials are injected at runtime from Secret "grafana-cloud-secret".
+# ==============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vector
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fhub-vector
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "nodes", "pods"]
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fhub-vector
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: fhub-vector
+subjects:
+  - kind: ServiceAccount
+    name: vector
+    namespace: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vector-config
+  namespace: monitoring
+  labels:
+    app: vector
+    app.kubernetes.io/part-of: fhub
+data:
+  vector.yaml: |
+    data_dir: /vector-data-dir
+    sources:
+      k8s_logs:
+        type: kubernetes_logs
+        extra_namespace_label_selector: "kubernetes.io/metadata.name in (backend,ingress-nginx)"
+        exclude_paths_glob_patterns:
+          - "**/*.gz"
+          - "**/*.tmp"
+          - "**/*.log.20*"
+        ignore_older_secs: 3600
+    transforms:
+      enrich_logs:
+        type: remap
+        inputs: ["k8s_logs"]
+        source: |
+          .cluster = "fhub-k8s-prod"
+          .env = "production"
+          .ns_name = string(.kubernetes.pod_namespace) ?? "backend"
+          .app_name = string(.kubernetes.pod_labels.app) ?? string(.kubernetes.container_name) ?? "unknown"
+          .pod_name = string(.kubernetes.pod_name) ?? "unknown"
+    sinks:
+      grafana_cloud_loki:
+        type: loki
+        inputs: ["enrich_logs"]
+        endpoint: "${GRAFANA_CLOUD_LOKI_URL}"
+        encoding:
+          codec: text
+        auth:
+          strategy: basic
+          user: "${GRAFANA_CLOUD_LOKI_USER}"
+          password: "${GRAFANA_CLOUD_API_KEY}"
+        labels:
+          cluster: "fhub-k8s-prod"
+          namespace: "{{ ns_name }}"
+          app: "{{ app_name }}"
+          pod: "{{ pod_name }}"
+        out_of_order_action: accept
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: vector
+  namespace: monitoring
+  labels:
+    app: vector
+    app.kubernetes.io/part-of: fhub
+spec:
+  selector:
+    matchLabels:
+      app: vector
+  template:
+    metadata:
+      labels:
+        app: vector
+        app.kubernetes.io/part-of: fhub
+    spec:
+      serviceAccountName: vector
+      tolerations:
+        - operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: vector
+          image: timberio/vector:0.42.0-alpine
+          args: ["--config", "/etc/vector/vector.yaml"]
+          env:
+            - name: VECTOR_SELF_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: GRAFANA_CLOUD_LOKI_URL
+              valueFrom: { secretKeyRef: { name: grafana-cloud-secret, key: GRAFANA_CLOUD_LOKI_URL } }
+            - name: GRAFANA_CLOUD_LOKI_USER
+              valueFrom: { secretKeyRef: { name: grafana-cloud-secret, key: GRAFANA_CLOUD_LOKI_USER } }
+            - name: GRAFANA_CLOUD_API_KEY
+              valueFrom: { secretKeyRef: { name: grafana-cloud-secret, key: GRAFANA_CLOUD_API_KEY } }
+          resources:
+            requests:
+              cpu: 30m
+              memory: 48Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vector
+              readOnly: true
+            - name: var-log
+              mountPath: /var/log
+              readOnly: true
+            - name: var-lib
+              mountPath: /var/lib
+              readOnly: true
+            - name: data-dir
+              mountPath: /vector-data-dir
+      volumes:
+        - name: config
+          configMap:
+            name: vector-config
+        - name: var-log
+          hostPath:
+            path: /var/log
+        - name: var-lib
+          hostPath:
+            path: /var/lib
+        - name: data-dir
+          emptyDir: {}

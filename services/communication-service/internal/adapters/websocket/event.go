@@ -20,6 +20,11 @@ const (
 	EventAuditLogAppended       = "AUDIT_LOG_APPENDED"
 	EventHeartbeatPing          = "HEARTBEAT_PING"
 	EventHeartbeatPong          = "HEARTBEAT_PONG"
+	EventPresenceUpdate         = "PRESENCE_UPDATE"
+	EventRoomSubscribe          = "ROOM_SUBSCRIBE"
+	EventRoomUnsubscribe        = "ROOM_UNSUBSCRIBE"
+	EventPostTyping             = "POST_TYPING"
+	EventPostLiveUpdate         = "POST_LIVE_UPDATE"
 )
 
 // Event định nghĩa cấu trúc gói tin chuẩn truyền qua WebSocket và Redis Event Bus.

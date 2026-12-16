@@ -29,11 +29,10 @@ public sealed class CourseReviewRepository(ContentDbContext db) : ICourseReviewR
         long? excludeId,
         CancellationToken ct)
     {
+        // Mỗi người dùng chỉ được đánh giá mỗi môn học tối đa 1 lần (không phân biệt học kỳ)
         var query = db.CourseReviews.AsNoTracking()
             .Where(r => r.AuthorUserId == authorUserId
                      && r.CourseId == courseId
-                     && r.SemesterCode == semesterCode
-                     && r.AcademicYear == academicYear
                      && r.DeletedAt == null);
 
         if (excludeId.HasValue)
@@ -140,7 +139,7 @@ public sealed class CourseReviewRepository(ContentDbContext db) : ICourseReviewR
             .Take(request.PageSize)
             .Select(r => new CourseReviewListItemDto(
                 r.CourseReviewId,
-                (!r.IsAnonymous || (request.CurrentUserId.HasValue && request.CurrentUserId.Value == r.AuthorUserId)) ? r.AuthorUserId : null,
+                (!r.IsAnonymous || request.IsPrivileged || (request.CurrentUserId.HasValue && request.CurrentUserId.Value == r.AuthorUserId)) ? r.AuthorUserId : null,
                 r.CourseId,
                 r.SemesterCode,
                 r.AcademicYear,

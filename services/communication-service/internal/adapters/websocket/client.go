@@ -33,11 +33,12 @@ type Client struct {
 	IsClosed bool
 }
 
-// ClientMessage đại diện cho payload mà client gửi lên (ví dụ: typing indicator, ping)
+// ClientMessage đại diện cho payload mà client gửi lên (ví dụ: typing indicator, ping, room subscribe)
 type ClientMessage struct {
 	Type           string          `json:"type"`
 	ConversationID int64           `json:"conversationId,omitempty"`
 	RecipientID    int64           `json:"recipientId,omitempty"`
+	Room           string          `json:"room,omitempty"`
 	Payload        json.RawMessage `json:"payload,omitempty"`
 }
 
@@ -82,6 +83,34 @@ func (c *Client) readPump() {
 						"timestamp":      time.Now().UTC().Format(time.RFC3339),
 					})
 					c.Hub.BroadcastToUser(clientMsg.RecipientID, typingEvt)
+				}
+
+			case EventRoomSubscribe:
+				if clientMsg.Room != "" {
+					c.Hub.SubscribeRoom(c, clientMsg.Room)
+				}
+
+			case EventRoomUnsubscribe:
+				if clientMsg.Room != "" {
+					c.Hub.UnsubscribeRoom(c, clientMsg.Room)
+				}
+
+			case EventPostTyping:
+				if clientMsg.Room != "" && c.UserID > 0 {
+					var body struct {
+						IsTyping *bool `json:"isTyping"`
+					}
+					isTyping := true
+					if len(clientMsg.Payload) > 0 && json.Unmarshal(clientMsg.Payload, &body) == nil && body.IsTyping != nil {
+						isTyping = *body.IsTyping
+					}
+					typingEvt := NewEvent(EventPostTyping, map[string]interface{}{
+						"userId":    c.UserID,
+						"room":      clientMsg.Room,
+						"isTyping":  isTyping,
+						"timestamp": time.Now().UTC().Format(time.RFC3339),
+					})
+					c.Hub.BroadcastToRoom(clientMsg.Room, typingEvt, c.UserID)
 				}
 			}
 		}

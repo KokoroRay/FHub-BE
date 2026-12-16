@@ -9,12 +9,12 @@ public sealed class MappingProfile : AutoMapper.Profile
 {
     public MappingProfile()
     {
-        // Ánh xạ UserProfile sang UserProfileDto (bao gồm danh sách Links và MutedTags)
+        // Ánh xạ UserProfile sang UserProfileDto (luôn ẩn MutedTags theo BR-18)
         CreateMap<UserProfile, UserProfileDto>()
             .ForCtorParam(nameof(UserProfileDto.Links),
                 opt => opt.MapFrom(src => src.ProfileLinks))
             .ForCtorParam(nameof(UserProfileDto.MutedTags),
-                opt => opt.MapFrom(src => src.MutedTags));
+                opt => opt.MapFrom(_ => new List<MutedTagDto>()));
 
         // Ánh xạ ProfileLink sang ProfileLinkDto
         CreateMap<ProfileLink, ProfileLinkDto>();

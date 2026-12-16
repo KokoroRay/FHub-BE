@@ -13,27 +13,27 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Moderation;
 
-// Dịch vụ điều phối quy trình kiểm duyệt nội dung: quét nhanh heuristic -> AI DeepSeek -> tạm giữ, kháng cáo và xử lý của BQT
+// Dịch vụ điều phối quy trình kiểm duyệt nội dung: quét nhanh heuristic -> OpenAI Moderation API (omni-moderation-latest) -> tạm giữ, kháng cáo và xử lý của BQT
 public sealed class ContentModerationService : IContentModerationService
 {
     // Trả về thời gian UTC dạng Unspecified để khớp kiểu timestamp without time zone của PostgreSQL
     private static DateTime NowUnspecified => DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
 
     private readonly ContentDbContext _db;
-    private readonly IDeepSeekModerationService _deepSeekService;
+    private readonly ITextModerationService _textModerationService;
     private readonly INotificationDispatcher _notifier;
     private readonly ILogger<ContentModerationService> _logger;
     private readonly IFileStorageService? _fileStorage;
 
     public ContentModerationService(
         ContentDbContext db,
-        IDeepSeekModerationService deepSeekService,
+        ITextModerationService textModerationService,
         INotificationDispatcher notifier,
         ILogger<ContentModerationService> logger,
         IFileStorageService? fileStorage = null)
     {
         _db = db;
-        _deepSeekService = deepSeekService;
+        _textModerationService = textModerationService;
         _notifier = notifier;
         _logger = logger;
         _fileStorage = fileStorage;
@@ -166,11 +166,11 @@ public sealed class ContentModerationService : IContentModerationService
             return severeScanResult;
         }
 
-        _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling DeepSeek AI for deep analysis...",
+        _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling OpenAI Moderation API for deep analysis...",
             request.Title, fastResult.MatchedPattern);
 
-        // 2. Tầng 2: Gọi DeepSeek AI phân tích ngữ cảnh chuyên sâu (~400-800ms)
-        var aiResult = await _deepSeekService.AnalyzeContentAsync(
+        // 2. Tầng 2: Gọi OpenAI Moderation API (omni-moderation-latest) phân tích ngữ cảnh chuyên sâu
+        var aiResult = await _textModerationService.AnalyzeContentAsync(
             request.Title,
             request.Content,
             $"Hệ thống quét nhanh phát hiện từ: '{fastResult.MatchedPattern}' ({fastResult.Reason})",
@@ -242,7 +242,7 @@ public sealed class ContentModerationService : IContentModerationService
             record.QuarantinedAt = NowUnspecified;
             record.CanAppealUntil = NowUnspecified.AddDays(3); // Cửa sổ tạm giữ 3 ngày để tác giả gửi kháng cáo
 
-            // Xóa ngay toàn bộ hình ảnh vi phạm khỏi bộ lưu trữ Cloudflare R2
+            // Xóa ngay toàn bộ hình ảnh vi phạm khỏi bộ lưu trữ AWS S3
             if (_fileStorage != null)
             {
                 if (!string.IsNullOrWhiteSpace(req.ImageUrl))
@@ -503,7 +503,7 @@ public sealed class ContentModerationService : IContentModerationService
                 record.Status = "DELETED_PERMANENT";
                 await SoftDeleteContentAsync(record.TargetType, record.TargetId, ct);
 
-                // Xóa toàn bộ tệp phương tiện liên quan trên R2 khi bị từ chối vĩnh viễn ở lần thứ 3
+                // Xóa toàn bộ tệp phương tiện liên quan trên AWS S3 khi bị từ chối vĩnh viễn ở lần thứ 3
                 if (_fileStorage != null)
                 {
                     var markdownKeys = StorageUrlHelper.ExtractStorageKeysFromMarkdown(record.TargetContentExcerpt ?? "");

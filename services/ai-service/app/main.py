@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api.routes import health, search
+from app.api.routes import health, search, embed
 from app.vector_db.qdrant_client import get_qdrant_service
 from app.engine.embedder import get_embedder
 
@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
 # Khởi tạo ứng dụng FastAPI chính
 app = FastAPI(
     title="FHub AI Semantic Search Service",
-    description="Vector & Semantic Search Engine for FHub Education Network powered by Qdrant & BAAI/bge-m3",
+    description="Vector & Semantic Search Engine for FHub Education Network powered by Qdrant & intfloat/multilingual-e5-large",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -60,9 +60,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Đăng ký các router kiểm tra sức khỏe và tìm kiếm ngữ nghĩa
+# Đăng ký các router kiểm tra sức khỏe, tìm kiếm ngữ nghĩa và embedding nội bộ
 app.include_router(health.router)
 app.include_router(search.router)
+app.include_router(search.recommendations_router)
+app.include_router(embed.router)
 
 
 # Điểm chạy trực tiếp service bằng Uvicorn

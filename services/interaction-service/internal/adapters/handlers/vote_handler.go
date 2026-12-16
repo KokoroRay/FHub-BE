@@ -1,11 +1,15 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fhub/interaction-service/internal/core/domain"
 	"github.com/fhub/interaction-service/internal/core/ports"
@@ -81,6 +85,7 @@ func (h *VoteHandler) ProcessVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	go broadcastVoteRoomUpdate(req.TargetType, req.TargetId, result)
 	respondWithJSON(w, http.StatusOK, result)
 }
 
@@ -111,6 +116,7 @@ func (h *VoteHandler) RemoveVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	go broadcastVoteRoomUpdate(targetType, targetId, map[string]interface{}{"removed": true})
 	respondWithJSON(w, http.StatusOK, map[string]string{"message": "Vote removed successfully"})
 }
 
@@ -140,4 +146,48 @@ func (h *VoteHandler) GetVoteStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, http.StatusOK, stats)
+}
+
+var voteRealtimeHTTPClient = &http.Client{Timeout: 3 * time.Second}
+
+// broadcastVoteRoomUpdate đẩy sự kiện cập nhật vote theo thời gian thực tới room của bài viết
+func broadcastVoteRoomUpdate(targetType string, targetID int64, voteData interface{}) {
+	normalizedType := strings.ToUpper(strings.TrimSpace(targetType))
+	if normalizedType == "" || targetID <= 0 {
+		return
+	}
+
+	commURL := strings.TrimSpace(os.Getenv("COMMUNICATION_SERVICE_URL"))
+	if commURL == "" {
+		commURL = "http://communication-service:8080"
+	}
+	commURL = strings.TrimRight(commURL, "/")
+
+	body := map[string]interface{}{
+		"type":  "POST_LIVE_UPDATE",
+		"scope": "ROOM",
+		"room":  fmt.Sprintf("post:%s:%d", normalizedType, targetID),
+		"payload": map[string]interface{}{
+			"action":     "VOTE_UPDATED",
+			"targetType": normalizedType,
+			"targetId":   targetID,
+			"vote":       voteData,
+		},
+	}
+
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return
+	}
+
+	req, err := http.NewRequest(http.MethodPost, commURL+"/api/communication/internal/events", bytes.NewReader(raw))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := voteRealtimeHTTPClient.Do(req)
+	if err == nil && resp != nil {
+		_ = resp.Body.Close()
+	}
 }

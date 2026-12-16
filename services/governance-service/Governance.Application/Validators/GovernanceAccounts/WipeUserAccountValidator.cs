@@ -19,6 +19,8 @@ public sealed class WipeUserAccountValidator : AbstractValidator<WipeUserAccount
         RuleFor(x => x.Reason)
             .NotEmpty()
             .WithMessage("Reason is required for a wipe action.")
+            .MinimumLength(5)
+            .WithMessage("Reason must be at least 5 characters.")
             .MaximumLength(1000)
             .WithMessage("Reason must not exceed 1000 characters.");
     }

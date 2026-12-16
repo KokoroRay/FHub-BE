@@ -101,7 +101,7 @@ func (r *notificationRepository) MarkAsRead(ctx context.Context, notificationID 
 	now := time.Now()
 	result := r.db.WithContext(ctx).
 		Model(&domain.Notification{}).
-		Where("\"NotificationId\" = ? AND \"RecipientAccountId\" = ?", notificationID, accountID).
+		Where("\"NotificationId\" = ? AND \"RecipientAccountId\" = ? AND (\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > ?)", notificationID, accountID, now).
 		Updates(map[string]interface{}{
 			"IsRead": true,
 			"ReadAt": now,
@@ -135,8 +135,9 @@ func (r *notificationRepository) MarkAllAsRead(ctx context.Context, accountID in
 // DeleteNotification xoá một thông báo theo ID, chỉ khi nó thuộc về accountID.
 // Caller phải kiểm tra IsMandatory trước khi gọi hàm này.
 func (r *notificationRepository) DeleteNotification(ctx context.Context, notificationID int64, accountID int64) error {
+	now := time.Now()
 	result := r.db.WithContext(ctx).
-		Where("\"NotificationId\" = ? AND \"RecipientAccountId\" = ?", notificationID, accountID).
+		Where("\"NotificationId\" = ? AND \"RecipientAccountId\" = ? AND (\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > ?)", notificationID, accountID, now).
 		Delete(&domain.Notification{})
 	if result.Error != nil {
 		return result.Error
@@ -150,9 +151,10 @@ func (r *notificationRepository) DeleteNotification(ctx context.Context, notific
 // CountUnread đếm số thông báo chưa đọc của một account, dùng cho badge/unread indicator.
 func (r *notificationRepository) CountUnread(ctx context.Context, accountID int64) (int64, error) {
 	var count int64
+	now := time.Now()
 	err := r.db.WithContext(ctx).
 		Model(&domain.Notification{}).
-		Where("\"RecipientAccountId\" = ? AND \"IsRead\" = ?", accountID, false).
+		Where("\"RecipientAccountId\" = ? AND \"IsRead\" = ? AND (\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > ?)", accountID, false, now).
 		Count(&count).Error
 	return count, err
 }

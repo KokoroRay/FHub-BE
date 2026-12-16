@@ -15,4 +15,10 @@ public interface INotificationDispatcher
         string? targetType = null,
         long? targetId = null,
         CancellationToken ct = default);
+
+    Task BroadcastRoomEventAsync(
+        string room,
+        string eventType,
+        object payload,
+        CancellationToken ct = default);
 }

@@ -89,9 +89,7 @@ public sealed class UpdateStaffStatusCommandHandler
         var roleCode = staff.Role?.RoleCode ?? await _staffRepository.GetRoleCodeByStaffIdAsync(staff.StaffId, cancellationToken);
         if (string.Equals(roleCode, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
         {
-            if (normalizedNewStatus.Equals(AccountStatusConstants.Suspended, StringComparison.OrdinalIgnoreCase)
-                || normalizedNewStatus.Equals(AccountStatusConstants.Locked, StringComparison.OrdinalIgnoreCase)
-                || normalizedNewStatus.Equals(AccountStatusConstants.Deleted, StringComparison.OrdinalIgnoreCase))
+            if (!normalizedNewStatus.Equals(AccountStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
             {
                 var activeAdmins = await _staffRepository.CountActiveAdminsAsync(cancellationToken);
                 if (activeAdmins <= 1)

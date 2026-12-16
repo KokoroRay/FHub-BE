@@ -8,7 +8,7 @@ namespace Content.Application.Interfaces;
 // Giao diện dịch vụ kiểm duyệt nội dung tự động (2 lớp AI) và xử lý khiếu nại.
 public interface IContentModerationService
 {
-    // Quét kiểm duyệt 2 lớp (Fast Heuristic -> DeepSeek AI); tự động cách ly và báo tác giả nếu vi phạm nặng.
+    // Quét kiểm duyệt 2 lớp (Fast Heuristic -> OpenAI Moderation API); tự động cách ly và báo tác giả nếu vi phạm nặng.
     Task<ContentScanResult> ScanAndModerateAsync(ContentScanRequest request, CancellationToken ct = default);
 
     // Gửi khiếu nại cho nội dung đang bị cách ly trong thời hạn 3 ngày.

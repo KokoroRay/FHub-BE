@@ -42,6 +42,8 @@ builder.Services.AddCors(options =>
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = builder.Configuration["JWT_SECRET_KEY"] ?? jwtSection["Key"]
     ?? throw new InvalidOperationException("Configure JWT_SECRET_KEY in environment or appsettings.json.");
+if (Encoding.UTF8.GetByteCount(jwtKey) < 64)
+    throw new InvalidOperationException("JWT_SECRET_KEY must be at least 64 UTF-8 bytes.");
 var jwtIssuer = builder.Configuration["JWT_ISSUER"] ?? jwtSection["Issuer"] ?? "https://api.fhub.com.vn";
 var jwtAudience = builder.Configuration["JWT_AUDIENCE"] ?? jwtSection["Audience"] ?? "https://fhub.com.vn";
 

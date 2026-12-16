@@ -27,7 +27,7 @@ public class SecurityServicesTests
     {
         var inMemorySettings = new Dictionary<string, string?>
         {
-            { "Jwt:Key", "UnitTestingSecretKeyMustBeLongEnoughForHmacSha256InDotNet10!" },
+            { "Jwt:Key", "UnitTestingSecretKeyMustBeLongEnoughForHmacSha256InDotNet10_64Bytes!" },
             { "Jwt:Issuer", "FHub.Test" },
             { "Jwt:Audience", "FHub.TestClients" },
             { "Jwt:ExpireMinutes", "30" }

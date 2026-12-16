@@ -16,7 +16,8 @@ public sealed record GetCourseReviewsListQuery(
     string? Search = null,
     string? SortBy = null,
     int PageNumber = 1,
-    int PageSize = 20) : IRequest<CourseReviewPage>;
+    int PageSize = 20,
+    bool IsPrivileged = false) : IRequest<CourseReviewPage>;
 
 // Truy vấn chi tiết một đánh giá môn học theo ID.
 public sealed record GetCourseReviewDetailQuery(

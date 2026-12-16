@@ -1,0 +1,168 @@
+# ==============================================================================
+# FHub Cluster Observability: Prometheus Agent -> Grafana Cloud (Tier 4 -> Tier 6)
+# Runs in stateless Agent Mode (zero local TSDB disk), scraping node-exporter
+# and K8s pods, then pushing metrics via remote_write to Grafana Cloud.
+# Credentials are injected at runtime from Secret "grafana-cloud-secret".
+# ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: fhub
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-agent
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fhub-prometheus-agent
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/metrics", "services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fhub-prometheus-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: fhub-prometheus-agent
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-agent
+    namespace: monitoring
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-agent
+  namespace: monitoring
+  labels:
+    app: prometheus-agent
+    app.kubernetes.io/part-of: fhub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-agent
+  template:
+    metadata:
+      labels:
+        app: prometheus-agent
+        app.kubernetes.io/part-of: fhub
+    spec:
+      serviceAccountName: prometheus-agent
+      initContainers:
+        - name: render-prometheus-config
+          image: busybox:1.36
+          env:
+            - name: GRAFANA_CLOUD_PROM_URL
+              valueFrom: { secretKeyRef: { name: grafana-cloud-secret, key: GRAFANA_CLOUD_PROM_URL } }
+            - name: GRAFANA_CLOUD_PROM_USER
+              valueFrom: { secretKeyRef: { name: grafana-cloud-secret, key: GRAFANA_CLOUD_PROM_USER } }
+            - name: GRAFANA_CLOUD_API_KEY
+              valueFrom: { secretKeyRef: { name: grafana-cloud-secret, key: GRAFANA_CLOUD_API_KEY } }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              cat > /etc/prometheus/prometheus.yml <<EOF
+              global:
+                scrape_interval: 60s
+                external_labels:
+                  cluster: "fhub-k8s-prod"
+                  env: "production"
+
+              remote_write:
+                - url: "${GRAFANA_CLOUD_PROM_URL}"
+                  basic_auth:
+                    username: "${GRAFANA_CLOUD_PROM_USER}"
+                    password: "${GRAFANA_CLOUD_API_KEY}"
+
+              scrape_configs:
+                - job_name: "node-exporter"
+                  kubernetes_sd_configs:
+                    - role: endpoints
+                      namespaces:
+                        names: ["monitoring"]
+                  relabel_configs:
+                    - source_labels: [__meta_kubernetes_service_name]
+                      action: keep
+                      regex: node-exporter
+                    - source_labels: [__meta_kubernetes_endpoint_node_name]
+                      target_label: instance
+
+                - job_name: "kubelet-cadvisor"
+                  scheme: https
+                  tls_config:
+                    insecure_skip_verify: true
+                  bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+                  kubernetes_sd_configs:
+                    - role: node
+                  relabel_configs:
+                    - action: labelmap
+                      regex: __meta_kubernetes_node_label_(.+)
+                    - target_label: __metrics_path__
+                      replacement: /metrics/cadvisor
+                  metric_relabel_configs:
+                    - source_labels: [__name__]
+                      action: keep
+                      regex: "container_(cpu_usage_seconds_total|memory_working_set_bytes|network_receive_bytes_total|network_transmit_bytes_total)"
+                    - source_labels: [namespace]
+                      action: keep
+                      regex: "(backend|ingress-nginx|monitoring)"
+              EOF
+          volumeMounts:
+            - name: prom-config
+              mountPath: /etc/prometheus
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.54.1
+          args:
+            - "--enable-feature=agent"
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.agent.path=/prometheus"
+            - "--web.listen-address=:9090"
+          ports:
+            - containerPort: 9090
+              name: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          volumeMounts:
+            - name: prom-config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: prom-wal
+              mountPath: /prometheus
+      volumes:
+        - name: prom-config
+          emptyDir: {}
+        - name: prom-wal
+          emptyDir: {}

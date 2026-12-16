@@ -463,5 +463,20 @@ TestResults/
 deploy/*.sql
 
 
+# ------------------------------------------------------------------------------
+# 7. PYTHON (VIRTUAL ENVIRONMENTS & CACHES)
+# ------------------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
 # Directory junction for doc alias
 doc/

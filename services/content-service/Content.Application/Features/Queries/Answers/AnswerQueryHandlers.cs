@@ -37,7 +37,12 @@ public sealed class AnswerQueryHandlers(
         if (answer is null || answer.DeletedAt.HasValue || answer.QuestionId != request.QuestionId || answer.Status != "PUBLISHED")
             throw new AnswerException("NOT_FOUND", "Answer not found.");
 
-        return AnswerCommandHandlers.MapAnswer(answer) with { Body = sanitizer.Sanitize(answer.Body) };
+        var canViewAuthor = !answer.IsAnonymous || answer.AuthorUserId == request.UserId || request.IsPrivileged;
+        return AnswerCommandHandlers.MapAnswer(answer) with
+        {
+            AuthorUserId = canViewAuthor ? answer.AuthorUserId : null,
+            Body = sanitizer.Sanitize(answer.Body)
+        };
     }
 
     public async Task<QuestionDetailDto> Handle(GetQuestionDetailQuery request, CancellationToken ct)
@@ -49,7 +54,12 @@ public sealed class AnswerQueryHandlers(
         if (question is null || question.DeletedAt.HasValue || question.Status == "HIDDEN")
             throw new AnswerException("NOT_FOUND", "Question not found.");
 
-        return AnswerCommandHandlers.MapQuestion(question) with { Body = sanitizer.Sanitize(question.Body) };
+        var canViewAuthor = !question.IsAnonymous || question.AuthorUserId == request.UserId || request.IsPrivileged;
+        return AnswerCommandHandlers.MapQuestion(question) with
+        {
+            AuthorUserId = canViewAuthor ? question.AuthorUserId : null,
+            Body = sanitizer.Sanitize(question.Body)
+        };
     }
 }
 

@@ -79,4 +79,40 @@ public sealed class NotificationDispatcher : INotificationDispatcher
             _logger.LogWarning(ex, "Could not send notification to user {UserId} via {Url}", recipientUserId, _communicationServiceUrl);
         }
     }
+
+    // Đẩy sự kiện thời gian thực vào một WebSocket room (ví dụ: post:QUESTION:123)
+    public async Task BroadcastRoomEventAsync(
+        string room,
+        string eventType,
+        object payload,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(eventType)) return;
+
+        try
+        {
+            var bodyPayload = new
+            {
+                type = eventType,
+                scope = "ROOM",
+                room = room,
+                payload = payload
+            };
+
+            var json = JsonSerializer.Serialize(bodyPayload);
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            var endpoint = $"{_communicationServiceUrl}/api/communication/internal/events";
+            var response = await _httpClient.PostAsync(endpoint, content, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to broadcast room event '{EventType}' to '{Room}'. Status: {StatusCode}",
+                    eventType, room, response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not broadcast room event '{EventType}' to '{Room}'", eventType, room);
+        }
+    }
 }
