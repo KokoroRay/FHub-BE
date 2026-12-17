@@ -78,7 +78,7 @@ public sealed class QuestionCommandHandlers(
                     }
                 }
                 await repository.SaveQuestionAsync(question, ct);
-                throw new QuestionException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
+                throw new QuestionException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng gỡ liên kết hoặc chỉnh sửa lại nội dung.");
             }
             else if (scan.Action == "QUARANTINE_SUSPICIOUS")
             {
@@ -154,6 +154,43 @@ public sealed class QuestionCommandHandlers(
         var oldBody = question.Body;
         question.UpdatedAt = Now;
         await repository.SaveQuestionAsync(question, ct);
+
+        if (moderationService != null)
+        {
+            string? firstImageUrl = null;
+            var imgMatch = System.Text.RegularExpressions.Regex.Match(question.Body, @"!\[.*?\]\(([^\s\)]+)\)");
+            if (imgMatch.Success)
+            {
+                firstImageUrl = imgMatch.Groups[1].Value;
+            }
+
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "QUESTION",
+                TargetId: question.QuestionId,
+                AuthorUserId: request.UserId,
+                Title: question.Title,
+                Content: question.Body,
+                ImageUrl: firstImageUrl
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                question.Status = "REJECTED";
+                question.DeletedAt = Now;
+                await repository.SaveQuestionAsync(question, ct);
+                throw new QuestionException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng gỡ liên kết hoặc chỉnh sửa lại nội dung.");
+            }
+            else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+            {
+                question.Status = "REJECTED";
+                await repository.SaveQuestionAsync(question, ct);
+            }
+            else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
+            {
+                question.Status = "PENDING_REVIEW";
+                await repository.SaveQuestionAsync(question, ct);
+            }
+        }
 
         // Dọn các ảnh cũ trong Markdown không còn xuất hiện sau khi cập nhật
         if (fileStorage != null && oldBody != question.Body)

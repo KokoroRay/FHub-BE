@@ -25,6 +25,7 @@ public sealed class ContentModerationService : IContentModerationService
     private readonly ILogger<ContentModerationService> _logger;
     private readonly IFileStorageService? _fileStorage;
     private readonly IImageModerationService? _imageModerationService;
+    private readonly IBacklinkModerationService? _backlinkService;
 
     public ContentModerationService(
         ContentDbContext db,
@@ -32,7 +33,8 @@ public sealed class ContentModerationService : IContentModerationService
         INotificationDispatcher notifier,
         ILogger<ContentModerationService> logger,
         IFileStorageService? fileStorage = null,
-        IImageModerationService? imageModerationService = null)
+        IImageModerationService? imageModerationService = null,
+        IBacklinkModerationService? backlinkService = null)
     {
         _db = db;
         _textModerationService = textModerationService;
@@ -40,6 +42,7 @@ public sealed class ContentModerationService : IContentModerationService
         _logger = logger;
         _fileStorage = fileStorage;
         _imageModerationService = imageModerationService;
+        _backlinkService = backlinkService;
     }
 
     // Thực hiện quét nội dung (ảnh + văn bản 2 tầng) và áp dụng quyết định kiểm duyệt tương ứng
@@ -164,22 +167,8 @@ public sealed class ContentModerationService : IContentModerationService
         // 1. Tầng 1: Quét heuristic nhanh phía server (< 10ms)
         var fastResult = FastHeuristicScanner.ScanText(request.Title, request.Content);
 
-        // Nếu quét nhanh hoàn toàn sạch thì cho phép xuất bản ngay
-        if (!fastResult.IsFlagged)
-        {
-            return new ContentScanResult(
-                IsViolation: false,
-                Severity: "CLEAN",
-                Confidence: 1.0,
-                Action: "APPROVE",
-                ViolationReason: null,
-                Categories: new List<string>(),
-                FastScanMatch: null
-            );
-        }
-
-        // Nếu phát hiện vi phạm nghiêm trọng (18+, thô tục nặng, phi pháp) thì tự động từ chối ngay
-        if (fastResult.IsSevere)
+        // Nếu phát hiện vi phạm nghiêm trọng (18+, thô tục nặng, phi pháp, backlink độc hại) thì tự động từ chối ngay
+        if (fastResult.IsFlagged && fastResult.IsSevere)
         {
             _logger.LogWarning("Fast scan detected SEVERE violation '{Pattern}' in '{Title}'. Immediate AUTO_REJECT applied.",
                 fastResult.MatchedPattern, request.Title);
@@ -196,6 +185,45 @@ public sealed class ContentModerationService : IContentModerationService
 
             await EnforceModerationDecisionAsync(request, severeScanResult, ct);
             return severeScanResult;
+        }
+
+        // 1b. Tầng 1.5: Quét liên kết (backlink) độc hại bằng PhoBERT qua ai-service
+        var externalUrls = FastHeuristicScanner.ExtractExternalUrls(request.Title, request.Content);
+        if (_backlinkService != null && externalUrls.Count > 0)
+        {
+            var backlinkResult = await _backlinkService.ScanBacklinksAsync(request.Title, request.Content, externalUrls, ct);
+            if (backlinkResult.IsViolation)
+            {
+                _logger.LogWarning("AI Backlink Detector flagged {Count} malicious link(s) in '{Title}': {Reason}",
+                    backlinkResult.MaliciousCount, request.Title, backlinkResult.ReasonVi);
+
+                var backlinkScanResult = new ContentScanResult(
+                    IsViolation: true,
+                    Severity: string.IsNullOrWhiteSpace(backlinkResult.Severity) ? "SEVERE" : backlinkResult.Severity,
+                    Confidence: backlinkResult.Confidence > 0 ? backlinkResult.Confidence : 0.95,
+                    Action: string.IsNullOrWhiteSpace(backlinkResult.Action) ? "AUTO_REJECT" : backlinkResult.Action,
+                    ViolationReason: backlinkResult.ReasonVi ?? "Bài viết chứa liên kết (backlink) độc hại.",
+                    Categories: backlinkResult.Categories.Count > 0 ? backlinkResult.Categories : new List<string> { "MALICIOUS_BACKLINK" },
+                    FastScanMatch: backlinkResult.Results.FirstOrDefault(r => r.IsMalicious)?.Url ?? externalUrls[0]
+                );
+
+                await EnforceModerationDecisionAsync(request, backlinkScanResult, ct);
+                return backlinkScanResult;
+            }
+        }
+
+        // Nếu quét nhanh & quét backlink hoàn toàn sạch thì cho phép xuất bản ngay
+        if (!fastResult.IsFlagged)
+        {
+            return new ContentScanResult(
+                IsViolation: false,
+                Severity: "CLEAN",
+                Confidence: 1.0,
+                Action: "APPROVE",
+                ViolationReason: null,
+                Categories: new List<string>(),
+                FastScanMatch: null
+            );
         }
 
         _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling OpenAI Moderation API for deep analysis...",
@@ -630,6 +658,16 @@ public sealed class ContentModerationService : IContentModerationService
                 question.UpdatedAt = NowUnspecified;
             }
         }
+        else if (targetType == "STUDY_MATERIAL")
+        {
+            var material = await _db.StudyMaterials.FirstOrDefaultAsync(m => m.StudyMaterialId == targetId, ct);
+            if (material != null)
+            {
+                material.Status = status;
+                if (status == "PUBLISHED") material.DeletedAt = null;
+                material.UpdatedAt = NowUnspecified;
+            }
+        }
     }
 
     // Gửi thông báo sự kiện kiểm duyệt chỉ tới các tài khoản quản trị/kiểm duyệt viên
@@ -677,6 +715,16 @@ public sealed class ContentModerationService : IContentModerationService
                 question.DeletedAt = now;
                 question.Status = "DELETED";
                 question.UpdatedAt = now;
+            }
+        }
+        else if (targetType == "STUDY_MATERIAL")
+        {
+            var material = await _db.StudyMaterials.FirstOrDefaultAsync(m => m.StudyMaterialId == targetId, ct);
+            if (material != null)
+            {
+                material.DeletedAt = now;
+                material.Status = "DELETED";
+                material.UpdatedAt = now;
             }
         }
     }

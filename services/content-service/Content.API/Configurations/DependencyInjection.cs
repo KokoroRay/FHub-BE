@@ -62,7 +62,8 @@ public static class DependencyInjection
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(TimeProvider.System);
 
-        // Pipeline kiểm duyệt nội dung (Quét heuristic nhanh -> OpenAI omni-moderation-latest cho văn bản & hình ảnh -> Cách ly & khiếu nại)
+        // Pipeline kiểm duyệt nội dung (Quét heuristic nhanh -> AI Malicious Backlink Detector -> OpenAI omni-moderation-latest -> Cách ly & khiếu nại)
+        services.AddHttpClient<Content.Infrastructure.Moderation.IBacklinkModerationService, Content.Infrastructure.Moderation.BacklinkModerationService>();
         services.AddHttpClient<Content.Infrastructure.Moderation.ITextModerationService, Content.Infrastructure.Moderation.OpenAiModerationService>();
         services.AddHttpClient<Content.Application.Interfaces.IImageModerationService, Content.Infrastructure.Moderation.OpenAiModerationService>();
         services.AddHttpClient<Content.Application.Interfaces.INotificationDispatcher, Content.Infrastructure.Moderation.NotificationDispatcher>();
