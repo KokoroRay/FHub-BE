@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     # Khi thiết lập trên ai-pipeline-worker, gọi HTTP nội bộ sang ai-nlp-svc thay vì load bản copy model thứ 2
     EMBEDDING_SERVICE_URL: str = ""
 
+    # Malicious Backlink Detection Model Settings (PhoBERT Base v9 + VnCoreNLP)
+    BACKLINK_MODEL_DIR: str = ""
+    VNCORENLP_JAR_PATH: str = ""
+    BACKLINK_CONFIDENCE_THRESHOLD: float = 0.55
+    BACKLINK_SCRAPE_TIMEOUT: float = 6.0
+
     # Cấu hình Kafka Event Bus để đồng bộ dữ liệu thời gian thực
     KAFKA_BOOTSTRAP_SERVERS: str = "kafka.backend.svc.cluster.local:9092"
     KAFKA_GROUP_ID: str = "fhub-ai-indexing-group"
@@ -34,15 +40,15 @@ class Settings(BaseSettings):
     # Cấu hình kết nối PostgreSQL IAM Master (phục vụ backfill dữ liệu ban đầu)
     DB_IAM_MASTER_HOST: str = "10.10.10.53"
     DB_IAM_MASTER_PORT: int = 5432
-    DB_IAM_MASTER_USER: str = "postgres"
-    DB_IAM_MASTER_PASSWORD: str = "postgres"
+    DB_IAM_MASTER_USER: str = ""
+    DB_IAM_MASTER_PASSWORD: str = ""
     DB_IAM_MASTER_NAME: str = "postgres"
 
     # Cấu hình kết nối PostgreSQL High Throughput (phục vụ backfill hồ sơ & người dùng)
     DB_HIGH_THROUGHPUT_HOST: str = "10.10.10.51"
     DB_HIGH_THROUGHPUT_PORT: int = 5432
-    DB_HIGH_THROUGHPUT_USER: str = "postgres"
-    DB_HIGH_THROUGHPUT_PASSWORD: str = "postgres"
+    DB_HIGH_THROUGHPUT_USER: str = ""
+    DB_HIGH_THROUGHPUT_PASSWORD: str = ""
     DB_HIGH_THROUGHPUT_NAME: str = "postgres"
 
     # Cấu hình nạp file .env và bỏ qua các biến môi trường không khai báo

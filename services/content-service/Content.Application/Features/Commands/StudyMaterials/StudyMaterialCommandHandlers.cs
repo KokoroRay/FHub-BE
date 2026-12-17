@@ -1,3 +1,4 @@
+using Content.Application.DTOs.Moderation;
 using Content.Application.DTOs.StudyMaterials;
 using Content.Application.Interfaces;
 using Content.Application.Validators.StudyMaterials;
@@ -11,7 +12,8 @@ namespace Content.Application.Features.Commands.StudyMaterials;
 public sealed class StudyMaterialCommandHandlers(
     IStudyMaterialRepository repository,
     IFileStorageService storageService,
-    TimeProvider clock) :
+    TimeProvider clock,
+    IContentModerationService? moderationService = null) :
     IRequestHandler<UploadStudyMaterialFileCommand, StudyMaterialDto>,
     IRequestHandler<UploadStudyMaterialFilesCommand, StudyMaterialDto>,
     IRequestHandler<AddStudyMaterialLinkCommand, StudyMaterialDto>,
@@ -108,6 +110,25 @@ public sealed class StudyMaterialCommandHandlers(
         repository.Add(material);
         await repository.SaveAsync(material, ct);
 
+        if (moderationService != null && !string.IsNullOrWhiteSpace(material.ExternalUrl))
+        {
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "STUDY_MATERIAL",
+                TargetId: material.StudyMaterialId,
+                AuthorUserId: request.UserId,
+                Title: material.Title,
+                Content: $"{material.Description ?? ""} {material.ExternalUrl}".Trim()
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                material.Status = "REJECTED";
+                material.DeletedAt = Now;
+                await repository.SaveAsync(material, ct);
+                throw new StudyMaterialException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng kiểm tra lại đường dẫn.");
+            }
+        }
+
         return Map(material);
     }
 
@@ -136,6 +157,25 @@ public sealed class StudyMaterialCommandHandlers(
         ApplyTags(material, request.Request.SemanticTagIds, request.UserId);
         repository.Add(material);
         await repository.SaveAsync(material, ct);
+
+        if (moderationService != null && !string.IsNullOrWhiteSpace(material.ExternalUrl))
+        {
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "STUDY_MATERIAL",
+                TargetId: material.StudyMaterialId,
+                AuthorUserId: request.UserId,
+                Title: material.Title,
+                Content: $"{material.Description ?? ""} {material.ExternalUrl}".Trim()
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                material.Status = "REJECTED";
+                material.DeletedAt = Now;
+                await repository.SaveAsync(material, ct);
+                throw new StudyMaterialException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng kiểm tra lại đường dẫn.");
+            }
+        }
 
         return Map(material);
     }

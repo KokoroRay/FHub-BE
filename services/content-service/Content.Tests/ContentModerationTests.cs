@@ -307,4 +307,104 @@ public class ContentModerationTests
         Assert.False(isNsfw);
         Assert.True(skinRatio < 0.10);
     }
+
+    [Theory]
+    [InlineData("https://nhacaikubet88.com/dang-ky", true)]
+    [InlineData("https://phimmoichill.net/xem-phim-lau-hd", true)]
+    [InlineData("https://tai-xiu-online-sunwin.vip", true)]
+    [InlineData("https://learn.microsoft.com/en-us/dotnet/core", false)]
+    public void FastHeuristicScanner_Detects_Known_Malicious_Backlink_Urls(string url, bool expectedFlagged)
+    {
+        var result = FastHeuristicScanner.ScanText("Chia sẻ tài liệu học tập", $"Các bạn tham khảo tại đây nhé: {url}");
+        Assert.Equal(expectedFlagged, result.IsFlagged);
+        if (expectedFlagged)
+        {
+            Assert.True(result.IsSevere);
+            Assert.Equal("MALICIOUS_BACKLINK", result.Category);
+        }
+    }
+
+    [Fact]
+    public async Task ModerationService_AutoRejects_When_AiBacklinkDetector_Flags_Gambling_PiratedMovie_Or_Ecommerce_Link()
+    {
+        var options = new DbContextOptionsBuilder<ContentDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+
+        using var db = new ContentDbContext(options);
+        var mockDeepSeek = new Mock<ITextModerationService>();
+        var mockNotifier = new Mock<INotificationDispatcher>();
+        var mockBacklink = new Mock<IBacklinkModerationService>();
+
+        mockBacklink
+            .Setup(b => b.ScanBacklinksAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BacklinkScanResponse
+            {
+                IsViolation = true,
+                Severity = "SEVERE",
+                Action = "AUTO_REJECT",
+                Confidence = 0.96,
+                Categories = new List<string> { "PIRATED_MOVIE_BACKLINK" },
+                ReasonVi = "Phát hiện 1 liên kết (backlink) độc hại hoặc vi phạm Tiêu chuẩn cộng đồng: https:// mysterious-stream-site.org/watch (Phim lậu - 96%).",
+                TotalLinksScanned = 1,
+                MaliciousCount = 1,
+                Results = new List<BacklinkItemResult>
+                {
+                    new()
+                    {
+                        Url = "https://mysterious-stream-site.org/watch",
+                        Domain = "mysterious-stream-site.org",
+                        Label = "Phim lậu",
+                        RawLabel = "movies",
+                        IsMalicious = true,
+                        Confidence = 0.96,
+                        Category = "PIRATED_MOVIE_BACKLINK",
+                        ReasonVi = "Liên kết (backlink) dẫn đến trang web phim lậu hoặc vi phạm bản quyền."
+                    }
+                }
+            });
+
+        var service = new ContentModerationService(
+            db,
+            mockDeepSeek.Object,
+            mockNotifier.Object,
+            NullLogger<ContentModerationService>.Instance,
+            fileStorage: null,
+            backlinkService: mockBacklink.Object);
+
+        var article = new Article
+        {
+            ArticleId = 505,
+            AuthorUserId = 12,
+            Title = "Tổng hợp tài liệu học môn Mạng máy tính",
+            Content = "Các bạn vào trang https://mysterious-stream-site.org/watch để tải slide nhé.",
+            Status = "PUBLISHED"
+        };
+        db.Articles.Add(article);
+        await db.SaveChangesAsync();
+
+        var scan = await service.ScanAndModerateAsync(new ContentScanRequest(
+            "ARTICLE",
+            505,
+            12,
+            article.Title,
+            article.Content));
+
+        Assert.True(scan.IsViolation);
+        Assert.Equal("SEVERE", scan.Severity);
+        Assert.Equal("AUTO_REJECT", scan.Action);
+        Assert.Contains("PIRATED_MOVIE_BACKLINK", scan.Categories);
+        Assert.Equal("https://mysterious-stream-site.org/watch", scan.FastScanMatch);
+
+        var updatedArticle = await db.Articles.FirstAsync(a => a.ArticleId == 505);
+        Assert.Equal("REJECTED", updatedArticle.Status);
+
+        var moderationRecord = await db.ContentModerations.FirstOrDefaultAsync(m => m.TargetId == 505 && m.TargetType == "ARTICLE");
+        Assert.NotNull(moderationRecord);
+        Assert.Equal("REJECTED_QUARANTINED", moderationRecord!.Status);
+    }
 }

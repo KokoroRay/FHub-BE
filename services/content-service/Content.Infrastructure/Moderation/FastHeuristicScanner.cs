@@ -57,6 +57,38 @@ public static class FastHeuristicScanner
         @"(?i)(\bnhư\s+(cái\s+)?(lon|lồn|cặc|buồi)\b|\b(ảnh|clip|video|link)\s*(nóng|sex|heo|18\+|lộ)\b)",
         RegexOptions.Compiled);
 
+    private static readonly Regex UrlExtractRegex = new(
+        @"https?://[^\s<>""'\)\]\}`]+",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex MaliciousBacklinkUrlRegex = new(
+        @"(?i)https?://[^\s<>""'\)\]\}`]*?(nhacai|cacuoc|cado|tai-?xiu|xoc-?dia|no-?hu|da-?ga|casino|bet88|kubet|fun88|w88|fb88|m88|188bet|vn88|bk8|jun88|hi88|new88|789bet|f8bet|shbet|go88|sunwin|rikvip|phimlau|phimmoi|motphim|motchill|rophim|subnhanh|kkphim|ophim|dongphym|phim1080|xemphim)[^\s<>""'\)\]\}`]*",
+        RegexOptions.Compiled);
+
+    public static List<string> ExtractExternalUrls(string? title, string? content)
+    {
+        var combined = $"{title ?? ""} {content ?? ""}";
+        var urls = new List<string>();
+        if (string.IsNullOrWhiteSpace(combined)) return urls;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match match in UrlExtractRegex.Matches(combined))
+        {
+            var url = match.Value.TrimEnd('.', ',', ';', ':', '!', '?', '\'', '"', ')', ']', '}', '>');
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            if (url.Contains("fhub.com.vn", StringComparison.OrdinalIgnoreCase) ||
+                url.Contains("/api/content/media/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (seen.Add(url))
+            {
+                urls.Add(url);
+            }
+        }
+        return urls;
+    }
+
     // Danh sách từ khóa nhạy cảm 18+ dùng để kiểm tra tên tệp tải lên
     private static readonly string[] SensitiveFileNameKeywords =
     {
@@ -110,6 +142,20 @@ public static class FastHeuristicScanner
                 MatchedPattern = severePhraseMatch.Value,
                 Category = "SEVERE_VULGARITY",
                 Reason = $"Phát hiện cụm từ vi phạm tiêu chuẩn cộng đồng: '{severePhraseMatch.Value}'"
+            };
+        }
+
+        // 2b. Kiểm tra nhanh các URL backlink độc hại đã biết (cờ bạc / phim lậu)
+        var maliciousUrlMatch = MaliciousBacklinkUrlRegex.Match(combined);
+        if (maliciousUrlMatch.Success)
+        {
+            return new FastScanResult
+            {
+                IsFlagged = true,
+                IsSevere = true,
+                MatchedPattern = maliciousUrlMatch.Value,
+                Category = "MALICIOUS_BACKLINK",
+                Reason = "Phát hiện liên kết độc hại (cờ bạc / phim lậu)"
             };
         }
 

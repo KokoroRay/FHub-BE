@@ -67,7 +67,7 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
                     }
                 }
                 await repository.SaveAsync(article, ct);
-                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"Nội dung bài viết hoặc hình ảnh vi phạm Tiêu chuẩn cộng đồng ({scan.ViolationReason}). Bài viết không được đăng tải, vui lòng thay đổi hình ảnh hoặc chỉnh sửa lại nội dung.");
+                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng gỡ liên kết hoặc chỉnh sửa lại nội dung.");
             }
             else if (scan.Action == "QUARANTINE_SUSPICIOUS")
             {
@@ -105,6 +105,36 @@ public sealed class ArticleHandlers(IArticleRepository repository, IRichTextSani
         // Cập nhật nội dung, thẻ ngữ nghĩa và lưu thay đổi
         Apply(article, request.Article);
         await repository.SaveAsync(article, ct);
+
+        if (moderationService != null && article.Status == "PUBLISHED")
+        {
+            var scan = await moderationService.ScanAndModerateAsync(new ContentScanRequest(
+                TargetType: "ARTICLE",
+                TargetId: article.ArticleId,
+                AuthorUserId: request.UserId,
+                Title: article.Title,
+                Content: article.Content,
+                ImageUrl: article.CoverImageUrl
+            ), ct);
+
+            if (scan.Action == "AUTO_REJECT")
+            {
+                article.Status = "REJECTED";
+                article.DeletedAt = Now;
+                await repository.SaveAsync(article, ct);
+                throw new ArticleException("CONTENT_MODERATION_REJECTED", $"{scan.ViolationReason}. Vui lòng gỡ liên kết hoặc chỉnh sửa lại nội dung.");
+            }
+            else if (scan.Action == "QUARANTINE_SUSPICIOUS")
+            {
+                article.Status = "REJECTED";
+                await repository.SaveAsync(article, ct);
+            }
+            else if (scan.Action == "QUEUE_MODERATION" || scan.Severity == "SUSPICIOUS")
+            {
+                article.Status = "PENDING_REVIEW";
+                await repository.SaveAsync(article, ct);
+            }
+        }
 
         // Xóa ảnh bìa cũ hoặc ảnh trong Markdown đã bị gỡ bỏ khỏi bài viết
         if (fileStorage != null)
