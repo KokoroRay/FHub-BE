@@ -8,6 +8,7 @@ logger = logging.getLogger("ai_service.api.backlink")
 router = APIRouter(prefix="/api/ai/backlinks", tags=["Malicious Backlink Detection"])
 
 
+# Schema dữ liệu đầu vào cho từng mục backlink cần kiểm tra
 class BacklinkItemInput(BaseModel):
     url: str = Field(..., min_length=1, description="Backlink URL to inspect")
     domain: Optional[str] = Field(default=None, description="Optional source/target domain")
@@ -15,6 +16,7 @@ class BacklinkItemInput(BaseModel):
     description: Optional[str] = Field(default=None, description="Optional pre-scraped meta description")
 
 
+# Schema yêu cầu phân loại một backlink đơn lẻ hoặc văn bản trực tiếp
 class PredictBacklinkRequest(BaseModel):
     url: Optional[str] = Field(default=None, description="Backlink URL to scrape and classify")
     text: Optional[str] = Field(default=None, description="Direct text (title + description) to classify without scraping")
@@ -23,11 +25,13 @@ class PredictBacklinkRequest(BaseModel):
     fetch_metadata: bool = Field(default=True, description="Automatically fetch title & description from URL if text is empty")
 
 
+# Schema yêu cầu phân loại hàng loạt nhiều backlink (tối đa 50 mục)
 class BatchPredictBacklinkRequest(BaseModel):
     items: List[BacklinkItemInput] = Field(..., min_length=1, max_length=50)
     fetch_metadata: bool = Field(default=True, description="Automatically fetch metadata for items missing title/description")
 
 
+# Schema yêu cầu quét toàn bộ backlink trong nội dung bài viết hoặc câu hỏi
 class ScanContentBacklinksRequest(BaseModel):
     title: str = Field(default="", description="Post/Article/Question title")
     content: str = Field(default="", description="Post/Article/Question Markdown or HTML body")
@@ -35,22 +39,16 @@ class ScanContentBacklinksRequest(BaseModel):
     fetch_metadata: bool = Field(default=True, description="Scrape target URLs for title and meta description")
 
 
+# Trả về trạng thái nạp mô hình PhoBERT phát hiện backlink độc hại
 @router.get("/status")
 async def backlink_model_status():
-    """Return status of the PhoBERT Malicious Backlink Detection model."""
     detector = get_backlink_detector()
     return detector.get_status()
 
 
+# Phân loại một backlink hoặc văn bản thành 4 nhãn: An toàn, Cờ bạc, Phim lậu, Bán hàng
 @router.post("/predict")
 async def predict_single_backlink(request: PredictBacklinkRequest):
-    """
-    Classify a single backlink URL or pre-extracted text into:
-    - 'An toàn' (Safe)
-    - 'Cờ bạc' (Gambling)
-    - 'Phim lậu' (Pirated Movies)
-    - 'Bán hàng' (Spam E-commerce / Sales)
-    """
     if not request.url and not request.text and not request.title and not request.description:
         raise HTTPException(status_code=400, detail="Provide at least 'url' or 'text' (or 'title'/'description').")
 
@@ -70,11 +68,9 @@ async def predict_single_backlink(request: PredictBacklinkRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# Phân loại hàng loạt nhiều backlink cùng lúc
 @router.post("/predict-batch")
 async def predict_batch_backlinks(request: BatchPredictBacklinkRequest):
-    """
-    Batch classify multiple backlinks (compatible with the notebook JSON inference format).
-    """
     try:
         detector = get_backlink_detector()
         results: List[Dict[str, Any]] = []
@@ -100,12 +96,9 @@ async def predict_batch_backlinks(request: BatchPredictBacklinkRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# Trích xuất URL từ bài viết/câu hỏi, thu thập metadata và trả về quyết định kiểm duyệt
 @router.post("/scan-content")
 async def scan_content_for_malicious_backlinks(request: ScanContentBacklinksRequest):
-    """
-    Extract all URLs/backlinks from an article or question body, scrape their metadata,
-    classify them with PhoBERT Base v9, and return a moderation decision for content-service.
-    """
     try:
         detector = get_backlink_detector()
         return await detector.scan_content_backlinks(

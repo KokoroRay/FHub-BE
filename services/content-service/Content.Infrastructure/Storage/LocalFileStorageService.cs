@@ -4,11 +4,13 @@ using Microsoft.Extensions.Configuration;
 
 namespace Content.Infrastructure.Storage;
 
+// Dịch vụ lưu trữ tệp cục bộ trên đĩa cứng phục vụ môi trường phát triển hoặc lưu trữ nội bộ.
 public sealed class LocalFileStorageService : IFileStorageService
 {
     private readonly string _basePath;
     private readonly string _publicBaseUrl;
 
+    // Đọc cấu hình thư mục gốc và URL công khai, tự động tạo thư mục nếu chưa tồn tại
     public LocalFileStorageService(IConfiguration configuration)
     {
         var configPath = configuration["FileStorage:BasePath"];
@@ -26,12 +28,14 @@ public sealed class LocalFileStorageService : IFileStorageService
         }
     }
 
+    // Lưu tệp vào thư mục mặc định "materials" và trả về khóa lưu trữ cùng dung lượng
     public async Task<(string StorageKey, long FileSizeBytes)> SaveFileAsync(Stream stream, string originalFileName, CancellationToken ct)
     {
         var result = await UploadAsync(stream, originalFileName, "materials", null, null, ct);
         return (result.StorageKey, result.FileSizeBytes);
     }
 
+    // Tải tệp lên hệ thống tệp cục bộ theo phân loại tài nguyên và trả về thông tin lưu trữ
     public async Task<StorageUploadResult> UploadAsync(
         Stream stream,
         string originalFileName,
@@ -60,6 +64,7 @@ public sealed class LocalFileStorageService : IFileStorageService
         return new StorageUploadResult(storageKey, publicUrl, size, mime, fileName);
     }
 
+    // Mở luồng đọc tệp vật lý từ khóa lưu trữ
     public Task<Stream> OpenReadStreamAsync(string storageKey, CancellationToken ct)
     {
         var fullPath = ResolveFullPath(storageKey);
@@ -72,12 +77,14 @@ public sealed class LocalFileStorageService : IFileStorageService
         return Task.FromResult(stream);
     }
 
+    // Kiểm tra tệp vật lý có tồn tại trên đĩa hay không
     public Task<bool> ExistsAsync(string storageKey, CancellationToken ct)
     {
         var fullPath = ResolveFullPath(storageKey);
         return Task.FromResult(File.Exists(fullPath));
     }
 
+    // Xóa tệp vật lý khỏi đĩa nếu tồn tại
     public Task DeleteFileAsync(string storageKey, CancellationToken ct)
     {
         var fullPath = ResolveFullPath(storageKey);
@@ -88,6 +95,7 @@ public sealed class LocalFileStorageService : IFileStorageService
         return Task.CompletedTask;
     }
 
+    // Tạo đường dẫn URL công khai từ khóa lưu trữ
     public string GetPublicUrl(string storageKey)
     {
         var trimmedBase = _publicBaseUrl.TrimEnd('/');
@@ -95,12 +103,13 @@ public sealed class LocalFileStorageService : IFileStorageService
         return $"{trimmedBase}/{trimmedKey}";
     }
 
+    // Phân giải đường dẫn vật lý đầy đủ và chặn mọi hành vi leo thang thư mục (path traversal)
     private string ResolveFullPath(string storageKey)
     {
         if (string.IsNullOrWhiteSpace(storageKey))
             throw new StudyMaterialException("BAD_REQUEST", "Storage key cannot be empty.");
 
-        // Storage keys must be relative paths and must not contain drive letters, absolute slashes, or path traversal
+        // Khóa lưu trữ phải là đường dẫn tương đối, không được chứa ký tự ổ đĩa hoặc dấu gạch chéo đầu chuỗi
         if (storageKey.Contains(':') || storageKey.StartsWith('/') || storageKey.StartsWith('\\'))
         {
             throw new StudyMaterialException("FORBIDDEN", "Invalid storage key path traversal attempt.");

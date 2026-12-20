@@ -17,7 +17,7 @@ logger = logging.getLogger("ai_service.backlink_detector")
 
 _detector_instance = None
 
-# Mapping from PhoBERT 15-class labels to Vietnamese 4-class labels & moderation metadata
+# Ánh xạ nhãn 15 lớp của PhoBERT sang 4 nhãn tiếng Việt và metadata kiểm duyệt
 MALICIOUS_LABELS: Dict[str, Dict[str, str]] = {
     "gambling": {
         "label_vi": "Cờ bạc",
@@ -42,6 +42,7 @@ MALICIOUS_LABELS: Dict[str, Dict[str, str]] = {
     },
 }
 
+# Danh sách tên miền tin cậy được miễn kiểm tra độc hại
 SAFE_TRUSTED_DOMAINS = {
     "fhub.com.vn",
     "ops.fhub.com.vn",
@@ -75,7 +76,7 @@ SAFE_TRUSTED_DOMAINS = {
     "gov.vn",
 }
 
-# Heuristic URL/text patterns used as fast supplement or fallback when scraping is blocked
+# Bộ lọc regex heuristic cho URL/văn bản khi không scrape được hoặc cần bổ trợ nhanh
 GAMBLING_PATTERNS = re.compile(
     r"(?i)(nhà[\s_-]*cái|nha[\s_-]*cai|cá[\s_-]*cược|ca[\s_-]*cuoc|cá[\s_-]*độ|ca[\s_-]*do|"
     r"xóc[\s_-]*đĩa|xoc[\s_-]*dia|tài[\s_-]*xỉu|tai[\s_-]*xiu|nổ[\s_-]*hũ|no[\s_-]*hu|"
@@ -97,14 +98,15 @@ ECOMMERCE_PATTERNS = re.compile(
     r"shopee\.vn|lazada\.vn|tiki\.vn|sendo\.vn|chotot\.com|batdongsan\.com\.vn|vatgia\.com)"
 )
 
+# Biểu thức chính quy trích xuất URL HTTP/HTTPS từ nội dung văn bản
 URL_EXTRACT_REGEX = re.compile(
     r"https?://[^\s<>\"'\)\]\}`]+",
     re.IGNORECASE,
 )
 
 
+# Trích xuất danh sách URL HTTP/HTTPS duy nhất từ nội dung Markdown hoặc HTML
 def extract_urls_from_text(text: str) -> List[str]:
-    """Extract unique HTTP/HTTPS URLs from Markdown or HTML content."""
     if not text:
         return []
     raw_matches = URL_EXTRACT_REGEX.findall(text)
@@ -118,11 +120,12 @@ def extract_urls_from_text(text: str) -> List[str]:
     return cleaned_urls
 
 
+# Kiểm tra hostname nội bộ/IP riêng nhằm ngăn chặn tấn công SSRF
 def is_private_or_local_host(hostname: str) -> bool:
-    """Prevent SSRF by blocking localhost and private IP ranges."""
     if not hostname:
         return True
     lower = hostname.lower()
+    # Chặn localhost, tên miền .local/.internal và dải IP nội bộ/loopback
     if lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or lower.endswith(".local") or lower.endswith(".internal"):
         return True
     try:
@@ -132,7 +135,9 @@ def is_private_or_local_host(hostname: str) -> bool:
         return False
 
 
+# Bộ phát hiện backlink độc hại kết hợp PhoBERT Base v9, VnCoreNLP và heuristic
 class BacklinkDetector:
+    # Khởi tạo cấu hình ngưỡng tin cậy, timeout scrape và đường dẫn mô hình
     def __init__(
         self,
         model_dir: Optional[str] = None,
@@ -155,12 +160,13 @@ class BacklinkDetector:
         self._load_attempted = False
         self._load_error: Optional[str] = None
 
+    # Tìm thư mục chứa trọng số PhoBERT từ cấu hình hoặc vị trí mặc định
     def _resolve_model_dir(self, configured_dir: Optional[str]) -> Optional[Path]:
         candidates = []
         if configured_dir:
             candidates.append(Path(configured_dir))
 
-        # Relative to ai-service or container /app/models
+        # Ưu tiên thư mục models cục bộ hoặc /app/models trong container
         here = Path(__file__).resolve()
         candidates.extend([
             here.parents[2] / "models" / "phobert_base_v9",
@@ -171,6 +177,7 @@ class BacklinkDetector:
                 return path
         return None
 
+    # Tìm tệp JAR của VnCoreNLP để tách từ tiếng Việt
     def _resolve_vncorenlp_path(self, configured_jar: Optional[str]) -> Optional[Path]:
         candidates = []
         if configured_jar:
@@ -186,8 +193,8 @@ class BacklinkDetector:
                 return path
         return None
 
+    # Nạp danh sách từ ghép tiếng Việt từ vocab.txt của PhoBERT làm phương án tách từ dự phòng
     def _load_vocab_compounds(self):
-        """Load compound words (e.g. 'nhà_cái', 'phim_lậu') from PhoBERT vocab.txt for pure-Python word segmentation fallback."""
         if self._vocab_compounds or not self.model_dir:
             return
         vocab_file = self.model_dir / "vocab.txt"
@@ -203,6 +210,7 @@ class BacklinkDetector:
         except Exception as e:
             logger.warning("Could not load vocab compounds: %s", e)
 
+    # Nạp lazy mô hình PhoBERT, tokenizer và bộ tách từ VnCoreNLP khi cần
     def _ensure_loaded(self):
         if self._model_loaded or self._load_attempted:
             return
@@ -210,14 +218,14 @@ class BacklinkDetector:
         self._load_vocab_compounds()
 
         if not self.model_dir:
-            # Support loading directly from Hugging Face Hub repo ID if configured (e.g. "username/phobert-backlink-v9")
+            # Nạp cấu hình từ Hugging Face Hub nếu không có thư mục mô hình cục bộ
             configured_repo = os.getenv("BACKLINK_MODEL_REPO", "").strip()
             if not configured_repo:
                 self._load_error = "PhoBERT model directory not found. Mount weights to /app/models/phobert_base_v9 or set BACKLINK_MODEL_DIR / BACKLINK_MODEL_REPO."
                 logger.warning(self._load_error)
                 return
 
-        # Optional VnCoreNLP Java word segmenter
+        # Khởi tạo bộ tách từ Java VnCoreNLP nếu tìm thấy tệp JAR
         if self.vncorenlp_jar_path and self._rdrsegmenter is None:
             try:
                 from vncorenlp import VnCoreNLP
@@ -230,6 +238,7 @@ class BacklinkDetector:
             except Exception as e:
                 logger.info("VnCoreNLP Java segmenter not active (using PhoBERT vocab compound segmenter): %s", e)
 
+        # Nạp mô hình và tokenizer PhoBERT lên GPU (nếu có) hoặc CPU
         try:
             import torch
             from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -260,12 +269,13 @@ class BacklinkDetector:
             self._load_error = str(e)
             logger.warning("PhoBERT model could not be loaded via PyTorch/Transformers (%s). Falling back to heuristic analyzer.", e)
 
+    # Tách từ tiếng Việt cho PhoBERT bằng VnCoreNLP hoặc ghép từ tối đa theo từ điển
     def segment_vietnamese(self, text: str) -> str:
-        """Word-segment Vietnamese text for PhoBERT using VnCoreNLP or dictionary maximal matching."""
         cleaned = re.sub(r"\s+", " ", (text or "")).strip()
         if not cleaned:
             return ""
 
+        # Ưu tiên tách từ bằng VnCoreNLP nếu đã khởi tạo
         if self._rdrsegmenter is not None:
             try:
                 sentences = self._rdrsegmenter.tokenize(cleaned)
@@ -279,6 +289,7 @@ class BacklinkDetector:
         if not self._vocab_compounds:
             return cleaned
 
+        # Dự phòng tách từ thuần Python bằng khớp cụm từ ghép dài nhất (2-4 âm tiết)
         tokens = cleaned.split(" ")
         segmented: List[str] = []
         i = 0
@@ -299,11 +310,9 @@ class BacklinkDetector:
                 i += 1
         return " ".join(segmented)
 
+    # Tải trang đích và trích xuất tiêu đề, mô tả (có kiểm tra chống SSRF)
     async def scrape_url_metadata(self, url: str) -> Tuple[str, str, Optional[str]]:
-        """
-        Fetch the target URL and extract <title> and <meta name="description"> / body excerpt.
-        Returns (title, description, error_message).
-        """
+        # Kiểm tra giao thức hợp lệ và chặn địa chỉ nội bộ để phòng chống SSRF
         try:
             parsed = urlparse(url)
             if parsed.scheme not in ("http", "https"):
@@ -323,6 +332,7 @@ class BacklinkDetector:
             "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
         }
 
+        # Gửi HTTP GET bằng httpx (hoặc urllib dự phòng) và chỉ phân tích trang HTML
         try:
             if httpx is not None:
                 async with httpx.AsyncClient(
@@ -352,9 +362,11 @@ class BacklinkDetector:
         except Exception as e:
             return "", "", str(e)
 
+    # Trích xuất title và meta description từ HTML bằng BeautifulSoup hoặc regex dự phòng
     def _parse_html_metadata(self, html_text: str) -> Tuple[str, str, Optional[str]]:
         title = ""
         description = ""
+        # Lấy thẻ title, meta description/og:description/twitter:description hoặc đoạn văn đầu
         try:
             from bs4 import BeautifulSoup
 
@@ -380,6 +392,7 @@ class BacklinkDetector:
                     tag.decompose()
                 paragraphs = [p.get_text(" ", strip=True) for p in soup.find_all(["h1", "h2", "p"]) if p.get_text(strip=True)]
                 description = " ".join(paragraphs)[:600].strip()
+        # Dự phòng bằng regex nếu chưa cài đặt BeautifulSoup
         except ImportError:
             title_match = re.search(r"<title[^>]*>(.*?)</title>", html_text, re.I | re.S)
             if title_match:
@@ -394,6 +407,7 @@ class BacklinkDetector:
 
         return title[:300], description[:600], None
 
+    # Phân loại nhanh dựa trên từ khóa regex cho cờ bạc, phim lậu và bán hàng
     def _heuristic_classify(self, url: str, text: str) -> Optional[Tuple[str, float]]:
         combined = f"{url} {text}".lower()
         if GAMBLING_PATTERNS.search(combined):
@@ -404,11 +418,8 @@ class BacklinkDetector:
             return "ecommerce", 0.85
         return None
 
+    # Chạy suy luận PhoBERT Base v9 (kèm whitelist tên miền và fallback heuristic)
     def classify_text(self, text: str, url: str = "") -> Dict[str, Any]:
-        """
-        Run inference using PhoBERT Base v9 (or heuristic fallback if PyTorch is unavailable/text is empty).
-        Returns prediction details aligned with the notebook & PhoBERT 15-class schema.
-        """
         self._ensure_loaded()
 
         parsed_domain = ""
@@ -418,6 +429,7 @@ class BacklinkDetector:
             except Exception:
                 parsed_domain = ""
 
+        # Bỏ qua kiểm tra nếu tên miền nằm trong danh sách tin cậy
         if parsed_domain and any(
             parsed_domain == td or parsed_domain.endswith("." + td) for td in SAFE_TRUSTED_DOMAINS
         ):
@@ -436,7 +448,7 @@ class BacklinkDetector:
                 "model_source": "trusted_domain_whitelist",
             }
 
-        # Check explicit URL/keyword heuristics first if text is very short or URL is a known gambling/piracy domain
+        # Kiểm tra trước bằng heuristic URL/từ khóa để bổ trợ khi văn bản ngắn
         heuristic_hit = self._heuristic_classify(url, text)
 
         raw_label = "education"
@@ -444,6 +456,7 @@ class BacklinkDetector:
         all_scores: Dict[str, float] = {}
         model_source = "heuristic"
 
+        # Tách từ, tokenize và chạy suy luận PhoBERT để lấy nhãn cùng xác suất
         cleaned_text = (text or "").strip()
         if self._model_loaded and self._model is not None and self._tokenizer is not None and cleaned_text:
             try:
@@ -472,7 +485,7 @@ class BacklinkDetector:
             except Exception as e:
                 logger.error("Error during PhoBERT inference: %s", e)
 
-        # If model didn't flag malicious or had low confidence, but explicit URL/keyword heuristic matched
+        # Kết hợp heuristic nếu PhoBERT không gắn nhãn độc hại hoặc chưa nạp được mô hình
         if raw_label not in MALICIOUS_LABELS and heuristic_hit is not None:
             raw_label, confidence = heuristic_hit
             model_source = f"{model_source}+heuristic"
@@ -480,6 +493,7 @@ class BacklinkDetector:
             raw_label = "education"
             confidence = 0.80
 
+        # Trả về kết quả vi phạm nếu nhãn thuộc nhóm độc hại và đạt ngưỡng tin cậy
         is_malicious = raw_label in MALICIOUS_LABELS and confidence >= self.confidence_threshold
         if is_malicious:
             meta = MALICIOUS_LABELS[raw_label]
@@ -515,6 +529,7 @@ class BacklinkDetector:
             "scores": all_scores or None,
         }
 
+    # Phân tích một backlink đơn lẻ: scrape metadata nếu thiếu rồi phân loại
     async def analyze_backlink(
         self,
         url: str,
@@ -523,21 +538,17 @@ class BacklinkDetector:
         anchor_text: Optional[str] = None,
         fetch_if_missing: bool = True,
     ) -> Dict[str, Any]:
-        """
-        Analyze a single backlink URL. If title/description are not provided and fetch_if_missing=True,
-        scrapes the URL metadata first, then runs PhoBERT classification.
-        """
         scraped_title = (title or "").strip()
         scraped_desc = (description or "").strip()
         scrape_error = None
 
+        # Thu thập title/description từ URL nếu chưa có dữ liệu đầu vào
         if fetch_if_missing and not (scraped_title or scraped_desc) and url:
             scraped_title, scraped_desc, scrape_error = await self.scrape_url_metadata(url)
 
-        # Combine title + description + anchor_text + url tokens (if scraping yielded nothing)
+        # Ghép title, description, anchor_text hoặc tách từ khóa từ URL nếu scrape thất bại
         parts = [p for p in (scraped_title, scraped_desc, (anchor_text or "").strip()) if p]
         if not parts and url:
-            # Fallback to URL slug tokens when target website is unreachable
             parsed = urlparse(url)
             url_words = re.sub(r"[^a-zA-Z0-9\u00C0-\u1EF9]+", " ", f"{parsed.hostname or ''} {parsed.path or ''}").strip()
             parts.append(url_words)
@@ -549,6 +560,7 @@ class BacklinkDetector:
         result["scrape_error"] = scrape_error
         return result
 
+    # Quét toàn bộ URL trong nội dung bài viết/câu hỏi và tổng hợp quyết định kiểm duyệt
     async def scan_content_backlinks(
         self,
         title: str,
@@ -556,17 +568,14 @@ class BacklinkDetector:
         urls: Optional[List[str]] = None,
         fetch_metadata: bool = True,
     ) -> Dict[str, Any]:
-        """
-        Extract all URLs from article/question content (or use provided URLs),
-        classify each backlink, and return an aggregated moderation verdict.
-        """
         extracted_urls = list(urls) if urls else extract_urls_from_text(f"{title or ''}\n{content or ''}")
-        # Limit to first 15 distinct URLs per post to ensure fast response time
+        # Giới hạn tối đa 15 URL đầu tiên mỗi bài để đảm bảo tốc độ phản hồi
         extracted_urls = extracted_urls[:15]
 
         results: List[Dict[str, Any]] = []
         malicious_links: List[Dict[str, Any]] = []
 
+        # Phân tích từng URL và gom danh sách liên kết độc hại
         for url in extracted_urls:
             item = await self.analyze_backlink(
                 url=url,
@@ -577,6 +586,7 @@ class BacklinkDetector:
             if item["is_malicious"]:
                 malicious_links.append(item)
 
+        # Nếu có liên kết vi phạm, trả về quyết định AUTO_REJECT kèm độ tin cậy cao nhất
         if malicious_links:
             top_violation = max(malicious_links, key=lambda x: x["confidence"])
             unique_labels = list(dict.fromkeys(m["label"] for m in malicious_links))
@@ -606,6 +616,7 @@ class BacklinkDetector:
             "results": results,
         }
 
+    # Trả về thông tin trạng thái mô hình PhoBERT, VnCoreNLP và thiết bị chạy
     def get_status(self) -> Dict[str, Any]:
         self._ensure_loaded()
         return {
@@ -620,6 +631,7 @@ class BacklinkDetector:
         }
 
 
+# Lấy instance singleton của BacklinkDetector theo cấu hình hệ thống
 def get_backlink_detector() -> BacklinkDetector:
     global _detector_instance
     if _detector_instance is None:

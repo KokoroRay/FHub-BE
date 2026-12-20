@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Specializations.Commands.UpdateSpecialization;
 
+// Kiểm tra dữ liệu đầu vào khi cập nhật chuyên ngành
 public class UpdateSpecializationCommandValidator : AbstractValidator<UpdateSpecializationCommand>
 {
     public UpdateSpecializationCommandValidator()

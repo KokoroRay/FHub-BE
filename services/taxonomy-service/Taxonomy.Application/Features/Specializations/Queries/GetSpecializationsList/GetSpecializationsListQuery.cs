@@ -4,6 +4,7 @@ using Taxonomy.Application.DTOs.Specializations;
 
 namespace Taxonomy.Application.Features.Specializations.Queries.GetSpecializationsList;
 
+// Truy vấn lấy danh sách chuyên ngành có phân trang và bộ lọc
 public record GetSpecializationsListQuery(
     int PageNumber = 1,
     int PageSize = 20,

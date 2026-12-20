@@ -10,10 +10,8 @@ using MediatR;
 
 namespace Content.Application.Features.Handlers.Articles;
 
-/// <summary>
-/// Handles Career and Industry Articles created and managed by Alumni experts.
-/// Supports ArticleType in { "CAREER_ARTICLE", "INDUSTRY_ARTICLE", "ARTICLE" }.
-/// </summary>
+// Xử lý các bài viết chia sẻ nghề nghiệp và ngành học do cựu sinh viên (Alumni) tạo và quản lý.
+// Hỗ trợ ArticleType thuộc { "CAREER_ARTICLE", "INDUSTRY_ARTICLE", "ARTICLE" }.
 public sealed class AlumniArticleHandlers(
     IArticleRepository repository,
     IRichTextSanitizer sanitizer,
@@ -25,8 +23,10 @@ public sealed class AlumniArticleHandlers(
     IRequestHandler<GetAlumniArticleQuery, ArticleDto>,
     IRequestHandler<GetAlumniArticlesQuery, ArticlePage>
 {
+    // Lấy thời gian UTC hiện tại ở dạng Unspecified để lưu DB
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
+    // Tạo bài viết mới cho cựu sinh viên và tự động kiểm duyệt nếu ở trạng thái PUBLISHED
     public async Task<ArticleDto> Handle(CreateAlumniArticleCommand request, CancellationToken ct)
     {
         if (request.UserId <= 0)
@@ -53,6 +53,7 @@ public sealed class AlumniArticleHandlers(
         return Map(article);
     }
 
+    // Cập nhật bài viết (kiểm tra quyền sở hữu, phiên bản và trạng thái hợp lệ)
     public async Task<ArticleDto> Handle(UpdateAlumniArticleCommand request, CancellationToken ct)
     {
         if (request.UserId <= 0 || request.ArticleId <= 0 || request.Version == 0)
@@ -77,6 +78,7 @@ public sealed class AlumniArticleHandlers(
         return Map(article);
     }
 
+    // Gọi dịch vụ kiểm duyệt nội dung tự động và cập nhật trạng thái bài viết theo kết quả quét
     private async Task ModerateAlumniArticleAsync(Article article, long userId, CancellationToken ct)
     {
         if (moderationService == null) return;
@@ -109,6 +111,7 @@ public sealed class AlumniArticleHandlers(
         }
     }
 
+    // Xóa mềm bài viết của cựu sinh viên
     public async Task Handle(DeleteAlumniArticleCommand request, CancellationToken ct)
     {
         if (request.UserId <= 0 || request.ArticleId <= 0 || request.Version == 0)
@@ -120,6 +123,7 @@ public sealed class AlumniArticleHandlers(
         await repository.SaveAsync(article, ct);
     }
 
+    // Lấy chi tiết bài viết (chỉ cho xem bản nháp nếu người gọi là tác giả) và làm sạch HTML
     public async Task<ArticleDto> Handle(GetAlumniArticleQuery request, CancellationToken ct)
     {
         if (request.UserId <= 0 || request.ArticleId <= 0)
@@ -132,6 +136,7 @@ public sealed class AlumniArticleHandlers(
         return Map(article) with { Content = sanitizer.Sanitize(article.Content) };
     }
 
+    // Lấy danh sách bài viết cựu sinh viên có phân trang và lọc theo loại bài viết
     public Task<ArticlePage> Handle(GetAlumniArticlesQuery request, CancellationToken ct)
     {
         var typeFilter = string.IsNullOrWhiteSpace(request.ArticleType)
@@ -152,6 +157,7 @@ public sealed class AlumniArticleHandlers(
         return repository.ListAsync(query, ct);
     }
 
+    // Tìm bài viết hợp lệ thuộc nhóm Alumni (chưa bị xóa mềm)
     private async Task<Article> Find(long id, CancellationToken ct)
     {
         var article = await repository.FindAsync(id, ct);
@@ -162,6 +168,7 @@ public sealed class AlumniArticleHandlers(
             : article;
     }
 
+    // Kiểm tra quyền tác giả và phiên bản chống xung đột ghi đè (optimistic concurrency)
     private async Task<Article> Owned(long id, long userId, uint version, CancellationToken ct)
     {
         var article = await Find(id, ct);
@@ -172,6 +179,7 @@ public sealed class AlumniArticleHandlers(
         return article;
     }
 
+    // Kiểm tra dữ liệu đầu vào của payload bài viết
     private static void ValidatePayload(ArticleRequest? req)
     {
         if (req is null)
@@ -200,6 +208,7 @@ public sealed class AlumniArticleHandlers(
             throw new ArticleException("VALIDATION_ERROR", tagsError);
     }
 
+    // Làm sạch nội dung HTML và gán toàn bộ dữ liệu từ request vào entity Article
     private void Apply(Article article, ArticleRequest request)
     {
         var html = sanitizer.Sanitize(request.Content);
@@ -221,14 +230,17 @@ public sealed class AlumniArticleHandlers(
         if (normalizedStatus == "PUBLISHED") article.PublishedAt ??= Now;
         article.UpdatedAt = Now;
 
+        // Đồng bộ danh sách thẻ ngữ nghĩa cho bài viết
         foreach (var tag in article.ContentTags.Where(t => !ids.Contains(t.SemanticTagId)).ToArray())
             article.ContentTags.Remove(tag);
         foreach (var id in ids.Where(id => article.ContentTags.All(t => t.SemanticTagId != id)))
             article.ContentTags.Add(new ContentTag { SemanticTagId = id, AssignedByUserId = article.AuthorUserId, AssignedAt = Now });
     }
 
+    // Tạo ngoại lệ khi không tìm thấy bài viết
     private static ArticleException Missing() => new("NOT_FOUND", "Article not found.");
 
+    // Chuyển đổi entity Article sang ArticleDto
     private static ArticleDto Map(Article a) => new(
         a.ArticleId,
         a.AuthorUserId,

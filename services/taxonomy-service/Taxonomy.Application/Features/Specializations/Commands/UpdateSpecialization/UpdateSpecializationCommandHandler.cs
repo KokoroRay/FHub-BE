@@ -6,6 +6,7 @@ using Taxonomy.Domain.Interfaces;
 
 namespace Taxonomy.Application.Features.Specializations.Commands.UpdateSpecialization;
 
+// Xử lý lệnh cập nhật chuyên ngành
 public class UpdateSpecializationCommandHandler : IRequestHandler<UpdateSpecializationCommand, SpecializationDto>
 {
     private readonly ISpecializationRepository _specializationRepository;
@@ -17,21 +18,25 @@ public class UpdateSpecializationCommandHandler : IRequestHandler<UpdateSpeciali
 
     public async Task<SpecializationDto> Handle(UpdateSpecializationCommand request, CancellationToken cancellationToken)
     {
+        // Tìm chuyên ngành kèm thông tin liên quan, báo lỗi nếu không tồn tại
         var specialization = await _specializationRepository.GetByIdWithRelationsAsync(request.SpecializationId, cancellationToken);
         if (specialization == null)
         {
             throw new NotFoundException(nameof(Specialization), request.SpecializationId);
         }
 
+        // Cập nhật các trường thông tin mới cho chuyên ngành
         specialization.SpecializationName = request.SpecializationName.Trim();
         specialization.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
         specialization.IsActive = request.IsActive;
         specialization.UpdatedByStaffId = request.AdminStaffId;
         specialization.UpdatedAt = DateTime.UtcNow;
 
+        // Lưu thay đổi vào cơ sở dữ liệu
         _specializationRepository.Update(specialization);
         await _specializationRepository.SaveChangesAsync(cancellationToken);
 
+        // Chuyển đổi sang DTO để trả về kết quả
         return new SpecializationDto
         {
             SpecializationId = specialization.SpecializationId,
