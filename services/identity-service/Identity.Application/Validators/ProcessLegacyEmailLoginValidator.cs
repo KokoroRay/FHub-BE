@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
+using Identity.Application.Features.Commands.Auth.ProcessLegacyEmailLogin;
 
 namespace Identity.Application.Validators;
 

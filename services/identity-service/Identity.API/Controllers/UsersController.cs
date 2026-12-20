@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Identity.Application.DTOs.Common;
 using Identity.Application.DTOs.Users;
-using Identity.Application.Features.Commands.AssignUserRole;
-using Identity.Application.Features.Commands.CreateUser;
-using Identity.Application.Features.Commands.RevokeUserRole;
-using Identity.Application.Features.Queries.GetUserById;
-using Identity.Application.Features.Queries.GetUserRoles;
-using Identity.Application.Features.Queries.GetUsersList;
-using Identity.Application.Features.Commands.UpdateUserAccountStatus;
-using Identity.Application.Features.Commands.DeleteUserAccount;
+using Identity.Application.Features.Commands.Users.AssignUserRole;
+using Identity.Application.Features.Commands.Users.CreateUser;
+using Identity.Application.Features.Commands.Users.RevokeUserRole;
+using Identity.Application.Features.Queries.Users.GetUserById;
+using Identity.Application.Features.Queries.Users.GetUserRoles;
+using Identity.Application.Features.Queries.Users.GetUsersList;
+using Identity.Application.Features.Commands.Users.UpdateUserAccountStatus;
+using Identity.Application.Features.Commands.Users.DeleteUserAccount;
 
 namespace Identity.API.Controllers;
 

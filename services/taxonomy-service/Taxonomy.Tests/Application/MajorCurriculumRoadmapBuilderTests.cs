@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Taxonomy.Application.Features.Majors;
+using Taxonomy.Application.Common;
 using Taxonomy.Domain.Entities;
 using Xunit;
 

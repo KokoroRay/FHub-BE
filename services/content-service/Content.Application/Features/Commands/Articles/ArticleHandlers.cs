@@ -1,6 +1,7 @@
 using Content.Application.DTOs.Articles;
 using Content.Application.Features.Queries.Articles;
 using Content.Application.Interfaces;
+using Content.Application.Services;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
 using Content.Application.DTOs.Moderation;

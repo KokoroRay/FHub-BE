@@ -2,7 +2,7 @@ using FHub.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Taxonomy.Infrastructure.Persistence.Context;
 using Taxonomy.Infrastructure.Persistence.Repositories;
 

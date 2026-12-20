@@ -1,7 +1,8 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Taxonomy.Application.DTOs;
+using Taxonomy.Application.DTOs.Campuses;
+using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
 using Taxonomy.Application.Features.Campuses.Commands.DeleteCampus;
 using Taxonomy.Application.Features.Campuses.Commands.UpdateCampus;

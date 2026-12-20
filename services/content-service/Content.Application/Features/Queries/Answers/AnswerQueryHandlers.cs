@@ -39,7 +39,7 @@ public sealed class AnswerQueryHandlers(
 
         // Chỉ hiển thị AuthorUserId nếu không ẩn danh, là chính tác giả hoặc có quyền đặc biệt
         var canViewAuthor = !answer.IsAnonymous || answer.AuthorUserId == request.UserId || request.IsPrivileged;
-        return AnswerCommandHandlers.MapAnswer(answer) with
+        return ExpertAnswerCommandHandlers.MapAnswer(answer) with
         {
             AuthorUserId = canViewAuthor ? answer.AuthorUserId : null,
             Body = sanitizer.Sanitize(answer.Body)
@@ -58,7 +58,7 @@ public sealed class AnswerQueryHandlers(
 
         // Chỉ hiển thị AuthorUserId nếu không ẩn danh, là chính tác giả hoặc có quyền đặc biệt
         var canViewAuthor = !question.IsAnonymous || question.AuthorUserId == request.UserId || request.IsPrivileged;
-        return AnswerCommandHandlers.MapQuestion(question) with
+        return ExpertAnswerCommandHandlers.MapQuestion(question) with
         {
             AuthorUserId = canViewAuthor ? question.AuthorUserId : null,
             Body = sanitizer.Sanitize(question.Body)

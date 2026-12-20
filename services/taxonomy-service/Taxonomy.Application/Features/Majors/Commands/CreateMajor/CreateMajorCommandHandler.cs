@@ -2,7 +2,7 @@ using MediatR;
 using Taxonomy.Application.DTOs.Majors;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.Majors.Commands.CreateMajor;
 

@@ -2,7 +2,7 @@ using FluentAssertions;
 using Moq;
 using Taxonomy.Application.Features.Campuses.Queries.GetCampusList;
 using Taxonomy.Domain.Entities;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Xunit;
 
 namespace Taxonomy.Tests.Handlers;

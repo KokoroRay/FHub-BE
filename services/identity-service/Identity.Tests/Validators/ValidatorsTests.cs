@@ -1,12 +1,12 @@
 using FluentValidation.TestHelper;
-using Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
-using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
-using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
-using Identity.Application.Features.Commands.ProcessLogoutSession;
-using Identity.Application.Features.Commands.RegisterUser;
-using Identity.Application.Features.Commands.RequestPasswordRecovery;
-using Identity.Application.Features.Commands.ResetPassword;
-using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
+using Identity.Application.Features.Commands.Auth.ProcessGoogleSsoLogin;
+using Identity.Application.Features.Commands.Auth.ProcessLegacyEmailLogin;
+using Identity.Application.Features.Commands.Auth.ProcessLegacyTwoFactor;
+using Identity.Application.Features.Commands.Auth.ProcessLogoutSession;
+using Identity.Application.Features.Commands.Auth.RegisterUser;
+using Identity.Application.Features.Commands.Auth.RequestPasswordRecovery;
+using Identity.Application.Features.Commands.Auth.ResetPassword;
+using Identity.Application.Features.Queries.Auth.GetActiveSessionsAndDevices;
 using Identity.Application.Validators;
 
 namespace Identity.Tests.Validators;

@@ -1,7 +1,7 @@
 using MediatR;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.Specializations;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.Specializations.Queries.GetSpecializationsList;
 

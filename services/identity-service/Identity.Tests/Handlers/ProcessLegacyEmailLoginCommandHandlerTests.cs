@@ -1,5 +1,5 @@
 using Moq;
-using Identity.Application.Features.Commands.ProcessLegacyEmailLogin;
+using Identity.Application.Features.Commands.Auth.ProcessLegacyEmailLogin;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

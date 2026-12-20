@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
+using Identity.Application.Features.Commands.Auth.ProcessLegacyTwoFactor;
 
 namespace Identity.Application.Validators;
 

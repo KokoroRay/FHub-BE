@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Taxonomy.Domain.Entities;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Taxonomy.Infrastructure.Persistence.Context;
 
 namespace Taxonomy.Infrastructure.Persistence.Repositories;

@@ -7,8 +7,8 @@ using Moq;
 using Taxonomy.API.Controllers;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.Courses;
-using Taxonomy.Application.Features.Commands.Courses;
-using Taxonomy.Application.Features.Queries.Courses;
+using Taxonomy.Application.Features.Courses.Commands;
+using Taxonomy.Application.Features.Courses.Queries;
 using Xunit;
 
 namespace Taxonomy.Tests.Controllers;

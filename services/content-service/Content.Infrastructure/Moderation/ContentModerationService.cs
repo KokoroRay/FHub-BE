@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Application.DTOs.Moderation;
 using Content.Application.Interfaces;
+using Content.Application.Services;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
 using Content.Infrastructure.Persistence.Context;

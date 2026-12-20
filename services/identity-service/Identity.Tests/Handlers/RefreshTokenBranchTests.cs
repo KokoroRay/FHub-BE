@@ -1,4 +1,4 @@
-using Identity.Application.Features.Commands.ProcessRefreshToken;
+using Identity.Application.Features.Commands.Auth.ProcessRefreshToken;
 using Identity.Application.Interfaces;
 using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;

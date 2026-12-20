@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Commands.ResetPassword;
+using Identity.Application.Features.Commands.Auth.ResetPassword;
 
 namespace Identity.Application.Validators;
 

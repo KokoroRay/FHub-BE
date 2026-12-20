@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.DTOs.Courses;
-using Taxonomy.Application.Features.Commands.Courses;
-using Taxonomy.Application.Features.Queries.Courses;
+using Taxonomy.Application.Features.Courses.Commands;
+using Taxonomy.Application.Features.Courses.Queries;
 
 namespace Taxonomy.API.Controllers;
 

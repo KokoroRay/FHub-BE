@@ -2,7 +2,6 @@ using Content.Application.DTOs.Articles;
 using Content.Application.Features.Commands.News;
 using Content.Application.Features.Queries.Articles;
 using Content.Application.Features.Queries.News;
-using Content.Application.Features.Handlers.News;
 using Content.Application.Interfaces;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;

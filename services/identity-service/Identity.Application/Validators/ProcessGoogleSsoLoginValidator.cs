@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Commands.ProcessGoogleSsoLogin;
+using Identity.Application.Features.Commands.Auth.ProcessGoogleSsoLogin;
 
 namespace Identity.Application.Validators;
 
