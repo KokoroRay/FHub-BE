@@ -104,6 +104,7 @@ func (h *Hub) Run() {
 			}
 			h.mu.Unlock()
 
+			// Khi user chuyển từ offline sang online (tab/thiết bị đầu tiên kết nối), phát sự kiện tới room "presence"
 			if becameOnline {
 				go h.BroadcastToRoom("presence", NewEvent(EventPresenceUpdate, map[string]interface{}{
 					"userId":   client.UserID,
@@ -153,6 +154,7 @@ func (h *Hub) Run() {
 			}
 			h.mu.Unlock()
 
+			// Khi kết nối cuối cùng của user ngắt, phát thông báo offline tới room "presence"
 			if becameOffline {
 				go h.BroadcastToRoom("presence", NewEvent(EventPresenceUpdate, map[string]interface{}{
 					"userId":   client.UserID,
@@ -271,6 +273,7 @@ func (h *Hub) SubscribeRoom(client *Client, room string) {
 		h.clientRooms = make(map[*Client]map[string]bool)
 	}
 
+	// Lưu ánh xạ 2 chiều: room -> client và client -> room (để dọn dẹp nhanh khi disconnect)
 	if h.rooms[room] == nil {
 		h.rooms[room] = make(map[*Client]bool)
 	}
@@ -325,6 +328,7 @@ func (h *Hub) BroadcastToRoom(room string, event Event, excludeUserID int64) {
 		return
 	}
 
+	// Duyệt từng client đang theo dõi room và đẩy event (bỏ qua người gửi nếu excludeUserID > 0)
 	for client := range clients {
 		if excludeUserID > 0 && client.UserID == excludeUserID {
 			continue
@@ -342,6 +346,7 @@ func (h *Hub) GetOnlineUserIDs(userIDs []int64) map[int64]bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
+	// Kiểm tra từng userId xem có ít nhất 1 kết nối WebSocket đang hoạt động trong userClients không
 	for _, uid := range userIDs {
 		if uid <= 0 {
 			continue
