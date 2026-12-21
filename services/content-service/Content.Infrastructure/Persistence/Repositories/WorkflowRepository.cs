@@ -7,14 +7,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Content.Infrastructure.Persistence.Repositories;
 
-/// <summary>
-/// EF Core implementation of <see cref="IWorkflowRepository"/>.
-/// All reads use AsNoTracking; writes use a transaction to guarantee atomicity
-/// (especially the full step replace in Update).
-/// </summary>
+// Triển khai EF Core cho IWorkflowRepository.
+// Các truy vấn đọc dùng AsNoTracking; thao tác ghi dùng transaction để đảm bảo toàn vẹn
+// (đặc biệt khi thay thế toàn bộ các bước trong Update).
 public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepository
 {
-    // ─── Find ────────────────────────────────────────────────────────────────
+    // ─── Tìm kiếm (Find) ────────────────────────────────────────────────────
+
+    // Tìm workflow chưa bị xóa mềm kèm các bước thực hiện và thẻ ngữ nghĩa
 
     public Task<Workflow?> FindAsync(long id, CancellationToken ct) =>
         db.Workflows
@@ -22,11 +22,15 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
             .Include(w => w.ContentTags)
             .SingleOrDefaultAsync(w => w.WorkflowId == id && w.DeletedAt == null, ct);
 
-    // ─── Add ─────────────────────────────────────────────────────────────────
+    // ─── Thêm mới (Add) ─────────────────────────────────────────────────────
+
+    // Thêm workflow mới vào DbContext
 
     public void Add(Workflow workflow) => db.Workflows.Add(workflow);
 
-    // ─── Save ────────────────────────────────────────────────────────────────
+    // ─── Lưu thay đổi (Save) ─────────────────────────────────────────────────
+
+    // Lưu workflow trong transaction: xử lý thay thế bước, thẻ ngữ nghĩa và dọn SeriesItems khi xóa mềm
 
     public async Task SaveAsync(Workflow workflow, CancellationToken ct)
     {
@@ -34,7 +38,7 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
 
         if (db.Entry(workflow).State != EntityState.Added)
         {
-            // Scalar properties already mutated on the entity; mark them modified
+            // Đánh dấu tường minh các thuộc tính cơ bản đã thay đổi trên entity
             db.Entry(workflow).Property(w => w.Title).IsModified = true;
             db.Entry(workflow).Property(w => w.Summary).IsModified = true;
             db.Entry(workflow).Property(w => w.CourseId).IsModified = true;
@@ -43,7 +47,7 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
             db.Entry(workflow).Property(w => w.UpdatedAt).IsModified = true;
             db.Entry(workflow).Property(w => w.DeletedAt).IsModified = true;
 
-            // Handle step replacements: delete steps that were removed from the collection
+            // Xử lý thay thế các bước: xóa những bước đã bị gỡ khỏi collection
             foreach (var entry in db.ChangeTracker.Entries<WorkflowStep>().ToArray())
             {
                 if (entry.State != EntityState.Added
@@ -54,7 +58,7 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
                 }
             }
 
-            // Handle tag replacements: delete tags removed from the collection
+            // Xử lý thay thế thẻ: xóa những thẻ đã bị gỡ khỏi collection
             foreach (var entry in db.ChangeTracker.Entries<ContentTag>().ToArray())
             {
                 if (entry.State != EntityState.Added
@@ -78,30 +82,32 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
         await db.SaveChangesAsync(ct);
         await db.Entry(workflow).ReloadAsync(ct);
 
-        // Reload navigation properties so the returned DTO reflects the persisted state
+        // Nạp lại các navigation properties để DTO trả về khớp với dữ liệu đã lưu
         await db.Entry(workflow).Collection(w => w.WorkflowSteps).LoadAsync(ct);
         await db.Entry(workflow).Collection(w => w.ContentTags).LoadAsync(ct);
 
         await transaction.CommitAsync(ct);
     }
 
-    // ─── List ────────────────────────────────────────────────────────────────
+    // ─── Danh sách (List) ────────────────────────────────────────────────────
+
+    // Lấy danh sách workflow có phân trang, bộ lọc và tìm kiếm
 
     public async Task<WorkflowPage> ListAsync(GetWorkflowsListQuery request, CancellationToken ct)
     {
         var query = db.Workflows.AsNoTracking().Where(w => w.DeletedAt == null);
 
-        // Visibility filter
+        // Lọc theo quyền sở hữu hoặc trạng thái đã xuất bản
         if (request.Mine)
             query = query.Where(w => w.AuthorUserId == request.UserId);
         else
             query = query.Where(w => w.Status == "PUBLISHED");
 
-        // Course filter
+        // Lọc theo mã môn học
         if (request.CourseId.HasValue)
             query = query.Where(w => w.CourseId == request.CourseId.Value);
 
-        // Full-text search on title / summary
+        // Tìm kiếm không phân biệt hoa thường trên tiêu đề và tóm tắt
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var sanitized = request.Search.Trim()
@@ -115,7 +121,7 @@ public sealed class WorkflowRepository(ContentDbContext db) : IWorkflowRepositor
                 || (w.Summary != null && EF.Functions.ILike(w.Summary, pattern, "\\")));
         }
 
-        // Sort
+        // Sắp xếp kết quả theo tiêu chí yêu cầu
         var sorted = (request.SortBy?.ToLowerInvariant()) switch
         {
             "createdat_asc"  => query.OrderBy(w => w.CreatedAt).ThenBy(w => w.WorkflowId),

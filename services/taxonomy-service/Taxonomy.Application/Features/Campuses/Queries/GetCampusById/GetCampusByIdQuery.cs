@@ -1,5 +1,5 @@
 using MediatR;
-using Taxonomy.Application.DTOs;
+using Taxonomy.Application.DTOs.Campuses;
 
 namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusById;
 

@@ -87,6 +87,12 @@ spec:
                 secretKeyRef:
                   name: fhub-backend-secrets
                   key: DB_HIGH_THROUGHPUT_PASSWORD
+            - name: BACKLINK_MODEL_DIR
+              value: "/app/models/phobert_base_v9"
+          volumeMounts:
+            - name: phobert-model-weights
+              mountPath: /app/models/phobert_base_v9
+              readOnly: true
           resources:
             requests:
               cpu: 200m
@@ -110,6 +116,11 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 10
             failureThreshold: 5
+      volumes:
+        - name: phobert-model-weights
+          hostPath:
+            path: /opt/fhub/models/phobert_base_v9
+            type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service

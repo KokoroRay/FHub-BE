@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
-using Identity.Application.Features.Commands.RegisterUser;
+using Identity.Application.Features.Commands.Auth.RegisterUser;
 
 namespace Identity.Application.Validators;
 

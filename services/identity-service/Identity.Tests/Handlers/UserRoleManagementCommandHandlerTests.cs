@@ -1,8 +1,8 @@
 using Moq;
 using Identity.Application.DTOs.Users;
-using Identity.Application.Features.Commands.AssignUserRole;
-using Identity.Application.Features.Commands.RevokeUserRole;
-using Identity.Application.Features.Queries.GetUserRoles;
+using Identity.Application.Features.Commands.Users.AssignUserRole;
+using Identity.Application.Features.Commands.Users.RevokeUserRole;
+using Identity.Application.Features.Queries.Users.GetUserRoles;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

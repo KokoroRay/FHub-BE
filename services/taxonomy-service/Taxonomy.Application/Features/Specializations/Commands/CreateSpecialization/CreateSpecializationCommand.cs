@@ -3,6 +3,7 @@ using Taxonomy.Application.DTOs.Specializations;
 
 namespace Taxonomy.Application.Features.Specializations.Commands.CreateSpecialization;
 
+// Lệnh tạo mới chuyên ngành thuộc một ngành học (Major)
 public record CreateSpecializationCommand(
     long MajorId,
     string SpecializationCode,

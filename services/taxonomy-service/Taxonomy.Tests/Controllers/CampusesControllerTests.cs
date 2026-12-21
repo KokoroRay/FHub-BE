@@ -3,7 +3,8 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Taxonomy.API.Controllers;
-using Taxonomy.Application.DTOs;
+using Taxonomy.Application.DTOs.Campuses;
+using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.Features.Campuses.Commands.CreateCampus;
 using Taxonomy.Application.Features.Campuses.Commands.DeleteCampus;
 using Taxonomy.Application.Features.Campuses.Commands.UpdateCampus;
@@ -64,7 +65,7 @@ public class CampusesControllerTests
     public async Task GetList_ValidQuery_ShouldReturnOkWithPagedResult()
     {
         // Arrange
-        var pagedResult = new PagedResult<CampusDto>(
+        var pagedResult = PagedResult<CampusDto>.Create(
             new List<CampusDto>
             {
                 new() { CampusId = 1, CampusCode = "HN01", CampusName = "Hanoi Campus", City = "Hanoi", IsActive = true }

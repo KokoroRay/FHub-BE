@@ -11,7 +11,6 @@ using Content.Application.DTOs.Workflows;
 using Content.Application.Features.Commands.Answers;
 using Content.Application.Features.Commands.Articles;
 using Content.Application.Features.Commands.Workflows;
-using Content.Application.Features.Handlers.Articles;
 using Content.Application.Features.Queries.Answers;
 using Content.Application.Features.Queries.Articles;
 using Content.Application.Interfaces;
@@ -46,7 +45,7 @@ public sealed class VerifiedIndustryKnowledgeTests
 
     private WorkflowCommandHandlers WorkflowHandlers => new(_workflowRepo.Object, TimeProvider.System);
     private AlumniArticleHandlers ArticleHandlers => new(_articleRepo.Object, _sanitizer, TimeProvider.System);
-    private AnswerCommandHandlers AnswerHandlers => new(_answerRepo.Object, _sanitizer, TimeProvider.System);
+    private ExpertAnswerCommandHandlers AnswerHandlers => new(_answerRepo.Object, _sanitizer, TimeProvider.System);
     private AnswerQueryHandlers AnswerQueries => new(_answerRepo.Object, _sanitizer);
 
     // ═══════════════════════════════════════════════════════════════════════

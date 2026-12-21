@@ -3,8 +3,10 @@ using Content.Domain.Entities;
 
 namespace Content.Infrastructure.Persistence.Context;
 
+// DbContext chính của Content Service, kế thừa IntegrationDbContext để hỗ trợ Outbox/Messaging.
 public class ContentDbContext : FHub.Messaging.IntegrationDbContext
 {
+    // Khởi tạo DbContext với schema mặc định là "Content"
     public ContentDbContext(DbContextOptions<ContentDbContext> options) : base(options, "Content")
     {
     }
@@ -23,11 +25,13 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<ContentModeration> ContentModerations => Set<ContentModeration>();
 
+    // Cấu hình ánh xạ bảng, khóa chính, chỉ mục và quan hệ cho toàn bộ entity thuộc schema Content
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("Content");
 
+        // Cấu hình bảng StudyMaterials (tài liệu học tập)
         modelBuilder.Entity<StudyMaterial>(entity =>
         {
             entity.ToTable("StudyMaterials");
@@ -52,6 +56,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Ignore(e => e.CourseNodeId);
         });
 
+        // Cấu hình bảng StudyMaterialFiles (danh sách tệp đính kèm của tài liệu)
         modelBuilder.Entity<StudyMaterialFile>(entity =>
         {
             entity.ToTable("StudyMaterialFiles");
@@ -74,6 +79,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_studymaterialfiles_studymaterials");
         });
 
+        // Cấu hình bảng Articles (bài viết, tin tức, bài chia sẻ) kèm RowVersion chống xung đột
         modelBuilder.Entity<Article>(entity =>
         {
             entity.ToTable("Articles");
@@ -95,6 +101,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
         });
 
+        // Cấu hình bảng Series (chuỗi bài viết)
         modelBuilder.Entity<Series>(entity =>
         {
             entity.ToTable("Series");
@@ -110,6 +117,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Property(e => e.DeletedAt).HasColumnType("timestamp without time zone");
         });
 
+        // Cấu hình bảng SeriesItems (các mục trong chuỗi nội dung, đảm bảo thứ tự duy nhất)
         modelBuilder.Entity<SeriesItem>(entity =>
         {
             entity.ToTable("SeriesItems");
@@ -139,6 +147,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_seriesitems_questions");
         });
 
+        // Cấu hình bảng Questions (câu hỏi Q&A và liên kết tới câu trả lời hay nhất)
         modelBuilder.Entity<Question>(entity =>
         {
             entity.ToTable("Questions");
@@ -166,6 +175,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_questions_bestanswer");
         });
 
+        // Cấu hình bảng Workflows (quy trình học tập)
         modelBuilder.Entity<Workflow>(entity =>
         {
             entity.ToTable("Workflows");
@@ -186,6 +196,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Ignore(e => e.CourseNodeId);
         });
 
+        // Cấu hình bảng WorkflowSteps (các bước trong quy trình, duy nhất theo StepNumber)
         modelBuilder.Entity<WorkflowStep>(entity =>
         {
             entity.ToTable("WorkflowSteps");
@@ -204,6 +215,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_workflowsteps_workflows");
         });
 
+        // Cấu hình bảng ContentTags (liên kết thẻ ngữ nghĩa tới các loại nội dung)
         modelBuilder.Entity<ContentTag>(entity =>
         {
             entity.ToTable("ContentTags");
@@ -237,6 +249,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_contenttags_questions");
         });
 
+        // Cấu hình bảng CourseReviews (đánh giá môn học, mỗi tác giả/môn/học kỳ là duy nhất)
         modelBuilder.Entity<CourseReview>(entity =>
         {
             entity.ToTable("CourseReviews");
@@ -257,6 +270,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
             entity.Ignore(e => e.CourseNodeId);
         });
 
+        // Cấu hình bảng Answers (câu trả lời cho câu hỏi)
         modelBuilder.Entity<Answer>(entity =>
         {
             entity.ToTable("Answers");
@@ -278,6 +292,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasConstraintName("fk_answers_questions");
         });
 
+        // Cấu hình bảng Comments (bình luận đa hình cho workflow, bài viết, câu hỏi, câu trả lời)
         modelBuilder.Entity<Comment>(entity =>
         {
             entity.ToTable("Comments");
@@ -310,6 +325,7 @@ public class ContentDbContext : FHub.Messaging.IntegrationDbContext
                   .HasForeignKey(e => e.QuestionId)
                   .HasConstraintName("fk_comments_questions");
 
+        // Cấu hình bảng ContentModerations (hàng đợi và lịch sử kiểm duyệt nội dung)
         modelBuilder.Entity<ContentModeration>(entity =>
         {
             entity.ToTable("ContentModerations", "Content");

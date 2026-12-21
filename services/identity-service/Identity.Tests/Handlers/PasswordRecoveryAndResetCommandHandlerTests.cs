@@ -1,6 +1,6 @@
 using Moq;
-using Identity.Application.Features.Commands.RequestPasswordRecovery;
-using Identity.Application.Features.Commands.ResetPassword;
+using Identity.Application.Features.Commands.Auth.RequestPasswordRecovery;
+using Identity.Application.Features.Commands.Auth.ResetPassword;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

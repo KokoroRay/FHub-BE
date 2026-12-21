@@ -1,5 +1,5 @@
 using Moq;
-using Identity.Application.Features.Commands.ProcessLogoutSession;
+using Identity.Application.Features.Commands.Auth.ProcessLogoutSession;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

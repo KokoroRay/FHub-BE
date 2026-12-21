@@ -2,10 +2,11 @@ using MediatR;
 using Taxonomy.Application.DTOs.Specializations;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.Specializations.Queries.GetSpecializationById;
 
+// Xử lý truy vấn lấy chi tiết chuyên ngành theo ID
 public class GetSpecializationByIdQueryHandler : IRequestHandler<GetSpecializationByIdQuery, SpecializationDetailDto>
 {
     private readonly ISpecializationRepository _specializationRepository;
@@ -17,12 +18,14 @@ public class GetSpecializationByIdQueryHandler : IRequestHandler<GetSpecializati
 
     public async Task<SpecializationDetailDto> Handle(GetSpecializationByIdQuery request, CancellationToken cancellationToken)
     {
+        // Tìm chuyên ngành kèm ngành học và danh sách chương trình khung liên quan
         var specialization = await _specializationRepository.GetByIdWithRelationsAsync(request.SpecializationId, cancellationToken);
         if (specialization == null)
         {
             throw new NotFoundException(nameof(Specialization), request.SpecializationId);
         }
 
+        // Chuyển đổi danh sách chương trình khung thuộc chuyên ngành sang DTO
         var curriculaDtos = (specialization.Curricula ?? new List<Curriculum>())
             .Select(c => new SpecializationCurriculumDto
             {
@@ -36,6 +39,7 @@ public class GetSpecializationByIdQueryHandler : IRequestHandler<GetSpecializati
                 TotalCourses = c.CurriculumCourses?.Count ?? 0
             }).ToList();
 
+        // Chuyển đổi thông tin chi tiết chuyên ngành sang DTO để trả về
         return new SpecializationDetailDto
         {
             SpecializationId = specialization.SpecializationId,

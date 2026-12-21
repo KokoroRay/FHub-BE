@@ -1,7 +1,7 @@
 using Moq;
 using Xunit;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Features.Commands.RegisterUser;
+using Identity.Application.Features.Commands.Auth.RegisterUser;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

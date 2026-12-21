@@ -3,7 +3,7 @@ using Moq;
 using Taxonomy.Application.Features.Majors.Commands.UpdateMajor;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Xunit;
 
 namespace Taxonomy.Tests.Handlers;

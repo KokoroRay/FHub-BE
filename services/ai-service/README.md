@@ -76,6 +76,22 @@ ai-service/
   }
   ```
 
+### 5. Phát hiện Backlink độc hại (PhoBERT Base v9 + VnCoreNLP)
+- `GET /api/ai/backlinks/status`
+  - Kiểm tra trạng thái nạp trọng số `phobert_base_v9` (15 nhãn chi tiết $\rightarrow$ ánh xạ ra 4 nhóm: `An toàn`, `Cờ bạc`, `Phim lậu`, `Bán hàng`).
+- `POST /api/ai/backlinks/predict`
+  - Phân loại 1 đường link (tự động cào `<title>` và `<meta name="description">`) hoặc phân loại trực tiếp đoạn văn bản:
+  ```json
+  {
+    "url": "https://example.com",
+    "fetch_metadata": true
+  }
+  ```
+- `POST /api/ai/backlinks/predict-batch`
+  - Phân loại hàng loạt backlink (tương thích định dạng JSON trong Notebook huấn luyện).
+- `POST /api/ai/backlinks/scan-content`
+  - Tự động trích xuất toàn bộ URL từ tiêu đề và nội dung bài viết (`Article`, `Question`, `StudyMaterial`), cào metadata và phân loại bằng PhoBERT để trả về quyết định kiểm duyệt (`APPROVE` hoặc `AUTO_REJECT`).
+
 ---
 
 ## Chạy script nạp dữ liệu ban đầu (Backfill)

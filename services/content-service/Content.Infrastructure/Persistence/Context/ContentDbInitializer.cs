@@ -7,10 +7,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Content.Infrastructure.Persistence.Context;
 
+// Khởi tạo và đảm bảo các bảng/cột bổ sung trong schema Content tồn tại khi khởi động dịch vụ.
 public static class ContentDbInitializer
 {
+    // Thực thi script SQL tạo bảng ContentModerations, StudyMaterialFiles và cập nhật cột còn thiếu nếu chưa có
     public static async Task InitializeAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
+        // Tạo scope DI để lấy DbContext và Logger
         using var scope = serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ContentDbContext>();
         var logger = scope.ServiceProvider.GetService<ILogger<ContentDbContext>>();
@@ -91,6 +94,7 @@ public static class ContentDbInitializer
                 END $$;
             ";
 
+            // Thực thi câu lệnh DDL idempotent để đồng bộ schema an toàn khi khởi động
             await db.Database.ExecuteSqlRawAsync(sql, ct);
             logger?.LogInformation("ContentModerations and StudyMaterialFiles tables verified/created successfully in schema Content.");
         }

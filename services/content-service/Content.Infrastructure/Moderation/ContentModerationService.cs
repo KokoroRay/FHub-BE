@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Application.DTOs.Moderation;
 using Content.Application.Interfaces;
+using Content.Application.Services;
 using Content.Domain.Entities;
 using Content.Domain.Exceptions;
 using Content.Infrastructure.Persistence.Context;
@@ -24,19 +25,25 @@ public sealed class ContentModerationService : IContentModerationService
     private readonly INotificationDispatcher _notifier;
     private readonly ILogger<ContentModerationService> _logger;
     private readonly IFileStorageService? _fileStorage;
+    private readonly IImageModerationService? _imageModerationService;
+    private readonly IBacklinkModerationService? _backlinkService;
 
     public ContentModerationService(
         ContentDbContext db,
         ITextModerationService textModerationService,
         INotificationDispatcher notifier,
         ILogger<ContentModerationService> logger,
-        IFileStorageService? fileStorage = null)
+        IFileStorageService? fileStorage = null,
+        IImageModerationService? imageModerationService = null,
+        IBacklinkModerationService? backlinkService = null)
     {
         _db = db;
         _textModerationService = textModerationService;
         _notifier = notifier;
         _logger = logger;
         _fileStorage = fileStorage;
+        _imageModerationService = imageModerationService;
+        _backlinkService = backlinkService;
     }
 
     // Thực hiện quét nội dung (ảnh + văn bản 2 tầng) và áp dụng quyết định kiểm duyệt tương ứng
@@ -63,7 +70,7 @@ public sealed class ContentModerationService : IContentModerationService
             }
         }
 
-        // Quét sâu luồng ảnh từ bộ lưu trữ để phát hiện NSFW / màu da (>= 60% tự từ chối, 12%-60% tạm giữ)
+        // Kiểm duyệt hình ảnh từ bộ lưu trữ bằng AI (OpenAI omni-moderation-latest, tự fallback heuristic khi AI lỗi/thiếu key)
         string? targetImageKey = null;
         if (!string.IsNullOrWhiteSpace(request.ImageUrl))
         {
@@ -87,38 +94,67 @@ public sealed class ContentModerationService : IContentModerationService
                     await using var rawStream = await _fileStorage.OpenReadStreamAsync(targetImageKey, ct);
                     await using var memoryStream = new MemoryStream();
                     await rawStream.CopyToAsync(memoryStream, ct);
-                    memoryStream.Position = 0;
+                    var imageBytes = memoryStream.ToArray();
 
-                    var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
-                    if (isNsfw)
+                    if (_imageModerationService != null)
                     {
-                        if (skinRatio >= 0.60)
+                        var fileName = Path.GetFileName(targetImageKey);
+                        var imageModResult = await _imageModerationService.ModerateImageAsync(
+                            imageBytes,
+                            contentType: null,
+                            fileName: fileName,
+                            ct: ct);
+
+                        if (imageModResult.IsFlagged)
                         {
                             var severeScanResult = new ContentScanResult(
                                 IsViolation: true,
                                 Severity: "SEVERE",
                                 Confidence: 1.0,
                                 Action: "AUTO_REJECT",
-                                ViolationReason: "Hình ảnh tải lên vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Bài viết bị từ chối tự động và hình ảnh đã bị gỡ bỏ.",
-                                Categories: new List<string> { "SEXUAL_CONTENT" },
-                                FastScanMatch: "NSFW_IMAGE_SEVERE"
+                                ViolationReason: imageModResult.Reason
+                                    ?? "Hình ảnh tải lên vi phạm Tiêu chuẩn cộng đồng. Bài viết bị từ chối tự động và hình ảnh đã bị gỡ bỏ.",
+                                Categories: new List<string> { imageModResult.ViolationCategory ?? "SEXUAL_CONTENT" },
+                                FastScanMatch: imageModResult.Provider
                             );
                             await EnforceModerationDecisionAsync(request, severeScanResult, ct);
                             return severeScanResult;
                         }
-                        else if (skinRatio >= 0.12)
+                    }
+                    else
+                    {
+                        memoryStream.Position = 0;
+                        var (isNsfw, skinRatio, nsfwReason) = FastHeuristicScanner.DetectNsfwSkinTone(memoryStream);
+                        if (isNsfw)
                         {
-                            var quarantineScanResult = new ContentScanResult(
-                                IsViolation: true,
-                                Severity: "SUSPICIOUS",
-                                Confidence: Math.Round(skinRatio, 2),
-                                Action: "QUARANTINE_SUSPICIOUS",
-                                ViolationReason: "Hình ảnh chứa nội dung nhạy cảm hoặc hở hang, không phù hợp với Tiêu chuẩn cộng đồng. Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
-                                Categories: new List<string> { "SEXUAL_CONTENT" },
-                                FastScanMatch: "NSFW_IMAGE_SUSPICIOUS"
-                            );
-                            await EnforceModerationDecisionAsync(request, quarantineScanResult, ct);
-                            return quarantineScanResult;
+                            if (skinRatio >= 0.60)
+                            {
+                                var severeScanResult = new ContentScanResult(
+                                    IsViolation: true,
+                                    Severity: "SEVERE",
+                                    Confidence: 1.0,
+                                    Action: "AUTO_REJECT",
+                                    ViolationReason: "Hình ảnh tải lên vi phạm nghiêm trọng Tiêu chuẩn cộng đồng (chứa nội dung mang tính chất 18+, khiêu dâm hoặc khỏa thân). Bài viết bị từ chối tự động và hình ảnh đã bị gỡ bỏ.",
+                                    Categories: new List<string> { "SEXUAL_CONTENT" },
+                                    FastScanMatch: "NSFW_IMAGE_SEVERE"
+                                );
+                                await EnforceModerationDecisionAsync(request, severeScanResult, ct);
+                                return severeScanResult;
+                            }
+                            else if (skinRatio >= 0.12)
+                            {
+                                var quarantineScanResult = new ContentScanResult(
+                                    IsViolation: true,
+                                    Severity: "SUSPICIOUS",
+                                    Confidence: Math.Round(skinRatio, 2),
+                                    Action: "QUARANTINE_SUSPICIOUS",
+                                    ViolationReason: "Hình ảnh chứa nội dung nhạy cảm hoặc hở hang, không phù hợp với Tiêu chuẩn cộng đồng. Bài viết được tạm giữ 3 ngày và ẩn khỏi toàn bộ trang web để bạn có thể gửi giải trình kháng cáo.",
+                                    Categories: new List<string> { "SEXUAL_CONTENT" },
+                                    FastScanMatch: "NSFW_IMAGE_SUSPICIOUS"
+                                );
+                                await EnforceModerationDecisionAsync(request, quarantineScanResult, ct);
+                                return quarantineScanResult;
+                            }
                         }
                     }
                 }
@@ -132,22 +168,8 @@ public sealed class ContentModerationService : IContentModerationService
         // 1. Tầng 1: Quét heuristic nhanh phía server (< 10ms)
         var fastResult = FastHeuristicScanner.ScanText(request.Title, request.Content);
 
-        // Nếu quét nhanh hoàn toàn sạch thì cho phép xuất bản ngay
-        if (!fastResult.IsFlagged)
-        {
-            return new ContentScanResult(
-                IsViolation: false,
-                Severity: "CLEAN",
-                Confidence: 1.0,
-                Action: "APPROVE",
-                ViolationReason: null,
-                Categories: new List<string>(),
-                FastScanMatch: null
-            );
-        }
-
-        // Nếu phát hiện vi phạm nghiêm trọng (18+, thô tục nặng, phi pháp) thì tự động từ chối ngay
-        if (fastResult.IsSevere)
+        // Nếu phát hiện vi phạm nghiêm trọng (18+, thô tục nặng, phi pháp, backlink độc hại) thì tự động từ chối ngay
+        if (fastResult.IsFlagged && fastResult.IsSevere)
         {
             _logger.LogWarning("Fast scan detected SEVERE violation '{Pattern}' in '{Title}'. Immediate AUTO_REJECT applied.",
                 fastResult.MatchedPattern, request.Title);
@@ -164,6 +186,45 @@ public sealed class ContentModerationService : IContentModerationService
 
             await EnforceModerationDecisionAsync(request, severeScanResult, ct);
             return severeScanResult;
+        }
+
+        // 1b. Tầng 1.5: Quét liên kết (backlink) độc hại bằng PhoBERT qua ai-service
+        var externalUrls = FastHeuristicScanner.ExtractExternalUrls(request.Title, request.Content);
+        if (_backlinkService != null && externalUrls.Count > 0)
+        {
+            var backlinkResult = await _backlinkService.ScanBacklinksAsync(request.Title, request.Content, externalUrls, ct);
+            if (backlinkResult.IsViolation)
+            {
+                _logger.LogWarning("AI Backlink Detector flagged {Count} malicious link(s) in '{Title}': {Reason}",
+                    backlinkResult.MaliciousCount, request.Title, backlinkResult.ReasonVi);
+
+                var backlinkScanResult = new ContentScanResult(
+                    IsViolation: true,
+                    Severity: string.IsNullOrWhiteSpace(backlinkResult.Severity) ? "SEVERE" : backlinkResult.Severity,
+                    Confidence: backlinkResult.Confidence > 0 ? backlinkResult.Confidence : 0.95,
+                    Action: string.IsNullOrWhiteSpace(backlinkResult.Action) ? "AUTO_REJECT" : backlinkResult.Action,
+                    ViolationReason: backlinkResult.ReasonVi ?? "Bài viết chứa liên kết (backlink) độc hại.",
+                    Categories: backlinkResult.Categories.Count > 0 ? backlinkResult.Categories : new List<string> { "MALICIOUS_BACKLINK" },
+                    FastScanMatch: backlinkResult.Results.FirstOrDefault(r => r.IsMalicious)?.Url ?? externalUrls[0]
+                );
+
+                await EnforceModerationDecisionAsync(request, backlinkScanResult, ct);
+                return backlinkScanResult;
+            }
+        }
+
+        // Nếu quét nhanh & quét backlink hoàn toàn sạch thì cho phép xuất bản ngay
+        if (!fastResult.IsFlagged)
+        {
+            return new ContentScanResult(
+                IsViolation: false,
+                Severity: "CLEAN",
+                Confidence: 1.0,
+                Action: "APPROVE",
+                ViolationReason: null,
+                Categories: new List<string>(),
+                FastScanMatch: null
+            );
         }
 
         _logger.LogInformation("Fast scan flagged content '{Title}'. Pattern: {Pattern}. Calling OpenAI Moderation API for deep analysis...",
@@ -598,6 +659,16 @@ public sealed class ContentModerationService : IContentModerationService
                 question.UpdatedAt = NowUnspecified;
             }
         }
+        else if (targetType == "STUDY_MATERIAL")
+        {
+            var material = await _db.StudyMaterials.FirstOrDefaultAsync(m => m.StudyMaterialId == targetId, ct);
+            if (material != null)
+            {
+                material.Status = status;
+                if (status == "PUBLISHED") material.DeletedAt = null;
+                material.UpdatedAt = NowUnspecified;
+            }
+        }
     }
 
     // Gửi thông báo sự kiện kiểm duyệt chỉ tới các tài khoản quản trị/kiểm duyệt viên
@@ -645,6 +716,16 @@ public sealed class ContentModerationService : IContentModerationService
                 question.DeletedAt = now;
                 question.Status = "DELETED";
                 question.UpdatedAt = now;
+            }
+        }
+        else if (targetType == "STUDY_MATERIAL")
+        {
+            var material = await _db.StudyMaterials.FirstOrDefaultAsync(m => m.StudyMaterialId == targetId, ct);
+            if (material != null)
+            {
+                material.DeletedAt = now;
+                material.Status = "DELETED";
+                material.UpdatedAt = now;
             }
         }
     }

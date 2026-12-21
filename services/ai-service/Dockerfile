@@ -14,7 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip \
+    && pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install --no-cache-dir -r requirements.txt
 
 # Pre-cache intfloat/multilingual-e5-large (1024 dims) ONNX model weights into container image for instant startup
 RUN python -c "from fastembed import TextEmbedding; list(TextEmbedding(model_name='intfloat/multilingual-e5-large').embed(['warm up model weights']))"

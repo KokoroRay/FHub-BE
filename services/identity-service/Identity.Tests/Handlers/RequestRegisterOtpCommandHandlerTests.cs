@@ -1,6 +1,6 @@
 using Moq;
 using Xunit;
-using Identity.Application.Features.Commands.RequestRegisterOtp;
+using Identity.Application.Features.Commands.Auth.RequestRegisterOtp;
 using Identity.Application.Interfaces;
 using Identity.Domain.Entities;
 using Identity.Domain.Exceptions;

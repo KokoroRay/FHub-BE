@@ -1,5 +1,5 @@
 using Moq;
-using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
+using Identity.Application.Features.Queries.Auth.GetActiveSessionsAndDevices;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

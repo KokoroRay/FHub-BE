@@ -8,7 +8,7 @@ using Taxonomy.Application.Features.Specializations.Queries.GetSpecializationByI
 using Taxonomy.Application.Features.Specializations.Queries.GetSpecializationsList;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Xunit;
 
 namespace Taxonomy.Tests.Handlers;

@@ -1,6 +1,7 @@
 using MediatR;
-using Taxonomy.Application.DTOs;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.DTOs.Campuses;
+using Taxonomy.Application.DTOs.Common;
+using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusList;
 
@@ -38,6 +39,6 @@ public class GetCampusListQueryHandler : IRequestHandler<GetCampusListQuery, Pag
             UpdatedAt = campus.UpdatedAt
         });
 
-        return new PagedResult<CampusDto>(dtos, totalCount, request.PageNumber, request.PageSize);
+        return PagedResult<CampusDto>.Create(dtos.ToList(), totalCount, request.PageNumber, request.PageSize);
     }
 }

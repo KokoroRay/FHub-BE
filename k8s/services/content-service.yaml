@@ -73,6 +73,9 @@ spec:
                   name: fhub-backend-secrets
                   key: OPENAI_API_KEY
                   optional: true
+            # Internal AI Service (PhoBERT Malicious Backlink Detection)
+            - name: AI_SERVICE_URL
+              value: "http://ai-nlp-svc:8000"
             # AWS S3 Object Storage
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
