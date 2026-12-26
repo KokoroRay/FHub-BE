@@ -37,7 +37,6 @@ public sealed class QuestionQueryHandlers(IQuestionRepository repository) :
 
         // Tăng lượt xem câu hỏi trong DB và đồng bộ lại biến cục bộ
         await repository.IncrementViewCountAsync(question.QuestionId, ct);
-        await repository.IncrementViewCountAsync(question.QuestionId, ct);
         question.ViewCount++;
 
         return QuestionCommandHandlers.MapDetail(question, request.CurrentUserId, request.IsPrivileged);
