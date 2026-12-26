@@ -37,19 +37,42 @@ class Settings(BaseSettings):
         "fhub.identity-service.events.v2",
     ]
 
-    # Cấu hình kết nối PostgreSQL IAM Master (phục vụ backfill dữ liệu ban đầu)
-    DB_IAM_MASTER_HOST: str = "10.10.10.53"
-    DB_IAM_MASTER_PORT: int = 5432
-    DB_IAM_MASTER_USER: str = ""
-    DB_IAM_MASTER_PASSWORD: str = ""
-    DB_IAM_MASTER_NAME: str = "postgres"
+    # Cấu hình kết nối PostgreSQL theo kiến trúc 7 Database-per-Service riêng biệt
+    # (Phục vụ script backfill offline: Production K8s đi qua pgbouncer-svc:6432 với 4 DB riêng;
+    #  Local Docker Compose dùng DB_HOST:5432 với database postgres và phân tách theo schema)
+    DB_HOST: str = "host.docker.internal"
+    DB_PORT: int = 5432
+    DB_USER: str = "postgres"
+    DB_PASSWORD: str = ""
+    DB_NAME: str = "postgres"
 
-    # Cấu hình kết nối PostgreSQL High Throughput (phục vụ backfill hồ sơ & người dùng)
-    DB_HIGH_THROUGHPUT_HOST: str = "10.10.10.51"
-    DB_HIGH_THROUGHPUT_PORT: int = 5432
-    DB_HIGH_THROUGHPUT_USER: str = ""
-    DB_HIGH_THROUGHPUT_PASSWORD: str = ""
-    DB_HIGH_THROUGHPUT_NAME: str = "postgres"
+    # Identity DB (identity_db — bảng "Identity"."Users")
+    DB_IDENTITY_HOST: str = ""
+    DB_IDENTITY_PORT: int = 0
+    DB_IDENTITY_USER: str = ""
+    DB_IDENTITY_PASSWORD: str = ""
+    DB_IDENTITY_NAME: str = "identity_db"
+
+    # Profile DB (profile_db — bảng "Profile"."UserProfiles")
+    DB_PROFILE_HOST: str = ""
+    DB_PROFILE_PORT: int = 0
+    DB_PROFILE_USER: str = ""
+    DB_PROFILE_PASSWORD: str = ""
+    DB_PROFILE_NAME: str = "profile_db"
+
+    # Taxonomy DB (taxonomy_db — bảng "Taxonomy"."Course")
+    DB_TAXONOMY_HOST: str = ""
+    DB_TAXONOMY_PORT: int = 0
+    DB_TAXONOMY_USER: str = ""
+    DB_TAXONOMY_PASSWORD: str = ""
+    DB_TAXONOMY_NAME: str = "taxonomy_db"
+
+    # Content DB (content_db — bảng "Content"."Questions", "Content"."Workflows")
+    DB_CONTENT_HOST: str = ""
+    DB_CONTENT_PORT: int = 0
+    DB_CONTENT_USER: str = ""
+    DB_CONTENT_PASSWORD: str = ""
+    DB_CONTENT_NAME: str = "content_db"
 
     # Cấu hình nạp file .env và bỏ qua các biến môi trường không khai báo
     model_config = SettingsConfigDict(

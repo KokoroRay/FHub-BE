@@ -22,12 +22,6 @@ data:
   # Kafka event bus (cross-service data synchronisation)
   KAFKA_BOOTSTRAP_SERVERS: "kafka.backend.svc.cluster.local:9092"
 
-  # Dedicated PostgreSQL LXCs (7 isolated DB instances)
+  # Dedicated PostgreSQL LXCs (7 isolated DB instances via pgbouncer-svc:6432)
   DB_PORT: "5432"
   DB_SSLMODE: "disable"
-
-  # Legacy aliases (kept for backward compatibility)
-  DB_HIGH_THROUGHPUT_PORT: "5432"
-  DB_HIGH_THROUGHPUT_SSLMODE: "disable"
-  DB_IAM_MASTER_PORT: "5432"
-  DB_IAM_MASTER_SSLMODE: "disable"

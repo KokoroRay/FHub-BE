@@ -15,35 +15,47 @@ logging.basicConfig(
 logger = logging.getLogger("ai_service.backfill")
 
 
-# Mở kết nối PostgreSQL tới DB IAM Master (chứa Content & Taxonomy)
-def get_lxc103_connection():
+# Mở kết nối PostgreSQL tới đúng DB riêng của từng microservice (kiến trúc 7 Database-per-Service)
+# Hỗ trợ cả Production Kubernetes (pgbouncer-svc:6432 -> *_db với scoped secret riêng)
+# lẫn Local Docker Compose (DB_HOST:5432 -> postgres phân tách theo schema).
+def get_service_db_connection(service_key: str):
+    key = service_key.upper()
+    host = getattr(settings, f"DB_{key}_HOST", "") or settings.DB_HOST
+    port = getattr(settings, f"DB_{key}_PORT", 0) or settings.DB_PORT
+    user = getattr(settings, f"DB_{key}_USER", "") or settings.DB_USER
+    password = getattr(settings, f"DB_{key}_PASSWORD", "") or settings.DB_PASSWORD
+    dbname = getattr(settings, f"DB_{key}_NAME", "") or settings.DB_NAME
     return psycopg2.connect(
-        host=settings.DB_IAM_MASTER_HOST,
-        port=settings.DB_IAM_MASTER_PORT,
-        user=settings.DB_IAM_MASTER_USER,
-        password=settings.DB_IAM_MASTER_PASSWORD,
-        dbname=settings.DB_IAM_MASTER_NAME,
+        host=host,
+        port=port,
+        user=user,
+        password=password,
+        dbname=dbname,
         cursor_factory=RealDictCursor,
     )
 
 
-# Mở kết nối PostgreSQL tới DB High Throughput (chứa Profile & Identity)
-def get_lxc101_connection():
-    return psycopg2.connect(
-        host=settings.DB_HIGH_THROUGHPUT_HOST,
-        port=settings.DB_HIGH_THROUGHPUT_PORT,
-        user=settings.DB_HIGH_THROUGHPUT_USER,
-        password=settings.DB_HIGH_THROUGHPUT_PASSWORD,
-        dbname=settings.DB_HIGH_THROUGHPUT_NAME,
-        cursor_factory=RealDictCursor,
-    )
+def get_content_db_connection():
+    return get_service_db_connection("CONTENT")
 
 
-# Backfill toàn bộ câu hỏi chưa bị xóa từ Content.Questions lên Qdrant
+def get_taxonomy_db_connection():
+    return get_service_db_connection("TAXONOMY")
+
+
+def get_profile_db_connection():
+    return get_service_db_connection("PROFILE")
+
+
+def get_identity_db_connection():
+    return get_service_db_connection("IDENTITY")
+
+
+# Backfill toàn bộ câu hỏi chưa bị xóa từ Content.Questions (content_db) lên Qdrant
 def backfill_questions(qdrant, embedder):
-    logger.info("--- Backfilling Questions from Content.Questions ---")
-    # Bước 1: Đọc danh sách câu hỏi hợp lệ từ PostgreSQL
-    conn = get_lxc103_connection()
+    logger.info("--- Backfilling Questions from Content.Questions (content_db) ---")
+    # Bước 1: Đọc danh sách câu hỏi hợp lệ từ Content DB riêng biệt
+    conn = get_content_db_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""
@@ -87,28 +99,54 @@ def backfill_questions(qdrant, embedder):
     logger.info("Questions backfill finished. Total: %d", len(points))
 
 
-# Backfill hồ sơ người dùng công khai từ Profile.UserProfiles kết hợp Identity.Users
+# Backfill hồ sơ người dùng công khai bằng cách truy vấn tách biệt profile_db & identity_db rồi ghép theo UserId
 def backfill_users(qdrant, embedder):
-    logger.info("--- Backfilling Users from Profile.UserProfiles & Identity.Users ---")
-    # Bước 1: Truy vấn hồ sơ công khai kèm mã sinh viên, email và trạng thái tài khoản
-    conn = get_lxc101_connection()
+    logger.info("--- Backfilling Users from Profile.UserProfiles (profile_db) & Identity.Users (identity_db) ---")
+    # Bước 1a: Đọc hồ sơ công khai từ Profile DB riêng biệt (không cross-DB JOIN)
+    profile_conn = get_profile_db_connection()
     try:
-        with conn.cursor() as cur:
+        with profile_conn.cursor() as cur:
             cur.execute("""
-                SELECT p."UserId", p."FullName", p."DisplayName", p."Bio", p."AvatarUrl",
-                       p."CampusId", p."MajorId", p."ProfileVisibility",
-                       u."StudentCode", u."Email", u."AccountStatus"
-                FROM "Profile"."UserProfiles" p
-                LEFT JOIN "Identity"."Users" u ON p."UserId" = u."UserId"
-                WHERE p."DeletedAt" IS NULL AND (p."ProfileVisibility" = 'PUBLIC' OR p."ProfileVisibility" IS NULL)
+                SELECT "UserId", "FullName", "DisplayName", "Bio", "AvatarUrl",
+                       "CampusId", "MajorId", "ProfileVisibility"
+                FROM "Profile"."UserProfiles"
+                WHERE "DeletedAt" IS NULL AND ("ProfileVisibility" = 'PUBLIC' OR "ProfileVisibility" IS NULL)
             """)
-            users = cur.fetchall()
+            profiles = cur.fetchall()
     finally:
-        conn.close()
+        profile_conn.close()
 
-    logger.info("Found %d public user profiles.", len(users))
-    if not users:
+    logger.info("Found %d public user profiles.", len(profiles))
+    if not profiles:
         return
+
+    # Bước 1b: Đọc thông tin định danh từ Identity DB riêng biệt và ghép in-memory theo UserId
+    user_ids = [p["UserId"] for p in profiles]
+    identity_by_user_id = {}
+    identity_conn = get_identity_db_connection()
+    try:
+        with identity_conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT "UserId", "StudentCode", "Email", "AccountStatus"
+                FROM "Identity"."Users"
+                WHERE "UserId" = ANY(%s)
+                """,
+                (user_ids,),
+            )
+            for row in cur.fetchall():
+                identity_by_user_id[row["UserId"]] = row
+    finally:
+        identity_conn.close()
+
+    users = []
+    for p in profiles:
+        ident = identity_by_user_id.get(p["UserId"], {})
+        merged = dict(p)
+        merged["StudentCode"] = ident.get("StudentCode")
+        merged["Email"] = ident.get("Email")
+        merged["AccountStatus"] = ident.get("AccountStatus")
+        users.append(merged)
 
     # Bước 2: Tổng hợp văn bản mô tả sinh viên và tạo Vector Embedding
     texts = []
@@ -150,11 +188,11 @@ def backfill_users(qdrant, embedder):
     logger.info("Users backfill finished. Total: %d", len(points))
 
 
-# Backfill toàn bộ danh mục môn học từ Taxonomy.Course theo từng batch
+# Backfill toàn bộ danh mục môn học từ Taxonomy.Course (taxonomy_db) theo từng batch
 def backfill_courses(qdrant, embedder):
-    logger.info("--- Backfilling Courses from Taxonomy.Course ---")
-    # Bước 1: Đọc toàn bộ danh sách môn học từ PostgreSQL
-    conn = get_lxc103_connection()
+    logger.info("--- Backfilling Courses from Taxonomy.Course (taxonomy_db) ---")
+    # Bước 1: Đọc toàn bộ danh sách môn học từ Taxonomy DB riêng biệt
+    conn = get_taxonomy_db_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""
@@ -207,10 +245,10 @@ def backfill_courses(qdrant, embedder):
     logger.info("Courses backfill finished. Total: %d", total_indexed)
 
 
-# Backfill quy trình học tập từ Content.Workflows lên Qdrant
+# Backfill quy trình học tập từ Content.Workflows (content_db) lên Qdrant
 def backfill_workflows(qdrant, embedder):
-    logger.info("--- Backfilling Workflows from Content.Workflows ---")
-    conn = get_lxc103_connection()
+    logger.info("--- Backfilling Workflows from Content.Workflows (content_db) ---")
+    conn = get_content_db_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""

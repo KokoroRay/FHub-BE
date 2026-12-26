@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
         qdrant.ensure_collection()
     except Exception as e:
         logger.error("Failed to initialize Qdrant collection: %s", e)
-
+    
     # Bước 2: Warm-up model Embedding trước để giảm độ trễ cho request đầu tiên
     try:
         embedder = get_embedder()

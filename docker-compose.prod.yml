@@ -1,118 +1,130 @@
 name: fhub-backend-prod
 
 # ==============================================================================
-# Production Docker Compose Override for Proxmox LXC Database Nodes
+# Production Docker Compose Override for 7 Isolated PostgreSQL LXC Database Nodes
 # ==============================================================================
 # Usage:
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # Description:
-#   In Production, database workloads are partitioned between 2 Proxmox LXC nodes:
-#   - LXC 1 (High Throughput): Identity, Profile, Governance (db: postgres)
-#   - LXC 3 (IAM & Master):   Taxonomy, Content, Interaction, Communication (db: postgres)
+#   Database-per-Service topology across 7 dedicated PostgreSQL 16 LXC instances:
+#   - Identity, Profile, Taxonomy, Content, Governance, Interaction, Communication
+#   (AI Service has no dedicated PostgreSQL database; uses Qdrant Cloud Vector DB,
+#    and connects per-service read-only only during offline backfill.py execution.)
 #
 # Note:
-#   Running without `-f docker-compose.prod.yml` defaults strictly to your Local
-#   PostgreSQL instance (host.docker.internal:5432 / localhost:5432, db: postgres).
+#   Running without `-f docker-compose.prod.yml` defaults strictly to Local
+#   PostgreSQL (host.docker.internal:5432, db: postgres, separated by SearchPath).
 # ==============================================================================
 
 services:
-  # ----------------------------------------------------------------------------
-  # LXC 1: High-Throughput Node (Identity, Profile, Governance)
-  # ----------------------------------------------------------------------------
   identity-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Host=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1};Port=${DB_HIGH_THROUGHPUT_PORT:-5432};Database=${DB_HIGH_THROUGHPUT_NAME:-postgres};Username=${DB_HIGH_THROUGHPUT_USER:-postgres};Password=${DB_HIGH_THROUGHPUT_PASSWORD:-123456};SearchPath=Identity
-      - DB_HOST=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1}
-      - DB_PORT=${DB_HIGH_THROUGHPUT_PORT:-5432}
-      - POSTGRES_USER=${DB_HIGH_THROUGHPUT_USER:-postgres}
-      - POSTGRES_PASSWORD=${DB_HIGH_THROUGHPUT_PASSWORD:-123456}
-      - POSTGRES_DB=${DB_HIGH_THROUGHPUT_NAME:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_IDENTITY_HOST};Port=${DB_PORT:-5432};Database=${DB_IDENTITY_NAME:-postgres};Username=${DB_IDENTITY_USER:-fhub_identity};Password=${DB_IDENTITY_PASSWORD};SearchPath=Identity
+      - DB_HOST=${DB_IDENTITY_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - POSTGRES_USER=${DB_IDENTITY_USER:-fhub_identity}
+      - POSTGRES_PASSWORD=${DB_IDENTITY_PASSWORD}
+      - POSTGRES_DB=${DB_IDENTITY_NAME:-postgres}
 
   profile-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Host=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1};Port=${DB_HIGH_THROUGHPUT_PORT:-5432};Database=${DB_HIGH_THROUGHPUT_NAME:-postgres};Username=${DB_HIGH_THROUGHPUT_USER:-postgres};Password=${DB_HIGH_THROUGHPUT_PASSWORD:-123456};SearchPath=Profile
-      - DB_HOST=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1}
-      - DB_PORT=${DB_HIGH_THROUGHPUT_PORT:-5432}
-      - POSTGRES_USER=${DB_HIGH_THROUGHPUT_USER:-postgres}
-      - POSTGRES_PASSWORD=${DB_HIGH_THROUGHPUT_PASSWORD:-123456}
-      - POSTGRES_DB=${DB_HIGH_THROUGHPUT_NAME:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_PROFILE_HOST};Port=${DB_PORT:-5432};Database=${DB_PROFILE_NAME:-postgres};Username=${DB_PROFILE_USER:-fhub_profile};Password=${DB_PROFILE_PASSWORD};SearchPath=Profile
+      - DB_HOST=${DB_PROFILE_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - POSTGRES_USER=${DB_PROFILE_USER:-fhub_profile}
+      - POSTGRES_PASSWORD=${DB_PROFILE_PASSWORD}
+      - POSTGRES_DB=${DB_PROFILE_NAME:-postgres}
 
-  governance-service:
-    restart: always
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Host=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1};Port=${DB_HIGH_THROUGHPUT_PORT:-5432};Database=${DB_HIGH_THROUGHPUT_NAME:-postgres};Username=${DB_HIGH_THROUGHPUT_USER:-postgres};Password=${DB_HIGH_THROUGHPUT_PASSWORD:-123456};SearchPath=Governance
-      - DB_HOST=${DB_HIGH_THROUGHPUT_HOST:-10.10.10.1}
-      - DB_PORT=${DB_HIGH_THROUGHPUT_PORT:-5432}
-      - POSTGRES_USER=${DB_HIGH_THROUGHPUT_USER:-postgres}
-      - POSTGRES_PASSWORD=${DB_HIGH_THROUGHPUT_PASSWORD:-123456}
-      - POSTGRES_DB=${DB_HIGH_THROUGHPUT_NAME:-postgres}
-
-  # ----------------------------------------------------------------------------
-  # LXC 3: IAM & Master Node (Taxonomy, Content, Interaction, Communication)
-  # ----------------------------------------------------------------------------
   taxonomy-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Host=${DB_IAM_MASTER_HOST:-10.10.10.3};Port=${DB_IAM_MASTER_PORT:-5432};Database=${DB_IAM_MASTER_NAME:-postgres};Username=${DB_IAM_MASTER_USER:-postgres};Password=${DB_IAM_MASTER_PASSWORD:-123456};SearchPath=Taxonomy
-      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
-      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
-      - POSTGRES_USER=${DB_IAM_MASTER_USER:-postgres}
-      - POSTGRES_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
-      - POSTGRES_DB=${DB_IAM_MASTER_NAME:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_TAXONOMY_HOST};Port=${DB_PORT:-5432};Database=${DB_TAXONOMY_NAME:-postgres};Username=${DB_TAXONOMY_USER:-fhub_taxonomy};Password=${DB_TAXONOMY_PASSWORD};SearchPath=Taxonomy
+      - DB_HOST=${DB_TAXONOMY_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - POSTGRES_USER=${DB_TAXONOMY_USER:-fhub_taxonomy}
+      - POSTGRES_PASSWORD=${DB_TAXONOMY_PASSWORD}
+      - POSTGRES_DB=${DB_TAXONOMY_NAME:-postgres}
 
   content-service:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Host=${DB_IAM_MASTER_HOST:-10.10.10.3};Port=${DB_IAM_MASTER_PORT:-5432};Database=${DB_IAM_MASTER_NAME:-postgres};Username=${DB_IAM_MASTER_USER:-postgres};Password=${DB_IAM_MASTER_PASSWORD:-123456};SearchPath=Content
-      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
-      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
-      - POSTGRES_USER=${DB_IAM_MASTER_USER:-postgres}
-      - POSTGRES_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
-      - POSTGRES_DB=${DB_IAM_MASTER_NAME:-postgres}
+      - ConnectionStrings__DefaultConnection=Host=${DB_CONTENT_HOST};Port=${DB_PORT:-5432};Database=${DB_CONTENT_NAME:-postgres};Username=${DB_CONTENT_USER:-fhub_content};Password=${DB_CONTENT_PASSWORD};SearchPath=Content
+      - DB_HOST=${DB_CONTENT_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - POSTGRES_USER=${DB_CONTENT_USER:-fhub_content}
+      - POSTGRES_PASSWORD=${DB_CONTENT_PASSWORD}
+      - POSTGRES_DB=${DB_CONTENT_NAME:-postgres}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
-      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME:-fhub-storage}
+      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME:-fhub-storage-s3}
       - AWS_REGION=${AWS_REGION:-ap-southeast-1}
       - AWS_S3_PUBLIC_URL=${AWS_S3_PUBLIC_URL:-/api/content/media}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
+
+  governance-service:
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=${DB_GOVERNANCE_HOST};Port=${DB_PORT:-5432};Database=${DB_GOVERNANCE_NAME:-postgres};Username=${DB_GOVERNANCE_USER:-fhub_governance};Password=${DB_GOVERNANCE_PASSWORD};SearchPath=Governance
+      - DB_HOST=${DB_GOVERNANCE_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - POSTGRES_USER=${DB_GOVERNANCE_USER:-fhub_governance}
+      - POSTGRES_PASSWORD=${DB_GOVERNANCE_PASSWORD}
+      - POSTGRES_DB=${DB_GOVERNANCE_NAME:-postgres}
 
   interaction-service:
     restart: always
     environment:
       - ENV=production
-      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
-      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
-      - DB_USER=${DB_IAM_MASTER_USER:-postgres}
-      - DB_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
-      - DB_NAME=${DB_IAM_MASTER_NAME:-postgres}
+      - DB_HOST=${DB_INTERACTION_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_USER=${DB_INTERACTION_USER:-fhub_interaction}
+      - DB_PASSWORD=${DB_INTERACTION_PASSWORD}
+      - DB_NAME=${DB_INTERACTION_NAME:-postgres}
       - DB_SCHEMA=Interaction
 
   communication-service:
     restart: always
     environment:
       - ENV=production
-      - DB_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
-      - DB_PORT=${DB_IAM_MASTER_PORT:-5432}
-      - DB_USER=${DB_IAM_MASTER_USER:-postgres}
-      - DB_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
-      - DB_NAME=${DB_IAM_MASTER_NAME:-postgres}
+      - DB_HOST=${DB_COMMUNICATION_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_USER=${DB_COMMUNICATION_USER:-fhub_communication}
+      - DB_PASSWORD=${DB_COMMUNICATION_PASSWORD}
+      - DB_NAME=${DB_COMMUNICATION_NAME:-postgres}
       - DB_SCHEMA=Communication
 
   ai-service:
     restart: always
     environment:
-      - QDRANT_URL=${QDRANT_URL:-http://10.10.10.2:6333}
+      - QDRANT_URL=${QDRANT_URL}
       - QDRANT_API_KEY=${QDRANT_API_KEY:-}
-      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-10.10.10.2:9092}
-      - DB_IAM_MASTER_HOST=${DB_IAM_MASTER_HOST:-10.10.10.3}
-      - DB_IAM_MASTER_PORT=${DB_IAM_MASTER_PORT:-5432}
-      - DB_IAM_MASTER_USER=${DB_IAM_MASTER_USER:-postgres}
-      - DB_IAM_MASTER_PASSWORD=${DB_IAM_MASTER_PASSWORD:-123456}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS}
+      # Per-service DB connections used only when running offline scripts/backfill.py
+      - DB_CONTENT_HOST=${DB_CONTENT_HOST}
+      - DB_CONTENT_PORT=${DB_PORT:-5432}
+      - DB_CONTENT_USER=${DB_CONTENT_USER:-fhub_content}
+      - DB_CONTENT_PASSWORD=${DB_CONTENT_PASSWORD}
+      - DB_CONTENT_NAME=${DB_CONTENT_NAME:-postgres}
+      - DB_TAXONOMY_HOST=${DB_TAXONOMY_HOST}
+      - DB_TAXONOMY_PORT=${DB_PORT:-5432}
+      - DB_TAXONOMY_USER=${DB_TAXONOMY_USER:-fhub_taxonomy}
+      - DB_TAXONOMY_PASSWORD=${DB_TAXONOMY_PASSWORD}
+      - DB_TAXONOMY_NAME=${DB_TAXONOMY_NAME:-postgres}
+      - DB_PROFILE_HOST=${DB_PROFILE_HOST}
+      - DB_PROFILE_PORT=${DB_PORT:-5432}
+      - DB_PROFILE_USER=${DB_PROFILE_USER:-fhub_profile}
+      - DB_PROFILE_PASSWORD=${DB_PROFILE_PASSWORD}
+      - DB_PROFILE_NAME=${DB_PROFILE_NAME:-postgres}
+      - DB_IDENTITY_HOST=${DB_IDENTITY_HOST}
+      - DB_IDENTITY_PORT=${DB_PORT:-5432}
+      - DB_IDENTITY_USER=${DB_IDENTITY_USER:-fhub_identity}
+      - DB_IDENTITY_PASSWORD=${DB_IDENTITY_PASSWORD}
+      - DB_IDENTITY_NAME=${DB_IDENTITY_NAME:-postgres}

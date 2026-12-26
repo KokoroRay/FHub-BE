@@ -50,7 +50,7 @@ func (s *voteService) getOrCreateAccount(ctx context.Context, userId int64) (*do
 }
 
 // getOrCreateTarget lấy đối tượng nội dung mục tiêu hoặc tự tạo mới nếu chưa tồn tại
-func (s *voteService) getOrCreateTarget(ctx context.Context, targetType string, externalTargetId int64) (*domain.EngagementTarget, error) {
+func (s *voteService) getOrCreateTarget(ctx context.Context, targetType string, externalTargetId int64, ownerUserId *int64) (*domain.EngagementTarget, error) {
 	target, err := s.targetRepo.GetByExternalIdAndType(ctx, externalTargetId, targetType)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -59,6 +59,7 @@ func (s *voteService) getOrCreateTarget(ctx context.Context, targetType string, 
 		target = &domain.EngagementTarget{
 			TargetType:       targetType,
 			ExternalTargetId: externalTargetId,
+			OwnerUserId:      ownerUserId,
 			IsActive:         true,
 			CreatedAt:        time.Now(),
 			UpdatedAt:        time.Now(),
@@ -101,6 +102,10 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 	if err := domain.ValidateProcessVoteRequest(&req); err != nil {
 		return nil, err
 	}
+	// Chống tự vote nội dung của chính mình (BR-40, BR-79, CR-04)
+	if req.OwnerUserId != nil && *req.OwnerUserId > 0 && *req.OwnerUserId == userId {
+		return nil, domain.ErrSelfVoteNotAllowed
+	}
 	targetType, _ := domain.NormalizeVoteTargetType(req.TargetType)
 
 	account, err := s.getOrCreateAccount(ctx, userId)
@@ -111,9 +116,12 @@ func (s *voteService) ProcessVote(ctx context.Context, userId int64, req domain.
 		return nil, domain.ErrAccountDeactivated
 	}
 
-	target, err := s.getOrCreateTarget(ctx, targetType, req.TargetId)
+	target, err := s.getOrCreateTarget(ctx, targetType, req.TargetId, req.OwnerUserId)
 	if err != nil {
 		return nil, err
+	}
+	if target.OwnerUserId != nil && *target.OwnerUserId > 0 && *target.OwnerUserId == userId {
+		return nil, domain.ErrSelfVoteNotAllowed
 	}
 
 	existing, err := s.voteRepo.GetByAccountAndTarget(ctx, account.EngagementAccountId, target.EngagementTargetId)

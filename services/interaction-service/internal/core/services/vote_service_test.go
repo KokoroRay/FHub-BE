@@ -249,6 +249,34 @@ func TestVoteService_ProcessVote(t *testing.T) {
 			t.Errorf("expected VoteValue 1, got %d", res.VoteValue)
 		}
 	})
+
+	t.Run("Self-vote blocked when target OwnerUserId matches voter", func(t *testing.T) {
+		ownerId := int64(42)
+		accRepo := &MockAccountRepo{accountResult: &domain.EngagementAccount{EngagementAccountId: 1, UserId: ownerId, IsActive: true}}
+		targetRepo := &MockTargetRepo{targetResult: &domain.EngagementTarget{EngagementTargetId: 100, OwnerUserId: &ownerId}}
+		voteRepo := &MockVoteRepo{}
+		svc := services.NewVoteService(voteRepo, accRepo, targetRepo)
+
+		req := domain.ProcessVoteRequest{TargetType: "ANSWER", TargetId: 50, VoteValue: 1}
+		_, err := svc.ProcessVote(ctx, ownerId, req)
+		if !errors.Is(err, domain.ErrSelfVoteNotAllowed) {
+			t.Errorf("expected ErrSelfVoteNotAllowed, got %v", err)
+		}
+		if voteRepo.lastCreatedVote != nil {
+			t.Errorf("expected no vote to be created on self-vote attempt")
+		}
+	})
+
+	t.Run("Self-vote blocked when request OwnerUserId matches voter", func(t *testing.T) {
+		ownerId := int64(77)
+		svc := services.NewVoteService(&MockVoteRepo{}, &MockAccountRepo{}, &MockTargetRepo{})
+		req := domain.ProcessVoteRequest{TargetType: "QUESTION", TargetId: 51, VoteValue: 1, OwnerUserId: &ownerId}
+
+		_, err := svc.ProcessVote(ctx, ownerId, req)
+		if !errors.Is(err, domain.ErrSelfVoteNotAllowed) {
+			t.Errorf("expected ErrSelfVoteNotAllowed, got %v", err)
+		}
+	})
 }
 
 func TestVoteService_RemoveVote(t *testing.T) {
