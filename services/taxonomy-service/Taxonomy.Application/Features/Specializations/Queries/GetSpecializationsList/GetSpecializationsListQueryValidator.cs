@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Specializations.Queries.GetSpecializationsList;
 
+// Kiểm tra tham số đầu vào khi truy vấn danh sách chuyên ngành
 public class GetSpecializationsListQueryValidator : AbstractValidator<GetSpecializationsListQuery>
 {
     public GetSpecializationsListQueryValidator()

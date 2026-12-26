@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Queries.GetActiveSessionsAndDevices;
+using Identity.Application.Features.Queries.Auth.GetActiveSessionsAndDevices;
 
 namespace Identity.Application.Validators;
 

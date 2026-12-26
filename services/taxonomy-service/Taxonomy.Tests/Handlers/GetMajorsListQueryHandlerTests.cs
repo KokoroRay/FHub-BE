@@ -3,7 +3,7 @@ using Moq;
 using Taxonomy.Application.DTOs.Common;
 using Taxonomy.Application.Features.Majors.Queries.GetMajorsList;
 using Taxonomy.Domain.Entities;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Xunit;
 
 namespace Taxonomy.Tests.Handlers;

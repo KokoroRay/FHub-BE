@@ -7,17 +7,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Content.Infrastructure.Persistence.Repositories;
 
+// Triển khai EF Core cho IQuestionRepository quản lý câu hỏi, câu trả lời và bình luận.
 public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepository
 {
     private const string AnonymousAuthorName = "Sinh viên ẩn danh";
 
+    // Thêm câu hỏi mới vào DbContext
     public void AddQuestion(Question question) => db.Questions.Add(question);
 
+    // Tìm câu hỏi chưa bị xóa mềm kèm thẻ ngữ nghĩa và câu trả lời hay nhất
     public Task<Question?> FindQuestionAsync(long id, CancellationToken ct) => db.Questions
         .Include(q => q.ContentTags)
         .Include(q => q.BestAnswer)
         .SingleOrDefaultAsync(q => q.QuestionId == id && q.DeletedAt == null, ct);
 
+    // Tìm chi tiết câu hỏi kèm thẻ, câu trả lời và bình luận chưa bị xóa mềm
     public Task<Question?> FindQuestionWithDetailsAsync(long id, CancellationToken ct) => db.Questions
         .Include(q => q.ContentTags)
         .Include(q => q.BestAnswer)
@@ -25,6 +29,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         .Include(q => q.Comments.Where(c => c.DeletedAt == null))
         .SingleOrDefaultAsync(q => q.QuestionId == id && q.DeletedAt == null, ct);
 
+    // Lưu câu hỏi trong transaction: xử lý xóa thẻ bị gỡ và dọn SeriesItems khi xóa mềm
     public async Task SaveQuestionAsync(Question question, CancellationToken ct)
     {
         db.ChangeTracker.DetectChanges();
@@ -42,6 +47,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // Xóa cứng các bản ghi SeriesItem mồ côi khi câu hỏi bị xóa mềm
         if (question.DeletedAt != null)
         {
             var orphanSeriesItems = await db.SeriesItems
@@ -55,6 +61,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         await transaction.CommitAsync(ct);
     }
 
+    // Lấy danh sách câu hỏi có phân trang, lọc theo trạng thái/môn học/thẻ/từ khóa và sắp xếp
     public async Task<QuestionPage> ListQuestionsAsync(GetQuestionsListQuery request, CancellationToken ct)
     {
         var query = db.Questions.AsNoTracking()
@@ -79,7 +86,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         }
         else
         {
-            // Public feed: strictly only published / active questions for all users (including privileged users on feed)
+            // Bảng tin công khai chỉ hiển thị các câu hỏi đang mở, đã giải quyết hoặc đã đóng
             query = query.Where(q => q.Status == "OPEN" || q.Status == "RESOLVED" || q.Status == "CLOSED");
         }
 
@@ -93,6 +100,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
             query = query.Where(q => q.ContentTags.Any(t => t.SemanticTagId == request.SemanticTagId.Value));
         }
 
+        // Thoát các ký tự đại diện LIKE trước khi tìm kiếm trên tiêu đề và nội dung
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var sanitizedSearch = request.Search.Trim()
@@ -105,6 +113,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
                                   || EF.Functions.ILike(q.Body, pattern, "\\"));
         }
 
+        // Sắp xếp ưu tiên câu hỏi được ghim lên đầu, sau đó theo tiêu chí được chọn
         var sortedQuery = (request.SortBy?.ToLowerInvariant()) switch
         {
             "oldest" or "createdat_asc" or "created_at_asc" => query.OrderByDescending(q => q.IsPinned).ThenBy(q => q.CreatedAt).ThenBy(q => q.QuestionId),
@@ -141,6 +150,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
             })
             .ToListAsync(ct);
 
+        // Ẩn thông tin tác giả nếu câu hỏi đăng ẩn danh và người xem không có quyền
         var items = rawItems.Select(q =>
         {
             var isAuthor = request.CurrentUserId.HasValue && request.CurrentUserId.Value == q.AuthorUserId;
@@ -173,6 +183,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         return new QuestionPage(items, total, request.PageNumber, request.PageSize);
     }
 
+    // Tăng bộ đếm lượt xem câu hỏi trực tiếp bằng ExecuteUpdateAsync
     public async Task IncrementViewCountAsync(long questionId, CancellationToken ct)
     {
         await db.Questions
@@ -180,18 +191,22 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
             .ExecuteUpdateAsync(s => s.SetProperty(q => q.ViewCount, q => q.ViewCount + 1), ct);
     }
 
-    // Answers
+    // ─── Câu trả lời (Answers) ───────────────────────────────────────────────
+    // Thêm câu trả lời mới vào DbContext
     public void AddAnswer(Answer answer) => db.Answers.Add(answer);
 
+    // Tìm câu trả lời chưa bị xóa mềm kèm câu hỏi cha
     public Task<Answer?> FindAnswerAsync(long id, CancellationToken ct) => db.Answers
         .Include(a => a.Question)
         .SingleOrDefaultAsync(a => a.AnswerId == id && a.DeletedAt == null, ct);
 
+    // Lưu thay đổi câu trả lời vào cơ sở dữ liệu
     public async Task SaveAnswerAsync(Answer answer, CancellationToken ct)
     {
         await db.SaveChangesAsync(ct);
     }
 
+    // Lấy danh sách câu trả lời theo câu hỏi (ưu tiên câu trả lời hay nhất và câu được kiểm duyệt)
     public async Task<IReadOnlyList<AnswerDto>> ListAnswersByQuestionAsync(GetAnswersByQuestionQuery request, CancellationToken ct)
     {
         var question = await db.Questions.AsNoTracking()
@@ -232,19 +247,23 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         }).ToList();
     }
 
-    // Comments
+    // ─── Bình luận (Comments) ────────────────────────────────────────────────
+    // Thêm bình luận mới vào DbContext
     public void AddComment(Comment comment) => db.Comments.Add(comment);
 
+    // Tìm bình luận chưa bị xóa mềm kèm câu hỏi hoặc câu trả lời liên quan
     public Task<Comment?> FindCommentAsync(long id, CancellationToken ct) => db.Comments
         .Include(c => c.Question)
         .Include(c => c.Answer)
         .SingleOrDefaultAsync(c => c.CommentId == id && c.DeletedAt == null, ct);
 
+    // Lưu thay đổi bình luận vào cơ sở dữ liệu
     public async Task SaveCommentAsync(Comment comment, CancellationToken ct)
     {
         await db.SaveChangesAsync(ct);
     }
 
+    // Lấy danh sách bình luận gốc của một câu hỏi kèm các phản hồi con
     public async Task<IReadOnlyList<CommentDto>> ListCommentsByQuestionAsync(GetCommentsByQuestionQuery request, CancellationToken ct)
     {
         var comments = await db.Comments.AsNoTracking()
@@ -256,6 +275,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         return comments.Select(c => MapComment(c, request.CurrentUserId, request.IsPrivileged)).ToList();
     }
 
+    // Lấy danh sách bình luận gốc của một câu trả lời kèm các phản hồi con
     public async Task<IReadOnlyList<CommentDto>> ListCommentsByAnswerAsync(GetCommentsByAnswerQuery request, CancellationToken ct)
     {
         var comments = await db.Comments.AsNoTracking()
@@ -267,6 +287,7 @@ public sealed class QuestionRepository(ContentDbContext db) : IQuestionRepositor
         return comments.Select(c => MapComment(c, request.CurrentUserId, request.IsPrivileged)).ToList();
     }
 
+    // Đệ quy chuyển đổi entity Comment sang DTO và ẩn tác giả nếu bình luận ẩn danh
     private static CommentDto MapComment(Comment c, long? currentUserId, bool isPrivileged)
     {
         var isAuthor = currentUserId.HasValue && currentUserId.Value == c.AuthorUserId;

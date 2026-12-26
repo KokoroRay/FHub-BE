@@ -34,7 +34,7 @@ func handleVoteDomainError(w http.ResponseWriter, err error) {
 		respondWithError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, domain.ErrUnauthorized):
 		respondWithError(w, http.StatusUnauthorized, err.Error())
-	case errors.Is(err, domain.ErrForbidden):
+	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrSelfVoteNotAllowed):
 		respondWithError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, domain.ErrAccountDeactivated):
 		respondWithError(w, http.StatusForbidden, err.Error())

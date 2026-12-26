@@ -1,5 +1,5 @@
 using Moq;
-using Identity.Application.Features.Commands.ProcessLegacyTwoFactor;
+using Identity.Application.Features.Commands.Auth.ProcessLegacyTwoFactor;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

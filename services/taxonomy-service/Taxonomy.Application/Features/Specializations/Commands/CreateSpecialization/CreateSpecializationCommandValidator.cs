@@ -2,6 +2,7 @@ using FluentValidation;
 
 namespace Taxonomy.Application.Features.Specializations.Commands.CreateSpecialization;
 
+// Kiểm tra dữ liệu đầu vào khi tạo mới chuyên ngành
 public class CreateSpecializationCommandValidator : AbstractValidator<CreateSpecializationCommand>
 {
     public CreateSpecializationCommandValidator()

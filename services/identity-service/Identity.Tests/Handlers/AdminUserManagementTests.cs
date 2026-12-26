@@ -1,8 +1,8 @@
 using Moq;
 using Identity.Application.DTOs.Common;
 using Identity.Application.DTOs.Users;
-using Identity.Application.Features.Commands.DeleteUserAccount;
-using Identity.Application.Features.Commands.UpdateUserAccountStatus;
+using Identity.Application.Features.Commands.Users.DeleteUserAccount;
+using Identity.Application.Features.Commands.Users.UpdateUserAccountStatus;
 using Identity.Application.Interfaces;
 using Identity.Domain.Constants;
 using Identity.Domain.Entities;

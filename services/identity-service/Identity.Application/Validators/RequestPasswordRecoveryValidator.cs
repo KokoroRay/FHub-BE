@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Commands.RequestPasswordRecovery;
+using Identity.Application.Features.Commands.Auth.RequestPasswordRecovery;
 
 namespace Identity.Application.Validators;
 

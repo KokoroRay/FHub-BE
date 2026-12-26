@@ -6,11 +6,13 @@ using MediatR;
 
 namespace Content.Application.Features.Queries.CourseReviews;
 
+// Xử lý các truy vấn đọc dữ liệu cho đánh giá môn học (Course Review).
 public sealed class CourseReviewQueryHandlers(
     ICourseReviewRepository repository) :
     IRequestHandler<GetCourseReviewsListQuery, CourseReviewPage>,
     IRequestHandler<GetCourseReviewDetailQuery, CourseReviewDto>
 {
+    // Lấy danh sách đánh giá môn học có phân trang; yêu cầu đăng nhập nếu lọc theo bài của tôi
     public async Task<CourseReviewPage> Handle(GetCourseReviewsListQuery request, CancellationToken ct)
     {
         if (request.Mine && !request.CurrentUserId.HasValue)
@@ -21,6 +23,7 @@ public sealed class CourseReviewQueryHandlers(
         return await repository.ListAsync(request, ct);
     }
 
+    // Lấy chi tiết một đánh giá môn học chưa bị xóa mềm
     public async Task<CourseReviewDto> Handle(GetCourseReviewDetailQuery request, CancellationToken ct)
     {
         var review = await repository.FindAsync(request.CourseReviewId, ct);
@@ -32,6 +35,7 @@ public sealed class CourseReviewQueryHandlers(
         return Map(review, request.CurrentUserId, request.IsPrivileged);
     }
 
+    // Chuyển đổi entity CourseReview sang DTO và ẩn AuthorUserId nếu đánh giá ẩn danh
     private static CourseReviewDto Map(CourseReview r, long? currentUserId, bool isPrivileged)
     {
         var isAuthor = currentUserId.HasValue && currentUserId.Value == r.AuthorUserId;

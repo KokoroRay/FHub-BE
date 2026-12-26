@@ -1,5 +1,6 @@
 using MediatR;
-using Taxonomy.Application.DTOs;
+using Taxonomy.Application.DTOs.Campuses;
+using Taxonomy.Application.DTOs.Common;
 
 namespace Taxonomy.Application.Features.Campuses.Queries.GetCampusList;
 

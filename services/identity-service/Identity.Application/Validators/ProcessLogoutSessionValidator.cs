@@ -1,5 +1,5 @@
 using FluentValidation;
-using Identity.Application.Features.Commands.ProcessLogoutSession;
+using Identity.Application.Features.Commands.Auth.ProcessLogoutSession;
 
 namespace Identity.Application.Validators;
 

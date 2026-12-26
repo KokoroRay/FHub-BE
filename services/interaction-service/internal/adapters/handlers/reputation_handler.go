@@ -38,6 +38,8 @@ func handleReputationDomainError(w http.ResponseWriter, err error) {
 		respondWithError(w, http.StatusConflict, err.Error())
 	case domain.ErrUnauthorized:
 		respondWithError(w, http.StatusUnauthorized, err.Error())
+	case domain.ErrSelfVoteNotAllowed:
+		respondWithError(w, http.StatusForbidden, err.Error())
 	default:
 		respondWithError(w, http.StatusInternalServerError, err.Error())
 	}
@@ -52,10 +54,17 @@ func (h *ReputationHandler) ProcessEvent(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Nếu body không truyền userId thì lấy từ token/header xác thực
-	if req.UserId <= 0 {
-		if uid, err := extractUserId(r); err == nil && uid > 0 {
-			req.UserId = uid
-		}
+	callerId, callerErr := extractUserId(r)
+	if req.UserId <= 0 && callerErr == nil && callerId > 0 {
+		req.UserId = callerId
+	}
+
+	// Chặn tự cộng điểm Karma từ sự kiện vote cho chính nội dung của mình (BR-40, BR-79, CR-04)
+	upperRule := strings.ToUpper(strings.TrimSpace(req.RuleCode))
+	isVoteRule := strings.Contains(upperRule, "VOTE")
+	if isVoteRule && callerErr == nil && callerId > 0 && req.UserId == callerId {
+		handleReputationDomainError(w, domain.ErrSelfVoteNotAllowed)
+		return
 	}
 
 	resp, err := h.reputationService.ProcessEvent(r.Context(), req)

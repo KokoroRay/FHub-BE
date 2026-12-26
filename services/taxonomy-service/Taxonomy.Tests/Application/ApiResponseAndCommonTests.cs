@@ -79,23 +79,6 @@ public class ApiResponseAndCommonTests
         zeroPageSize.TotalPages.Should().Be(0);
     }
 
-    [Fact]
-    public void LegacyPagedResult_ShouldFunctionProperly()
-    {
-        var legacyEmpty = new Taxonomy.Application.DTOs.PagedResult<string>();
-        legacyEmpty.Items.Should().BeEmpty();
-
-        var legacyWithItems = new Taxonomy.Application.DTOs.PagedResult<string>(
-            new[] { "a", "b" },
-            totalCount: 20,
-            pageNumber: 2,
-            pageSize: 5);
-
-        legacyWithItems.TotalPages.Should().Be(4);
-        legacyWithItems.HasPreviousPage.Should().BeTrue();
-        legacyWithItems.HasNextPage.Should().BeTrue();
-    }
-
     [Theory]
     [InlineData("  CSharp .NET  ", "csharp-dot-net")]
     [InlineData("Đại Học FPT", "dai-hoc-fpt")]

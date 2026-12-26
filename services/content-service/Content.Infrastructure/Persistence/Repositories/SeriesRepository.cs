@@ -7,12 +7,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Content.Infrastructure.Persistence.Repositories;
 
-/// <summary>
-/// EF Core implementation of <see cref="ISeriesRepository"/>.
-/// </summary>
+// Triển khai EF Core cho ISeriesRepository quản lý chuỗi bài viết.
 public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
 {
-    // ─── Find ─────────────────────────────────────────────────────────────────
+    // ─── Tìm kiếm (Find) ─────────────────────────────────────────────────────
+
+    // Tìm chuỗi bài viết chưa bị xóa mềm kèm các mục hợp lệ (Article, Workflow, Question chưa xóa)
 
     public Task<Series?> FindAsync(long seriesId, CancellationToken ct) =>
         db.Series
@@ -33,11 +33,15 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
                 .ThenInclude(i => i.Question)
             .SingleOrDefaultAsync(s => s.SeriesId == seriesId && s.DeletedAt == null, ct);
 
-    // ─── Add ──────────────────────────────────────────────────────────────────
+    // ─── Thêm mới (Add) ──────────────────────────────────────────────────────
+
+    // Thêm chuỗi bài viết mới vào DbContext
 
     public void Add(Series series) => db.Series.Add(series);
 
-    // ─── Save ─────────────────────────────────────────────────────────────────
+    // ─── Lưu thay đổi (Save) ──────────────────────────────────────────────────
+
+    // Lưu chuỗi bài viết trong transaction và nạp lại danh sách mục liên quan
 
     public async Task SaveAsync(Series series, CancellationToken ct)
     {
@@ -60,7 +64,9 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
         await tx.CommitAsync(ct);
     }
 
-    // ─── Add Item ─────────────────────────────────────────────────────────────
+    // ─── Thêm mục vào chuỗi (Add Item) ────────────────────────────────────────
+
+    // Thêm một mục mới vào chuỗi bài viết
 
     public async Task AddItemAsync(SeriesItem item, CancellationToken ct)
     {
@@ -68,7 +74,9 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
         await db.SaveChangesAsync(ct);
     }
 
-    // ─── Remove Item ──────────────────────────────────────────────────────────
+    // ─── Xóa mục khỏi chuỗi (Remove Item) ────────────────────────────────────
+
+    // Xóa một mục khỏi chuỗi bài viết theo SeriesItemId
 
     public async Task RemoveItemAsync(long seriesItemId, CancellationToken ct)
     {
@@ -81,7 +89,9 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
         }
     }
 
-    // ─── Reorder Items ────────────────────────────────────────────────────────
+    // ─── Sắp xếp lại thứ tự (Reorder Items) ───────────────────────────────────
+
+    // Cập nhật lại vị trí hiển thị của các mục trong chuỗi bài viết trong transaction
 
     public async Task ReorderItemsAsync(
         long seriesId,
@@ -105,19 +115,21 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
         await tx.CommitAsync(ct);
     }
 
-    // ─── List ─────────────────────────────────────────────────────────────────
+    // ─── Danh sách (List) ─────────────────────────────────────────────────────
+
+    // Lấy danh sách chuỗi bài viết có phân trang, tìm kiếm và sắp xếp
 
     public async Task<SeriesPage> ListAsync(GetSeriesListQuery request, CancellationToken ct)
     {
         var query = db.Series.AsNoTracking().Where(s => s.DeletedAt == null);
 
-        // Visibility
+        // Lọc theo phạm vi hiển thị (của tôi hoặc đã xuất bản)
         if (request.Mine)
             query = query.Where(s => s.AuthorUserId == request.UserId);
         else
             query = query.Where(s => s.Status == "PUBLISHED");
 
-        // Search
+        // Lọc theo từ khóa tìm kiếm trên tiêu đề và mô tả (escape ký tự đặc biệt LIKE)
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var sanitized = request.Search.Trim()
@@ -130,7 +142,7 @@ public sealed class SeriesRepository(ContentDbContext db) : ISeriesRepository
                 || (s.Description != null && EF.Functions.ILike(s.Description, pattern, "\\")));
         }
 
-        // Sort
+        // Sắp xếp kết quả theo tiêu chí yêu cầu
         var sorted = (request.SortBy?.ToLowerInvariant()) switch
         {
             "title_asc"      => query.OrderBy(s => s.Title).ThenByDescending(s => s.SeriesId),

@@ -2,10 +2,11 @@ using MediatR;
 using Taxonomy.Application.DTOs.Specializations;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 
 namespace Taxonomy.Application.Features.Specializations.Commands.CreateSpecialization;
 
+// Xử lý lệnh tạo mới chuyên ngành
 public class CreateSpecializationCommandHandler : IRequestHandler<CreateSpecializationCommand, SpecializationDto>
 {
     private readonly ISpecializationRepository _specializationRepository;
@@ -21,20 +22,24 @@ public class CreateSpecializationCommandHandler : IRequestHandler<CreateSpeciali
 
     public async Task<SpecializationDto> Handle(CreateSpecializationCommand request, CancellationToken cancellationToken)
     {
+        // Kiểm tra ngành học (Major) cha có tồn tại trong hệ thống không
         var major = await _majorRepository.GetByIdAsync(request.MajorId, cancellationToken);
         if (major == null)
         {
             throw new NotFoundException(nameof(Major), request.MajorId);
         }
 
+        // Chuẩn hóa mã chuyên ngành (cắt khoảng trắng, viết hoa)
         var normalizedCode = request.SpecializationCode.Trim().ToUpperInvariant();
 
+        // Kiểm tra trùng mã chuyên ngành trong cùng ngành học
         var exists = await _specializationRepository.ExistsCodeAsync(request.MajorId, normalizedCode, null, cancellationToken);
         if (exists)
         {
             throw new ConflictException($"Specialization with code '{normalizedCode}' already exists in major '{major.MajorCode}'.");
         }
 
+        // Khởi tạo thực thể chuyên ngành mới
         var specialization = new Specialization
         {
             MajorId = request.MajorId,
@@ -48,9 +53,11 @@ public class CreateSpecializationCommandHandler : IRequestHandler<CreateSpeciali
             UpdatedAt = DateTime.UtcNow
         };
 
+        // Lưu chuyên ngành mới vào cơ sở dữ liệu
         await _specializationRepository.AddAsync(specialization, cancellationToken);
         await _specializationRepository.SaveChangesAsync(cancellationToken);
 
+        // Chuyển đổi sang DTO để trả về kết quả
         return new SpecializationDto
         {
             SpecializationId = specialization.SpecializationId,

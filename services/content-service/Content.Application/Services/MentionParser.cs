@@ -9,12 +9,11 @@ namespace Content.Application.Services;
 // Tiện ích phân tích cú pháp @Mention dạng @[DisplayName](userId) trong nội dung văn bản/markdown
 public static partial class MentionParser
 {
+    // Regex khớp định dạng @[Tên hiển thị](userId)
     [GeneratedRegex(@"@\[[^\]]+\]\((\d+)\)", RegexOptions.Compiled)]
     private static partial Regex MentionRegex();
 
-    /// <summary>
-    /// Trích xuất danh sách UserId duy nhất được gắn thẻ trong nội dung, loại trừ người gửi.
-    /// </summary>
+    // Trích xuất danh sách UserId duy nhất được gắn thẻ trong nội dung, loại trừ người gửi.
     public static IReadOnlyList<long> ExtractMentionedUserIds(string? content, long? excludeUserId = null)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -38,9 +37,7 @@ public static partial class MentionParser
         return [.. ids];
     }
 
-    /// <summary>
-    /// Gửi thông báo nhắc tên (@Mention) tới tất cả người dùng được gắn thẻ trong nội dung.
-    /// </summary>
+    // Gửi thông báo nhắc tên (@Mention) tới tất cả người dùng được gắn thẻ trong nội dung.
     public static async Task DispatchMentionsAsync(
         INotificationDispatcher? dispatcher,
         string? content,

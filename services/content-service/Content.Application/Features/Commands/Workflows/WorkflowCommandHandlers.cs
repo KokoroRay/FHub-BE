@@ -7,10 +7,7 @@ using MediatR;
 
 namespace Content.Application.Features.Commands.Workflows;
 
-/// <summary>
-/// Handles all write operations for Workflow Management:
-/// Create, Update (full replace including steps), and soft-Delete.
-/// </summary>
+// Xử lý các lệnh ghi cho Workflow: tạo mới, cập nhật toàn bộ (gồm các bước) và xóa mềm.
 public sealed class WorkflowCommandHandlers(
     IWorkflowRepository repository,
     TimeProvider clock) :
@@ -18,9 +15,12 @@ public sealed class WorkflowCommandHandlers(
     IRequestHandler<UpdateWorkflowCommand, WorkflowDetailDto>,
     IRequestHandler<DeleteWorkflowCommand>
 {
+    // Lấy thời gian UTC hiện tại ở dạng Unspecified để lưu DB nhất quán
     private DateTime Now => DateTime.SpecifyKind(clock.GetUtcNow().UtcDateTime, DateTimeKind.Unspecified);
 
-    // ─── Create ──────────────────────────────────────────────────────────────
+    // ─── Tạo mới (Create) ────────────────────────────────────────────────────
+
+    // Xử lý tạo workflow mới kèm các bước và thẻ phân loại
 
     public async Task<WorkflowDetailDto> Handle(CreateWorkflowCommand request, CancellationToken ct)
     {
@@ -29,28 +29,28 @@ public sealed class WorkflowCommandHandlers(
 
         var req = request.Request ?? throw new WorkflowException("VALIDATION_ERROR", "Request payload is required.");
 
-        // Validate title
+        // Kiểm tra tiêu đề
         if (!WorkflowTextRules.IsTitleValid(req.Title, out var titleError))
             throw new WorkflowException("VALIDATION_ERROR", titleError);
 
-        // Validate summary
+        // Kiểm tra tóm tắt
         if (!WorkflowTextRules.IsSummaryValid(req.Summary, out var summaryError))
             throw new WorkflowException("VALIDATION_ERROR", summaryError);
 
-        // Validate status (defaults to DRAFT if not specified)
+        // Kiểm tra trạng thái (mặc định là DRAFT nếu không truyền)
         var rawStatus = req.Status ?? "DRAFT";
         if (!WorkflowTextRules.IsStatusValid(rawStatus, out var statusError))
             throw new WorkflowException("VALIDATION_ERROR", statusError);
 
-        // Validate courseId
+        // Kiểm tra mã môn học
         if (!WorkflowTextRules.IsCourseIdValid(req.CourseId, out var courseError))
             throw new WorkflowException("VALIDATION_ERROR", courseError);
 
-        // Validate semanticTagIds
+        // Kiểm tra danh sách thẻ ngữ nghĩa
         if (!WorkflowTextRules.AreSemanticTagsValid(req.SemanticTagIds, out var tagsError))
             throw new WorkflowException("VALIDATION_ERROR", tagsError);
 
-        // Validate steps
+        // Kiểm tra danh sách các bước thực hiện
         var stepTuples = (req.Steps ?? [])
             .Select(s => (s.StepNumber, s.Title, s.Content, s.MediaUrl))
             .ToList();
@@ -75,7 +75,7 @@ public sealed class WorkflowCommandHandlers(
             UpdatedAt = now
         };
 
-        // Add steps ordered by StepNumber
+        // Thêm các bước theo đúng thứ tự StepNumber
         foreach (var step in stepTuples.OrderBy(s => s.StepNumber))
         {
             workflow.WorkflowSteps.Add(new WorkflowStep
@@ -89,6 +89,7 @@ public sealed class WorkflowCommandHandlers(
             });
         }
 
+        // Gắn thẻ phân loại và lưu vào cơ sở dữ liệu
         ApplyTags(workflow, req.SemanticTagIds, request.AuthorUserId, now);
 
         repository.Add(workflow);
@@ -97,8 +98,9 @@ public sealed class WorkflowCommandHandlers(
         return MapDetail(workflow);
     }
 
-    // ─── Update ──────────────────────────────────────────────────────────────
+    // ─── Cập nhật (Update) ───────────────────────────────────────────────────
 
+    // Xử lý cập nhật workflow và thay thế toàn bộ danh sách bước
     public async Task<WorkflowDetailDto> Handle(UpdateWorkflowCommand request, CancellationToken ct)
     {
         if (request.RequestingUserId <= 0 || request.WorkflowId <= 0)
@@ -117,27 +119,27 @@ public sealed class WorkflowCommandHandlers(
 
         var req = request.Request ?? throw new WorkflowException("VALIDATION_ERROR", "Request payload is required.");
 
-        // Validate title
+        // Kiểm tra tiêu đề
         if (!WorkflowTextRules.IsTitleValid(req.Title, out var titleError))
             throw new WorkflowException("VALIDATION_ERROR", titleError);
 
-        // Validate summary
+        // Kiểm tra tóm tắt
         if (!WorkflowTextRules.IsSummaryValid(req.Summary, out var summaryError))
             throw new WorkflowException("VALIDATION_ERROR", summaryError);
 
-        // Validate status
+        // Kiểm tra trạng thái
         if (!WorkflowTextRules.IsStatusValid(req.Status, out var statusError))
             throw new WorkflowException("VALIDATION_ERROR", statusError);
 
-        // Validate courseId
+        // Kiểm tra mã môn học
         if (!WorkflowTextRules.IsCourseIdValid(req.CourseId, out var courseError))
             throw new WorkflowException("VALIDATION_ERROR", courseError);
 
-        // Validate semanticTagIds
+        // Kiểm tra danh sách thẻ ngữ nghĩa
         if (!WorkflowTextRules.AreSemanticTagsValid(req.SemanticTagIds, out var tagsError))
             throw new WorkflowException("VALIDATION_ERROR", tagsError);
 
-        // Validate steps
+        // Kiểm tra danh sách các bước thực hiện
         var stepTuples = (req.Steps ?? [])
             .Select(s => (s.StepNumber, s.Title, s.Content, s.MediaUrl))
             .ToList();
@@ -148,20 +150,20 @@ public sealed class WorkflowCommandHandlers(
         var now = Now;
         var normalizedStatus = req.Status.Trim().ToUpperInvariant();
 
-        // Apply scalar updates
+        // Cập nhật các thuộc tính cơ bản của workflow
         workflow.Title = WorkflowTextRules.NormalizeSingleLine(req.Title);
         workflow.Summary = string.IsNullOrWhiteSpace(req.Summary) ? null : req.Summary.Trim();
         workflow.CourseId = req.CourseId;
         workflow.Status = normalizedStatus;
         workflow.UpdatedAt = now;
 
-        // Set/clear PublishedAt
+        // Cập nhật hoặc xóa mốc thời gian PublishedAt theo trạng thái mới
         if (normalizedStatus == "PUBLISHED" && workflow.PublishedAt is null)
             workflow.PublishedAt = now;
         else if (normalizedStatus == "DRAFT")
             workflow.PublishedAt = null;
 
-        // Full replace of steps: clear existing, add new ones
+        // Thay thế toàn bộ danh sách bước: xóa bước cũ và thêm lại theo thứ tự mới
         workflow.WorkflowSteps.Clear();
         foreach (var step in stepTuples.OrderBy(s => s.StepNumber))
         {
@@ -183,8 +185,9 @@ public sealed class WorkflowCommandHandlers(
         return MapDetail(workflow);
     }
 
-    // ─── Delete ──────────────────────────────────────────────────────────────
+    // ─── Xóa mềm (Delete) ───────────────────────────────────────────────────
 
+    // Xử lý xóa mềm workflow (chỉ tác giả mới có quyền xóa)
     public async Task Handle(DeleteWorkflowCommand request, CancellationToken ct)
     {
         if (request.RequestingUserId <= 0 || request.WorkflowId <= 0)
@@ -204,17 +207,19 @@ public sealed class WorkflowCommandHandlers(
         await repository.SaveAsync(workflow, ct);
     }
 
-    // ─── Private helpers ─────────────────────────────────────────────────────
+    // ─── Hàm hỗ trợ nội bộ ───────────────────────────────────────────────────
+
+    // Đồng bộ danh sách thẻ ngữ nghĩa cho workflow
 
     private static void ApplyTags(Workflow workflow, long[]? tagIds, long userId, DateTime now)
     {
         var ids = tagIds ?? [];
 
-        // Remove tags no longer in the new set
+        // Xóa các thẻ không còn nằm trong danh sách mới
         foreach (var tag in workflow.ContentTags.Where(t => !ids.Contains(t.SemanticTagId)).ToArray())
             workflow.ContentTags.Remove(tag);
 
-        // Add new tags not already present
+        // Thêm các thẻ mới chưa có trong workflow
         foreach (var id in ids.Where(id => workflow.ContentTags.All(t => t.SemanticTagId != id)))
             workflow.ContentTags.Add(new ContentTag
             {
@@ -224,6 +229,7 @@ public sealed class WorkflowCommandHandlers(
             });
     }
 
+    // Chuyển đổi entity Workflow sang DTO chi tiết
     internal static WorkflowDetailDto MapDetail(Workflow w) => new(
         w.WorkflowId,
         w.AuthorUserId,

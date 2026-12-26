@@ -57,36 +57,71 @@ spec:
                 configMapKeyRef:
                   name: fhub-common-config
                   key: KAFKA_BOOTSTRAP_SERVERS
-            - name: DB_IAM_MASTER_HOST
+            # Per-service DB connections routed via PgBouncer (7 isolated PostgreSQL LXCs) for offline backfill
+            - name: DB_CONTENT_HOST
+              value: "pgbouncer-svc"
+            - name: DB_CONTENT_PORT
+              value: "6432"
+            - name: DB_CONTENT_NAME
+              value: "content_db"
+            - name: DB_CONTENT_USER
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_HOST
-            - name: DB_IAM_MASTER_USER
+                  name: fhub-content-db
+                  key: username
+            - name: DB_CONTENT_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_USER
-            - name: DB_IAM_MASTER_PASSWORD
+                  name: fhub-content-db
+                  key: password
+            - name: DB_TAXONOMY_HOST
+              value: "pgbouncer-svc"
+            - name: DB_TAXONOMY_PORT
+              value: "6432"
+            - name: DB_TAXONOMY_NAME
+              value: "taxonomy_db"
+            - name: DB_TAXONOMY_USER
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_IAM_MASTER_PASSWORD
-            - name: DB_HIGH_THROUGHPUT_HOST
+                  name: fhub-taxonomy-db
+                  key: username
+            - name: DB_TAXONOMY_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_HOST
-            - name: DB_HIGH_THROUGHPUT_USER
+                  name: fhub-taxonomy-db
+                  key: password
+            - name: DB_PROFILE_HOST
+              value: "pgbouncer-svc"
+            - name: DB_PROFILE_PORT
+              value: "6432"
+            - name: DB_PROFILE_NAME
+              value: "profile_db"
+            - name: DB_PROFILE_USER
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_USER
-            - name: DB_HIGH_THROUGHPUT_PASSWORD
+                  name: fhub-profile-db
+                  key: username
+            - name: DB_PROFILE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: fhub-backend-secrets
-                  key: DB_HIGH_THROUGHPUT_PASSWORD
+                  name: fhub-profile-db
+                  key: password
+            - name: DB_IDENTITY_HOST
+              value: "pgbouncer-svc"
+            - name: DB_IDENTITY_PORT
+              value: "6432"
+            - name: DB_IDENTITY_NAME
+              value: "identity_db"
+            - name: DB_IDENTITY_USER
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-identity-db
+                  key: username
+            - name: DB_IDENTITY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fhub-identity-db
+                  key: password
             - name: BACKLINK_MODEL_DIR
               value: "/app/models/phobert_base_v9"
           volumeMounts:

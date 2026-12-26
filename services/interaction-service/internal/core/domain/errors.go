@@ -10,8 +10,9 @@ var (
 	ErrDuplicateBookmark = errors.New("bookmark already exists for this target")
 	ErrInvalidInput      = errors.New("invalid input")
 	ErrInternal          = errors.New("internal server error")
-	ErrUnauthorized      = errors.New("unauthorized access")
-	ErrForbidden         = errors.New("forbidden action")
+	ErrUnauthorized       = errors.New("unauthorized access")
+	ErrForbidden          = errors.New("forbidden action")
+	ErrSelfVoteNotAllowed = errors.New("cannot vote on your own content")
 
 	// Lỗi nghiệp vụ liên quan đến điểm uy tín (Karma) và quy tắc tính điểm
 	ErrRuleNotFound       = errors.New("reputation rule not found")

@@ -170,10 +170,11 @@ services:
       - Jwt__Audience=${JWT_AUDIENCE:-FHub.Clients}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
-      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME:-fhub-storage}
+      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME:-fhub-storage-s3}
       - AWS_REGION=${AWS_REGION:-ap-southeast-1}
       - AWS_S3_PUBLIC_URL=${AWS_S3_PUBLIC_URL:-/api/content/media}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - AI_SERVICE_URL=${AI_SERVICE_URL:-http://ai-service:8000}
     depends_on:
       redis:
         condition: service_healthy
@@ -301,12 +302,20 @@ services:
       - QDRANT_URL=${QDRANT_URL:-http://host.docker.internal:6333}
       - QDRANT_API_KEY=${QDRANT_API_KEY:-}
       - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092}
-      - DB_IAM_MASTER_HOST=${DB_HOST:-host.docker.internal}
-      - DB_IAM_MASTER_PORT=${DB_PORT:-5432}
-      - DB_IAM_MASTER_USER=${POSTGRES_USER:-postgres}
-      - DB_IAM_MASTER_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_HOST=${DB_HOST:-host.docker.internal}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-123456}
+      - DB_NAME=${POSTGRES_DB:-postgres}
+      - DB_CONTENT_NAME=${POSTGRES_DB:-postgres}
+      - DB_TAXONOMY_NAME=${POSTGRES_DB:-postgres}
+      - DB_PROFILE_NAME=${POSTGRES_DB:-postgres}
+      - DB_IDENTITY_NAME=${POSTGRES_DB:-postgres}
+      - BACKLINK_MODEL_DIR=/app/models/phobert_base_v9
+    volumes:
+      - ../models/phobert_base_v9:/app/models/phobert_base_v9:ro
     deploy:
       resources:
         limits:
-          cpus: '1.0'
-          memory: 1536M
+          cpus: '1.5'
+          memory: 2500M

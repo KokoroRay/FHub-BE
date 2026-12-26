@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Moq;
 using Taxonomy.Application.DTOs.Courses;
-using Taxonomy.Application.Features.Commands.Courses;
+using Taxonomy.Application.Features.Courses.Commands;
 using Taxonomy.Application.Interfaces;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;

@@ -1,13 +1,13 @@
 using Moq;
 using Taxonomy.Application.DTOs.Majors;
-using Taxonomy.Application.Features.Majors;
+using Taxonomy.Application.Common;
 using Taxonomy.Application.Features.Majors.Commands.AddCourseToSemester;
 using Taxonomy.Application.Features.Majors.Commands.RemoveCourseFromSemester;
 using Taxonomy.Application.Features.Majors.Queries.GetMajorByCode;
 using Taxonomy.Application.Features.Majors.Queries.GetMajorById;
 using Taxonomy.Domain.Entities;
 using Taxonomy.Domain.Exceptions;
-using Taxonomy.Domain.Interfaces;
+using Taxonomy.Application.Interfaces;
 using Xunit;
 
 namespace Taxonomy.Tests.Handlers;

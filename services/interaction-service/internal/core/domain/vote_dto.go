@@ -18,9 +18,10 @@ var AllowedVoteTargetTypes = map[string]bool{
 
 // ProcessVoteRequest là DTO yêu cầu tạo mới hoặc thay đổi vote
 type ProcessVoteRequest struct {
-	TargetType string `json:"target_type"` // Ví dụ: "ARTICLE"
-	TargetId   int64  `json:"target_id"`   // ID nội dung bên ngoài
-	VoteValue  int16  `json:"vote_value"`  // +1 (upvote) hoặc -1 (downvote)
+	TargetType  string `json:"target_type"`             // Ví dụ: "ARTICLE"
+	TargetId    int64  `json:"target_id"`               // ID nội dung bên ngoài
+	VoteValue   int16  `json:"vote_value"`              // +1 (upvote) hoặc -1 (downvote)
+	OwnerUserId *int64 `json:"owner_user_id,omitempty"` // ID tác giả nội dung (tùy chọn, dùng kiểm tra chống tự vote BR-40/BR-79)
 }
 
 // VoteResponse là DTO trả về kết quả sau khi xử lý thao tác vote

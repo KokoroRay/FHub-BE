@@ -34,9 +34,9 @@ public class DependencyInjectionTests
         var services = new ServiceCollection();
         services.AddInfrastructureServices(configuration);
 
-        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Domain.Interfaces.ICampusRepository));
-        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Domain.Interfaces.IMajorRepository));
-        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Domain.Interfaces.ISpecializationRepository));
+        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.ICampusRepository));
+        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.IMajorRepository));
+        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.ISpecializationRepository));
         services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.ICourseNodeRepository));
         services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.ISemanticTagRepository));
     }
@@ -59,7 +59,7 @@ public class DependencyInjectionTests
         var services = new ServiceCollection();
         services.AddInfrastructureServices(configuration);
 
-        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Domain.Interfaces.ICampusRepository));
+        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.ICampusRepository));
     }
 
     [Fact]
@@ -77,6 +77,6 @@ public class DependencyInjectionTests
         services.AddApiServices(configuration);
 
         services.Should().Contain(sd => sd.ServiceType == typeof(MediatR.IMediator));
-        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Domain.Interfaces.ICampusRepository));
+        services.Should().Contain(sd => sd.ServiceType == typeof(Taxonomy.Application.Interfaces.ICampusRepository));
     }
 }
