@@ -153,6 +153,8 @@ public sealed class ProcessRefreshTokenCommandHandler
                     Roles = effectiveRoles.ToList(),
                     AvatarUrl = null,
                     VerificationStatus = user.VerificationStatus,
+                    AcademicStatus = user.AcademicStatus,
+                    IsExternal = user.IsExternal(),
                     AccountStatus = user.AccountStatus,
                     IsStaff = false,
                     CreatedAt = user.CreatedAt

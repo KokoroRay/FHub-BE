@@ -39,11 +39,12 @@ public sealed class RequestRegisterOtpCommandHandler : IRequestHandler<RequestRe
             throw new IdentityValidationException(nameof(request.Email), "Email is required.");
         }
 
-        var normalizedEmail = request.Email.Trim().ToUpperInvariant();
+        var trimmedEmail = request.Email.Trim();
+        var normalizedEmail = trimmedEmail.ToUpperInvariant();
 
-        if (!RegisterUserValidator.IsValidFptEmail(request.Email))
+        if (!System.Net.Mail.MailAddress.TryCreate(trimmedEmail, out _))
         {
-            throw new IdentityValidationException(nameof(request.Email), "Chỉ cho phép đăng ký tài khoản bằng email FPT (@fpt.edu.vn, @fe.edu.vn) hoặc định dạng Gmail K19+ ([Ten].[MSSV]@gmail.com).");
+            throw new IdentityValidationException(nameof(request.Email), "Vui lòng nhập địa chỉ email hợp lệ.");
         }
 
         // Kiểm tra email đã được đăng ký mật khẩu trên hệ thống hay chưa

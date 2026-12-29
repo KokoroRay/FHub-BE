@@ -4,8 +4,9 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from qdrant_client.http import models
 from app.core.config import settings
+from app.engine.chunker import chunk_text
 from app.engine.embedder import get_embedder
-from app.vector_db.qdrant_client import get_qdrant_service, generate_point_id
+from app.vector_db.qdrant_client import get_qdrant_service, generate_point_id, generate_chunk_point_id
 
 # Cấu hình logging cho script backfill dữ liệu ban đầu
 logging.basicConfig(
@@ -290,11 +291,230 @@ def backfill_workflows(qdrant, embedder):
     logger.info("Workflows backfill finished. Total: %d", len(points))
 
 
+# Hàm hỗ trợ chunk hóa và upsert hàng loạt vào collection RAG
+def _index_rag_items(qdrant, embedder, items, batch_size: int = 32):
+    """items: list of (entity_type, entity_id, header, body, base_payload)"""
+    pending_chunks = []
+    for entity_type, entity_id, header, body, base_payload in items:
+        chunks = chunk_text(
+            body or "",
+            header=header,
+            chunk_size=settings.RAG_CHUNK_SIZE,
+            chunk_overlap=settings.RAG_CHUNK_OVERLAP,
+        )
+        for idx, ch in enumerate(chunks):
+            pending_chunks.append((entity_type, int(entity_id), idx, ch, base_payload))
+
+    total = 0
+    for i in range(0, len(pending_chunks), batch_size):
+        batch = pending_chunks[i : i + batch_size]
+        vectors = embedder.embed_documents([b[3] for b in batch], batch_size=batch_size)
+        points = []
+        for (etype, eid, idx, ch_text, payload), vec in zip(batch, vectors):
+            points.append(
+                models.PointStruct(
+                    id=generate_chunk_point_id(etype, eid, idx),
+                    vector=vec,
+                    payload={
+                        **payload,
+                        "entity_type": etype,
+                        "entity_id": eid,
+                        "chunk_index": idx,
+                        "chunk_text": ch_text,
+                    },
+                )
+            )
+        qdrant.upsert_rag_batch(points)
+        total += len(points)
+    return total
+
+
+# Backfill toàn bộ dữ liệu học thuật (Articles, Questions+Answers, StudyMaterials, Courses, Workflows) vào collection RAG
+def run_rag_backfill():
+    logger.info("=== Starting RAG Chunks Backfill to Qdrant (%s) ===", settings.QDRANT_RAG_COLLECTION)
+    qdrant = get_qdrant_service()
+    qdrant.ensure_rag_collection()
+    embedder = get_embedder()
+
+    # 1. Articles + Questions (kèm Answers nếu có) + StudyMaterials + Workflows từ content_db
+    try:
+        conn = get_content_db_connection()
+        try:
+            with conn.cursor() as cur:
+                # 1a. Articles
+                cur.execute("""
+                    SELECT "ArticleId", "Title", "Summary", "Content", "AuthorUserId", "Status", "CreatedAt"
+                    FROM "Content"."Articles"
+                    WHERE "DeletedAt" IS NULL AND "Status" = 'PUBLISHED'
+                """)
+                articles = cur.fetchall()
+                art_items = [
+                    (
+                        "ARTICLE",
+                        a["ArticleId"],
+                        f"Bài viết: {a['Title']}",
+                        f"{a.get('Summary') or ''}\n\n{a.get('Content') or ''}",
+                        {
+                            "title": a["Title"],
+                            "content_snippet": (a.get("Summary") or a.get("Content") or "")[:200],
+                            "author_user_id": a.get("AuthorUserId"),
+                            "status": "PUBLISHED",
+                            "created_at": str(a["CreatedAt"]) if a.get("CreatedAt") else None,
+                        },
+                    )
+                    for a in articles
+                ]
+                logger.info("RAG Articles chunks indexed: %d", _index_rag_items(qdrant, embedder, art_items))
+
+                # 1b. Questions + Accepted/Top Answers
+                cur.execute("""
+                    SELECT "QuestionId", "Title", "Body", "CourseId", "AuthorUserId", "Status", "CreatedAt"
+                    FROM "Content"."Questions"
+                    WHERE "DeletedAt" IS NULL AND "Status" IN ('OPEN', 'RESOLVED')
+                """)
+                questions = cur.fetchall()
+
+                answers_by_qid = {}
+                try:
+                    cur.execute("""
+                        SELECT "QuestionId", "Body", "IsAccepted"
+                        FROM "Content"."Answers"
+                        WHERE "DeletedAt" IS NULL
+                        ORDER BY "IsAccepted" DESC, "CreatedAt" ASC
+                    """)
+                    for ans in cur.fetchall():
+                        answers_by_qid.setdefault(ans["QuestionId"], []).append(ans)
+                except Exception as ae:
+                    logger.warning("Could not fetch Answers for RAG enrichment: %s", ae)
+
+                q_items = []
+                for q in questions:
+                    qid = q["QuestionId"]
+                    ans_list = answers_by_qid.get(qid, [])[:3]
+                    ans_text = "\n\n".join(
+                        f"{'[Câu trả lời được duyệt] ' if a.get('IsAccepted') else '[Trả lời] '}{a.get('Body') or ''}"
+                        for a in ans_list
+                    )
+                    full_body = f"{q.get('Body') or ''}\n\n{ans_text}".strip()
+                    q_items.append(
+                        (
+                            "QUESTION",
+                            qid,
+                            f"Câu hỏi thảo luận: {q['Title']}",
+                            full_body,
+                            {
+                                "title": q["Title"],
+                                "content_snippet": (q.get("Body") or "")[:200],
+                                "course_id": q.get("CourseId"),
+                                "author_user_id": q.get("AuthorUserId"),
+                                "status": q.get("Status") or "OPEN",
+                                "created_at": str(q["CreatedAt"]) if q.get("CreatedAt") else None,
+                            },
+                        )
+                    )
+                logger.info("RAG Questions chunks indexed: %d", _index_rag_items(qdrant, embedder, q_items))
+
+                # 1c. StudyMaterials
+                try:
+                    cur.execute("""
+                        SELECT "MaterialId", "Title", "Description", "CourseId", "MaterialType", "Status", "CreatedAt"
+                        FROM "Content"."StudyMaterials"
+                        WHERE "DeletedAt" IS NULL AND "Status" = 'PUBLISHED'
+                    """)
+                    materials = cur.fetchall()
+                    mat_items = [
+                        (
+                            "STUDY_MATERIAL",
+                            m["MaterialId"],
+                            f"Tài liệu môn học ({m.get('MaterialType') or 'FILE'}): {m['Title']}",
+                            m.get("Description") or m["Title"],
+                            {
+                                "title": m["Title"],
+                                "content_snippet": (m.get("Description") or "")[:200],
+                                "course_id": m.get("CourseId"),
+                                "material_type": m.get("MaterialType"),
+                                "status": "PUBLISHED",
+                                "created_at": str(m["CreatedAt"]) if m.get("CreatedAt") else None,
+                            },
+                        )
+                        for m in materials
+                    ]
+                    logger.info("RAG StudyMaterials chunks indexed: %d", _index_rag_items(qdrant, embedder, mat_items))
+                except Exception as me:
+                    logger.warning("RAG StudyMaterials backfill skipped: %s", me)
+
+                # 1d. Workflows
+                cur.execute("""
+                    SELECT "WorkflowId", "Title", "Description", "CourseId", "AuthorUserId", "Status", "CreatedAt"
+                    FROM "Content"."Workflows"
+                    WHERE "DeletedAt" IS NULL AND "Status" = 'PUBLISHED'
+                """)
+                workflows = cur.fetchall()
+                wf_items = [
+                    (
+                        "WORKFLOW",
+                        w["WorkflowId"],
+                        f"Quy trình học tập: {w['Title']}",
+                        w.get("Description") or w["Title"],
+                        {
+                            "title": w["Title"],
+                            "content_snippet": (w.get("Description") or "")[:200],
+                            "course_id": w.get("CourseId"),
+                            "author_user_id": w.get("AuthorUserId"),
+                            "status": "PUBLISHED",
+                            "created_at": str(w["CreatedAt"]) if w.get("CreatedAt") else None,
+                        },
+                    )
+                    for w in workflows
+                ]
+                logger.info("RAG Workflows chunks indexed: %d", _index_rag_items(qdrant, embedder, wf_items))
+        finally:
+            conn.close()
+    except Exception as e:
+        logger.error("Failed RAG backfill from content_db: %s", e)
+
+    # 2. Courses từ taxonomy_db
+    try:
+        conn = get_taxonomy_db_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT "CourseId", "CourseCode", "CourseName", "Description", "IsActive"
+                    FROM "Taxonomy"."Course"
+                    WHERE "IsActive" = true
+                """)
+                courses = cur.fetchall()
+                course_items = [
+                    (
+                        "COURSE",
+                        c["CourseId"],
+                        f"Môn học {c.get('CourseCode') or ''} - {c.get('CourseName') or ''}",
+                        c.get("Description") or f"Môn học {c.get('CourseCode') or ''} ({c.get('CourseName') or ''})",
+                        {
+                            "title": f"{c.get('CourseCode') or ''} - {c.get('CourseName') or ''}",
+                            "course_code": c.get("CourseCode"),
+                            "course_name": c.get("CourseName"),
+                            "content_snippet": (c.get("Description") or "")[:200],
+                            "status": "ACTIVE",
+                        },
+                    )
+                    for c in courses
+                ]
+                logger.info("RAG Courses chunks indexed: %d", _index_rag_items(qdrant, embedder, course_items))
+        finally:
+            conn.close()
+    except Exception as e:
+        logger.error("Failed RAG backfill from taxonomy_db: %s", e)
+
+    logger.info("=== RAG Chunks Backfill Complete! ===")
+
+
 # Hàm điều phối quá trình backfill toàn bộ dữ liệu ban đầu vào Qdrant
 def run_backfill():
     logger.info("=== Starting Initial Data Backfill to Qdrant ===")
     qdrant = get_qdrant_service()
     qdrant.ensure_collection()
+    qdrant.ensure_rag_collection()
     embedder = get_embedder()
 
     # 1. Backfill câu hỏi (dữ liệu nhỏ, xử lý nhanh)
@@ -320,6 +540,12 @@ def run_backfill():
         backfill_workflows(qdrant, embedder)
     except Exception as e:
         logger.error("Failed backfilling workflows: %s", e)
+
+    # 5. Backfill RAG chunks cho AI Chatbox
+    try:
+        run_rag_backfill()
+    except Exception as e:
+        logger.error("Failed backfilling RAG chunks: %s", e)
 
     logger.info("=== Backfill Complete! ===")
 

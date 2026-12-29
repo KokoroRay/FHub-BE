@@ -6,13 +6,16 @@ public class UserRolesResultDto
     public long UserId { get; set; }
     public string Email { get; set; } = string.Empty;
     public string? StudentCode { get; set; }
+    public string? AcademicStatus { get; set; }
+    public bool IsExternal { get; set; }
     public List<string> DirectRoles { get; set; } = new();
     public List<string> EffectiveRoles { get; set; } = new();
 }
 
 // Payload yêu cầu gán vai trò cho người dùng.
 public record AssignUserRoleRequest(
-    string RoleCode
+    string RoleCode,
+    string? StudentCode = null
 );
 
 // Payload yêu cầu thu hồi vai trò của người dùng.
@@ -57,6 +60,8 @@ public class UserSummaryDto
     public string Major { get; set; } = "Software Engineering";
     public string AccountStatus { get; set; } = "ACTIVE";
     public string VerificationStatus { get; set; } = "UNVERIFIED";
+    public string? AcademicStatus { get; set; }
+    public bool IsExternal { get; set; }
     public bool IsActive { get; set; } = true;
     public int Karma { get; set; } = 0;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

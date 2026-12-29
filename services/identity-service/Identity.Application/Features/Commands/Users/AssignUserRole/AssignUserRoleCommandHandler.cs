@@ -39,6 +39,12 @@ public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleComman
             throw new NotFoundException(nameof(User), request.TargetUserId);
         }
 
+        // Nếu duyệt xác minh sinh viên kèm mã SV hợp lệ thì cập nhật mã SV cho tài khoản
+        if (!string.IsNullOrWhiteSpace(request.StudentCode))
+        {
+            user.StudentCode = request.StudentCode.Trim().ToUpperInvariant();
+        }
+
         // Gán vai trò mới và lưu vào DB
         await _userRepository.AssignRoleAsync(user.UserId, normalizedRole, cancellationToken);
         await _userRepository.SaveChangesAsync(cancellationToken);
@@ -52,6 +58,8 @@ public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleComman
             UserId = user.UserId,
             Email = user.Email,
             StudentCode = user.StudentCode,
+            AcademicStatus = user.AcademicStatus,
+            IsExternal = user.IsExternal(),
             DirectRoles = directRoles,
             EffectiveRoles = effectiveRoles
         };

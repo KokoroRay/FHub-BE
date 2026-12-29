@@ -21,6 +21,9 @@ public sealed class ArticlesController(IMediator mediator) : ControllerBase
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new ArticleException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    // Lấy UserId tùy chọn (trả về 0 nếu là khách vãng lai chưa đăng nhập)
+    private long OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : 0;
+
     // Tạo bài viết mới và gắn ETag phiên bản đầu tiên
     [HttpPost]
     public async Task<IActionResult> Create(ArticleRequest request, CancellationToken ct)
@@ -47,23 +50,27 @@ public sealed class ArticlesController(IMediator mediator) : ControllerBase
         return Ok(new ApiResponse<object>(true, "Article deleted.", null));
     }
 
-    // Xem chi tiết một bài viết theo ID
+    // Xem chi tiết một bài viết theo ID (cho phép khách xem bài đã xuất bản)
     [HttpGet("{id:long}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
-        var article = await mediator.Send(new GetArticleQuery(UserId, id), ct);
+        var article = await mediator.Send(new GetArticleQuery(OptionalUserId, id), ct);
         SetEtag(article.Version);
         return Ok(OkData(article));
     }
 
-    // Lấy danh sách bài viết có phân trang và bộ lọc tìm kiếm, tác giả, tag, trạng thái
+    // Lấy danh sách bài viết có phân trang và bộ lọc tìm kiếm, tác giả, tag, trạng thái (cho phép khách xem)
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> List(CancellationToken ct, [FromQuery] string? search = null,
         [FromQuery] long? authorUserId = null, [FromQuery] long? semanticTagId = null,
         [FromQuery] bool mine = false, [FromQuery] string? status = null,
         [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
     {
-        return Ok(OkData(await mediator.Send(new GetArticlesQuery(UserId, search, authorUserId,
+        if (mine && OptionalUserId <= 0)
+            return Unauthorized();
+        return Ok(OkData(await mediator.Send(new GetArticlesQuery(OptionalUserId, search, authorUserId,
             semanticTagId, mine, status, pageNumber, pageSize), ct)));
     }
 

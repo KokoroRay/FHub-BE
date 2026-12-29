@@ -321,7 +321,10 @@ public sealed class ProcessLegacyEmailLoginCommandHandler : IRequestHandler<Proc
             StudentCode = user.StudentCode,
             Roles = effectiveRoles,
             AccountStatus = user.AccountStatus,
-            EmailVerified = user.EmailVerifiedAt.HasValue
+            EmailVerified = user.EmailVerifiedAt.HasValue,
+            VerificationStatus = user.VerificationStatus,
+            AcademicStatus = user.AcademicStatus,
+            IsExternal = user.IsExternal()
         };
 
         // Nếu bật 2FA, sinh challenge token và gửi mã OTP nếu cấu hình EmailOtp

@@ -54,6 +54,9 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             claims.Add(new("student_code", user.StudentCode));
         }
 
+        claims.Add(new("academic_status", string.IsNullOrWhiteSpace(user.AcademicStatus) ? "STUDYING" : user.AcademicStatus));
+        claims.Add(new("is_external", user.IsExternal() ? "true" : "false"));
+
         foreach (var role in effectiveRoles)
         {
             if (!string.IsNullOrWhiteSpace(role))

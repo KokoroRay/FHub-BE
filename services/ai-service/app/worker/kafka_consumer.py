@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 import httpx
 from aiokafka import AIOKafkaConsumer
 from app.core.config import settings
+from app.engine.chunker import chunk_text
 from app.engine.embedder import get_embedder
 from app.vector_db.qdrant_client import get_qdrant_service
 
@@ -71,6 +72,52 @@ def _embed_passage(embedder, text: str) -> List[float]:
     return embedder.embed_query(text)
 
 
+def _embed_passages(embedder, texts: List[str]) -> List[List[float]]:
+    if not texts:
+        return []
+    if hasattr(embedder, "embed_documents"):
+        return embedder.embed_documents(texts)
+    return [_embed_passage(embedder, t) for t in texts]
+
+
+def _sync_rag_chunks(
+    qdrant,
+    embedder,
+    entity_type: str,
+    entity_id: Any,
+    header: str,
+    body: str,
+    base_payload: Dict[str, Any],
+):
+    """Chunk hóa toàn văn tài liệu và đồng bộ vào collection RAG (không làm gián đoạn semantic search nếu lỗi)."""
+    if not hasattr(qdrant, "upsert_rag_chunks"):
+        return
+    try:
+        chunks = chunk_text(
+            body,
+            header=header,
+            chunk_size=settings.RAG_CHUNK_SIZE,
+            chunk_overlap=settings.RAG_CHUNK_OVERLAP,
+        )
+        if not chunks:
+            return
+        vectors = _embed_passages(embedder, chunks)
+        qdrant.upsert_rag_chunks(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            chunks=chunks,
+            vectors=vectors,
+            base_payload=base_payload,
+        )
+    except Exception as exc:
+        logger.warning("RAG chunk sync warning for %s:%s: %s", entity_type, entity_id, exc)
+
+
+def _delete_rag_entity(qdrant, entity_type: str, entity_id: Any):
+    if hasattr(qdrant, "delete_rag_entity"):
+        qdrant.delete_rag_entity(entity_type, entity_id)
+
+
 # Xử lý từng sự kiện CDC từ Kafka để cập nhật hoặc xóa Vector tương ứng trên Qdrant
 async def process_event(event: Dict[str, Any], embedder, qdrant):
     # Trích xuất thông tin định danh bản ghi và dữ liệu Payload từ event
@@ -87,14 +134,19 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
     if is_deleted or data.get("DeletedAt") is not None:
         if table == "Articles":
             qdrant.delete_entity("ARTICLE", key)
+            _delete_rag_entity(qdrant, "ARTICLE", key)
         elif table == "Questions":
             qdrant.delete_entity("QUESTION", key)
+            _delete_rag_entity(qdrant, "QUESTION", key)
         elif table == "StudyMaterials":
             qdrant.delete_entity("STUDY_MATERIAL", key)
+            _delete_rag_entity(qdrant, "STUDY_MATERIAL", key)
         elif table == "Workflows":
             qdrant.delete_entity("WORKFLOW", key)
+            _delete_rag_entity(qdrant, "WORKFLOW", key)
         elif table == "Course":
             qdrant.delete_entity("COURSE", key)
+            _delete_rag_entity(qdrant, "COURSE", key)
         elif table == "UserProfiles":
             user_id = data.get("UserId") or data.get("userId") or key
             qdrant.delete_entity("USER", user_id)
@@ -110,21 +162,33 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             content = data.get("Content", "") or ""
             text_to_embed = f"Bài viết: {title}\n{summary}\n{content[:1500]}"
             vector = _embed_passage(embedder, text_to_embed)
+            payload = {
+                "title": title,
+                "summary": summary,
+                "content_snippet": (summary or content)[:200],
+                "author_user_id": data.get("AuthorUserId"),
+                "status": "PUBLISHED",
+                "created_at": data.get("CreatedAt"),
+            }
             qdrant.upsert_entity(
                 entity_type="ARTICLE",
                 entity_id=key,
                 vector=vector,
-                payload={
-                    "title": title,
-                    "summary": summary,
-                    "author_user_id": data.get("AuthorUserId"),
-                    "status": "PUBLISHED",
-                    "created_at": data.get("CreatedAt"),
-                },
+                payload=payload,
+            )
+            _sync_rag_chunks(
+                qdrant,
+                embedder,
+                entity_type="ARTICLE",
+                entity_id=key,
+                header=f"Bài viết: {title}",
+                body=f"{summary}\n\n{content}",
+                base_payload=payload,
             )
             logger.info("Indexed Article %s: %s", key, title[:30])
         else:
             qdrant.delete_entity("ARTICLE", key)
+            _delete_rag_entity(qdrant, "ARTICLE", key)
 
     # 2. Đồng bộ bảng Questions (chỉ lập chỉ mục câu hỏi OPEN hoặc RESOLVED)
     elif table == "Questions":
@@ -135,22 +199,33 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             course_id = data.get("CourseId")
             text_to_embed = f"Câu hỏi: {title}\n{body[:1500]}"
             vector = _embed_passage(embedder, text_to_embed)
+            payload = {
+                "title": title,
+                "content_snippet": body[:200],
+                "course_id": int(course_id) if course_id else None,
+                "author_user_id": data.get("AuthorUserId"),
+                "status": status,
+                "created_at": data.get("CreatedAt"),
+            }
             qdrant.upsert_entity(
                 entity_type="QUESTION",
                 entity_id=key,
                 vector=vector,
-                payload={
-                    "title": title,
-                    "content_snippet": body[:200],
-                    "course_id": int(course_id) if course_id else None,
-                    "author_user_id": data.get("AuthorUserId"),
-                    "status": status,
-                    "created_at": data.get("CreatedAt"),
-                },
+                payload=payload,
+            )
+            _sync_rag_chunks(
+                qdrant,
+                embedder,
+                entity_type="QUESTION",
+                entity_id=key,
+                header=f"Câu hỏi thảo luận: {title}",
+                body=body,
+                base_payload=payload,
             )
             logger.info("Indexed Question %s: %s", key, title[:30])
         else:
             qdrant.delete_entity("QUESTION", key)
+            _delete_rag_entity(qdrant, "QUESTION", key)
 
     # 3. Đồng bộ bảng StudyMaterials (chỉ lập chỉ mục tài liệu đã PUBLISHED)
     elif table == "StudyMaterials":
@@ -162,22 +237,33 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             mat_type = data.get("MaterialType", "")
             text_to_embed = f"Tài liệu môn học {mat_type}: {title}\n{desc}"
             vector = _embed_passage(embedder, text_to_embed)
+            payload = {
+                "title": title,
+                "content_snippet": desc[:200],
+                "course_id": int(course_id) if course_id else None,
+                "material_type": mat_type,
+                "status": "PUBLISHED",
+                "created_at": data.get("CreatedAt"),
+            }
             qdrant.upsert_entity(
                 entity_type="STUDY_MATERIAL",
                 entity_id=key,
                 vector=vector,
-                payload={
-                    "title": title,
-                    "content_snippet": desc[:200],
-                    "course_id": int(course_id) if course_id else None,
-                    "material_type": mat_type,
-                    "status": "PUBLISHED",
-                    "created_at": data.get("CreatedAt"),
-                },
+                payload=payload,
+            )
+            _sync_rag_chunks(
+                qdrant,
+                embedder,
+                entity_type="STUDY_MATERIAL",
+                entity_id=key,
+                header=f"Tài liệu môn học ({mat_type}): {title}",
+                body=desc,
+                base_payload=payload,
             )
             logger.info("Indexed StudyMaterial %s: %s", key, title[:30])
         else:
             qdrant.delete_entity("STUDY_MATERIAL", key)
+            _delete_rag_entity(qdrant, "STUDY_MATERIAL", key)
 
     # 4. Đồng bộ bảng Course (chỉ lập chỉ mục môn học đang ACTIVE)
     elif table == "Course":
@@ -191,23 +277,34 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             major_id = data.get("MajorId")
             text_to_embed = f"Môn học {code} - {name}\nMô tả: {desc}"
             vector = _embed_passage(embedder, text_to_embed)
+            payload = {
+                "title": f"{code} - {name}",
+                "course_code": code,
+                "course_name": name,
+                "content_snippet": desc[:200],
+                "campus_id": int(campus_id) if campus_id else None,
+                "major_id": int(major_id) if major_id else None,
+                "status": "ACTIVE",
+            }
             qdrant.upsert_entity(
                 entity_type="COURSE",
                 entity_id=key,
                 vector=vector,
-                payload={
-                    "title": f"{code} - {name}",
-                    "course_code": code,
-                    "course_name": name,
-                    "content_snippet": desc[:200],
-                    "campus_id": int(campus_id) if campus_id else None,
-                    "major_id": int(major_id) if major_id else None,
-                    "status": "ACTIVE",
-                },
+                payload=payload,
+            )
+            _sync_rag_chunks(
+                qdrant,
+                embedder,
+                entity_type="COURSE",
+                entity_id=key,
+                header=f"Môn học {code} - {name}",
+                body=desc or f"Môn học {code} ({name})",
+                base_payload=payload,
             )
             logger.info("Indexed Course %s: %s", key, code)
         else:
             qdrant.delete_entity("COURSE", key)
+            _delete_rag_entity(qdrant, "COURSE", key)
 
     # 5. Đồng bộ bảng UserProfiles (chỉ lập chỉ mục hồ sơ PUBLIC — luôn dùng UserId, KHÔNG dùng ProfileId)
     elif table == "UserProfiles":
@@ -249,22 +346,33 @@ async def process_event(event: Dict[str, Any], embedder, qdrant):
             course_id = data.get("CourseId")
             text_to_embed = f"Quy trình học tập: {title}\n{desc[:1500]}"
             vector = _embed_passage(embedder, text_to_embed)
+            payload = {
+                "title": title,
+                "content_snippet": desc[:200],
+                "course_id": int(course_id) if course_id else None,
+                "author_user_id": data.get("AuthorUserId"),
+                "status": "PUBLISHED",
+                "created_at": data.get("CreatedAt"),
+            }
             qdrant.upsert_entity(
                 entity_type="WORKFLOW",
                 entity_id=key,
                 vector=vector,
-                payload={
-                    "title": title,
-                    "content_snippet": desc[:200],
-                    "course_id": int(course_id) if course_id else None,
-                    "author_user_id": data.get("AuthorUserId"),
-                    "status": "PUBLISHED",
-                    "created_at": data.get("CreatedAt"),
-                },
+                payload=payload,
+            )
+            _sync_rag_chunks(
+                qdrant,
+                embedder,
+                entity_type="WORKFLOW",
+                entity_id=key,
+                header=f"Quy trình học tập: {title}",
+                body=desc,
+                base_payload=payload,
             )
             logger.info("Indexed Workflow %s: %s", key, title[:30])
         else:
             qdrant.delete_entity("WORKFLOW", key)
+            _delete_rag_entity(qdrant, "WORKFLOW", key)
 
 
 # Hàm chính khởi chạy Kafka consumer lắng nghe các topic và đồng bộ vào Qdrant
@@ -273,9 +381,10 @@ async def main():
     logger.info("Connecting to Kafka: %s", settings.KAFKA_BOOTSTRAP_SERVERS)
     logger.info("Subscribing to topics: %s", settings.KAFKA_TOPICS)
 
-    # Bước 1: Chuẩn bị Qdrant collection và nạp Embedder (ưu tiên gọi HTTP nội bộ sang ai-nlp-svc để tiết kiệm ~2.3GB RAM)
+    # Bước 1: Chuẩn bị Qdrant collection (Semantic Search + RAG Chunks) và nạp Embedder
     qdrant = get_qdrant_service()
     qdrant.ensure_collection()
+    qdrant.ensure_rag_collection()
     remote_embedder: RemoteEmbedderClient | None = None
     if settings.EMBEDDING_SERVICE_URL.strip():
         logger.info("Using remote embedding service: %s", settings.EMBEDDING_SERVICE_URL)

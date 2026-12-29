@@ -61,12 +61,7 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             throw new UnauthorizedException("Google account email is not verified.");
         }
 
-        var (isValidEmail, emailError) = RegisterUserValidator.ValidateFptEmail(googleUser.Email);
-        if (!isValidEmail)
-        {
-            await RecordAttemptAsync(null, googleUser.Email, false, "EMAIL_DOMAIN_NOT_ALLOWED", request, cancellationToken);
-            throw new UnauthorizedException(emailError ?? "Email không thuộc hệ thống FPT. Vui lòng dùng email @fpt.edu.vn (K18 trở về trước) hoặc mẫu [Ten][HoLot].[MSSV]@gmail.com (K19 trở đi).");
-        }
+        var isSchoolEmail = RegisterUserValidator.IsValidFptEmail(googleUser.Email);
 
         // Bước 2: Tìm tài khoản đã liên kết Google, liên kết email có sẵn hoặc tự động tạo tài khoản mới
         var normalizedEmail = googleUser.Email.Trim().ToUpperInvariant();
@@ -164,8 +159,8 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
             }
             else
             {
-                // Tự động khởi tạo tài khoản mới (Sinh viên / Cựu sinh viên)
-                var studentCode = ExtractStudentCode(googleUser.Email);
+                // Tự động khởi tạo tài khoản mới (Sinh viên FPT / Cựu sinh viên / Người dùng ngoài hệ thống)
+                var studentCode = isSchoolEmail ? ExtractStudentCode(googleUser.Email) : null;
 
                 user = new User
                 {
@@ -173,10 +168,11 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                     NormalizedEmail = normalizedEmail,
                     PasswordHash = string.Empty, // Chưa thiết lập mật khẩu đăng nhập trực tiếp
                     StudentCode = studentCode,
+                    AcademicStatus = isSchoolEmail ? "STUDYING" : "EXTERNAL",
                     EmailVerifiedAt = DateTime.UtcNow,
-                    VerificationStatus = "VERIFIED",
-                    VerificationMethod = "GOOGLE_SSO",
-                    VerifiedAt = DateTime.UtcNow,
+                    VerificationStatus = isSchoolEmail ? "VERIFIED" : "UNVERIFIED",
+                    VerificationMethod = isSchoolEmail ? "GOOGLE_SSO" : "GOOGLE_SSO_EXTERNAL",
+                    VerifiedAt = isSchoolEmail ? DateTime.UtcNow : null,
                     TwoFactorEnabled = false,
                     AccountStatus = AccountStatusConstants.Active,
                     CreatedAt = DateTime.UtcNow,
@@ -190,8 +186,11 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
 
                 // Gán vai trò mặc định Student hoặc Alumni và khởi tạo hồ sơ liên quan
                 var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
-                await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
-                await _userRepository.SaveChangesAsync(cancellationToken);
+                if (!user.IsExternal())
+                {
+                    await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
+                    await _userRepository.SaveChangesAsync(cancellationToken);
+                }
 
                 await _userRepository.EnsureGovernanceAccountAsync(user.UserId, roleCode, cancellationToken);
                 await _userRepository.EnsureProfileAsync(user.UserId, (googleUser.Name ?? user.Email.Split('@')[0]).Trim(), cancellationToken);
@@ -279,7 +278,10 @@ public sealed partial class ProcessGoogleSsoLoginCommandHandler : IRequestHandle
                 FullName = googleUser.Name ?? user.Email.Split('@')[0],
                 Roles = effectiveRoles,
                 AccountStatus = user.AccountStatus,
-                EmailVerified = true
+                EmailVerified = true,
+                VerificationStatus = user.VerificationStatus,
+                AcademicStatus = user.AcademicStatus,
+                IsExternal = user.IsExternal()
             }
         };
     }

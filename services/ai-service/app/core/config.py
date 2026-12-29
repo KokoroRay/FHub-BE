@@ -13,7 +13,23 @@ class Settings(BaseSettings):
     QDRANT_URL: str = ""
     QDRANT_API_KEY: str = ""
     QDRANT_COLLECTION: str = "fhub_knowledge_base"
+    QDRANT_RAG_COLLECTION: str = "fhub_rag_chunks"
     QDRANT_TIMEOUT: float = 30.0
+
+    # Cấu hình LLM DeepSeek V4.1-Flash cho AI RAG Chatbox (OpenAI-compatible API)
+    DEEPSEEK_API_KEY: str = ""
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    DEEPSEEK_MODEL: str = "deepseek-v4.1-flash"
+    DEEPSEEK_TIMEOUT: float = 60.0
+    DEEPSEEK_MAX_TOKENS: int = 1500
+    DEEPSEEK_TEMPERATURE: float = 0.3
+
+    # Cấu hình tham số RAG (Chunking, Retrieval, Conversation Memory)
+    RAG_CHUNK_SIZE: int = 1200
+    RAG_CHUNK_OVERLAP: int = 200
+    RAG_TOP_K: int = 6
+    RAG_SCORE_THRESHOLD: float = 0.25
+    RAG_MAX_HISTORY_TURNS: int = 6
 
     # Cấu hình model Embedding (Multilingual E5 Large tự host - 1024 chiều)
     EMBEDDING_MODEL_NAME: str = "intfloat/multilingual-e5-large"
