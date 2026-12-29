@@ -59,7 +59,7 @@ spec:
             - name: DEEPSEEK_BASE_URL
               value: "https://api.deepseek.com"
             - name: DEEPSEEK_MODEL
-              value: "deepseek-v4.1-flash"
+              value: "deepseek-flash"
             - name: EMBEDDING_MODEL_NAME
               value: "intfloat/multilingual-e5-large"
             - name: EMBEDDING_DIMENSION

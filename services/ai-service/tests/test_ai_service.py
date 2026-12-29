@@ -253,7 +253,7 @@ def test_rag_chat_and_stream_endpoints_with_mocked_deepseek():
     from app.engine.rag_pipeline import RAGPipeline
 
     class FakeLLM:
-        model = "deepseek-v4.1-flash"
+        model = "deepseek-flash"
         is_configured = True
 
         async def chat_completion(self, messages, temperature=None, max_tokens=None):
@@ -288,7 +288,7 @@ def test_rag_chat_and_stream_endpoints_with_mocked_deepseek():
         r_status = client.get("/api/ai/chat/status")
         assert r_status.status_code == 200
         assert r_status.json()["configured"] is True
-        assert r_status.json()["model"] == "deepseek-v4.1-flash"
+        assert r_status.json()["model"] == "deepseek-flash"
 
         r_chat = client.post(
             "/api/ai/chat",
@@ -302,7 +302,7 @@ def test_rag_chat_and_stream_endpoints_with_mocked_deepseek():
         assert "SWP391" in body["answer"]
         assert len(body["citations"]) == 1
         assert body["citations"][0]["course_code"] == "SWP391"
-        assert body["model"] == "deepseek-v4.1-flash"
+        assert body["model"] == "deepseek-flash"
 
         r_stream = client.post(
             "/api/ai/chat/stream",
@@ -323,7 +323,7 @@ def test_rag_chat_returns_503_when_deepseek_key_missing():
     fake_emb = FakeEmbedder()
     mock_qdrant = MagicMock()
     mock_qdrant.search_rag_chunks.return_value = []
-    unconfigured_llm = DeepSeekClient(api_key="", base_url="https://api.deepseek.com", model="deepseek-v4.1-flash")
+    unconfigured_llm = DeepSeekClient(api_key="", base_url="https://api.deepseek.com", model="deepseek-flash")
     pipeline = RAGPipeline(embedder=fake_emb, qdrant=mock_qdrant, llm=unconfigured_llm)
 
     with patch("app.api.routes.chat.get_rag_pipeline", return_value=pipeline):
