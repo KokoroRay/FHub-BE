@@ -16,10 +16,10 @@ class Settings(BaseSettings):
     QDRANT_RAG_COLLECTION: str = "fhub_rag_chunks"
     QDRANT_TIMEOUT: float = 30.0
 
-    # Cấu hình LLM DeepSeek V4.1-Flash cho AI RAG Chatbox (OpenAI-compatible API)
+    # Cấu hình LLM DeepSeek V4.1-Flash cho AI RAG Chatbox (OpenAI-compatible API; model ID chính thức: deepseek-flash)
     DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
-    DEEPSEEK_MODEL: str = "deepseek-v4.1-flash"
+    DEEPSEEK_MODEL: str = "deepseek-flash"
     DEEPSEEK_TIMEOUT: float = 60.0
     DEEPSEEK_MAX_TOKENS: int = 1500
     DEEPSEEK_TEMPERATURE: float = 0.3

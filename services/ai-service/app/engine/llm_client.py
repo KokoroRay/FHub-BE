@@ -17,6 +17,19 @@ class DeepSeekAPIError(RuntimeError):
     """Lỗi khi gọi DeepSeek Chat Completions API."""
 
 
+def _extract_error_detail(raw_text: str) -> str:
+    try:
+        parsed = json.loads(raw_text)
+        err = parsed.get("error")
+        if isinstance(err, dict) and err.get("message"):
+            return str(err["message"])
+        if parsed.get("message"):
+            return str(parsed["message"])
+    except Exception:
+        pass
+    return raw_text.strip()[:200]
+
+
 class DeepSeekClient:
     """Client bất đồng bộ gọi DeepSeek V4.1-Flash qua giao thức OpenAI-compatible Chat Completions."""
 
@@ -70,8 +83,9 @@ class DeepSeekClient:
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             resp = await client.post(self.endpoint, headers=self._headers(), json=payload)
             if resp.status_code >= 400:
-                logger.error("DeepSeek API error %d: %s", resp.status_code, resp.text[:400])
-                raise DeepSeekAPIError(f"DeepSeek API trả về lỗi HTTP {resp.status_code}")
+                detail = _extract_error_detail(resp.text)
+                logger.error("DeepSeek API error %d: %s", resp.status_code, detail)
+                raise DeepSeekAPIError(f"DeepSeek API trả về lỗi HTTP {resp.status_code}: {detail}")
             data = resp.json()
             choices = data.get("choices") or []
             if not choices:
@@ -99,8 +113,9 @@ class DeepSeekClient:
             async with client.stream("POST", self.endpoint, headers=headers, json=payload) as resp:
                 if resp.status_code >= 400:
                     body = (await resp.aread()).decode("utf-8", errors="ignore")
-                    logger.error("DeepSeek stream error %d: %s", resp.status_code, body[:400])
-                    raise DeepSeekAPIError(f"DeepSeek API trả về lỗi HTTP {resp.status_code}")
+                    detail = _extract_error_detail(body)
+                    logger.error("DeepSeek stream error %d: %s", resp.status_code, detail)
+                    raise DeepSeekAPIError(f"DeepSeek API trả về lỗi HTTP {resp.status_code}: {detail}")
 
                 async for line in resp.aiter_lines():
                     if not line:
