@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api.routes import health, search, embed, backlink
+from app.api.routes import health, search, embed, backlink, chat
 from app.vector_db.qdrant_client import get_qdrant_service
 from app.engine.embedder import get_embedder
 from app.engine.backlink_detector import get_backlink_detector
@@ -23,10 +23,11 @@ async def lifespan(app: FastAPI):
     logger.info("Target Qdrant: %s", settings.QDRANT_URL)
     logger.info("Embedding Model: %s", settings.EMBEDDING_MODEL_NAME)
 
-    # Bước 1: Khởi tạo Qdrant collection và các Payload index cần thiết
+    # Bước 1: Khởi tạo Qdrant collection (Semantic Search + RAG Chunks) và các Payload index cần thiết
     try:
         qdrant = get_qdrant_service()
         qdrant.ensure_collection()
+        qdrant.ensure_rag_collection()
     except Exception as e:
         logger.error("Failed to initialize Qdrant collection: %s", e)
     
@@ -75,6 +76,7 @@ app.include_router(search.router)
 app.include_router(search.recommendations_router)
 app.include_router(embed.router)
 app.include_router(backlink.router)
+app.include_router(chat.router)
 
 
 # Điểm chạy trực tiếp service bằng Uvicorn

@@ -168,8 +168,11 @@ def test_kafka_process_event_indexes_and_uses_document_mode(table, entity_type, 
     asyncio.run(process_event({"table": table, "key": "99", "deleted": False, "data": data}, fake_emb, mock_qdrant))
     mock_qdrant.upsert_entity.assert_called_once()
     assert mock_qdrant.upsert_entity.call_args.kwargs["entity_type"] == entity_type
-    assert len(fake_emb.documents) == 1
+    assert len(fake_emb.documents) >= 1
     assert len(fake_emb.queries) == 0
+    if entity_type != "USER":
+        mock_qdrant.upsert_rag_chunks.assert_called_once()
+        assert mock_qdrant.upsert_rag_chunks.call_args.kwargs["entity_type"] == entity_type
 
 
 def test_kafka_process_event_handles_deletes_and_unpublished():
@@ -235,3 +238,96 @@ def test_qdrant_service_ensure_upsert_delete_and_search():
         assert len(hits) == 1
         assert hits[0]["entity_id"] == 10
         assert hits[0]["score"] == 0.91
+
+
+def test_chunk_text_splits_long_content_with_header_and_overlap():
+    from app.engine.chunker import chunk_text
+
+    body = "\n\n".join([f"Đoạn văn số {i} chứa kiến thức chi tiết về môn SWP391 tại FPT." * 5 for i in range(6)])
+    chunks = chunk_text(body, header="Bài viết: Hướng dẫn SWP391", chunk_size=400, chunk_overlap=60)
+    assert len(chunks) >= 2
+    assert all(c.startswith("Bài viết: Hướng dẫn SWP391") for c in chunks)
+
+
+def test_rag_chat_and_stream_endpoints_with_mocked_deepseek():
+    from app.engine.rag_pipeline import RAGPipeline
+
+    class FakeLLM:
+        model = "deepseek-v4.1-flash"
+        is_configured = True
+
+        async def chat_completion(self, messages, temperature=None, max_tokens=None):
+            if "viết lại" in messages[0]["content"].lower():
+                return "Tài liệu môn SWP391"
+            return "Môn SWP391 là đồ án phát triển phần mềm [1]."
+
+        async def stream_chat_completion(self, messages, temperature=None, max_tokens=None):
+            for tok in ["Môn SWP391 ", "là đồ án [1]."]:
+                yield tok
+
+    fake_emb = FakeEmbedder()
+    mock_qdrant = MagicMock()
+    mock_qdrant.search_rag_chunks.return_value = [
+        {
+            "entity_type": "COURSE",
+            "entity_id": 101,
+            "title": "SWP391 - Application Development Project",
+            "course_code": "SWP391",
+            "chunk_text": "Môn học SWP391 giúp sinh viên xây dựng ứng dụng thực tế theo nhóm.",
+            "score": 0.88,
+            "point_id": "chunk-1",
+        }
+    ]
+    pipeline = RAGPipeline(embedder=fake_emb, qdrant=mock_qdrant, llm=FakeLLM())
+
+    with patch("app.api.routes.chat.get_rag_pipeline", return_value=pipeline), patch(
+        "app.api.routes.chat.get_llm_client", return_value=FakeLLM()
+    ):
+        client = TestClient(app)
+
+        r_status = client.get("/api/ai/chat/status")
+        assert r_status.status_code == 200
+        assert r_status.json()["configured"] is True
+        assert r_status.json()["model"] == "deepseek-v4.1-flash"
+
+        r_chat = client.post(
+            "/api/ai/chat",
+            json={
+                "message": "Môn SWP391 học gì?",
+                "history": [{"role": "user", "content": "Chào bạn"}],
+            },
+        )
+        assert r_chat.status_code == 200
+        body = r_chat.json()
+        assert "SWP391" in body["answer"]
+        assert len(body["citations"]) == 1
+        assert body["citations"][0]["course_code"] == "SWP391"
+        assert body["model"] == "deepseek-v4.1-flash"
+
+        r_stream = client.post(
+            "/api/ai/chat/stream",
+            json={"message": "Môn SWP391 học gì?"},
+        )
+        assert r_stream.status_code == 200
+        assert "text/event-stream" in r_stream.headers["content-type"]
+        text = r_stream.text
+        assert '"type": "meta"' in text
+        assert '"type": "token"' in text
+        assert '"type": "done"' in text
+
+
+def test_rag_chat_returns_503_when_deepseek_key_missing():
+    from app.engine.llm_client import DeepSeekClient
+    from app.engine.rag_pipeline import RAGPipeline
+
+    fake_emb = FakeEmbedder()
+    mock_qdrant = MagicMock()
+    mock_qdrant.search_rag_chunks.return_value = []
+    unconfigured_llm = DeepSeekClient(api_key="", base_url="https://api.deepseek.com", model="deepseek-v4.1-flash")
+    pipeline = RAGPipeline(embedder=fake_emb, qdrant=mock_qdrant, llm=unconfigured_llm)
+
+    with patch("app.api.routes.chat.get_rag_pipeline", return_value=pipeline):
+        client = TestClient(app)
+        resp = client.post("/api/ai/chat", json={"message": "Test"})
+        assert resp.status_code == 503
+

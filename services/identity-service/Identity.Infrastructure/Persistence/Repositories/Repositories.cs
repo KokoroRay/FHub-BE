@@ -94,6 +94,9 @@ public sealed class UserRepository : IUserRepository
         {
             user.AcademicStatus = "STUDYING";
             user.UserType = "STUDENT";
+            user.VerificationStatus = "VERIFIED";
+            user.VerificationMethod ??= "MANUAL_VERIFICATION";
+            user.VerifiedAt ??= DateTime.UtcNow;
             user.UpdatedAt = DateTime.UtcNow;
             return;
         }
@@ -312,6 +315,8 @@ public sealed class UserRepository : IUserRepository
                 Major = "Software Engineering",
                 AccountStatus = u.AccountStatus,
                 VerificationStatus = u.VerificationStatus,
+                AcademicStatus = u.AcademicStatus,
+                IsExternal = u.IsExternal(),
                 IsActive = u.AccountStatus == AccountStatusConstants.Active && u.DeletedAt == null,
                 Karma = 0,
                 CreatedAt = u.CreatedAt,
@@ -390,6 +395,8 @@ public sealed class UserRepository : IUserRepository
             Major = "Software Engineering",
             AccountStatus = user.AccountStatus,
             VerificationStatus = user.VerificationStatus,
+            AcademicStatus = user.AcademicStatus,
+            IsExternal = user.IsExternal(),
             IsActive = user.AccountStatus == AccountStatusConstants.Active && user.DeletedAt == null,
             Karma = 0,
             CreatedAt = user.CreatedAt,

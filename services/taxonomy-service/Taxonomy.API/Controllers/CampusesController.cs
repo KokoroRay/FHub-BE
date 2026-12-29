@@ -65,9 +65,9 @@ public class CampusesController : ControllerBase
         return NoContent();
     }
 
-    // Xem chi tiết cơ sở đào tạo theo Id
+    // Xem chi tiết cơ sở đào tạo theo Id (cho phép khách xem)
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(CampusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -79,9 +79,9 @@ public class CampusesController : ControllerBase
         return Ok(result);
     }
 
-    // Lấy danh sách cơ sở đào tạo có phân trang và lọc tìm kiếm
+    // Lấy danh sách cơ sở đào tạo có phân trang và lọc tìm kiếm (cho phép khách xem)
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(PagedResult<CampusDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

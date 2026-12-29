@@ -91,8 +91,8 @@ public class RequestRegisterOtpCommandHandlerTests
     [Fact]
     public async Task Handle_InvalidNonFptEmail_ThrowsValidationException()
     {
-        // Arrange
-        var command = new RequestRegisterOtpCommand("random@gmail.com");
+        // Arrange - Invalid email format is rejected
+        var command = new RequestRegisterOtpCommand("not-a-valid-email");
 
         // Act & Assert
         await Assert.ThrowsAsync<IdentityValidationException>(() => _handler.Handle(command, CancellationToken.None));

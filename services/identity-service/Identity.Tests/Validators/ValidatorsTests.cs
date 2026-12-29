@@ -25,15 +25,14 @@ public class ValidatorsTests
         emptyRes.ShouldHaveValidationErrorFor(x => x.Password);
         emptyRes.ShouldHaveValidationErrorFor(x => x.FullName);
 
-        // 2. Invalid non-FPT email
-        var nonFpt = new RegisterUserCommand("random.user@gmail.com", "Password@123", "User");
-        var nonFptRes = validator.TestValidate(nonFpt);
-        nonFptRes.ShouldHaveValidationErrorFor(x => x.Email);
+        // 2. Invalid email format
+        var invalidFormat = new RegisterUserCommand("not-an-email", "Password@123", "User");
+        var invalidFormatRes = validator.TestValidate(invalidFormat);
+        invalidFormatRes.ShouldHaveValidationErrorFor(x => x.Email);
 
-        // 3. K18 on Gmail format (invalid, must use @fpt.edu.vn)
-        var k18Gmail = new RegisterUserCommand("TanLT.CE180370@gmail.com", "Password@123", "User");
-        var k18Res = validator.TestValidate(k18Gmail);
-        k18Res.ShouldHaveValidationErrorFor(x => x.Email);
+        // 3. FPT email helper still rejects non-FPT and K18 Gmail when checked directly
+        Assert.False(RegisterUserValidator.IsValidFptEmail("random.user@gmail.com"));
+        Assert.False(RegisterUserValidator.IsValidFptEmail("TanLT.CE180370@gmail.com"));
 
         // 4. Valid FPT @fpt.edu.vn email
         var validFpt = new RegisterUserCommand("student@fpt.edu.vn", "Password@123", "Student");

@@ -56,9 +56,9 @@ public class MajorsController : ControllerBase
             ApiResponse<MajorDto>.Created(result, "Major created successfully."));
     }
 
-    // Lấy danh sách ngành học có phân trang, tìm kiếm và lọc trạng thái hoạt động
+    // Lấy danh sách ngành học có phân trang, tìm kiếm và lọc trạng thái hoạt động (cho phép khách xem)
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<MajorDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -81,9 +81,9 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<PagedResult<MajorDto>>.Ok(result, $"Retrieved {result.TotalCount} major(s)."));
     }
 
-    // Xem chi tiết ngành học theo Id (gồm cơ sở liên kết, chương trình đào tạo và ma trận 9 học kỳ)
+    // Xem chi tiết ngành học theo Id (gồm cơ sở liên kết, chương trình đào tạo và ma trận 9 học kỳ; cho phép khách xem)
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
@@ -96,10 +96,10 @@ public class MajorsController : ControllerBase
         return Ok(ApiResponse<MajorDetailDto>.Ok(result, "Major details retrieved successfully."));
     }
 
-    // Xem chi tiết ngành học theo mã ngành (ví dụ: 'SE', 'IA') kèm ma trận 9 học kỳ và môn tiên quyết
+    // Xem chi tiết ngành học theo mã ngành (ví dụ: 'SE', 'IA') kèm ma trận 9 học kỳ và môn tiên quyết (cho phép khách xem)
     [HttpGet("code/{code}")]
     [HttpGet("{code}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<MajorDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]

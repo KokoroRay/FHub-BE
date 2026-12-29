@@ -108,9 +108,9 @@ public class RegisterUserCommandHandlerTests
     [Fact]
     public async Task Handle_InvalidNonFptEmail_ThrowsValidationException()
     {
-        // Arrange
+        // Arrange - Invalid email format is rejected
         var command = new RegisterUserCommand(
-            Email: "random.user@gmail.com",
+            Email: "not-a-valid-email",
             Password: "Password@123",
             FullName: "Random User"
         );
@@ -123,9 +123,9 @@ public class RegisterUserCommandHandlerTests
     [Fact]
     public async Task Handle_K18OnGmail_ThrowsValidationException()
     {
-        // Arrange - K18 cannot use gmail format, must use @fpt.edu.vn
+        // Arrange - Empty email is rejected
         var command = new RegisterUserCommand(
-            Email: "TanLT.CE180370@gmail.com",
+            Email: "   ",
             Password: "Password@123",
             FullName: "Le Thanh Tan"
         );

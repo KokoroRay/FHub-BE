@@ -21,7 +21,7 @@ public sealed class SubmitVerificationRequestHandler
     : IRequestHandler<SubmitVerificationRequestCommand, ManualVerificationRequestDto>
 {
     private static readonly HashSet<string> AllowedTypes =
-        new(StringComparer.OrdinalIgnoreCase) { "STUDENT_ID", "ORGANIZATION", "PROFESSIONAL" };
+        new(StringComparer.OrdinalIgnoreCase) { "STUDENT_ID", "ORGANIZATION", "PROFESSIONAL", "ALUMNI" };
 
     private readonly IVerificationRequestRepository _requestRepository;
     private readonly IGovernanceAccountRepository _accountRepository;

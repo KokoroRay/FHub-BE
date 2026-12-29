@@ -21,6 +21,9 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new SeriesException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    // Lấy UserId tùy chọn (trả về 0 nếu là khách vãng lai chưa đăng nhập)
+    private long OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : 0;
+
     // Tạo mới một series ở trạng thái nháp (DRAFT)
     [HttpPost]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status201Created)]
@@ -34,8 +37,9 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.SeriesId }, OkData(result));
     }
 
-    // Lấy danh sách series có phân trang (mine=true lấy toàn bộ của bản thân; mine=false chỉ lấy series PUBLISHED)
+    // Lấy danh sách series có phân trang (mine=true lấy toàn bộ của bản thân; mine=false chỉ lấy series PUBLISHED; cho phép khách xem)
     [HttpGet]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<SeriesPage>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -47,19 +51,22 @@ public sealed class SeriesController(IMediator mediator) : ControllerBase
         [FromQuery] string? sortBy     = null,
         CancellationToken ct = default)
     {
-        var query = new GetSeriesListQuery(UserId, mine, search, pageNumber, pageSize, sortBy);
+        if (mine && OptionalUserId <= 0)
+            return Unauthorized();
+        var query = new GetSeriesListQuery(OptionalUserId, mine, search, pageNumber, pageSize, sortBy);
         var page  = await mediator.Send(query, ct);
         return Ok(OkData(page));
     }
 
-    // Xem chi tiết một series kèm danh sách các mục đã sắp xếp (người khác chỉ xem được series PUBLISHED)
+    // Xem chi tiết một series kèm danh sách các mục đã sắp xếp (người khác/khách chỉ xem được series PUBLISHED)
     [HttpGet("{id:long}")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<SeriesDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(long id, CancellationToken ct = default)
     {
-        var result = await mediator.Send(new GetSeriesDetailQuery(UserId, id), ct);
+        var result = await mediator.Send(new GetSeriesDetailQuery(OptionalUserId, id), ct);
         return Ok(OkData(result));
     }
 

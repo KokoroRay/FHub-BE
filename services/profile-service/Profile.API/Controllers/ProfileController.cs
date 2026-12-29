@@ -25,14 +25,23 @@ public sealed class ProfilesController : ControllerBase
         return long.Parse(claim);
     }
 
+    // Lấy UserId tùy chọn (trả về null nếu là khách vãng lai chưa đăng nhập)
+    private long? TryGetUserId()
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+        return long.TryParse(claim, out var id) && id > 0 ? id : null;
+    }
+
     [HttpGet("{userId:long}")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    // Lấy thông tin hồ sơ của một người dùng theo userId (yêu cầu đã đăng nhập)
+    // Lấy thông tin hồ sơ công khai của một người dùng theo userId (cho phép khách xem hồ sơ PUBLIC)
     public async Task<IActionResult> GetPublicProfile(long userId, CancellationToken cancellationToken)
     {
-        var requesterId = GetUserId();
+        var requesterId = TryGetUserId();
         var query = new Profile.Application.Features.Queries.GetPublicProfileQuery(userId, requesterId);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);

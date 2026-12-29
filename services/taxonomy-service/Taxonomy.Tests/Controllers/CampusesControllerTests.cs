@@ -191,27 +191,23 @@ public class CampusesControllerTests
     }
 
     [Fact]
-    public void GetList_Endpoint_ShouldHaveAuthorizeAttribute_WithCommunityModeratorAndAdminRoles()
+    public void GetList_Endpoint_ShouldHaveAllowAnonymousAttribute()
     {
         var method = typeof(CampusesController).GetMethod(nameof(CampusesController.GetList));
-        var authAttribute = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
-            .FirstOrDefault() as Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
+        var allowAnonymousAttribute = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), false)
+            .FirstOrDefault() as Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute;
 
-        authAttribute.Should().NotBeNull();
-        authAttribute!.Roles.Should().Contain("CommunityModerator");
-        authAttribute.Roles.Should().Contain("Admin");
+        allowAnonymousAttribute.Should().NotBeNull();
     }
 
     [Fact]
-    public void GetById_Endpoint_ShouldHaveAuthorizeAttribute_WithCommunityModeratorAndAdminRoles()
+    public void GetById_Endpoint_ShouldHaveAllowAnonymousAttribute()
     {
         var method = typeof(CampusesController).GetMethod(nameof(CampusesController.GetById));
-        var authAttribute = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
-            .FirstOrDefault() as Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
+        var allowAnonymousAttribute = method?.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), false)
+            .FirstOrDefault() as Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute;
 
-        authAttribute.Should().NotBeNull();
-        authAttribute!.Roles.Should().Contain("CommunityModerator");
-        authAttribute.Roles.Should().Contain("Admin");
+        allowAnonymousAttribute.Should().NotBeNull();
     }
 }
 

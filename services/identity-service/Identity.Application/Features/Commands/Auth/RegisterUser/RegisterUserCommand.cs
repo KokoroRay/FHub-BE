@@ -60,9 +60,9 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
             throw new IdentityValidationException(nameof(request.Email), "Email is required.");
         }
 
-        if (!RegisterUserValidator.IsValidFptEmail(request.Email))
+        if (!System.Net.Mail.MailAddress.TryCreate(request.Email.Trim(), out _))
         {
-            throw new IdentityValidationException(nameof(request.Email), "Chỉ cho phép đăng ký tài khoản bằng email FPT (@fpt.edu.vn, @fe.edu.vn) hoặc định dạng Gmail K19+ ([Ten].[MSSV]@gmail.com).");
+            throw new IdentityValidationException(nameof(request.Email), "Vui lòng nhập địa chỉ email hợp lệ.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
@@ -130,10 +130,14 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
         }
         else
         {
-            // Xác định mã sinh viên từ input hoặc trích xuất từ email
-            var studentCode = !string.IsNullOrWhiteSpace(request.StudentCode)
-                ? request.StudentCode.Trim().ToUpperInvariant()
-                : ExtractStudentCode(request.Email);
+            var isSchoolEmail = RegisterUserValidator.IsValidFptEmail(request.Email);
+
+            // Xác định mã sinh viên từ input hoặc trích xuất từ email (chỉ tự trích xuất với email trường)
+            var studentCode = isSchoolEmail
+                ? (!string.IsNullOrWhiteSpace(request.StudentCode)
+                    ? request.StudentCode.Trim().ToUpperInvariant()
+                    : ExtractStudentCode(request.Email))
+                : null;
 
             var isFptEmail = request.Email.EndsWith("@fpt.edu.vn", StringComparison.OrdinalIgnoreCase)
                 || request.Email.EndsWith("@fe.edu.vn", StringComparison.OrdinalIgnoreCase);
@@ -144,16 +148,19 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
                 NormalizedEmail = normalizedEmail,
                 PasswordHash = passwordHash,
                 StudentCode = studentCode,
+                AcademicStatus = isSchoolEmail ? "STUDYING" : "EXTERNAL",
                 AccountStatus = AccountStatusConstants.Active,
                 VerificationStatus = isFptEmail ? "VERIFIED" : "UNVERIFIED",
-                VerificationMethod = isFptEmail ? "UNIVERSITY_EMAIL" : "SELF_REGISTRATION",
+                VerificationMethod = isFptEmail
+                    ? "UNIVERSITY_EMAIL"
+                    : (isSchoolEmail ? "SELF_REGISTRATION" : "EXTERNAL_REGISTRATION"),
                 EmailVerifiedAt = isFptEmail ? now : null,
                 VerifiedAt = isFptEmail ? now : null,
                 CreatedAt = now,
                 UpdatedAt = now
             };
 
-            // Xác định trạng thái cựu sinh viên (Alumni) nếu thuộc khóa cũ
+            // Xác định trạng thái cựu sinh viên (Alumni) nếu thuộc khóa cũ (không áp dụng cho người ngoài hệ thống)
             user.DetermineAlumniStatus();
 
             await _userRepository.AddAsync(user, cancellationToken);
@@ -162,8 +169,11 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
 
         // Bước 4: Gán vai trò Student/Alumni và đồng bộ tài khoản quản trị cùng hồ sơ người dùng
         var roleCode = user.IsAlumni() ? RoleConstants.Alumni : RoleConstants.Student;
-        await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
-        await _userRepository.SaveChangesAsync(cancellationToken);
+        if (!user.IsExternal())
+        {
+            await _userRepository.AssignRoleAsync(user.UserId, roleCode, cancellationToken);
+            await _userRepository.SaveChangesAsync(cancellationToken);
+        }
 
         await _userRepository.EnsureGovernanceAccountAsync(user.UserId, roleCode, cancellationToken);
         await _userRepository.EnsureProfileAsync(user.UserId, request.FullName.Trim(), cancellationToken);
@@ -227,6 +237,9 @@ public sealed partial class RegisterUserCommandHandler : IRequestHandler<Registe
                 Roles = effectiveRoles,
                 AccountStatus = user.AccountStatus,
                 EmailVerified = user.EmailVerifiedAt.HasValue,
+                VerificationStatus = user.VerificationStatus,
+                AcademicStatus = user.AcademicStatus,
+                IsExternal = user.IsExternal(),
                 CreatedAt = user.CreatedAt
             }
         };

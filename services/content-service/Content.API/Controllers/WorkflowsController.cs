@@ -21,6 +21,9 @@ public sealed class WorkflowsController(IMediator mediator) : ControllerBase
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new WorkflowException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    // Lấy UserId tùy chọn (trả về 0 nếu là khách vãng lai chưa đăng nhập)
+    private long OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : 0;
+
     // Tạo mới một quy trình (tối thiểu 1 bước) ở trạng thái nháp (DRAFT)
     [HttpPost]
     [ProducesResponseType(typeof(ApiResponse<WorkflowDetailDto>), StatusCodes.Status201Created)]
@@ -36,8 +39,9 @@ public sealed class WorkflowsController(IMediator mediator) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.WorkflowId }, OkData(result));
     }
 
-    // Lấy danh sách quy trình có phân trang (mine=true lấy tất cả của bản thân; ngược lại chỉ lấy PUBLISHED)
+    // Lấy danh sách quy trình có phân trang (mine=true lấy tất cả của bản thân; ngược lại chỉ lấy PUBLISHED; cho phép khách xem)
     [HttpGet]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<WorkflowPage>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -50,19 +54,22 @@ public sealed class WorkflowsController(IMediator mediator) : ControllerBase
         [FromQuery] string? sortBy      = null,
         CancellationToken ct = default)
     {
-        var query = new GetWorkflowsListQuery(UserId, courseId, search, mine, pageNumber, pageSize, sortBy);
+        if (mine && OptionalUserId <= 0)
+            return Unauthorized();
+        var query = new GetWorkflowsListQuery(OptionalUserId, courseId, search, mine, pageNumber, pageSize, sortBy);
         var page  = await mediator.Send(query, ct);
         return Ok(OkData(page));
     }
 
-    // Xem chi tiết một quy trình kèm toàn bộ các bước theo thứ tự và thẻ gắn kèm
+    // Xem chi tiết một quy trình kèm toàn bộ các bước theo thứ tự và thẻ gắn kèm (cho phép khách xem)
     [HttpGet("{id:long}")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<WorkflowDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(long id, CancellationToken ct = default)
     {
-        var result = await mediator.Send(new GetWorkflowDetailQuery(UserId, id), ct);
+        var result = await mediator.Send(new GetWorkflowDetailQuery(OptionalUserId, id), ct);
         return Ok(OkData(result));
     }
 

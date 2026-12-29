@@ -13,6 +13,8 @@ public record UserInfoDto
     public bool EmailVerified { get; init; }
     public string? AvatarUrl { get; init; }
     public string? VerificationStatus { get; init; }
+    public string? AcademicStatus { get; init; }
+    public bool IsExternal { get; init; }
     public bool IsStaff { get; init; }
     public DateTime? CreatedAt { get; init; }
 }

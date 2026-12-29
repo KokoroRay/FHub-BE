@@ -41,6 +41,8 @@ public class GetUserRolesQueryHandler : IRequestHandler<GetUserRolesQuery, UserR
             UserId = user.UserId,
             Email = user.Email,
             StudentCode = user.StudentCode,
+            AcademicStatus = user.AcademicStatus,
+            IsExternal = user.IsExternal(),
             DirectRoles = directRoles,
             EffectiveRoles = effectiveRoles
         };

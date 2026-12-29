@@ -107,7 +107,7 @@ public class UsersController : ControllerBase
         return CreatedAtAction(nameof(GetRoles), new { id = result.UserId }, ApiResponse<CreateUserResultDto>.Created(result, "User created successfully."));
     }
 
-    // Gán thêm vai trò cho người dùng (Admin được gán mọi vai trò; Moderator chỉ được cấp vai trò Alumni khi duyệt KYC)
+    // Gán thêm vai trò cho người dùng (Admin được gán mọi vai trò; Moderator được cấp Alumni hoặc xác nhận Student khi duyệt KYC)
     [HttpPost("{id:long}/roles")]
     [HttpPost("{id:long}/roles/assign")]
     [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator")]
@@ -121,13 +121,16 @@ public class UsersController : ControllerBase
         [FromBody] AssignUserRoleRequest request,
         CancellationToken cancellationToken)
     {
-        if (!User.IsInRole("Admin")
-            && !string.Equals(request.RoleCode?.Trim(), "Alumni", StringComparison.OrdinalIgnoreCase))
+        var requestedRole = request.RoleCode?.Trim();
+        var isModAllowedRole = string.Equals(requestedRole, "Alumni", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(requestedRole, "Student", StringComparison.OrdinalIgnoreCase);
+
+        if (!User.IsInRole("Admin") && !isModAllowedRole)
         {
             return Forbid();
         }
 
-        var command = new AssignUserRoleCommand(id, request.RoleCode ?? string.Empty);
+        var command = new AssignUserRoleCommand(id, request.RoleCode ?? string.Empty, request.StudentCode);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(ApiResponse<UserRolesResultDto>.Ok(result, $"Role '{request.RoleCode}' successfully assigned to user {id}."));
     }
@@ -186,6 +189,9 @@ public class UsersController : ControllerBase
         {
             userId = result.UserId,
             roles,
+            academicStatus = result.AcademicStatus,
+            isExternal = result.IsExternal,
+            studentCode = result.StudentCode,
         }, $"Retrieved public badge roles for user {id}."));
     }
 

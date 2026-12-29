@@ -21,6 +21,9 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
     private long UserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0
         ? id : throw new StudyMaterialException("UNAUTHORIZED", "A valid subject claim is required.");
 
+    // Lấy UserId tùy chọn (trả về 0 nếu là khách vãng lai chưa đăng nhập)
+    private long OptionalUserId => long.TryParse(User.FindFirstValue("sub"), out var id) && id > 0 ? id : 0;
+
     // Tải lên một hoặc nhiều tệp tài liệu học tập
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
@@ -100,8 +103,9 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
         }
     }
 
-    // Lấy danh sách tài liệu học tập có phân trang và bộ lọc
+    // Lấy danh sách tài liệu học tập có phân trang và bộ lọc (cho phép khách xem)
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> List(
         [FromQuery] long? courseId = null,
         [FromQuery] string? materialType = null,
@@ -113,8 +117,11 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
         [FromQuery] string? sortBy = null,
         CancellationToken ct = default)
     {
+        if (mine && OptionalUserId <= 0)
+            return Unauthorized();
+
         var query = new GetStudyMaterialsListQuery(
-            UserId,
+            OptionalUserId,
             courseId,
             materialType,
             search,
@@ -128,11 +135,12 @@ public sealed class StudyMaterialsController(IMediator mediator) : ControllerBas
         return Ok(OkData(page));
     }
 
-    // Xem chi tiết một tài liệu học tập theo ID
+    // Xem chi tiết một tài liệu học tập theo ID (cho phép khách xem)
     [HttpGet("{id:long}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetStudyMaterialDetailQuery(UserId, id), ct);
+        var result = await mediator.Send(new GetStudyMaterialDetailQuery(OptionalUserId, id), ct);
         return Ok(OkData(result));
     }
 

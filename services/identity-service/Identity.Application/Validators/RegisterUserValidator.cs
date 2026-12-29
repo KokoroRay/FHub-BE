@@ -12,7 +12,6 @@ public sealed partial class RegisterUserValidator : AbstractValidator<RegisterUs
         RuleFor(x => x.Email)
             .NotEmpty().WithMessage("Email is required.")
             .EmailAddress().WithMessage("Invalid email format.")
-            .Must(IsValidFptEmail).WithMessage("Chỉ cho phép đăng ký tài khoản bằng email FPT (@fpt.edu.vn, @fe.edu.vn) hoặc định dạng Gmail K19+ ([Ten].[MSSV]@gmail.com).")
             .MaximumLength(255).WithMessage("Email must not exceed 255 characters.");
 
         RuleFor(x => x.Password)

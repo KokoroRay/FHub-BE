@@ -27,9 +27,9 @@ public class SpecializationsController : ControllerBase
         _logger = logger;
     }
 
-    // Lấy danh sách chuyên ngành có phân trang, tìm kiếm và lọc theo ngành/trạng thái hoạt động
+    // Lấy danh sách chuyên ngành có phân trang, tìm kiếm và lọc theo ngành/trạng thái hoạt động (cho phép khách xem)
     [HttpGet]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<SpecializationDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
@@ -53,9 +53,9 @@ public class SpecializationsController : ControllerBase
         return Ok(ApiResponse<PagedResult<SpecializationDto>>.Ok(result, $"Retrieved {result.TotalCount} specialization(s)."));
     }
 
-    // Xem chi tiết chuyên ngành theo Id (kèm thông tin ngành cha và chương trình đào tạo liên kết)
+    // Xem chi tiết chuyên ngành theo Id (kèm thông tin ngành cha và chương trình đào tạo liên kết; cho phép khách xem)
     [HttpGet("{id:long}")]
-    [Authorize(Roles = "Admin,CommunityModerator,Moderator,Community Moderator,Student,Alumni,SchoolRepresentative")] // Cho phép người dùng đã đăng nhập có vai trò hợp lệ tra cứu
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<SpecializationDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
