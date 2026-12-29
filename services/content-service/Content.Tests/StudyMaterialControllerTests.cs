@@ -187,7 +187,7 @@ public sealed class StudyMaterialControllerTests
     public async Task Controller_throws_unauthorized_if_sub_claim_is_missing()
     {
         var controller = CreateController(sub: null);
-        var ex = await Assert.ThrowsAsync<StudyMaterialException>(() => controller.Get(10, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<StudyMaterialException>(() => controller.Delete(10, CancellationToken.None));
         Assert.Equal("UNAUTHORIZED", ex.Code);
     }
 

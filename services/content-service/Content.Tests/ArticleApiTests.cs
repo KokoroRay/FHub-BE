@@ -58,7 +58,7 @@ public sealed class ArticleApiTests
     {
         await using var factory = new Factory();
         using var client = factory.Client(role, subject, expired);
-        var result = await client.GetAsync("/api/content/articles");
+        var result = await client.PostAsJsonAsync("/api/content/articles", new ArticleRequest("Title", "Body"));
         Assert.Equal(expected, (int)result.StatusCode);
         Assert.False((await result.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("success").GetBoolean());
     }
@@ -68,8 +68,8 @@ public sealed class ArticleApiTests
         await using var factory = new Factory();
         using var badKey = factory.Client(key: "wrong-signing-key-with-at-least-32-bytes");
         using var badAudience = factory.Client(audience: "other");
-        Assert.Equal(HttpStatusCode.Unauthorized, (await badKey.GetAsync("/api/content/articles")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await badAudience.GetAsync("/api/content/articles")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await badKey.PostAsJsonAsync("/api/content/articles", new ArticleRequest("Title", "Body"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await badAudience.PostAsJsonAsync("/api/content/articles", new ArticleRequest("Title", "Body"))).StatusCode);
     }
     [Theory]
     [InlineData(null, 428)]
