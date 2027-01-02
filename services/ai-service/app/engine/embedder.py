@@ -1,4 +1,8 @@
+import ctypes
+import gc
 import logging
+import threading
+import time
 from typing import Iterable, List
 import numpy as np
 
@@ -8,26 +12,57 @@ logger = logging.getLogger("ai_service.embedder")
 _embedder_instance = None
 
 
+def _trim_glibc_memory() -> None:
+    """Trả bộ nhớ heap đã giải phóng về lại hệ điều hành Linux (glibc malloc_trim)."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
 # Lớp bọc (wrapper) tạo Vector Embedding sử dụng FastEmbed (ONNX Runtime)
 class FastEmbedder:
     # Khởi tạo cấu hình tên model; model chỉ được nạp khi gọi lần đầu (lazy load)
     def __init__(self, model_name: str = "intfloat/multilingual-e5-large"):
         self.model_name = model_name
         self._model = None
+        self._lock = threading.Lock()
+        self._last_used_at: float = 0.0
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
 
     # Nạp model TextEmbedding theo cơ chế lazy-loading để tiết kiệm tài nguyên khởi động
     def _get_model(self):
-        if self._model is None:
-            logger.info("Initializing embedding model: %s (Self-hosted ONNX Runtime)...", self.model_name)
-            try:
-                # Import động fastembed và khởi tạo ONNX Runtime model
-                from fastembed import TextEmbedding
-                self._model = TextEmbedding(model_name=self.model_name)
-                logger.info("Embedding model %s loaded successfully.", self.model_name)
-            except Exception as e:
-                logger.error("Failed to load fastembed model %s: %s", self.model_name, e)
-                raise
-        return self._model
+        with self._lock:
+            self._last_used_at = time.monotonic()
+            if self._model is None:
+                logger.info("Waking up embedding model: %s (Self-hosted ONNX Runtime)...", self.model_name)
+                try:
+                    # Import động fastembed và khởi tạo ONNX Runtime model
+                    from fastembed import TextEmbedding
+                    self._model = TextEmbedding(model_name=self.model_name)
+                    logger.info("Embedding model %s loaded successfully.", self.model_name)
+                except Exception as e:
+                    logger.error("Failed to load fastembed model %s: %s", self.model_name, e)
+                    raise
+            return self._model
+
+    # Tự động đưa model vào trạng thái ngủ (giải phóng RAM) nếu không có request sau idle_seconds
+    def unload_if_idle(self, idle_seconds: float) -> bool:
+        if idle_seconds <= 0 or self._model is None:
+            return False
+        with self._lock:
+            if self._model is None:
+                return False
+            if (time.monotonic() - self._last_used_at) < idle_seconds:
+                return False
+            self._model = None
+        gc.collect()
+        _trim_glibc_memory()
+        logger.info("Embedding model %s unloaded to sleep mode after %.0fs idle.", self.model_name, idle_seconds)
+        return True
 
     # Tạo Vector Embedding cho một câu truy vấn tìm kiếm đơn lẻ
     def embed_query(self, query: str) -> List[float]:
