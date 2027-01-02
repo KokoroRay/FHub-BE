@@ -1,8 +1,12 @@
+import ctypes
+import gc
 import ipaddress
 import logging
 import os
 import re
 import ssl
+import threading
+import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -159,6 +163,8 @@ class BacklinkDetector:
         self._model_loaded = False
         self._load_attempted = False
         self._load_error: Optional[str] = None
+        self._lock = threading.Lock()
+        self._last_used_at: float = 0.0
 
     # Tìm thư mục chứa trọng số PhoBERT từ cấu hình hoặc vị trí mặc định
     def _resolve_model_dir(self, configured_dir: Optional[str]) -> Optional[Path]:
@@ -212,62 +218,88 @@ class BacklinkDetector:
 
     # Nạp lazy mô hình PhoBERT, tokenizer và bộ tách từ VnCoreNLP khi cần
     def _ensure_loaded(self):
+        self._last_used_at = time.monotonic()
         if self._model_loaded or self._load_attempted:
             return
-        self._load_attempted = True
-        self._load_vocab_compounds()
-
-        if not self.model_dir:
-            # Nạp cấu hình từ Hugging Face Hub nếu không có thư mục mô hình cục bộ
-            configured_repo = os.getenv("BACKLINK_MODEL_REPO", "").strip()
-            if not configured_repo:
-                self._load_error = "PhoBERT model directory not found. Mount weights to /app/models/phobert_base_v9 or set BACKLINK_MODEL_DIR / BACKLINK_MODEL_REPO."
-                logger.warning(self._load_error)
+        with self._lock:
+            self._last_used_at = time.monotonic()
+            if self._model_loaded or self._load_attempted:
                 return
+            self._load_attempted = True
+            self._load_vocab_compounds()
 
-        # Khởi tạo bộ tách từ Java VnCoreNLP nếu tìm thấy tệp JAR
-        if self.vncorenlp_jar_path and self._rdrsegmenter is None:
-            try:
-                from vncorenlp import VnCoreNLP
-                self._rdrsegmenter = VnCoreNLP(
-                    str(self.vncorenlp_jar_path),
-                    annotators="wseg",
-                    max_heap_size="-Xmx500m",
-                )
-                logger.info("Initialized VnCoreNLP word segmenter from %s", self.vncorenlp_jar_path)
-            except Exception as e:
-                logger.info("VnCoreNLP Java segmenter not active (using PhoBERT vocab compound segmenter): %s", e)
-
-        # Nạp mô hình và tokenizer PhoBERT lên GPU (nếu có) hoặc CPU
-        try:
-            import torch
-            from transformers import AutoModelForSequenceClassification, AutoTokenizer
-
-            if self.model_dir:
-                logger.info("Loading PhoBERT Malicious Backlink model from local path: %s...", self.model_dir)
-                self._tokenizer = AutoTokenizer.from_pretrained(str(self.model_dir), local_files_only=True)
-                self._model = AutoModelForSequenceClassification.from_pretrained(str(self.model_dir), local_files_only=True)
-            else:
+            if not self.model_dir:
+                # Nạp cấu hình từ Hugging Face Hub nếu không có thư mục mô hình cục bộ
                 configured_repo = os.getenv("BACKLINK_MODEL_REPO", "").strip()
-                logger.info("Loading PhoBERT Malicious Backlink model from Hugging Face Hub: %s...", configured_repo)
-                self._tokenizer = AutoTokenizer.from_pretrained(configured_repo)
-                self._model = AutoModelForSequenceClassification.from_pretrained(configured_repo)
-            self._device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            self._model.to(self._device)
-            self._model.eval()
+                if not configured_repo:
+                    self._load_error = "PhoBERT model directory not found. Mount weights to /app/models/phobert_base_v9 or set BACKLINK_MODEL_DIR / BACKLINK_MODEL_REPO."
+                    logger.warning(self._load_error)
+                    return
 
-            raw_id2label = getattr(self._model.config, "id2label", {}) or {}
-            self._id2label = {int(k): str(v) for k, v in raw_id2label.items()}
-            self._model_loaded = True
-            self._load_error = None
-            logger.info(
-                "PhoBERT Malicious Backlink model loaded on %s with %d labels.",
-                self._device,
-                len(self._id2label),
-            )
-        except Exception as e:
-            self._load_error = str(e)
-            logger.warning("PhoBERT model could not be loaded via PyTorch/Transformers (%s). Falling back to heuristic analyzer.", e)
+            # Khởi tạo bộ tách từ Java VnCoreNLP nếu tìm thấy tệp JAR
+            if self.vncorenlp_jar_path and self._rdrsegmenter is None:
+                try:
+                    from vncorenlp import VnCoreNLP
+                    self._rdrsegmenter = VnCoreNLP(
+                        str(self.vncorenlp_jar_path),
+                        annotators="wseg",
+                        max_heap_size="-Xmx500m",
+                    )
+                    logger.info("Initialized VnCoreNLP word segmenter from %s", self.vncorenlp_jar_path)
+                except Exception as e:
+                    logger.info("VnCoreNLP Java segmenter not active (using PhoBERT vocab compound segmenter): %s", e)
+
+            # Nạp mô hình và tokenizer PhoBERT lên GPU (nếu có) hoặc CPU
+            try:
+                import torch
+                from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+                if self.model_dir:
+                    logger.info("Waking up PhoBERT Malicious Backlink model from local path: %s...", self.model_dir)
+                    self._tokenizer = AutoTokenizer.from_pretrained(str(self.model_dir), local_files_only=True)
+                    self._model = AutoModelForSequenceClassification.from_pretrained(str(self.model_dir), local_files_only=True)
+                else:
+                    configured_repo = os.getenv("BACKLINK_MODEL_REPO", "").strip()
+                    logger.info("Waking up PhoBERT Malicious Backlink model from Hugging Face Hub: %s...", configured_repo)
+                    self._tokenizer = AutoTokenizer.from_pretrained(configured_repo)
+                    self._model = AutoModelForSequenceClassification.from_pretrained(configured_repo)
+                self._device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                self._model.to(self._device)
+                self._model.eval()
+
+                raw_id2label = getattr(self._model.config, "id2label", {}) or {}
+                self._id2label = {int(k): str(v) for k, v in raw_id2label.items()}
+                self._model_loaded = True
+                self._load_error = None
+                logger.info(
+                    "PhoBERT Malicious Backlink model loaded on %s with %d labels.",
+                    self._device,
+                    len(self._id2label),
+                )
+            except Exception as e:
+                self._load_error = str(e)
+                logger.warning("PhoBERT model could not be loaded via PyTorch/Transformers (%s). Falling back to heuristic analyzer.", e)
+
+    # Giải phóng mô hình PhoBERT khỏi RAM về chế độ ngủ khi không sử dụng sau idle_seconds
+    def unload_if_idle(self, idle_seconds: float) -> bool:
+        if idle_seconds <= 0 or not self._model_loaded:
+            return False
+        with self._lock:
+            if not self._model_loaded:
+                return False
+            if (time.monotonic() - self._last_used_at) < idle_seconds:
+                return False
+            self._model = None
+            self._tokenizer = None
+            self._model_loaded = False
+            self._load_attempted = False
+        gc.collect()
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass
+        logger.info("PhoBERT Malicious Backlink model unloaded to sleep mode after %.0fs idle.", idle_seconds)
+        return True
 
     # Tách từ tiếng Việt cho PhoBERT bằng VnCoreNLP hoặc ghép từ tối đa theo từ điển
     def segment_vietnamese(self, text: str) -> str:
@@ -616,11 +648,15 @@ class BacklinkDetector:
             "results": results,
         }
 
-    # Trả về thông tin trạng thái mô hình PhoBERT, VnCoreNLP và thiết bị chạy
-    def get_status(self) -> Dict[str, Any]:
-        self._ensure_loaded()
+    # Trả về thông tin trạng thái mô hình PhoBERT (không tự đánh thức model khi chỉ kiểm tra status)
+    def get_status(self, wake: bool = False) -> Dict[str, Any]:
+        if wake:
+            self._ensure_loaded()
+        model_available = self.model_dir is not None or bool(os.getenv("BACKLINK_MODEL_REPO", "").strip())
         return {
             "model_loaded": self._model_loaded,
+            "model_available": model_available,
+            "sleeping": model_available and not self._model_loaded,
             "model_dir": str(self.model_dir) if self.model_dir else None,
             "vncorenlp_jar": str(self.vncorenlp_jar_path) if self.vncorenlp_jar_path else None,
             "vncorenlp_active": self._rdrsegmenter is not None,

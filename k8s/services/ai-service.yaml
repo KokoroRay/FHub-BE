@@ -136,6 +136,10 @@ spec:
                   key: password
             - name: BACKLINK_MODEL_DIR
               value: "/app/models/phobert_base_v9"
+            - name: AI_WARMUP_ON_STARTUP
+              value: "false"
+            - name: AI_IDLE_UNLOAD_SECONDS
+              value: "600"
           volumeMounts:
             - name: phobert-model-weights
               mountPath: /app/models/phobert_base_v9

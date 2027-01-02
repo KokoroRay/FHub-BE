@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +18,19 @@ logging.basicConfig(
 logger = logging.getLogger("ai_service")
 
 
+async def _idle_model_reaper(idle_seconds: float, check_interval: float = 60.0):
+    """Tự động giải phóng các model AI về chế độ ngủ khi không có request sau idle_seconds."""
+    while True:
+        try:
+            await asyncio.sleep(check_interval)
+            get_embedder().unload_if_idle(idle_seconds)
+            get_backlink_detector().unload_if_idle(idle_seconds)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("Idle model reaper warning: %s", e)
+
+
 # Vòng đời khởi động và tắt ứng dụng FastAPI
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,25 +45,45 @@ async def lifespan(app: FastAPI):
         qdrant.ensure_rag_collection()
     except Exception as e:
         logger.error("Failed to initialize Qdrant collection: %s", e)
-    
-    # Bước 2: Warm-up model Embedding trước để giảm độ trễ cho request đầu tiên
-    try:
-        embedder = get_embedder()
-        _ = embedder.embed_query("warm up")
-        logger.info("Model warm-up completed successfully.")
-    except Exception as e:
-        logger.warning("Model warm-up warning (will load on first request): %s", e)
 
-    # Bước 3: Warm up PhoBERT Malicious Backlink Detector
-    try:
-        detector = get_backlink_detector()
-        status = detector.get_status()
-        logger.info("Malicious Backlink Detector status: %s", status)
-    except Exception as e:
-        logger.warning("Backlink detector warm-up warning: %s", e)
+    warmup_on_startup = os.getenv("AI_WARMUP_ON_STARTUP", "false").strip().lower() in ("1", "true", "yes")
+    idle_unload_seconds = float(os.getenv("AI_IDLE_UNLOAD_SECONDS", "600"))
+
+    if warmup_on_startup:
+        try:
+            embedder = get_embedder()
+            _ = embedder.embed_query("warm up")
+            logger.info("Model warm-up completed successfully.")
+        except Exception as e:
+            logger.warning("Model warm-up warning (will load on first request): %s", e)
+
+        try:
+            detector = get_backlink_detector()
+            status = detector.get_status(wake=True)
+            logger.info("Malicious Backlink Detector status: %s", status)
+        except Exception as e:
+            logger.warning("Backlink detector warm-up warning: %s", e)
+    else:
+        detector_status = get_backlink_detector().get_status(wake=False)
+        logger.info(
+            "AI Service started in sleep-ready lazy mode (idle auto-unload=%.0fs). Backlink detector: %s",
+            idle_unload_seconds,
+            detector_status,
+        )
+
+    reaper_task = None
+    if idle_unload_seconds > 0:
+        reaper_task = asyncio.create_task(_idle_model_reaper(idle_unload_seconds))
 
     # Bàn giao quyền điều khiển cho FastAPI phục vụ request
     yield
+
+    if reaper_task is not None:
+        reaper_task.cancel()
+        try:
+            await reaper_task
+        except asyncio.CancelledError:
+            pass
 
     logger.info("Shutting down FHub AI Semantic Search Service...")
 
